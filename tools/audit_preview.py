@@ -1,0 +1,110 @@
+"""Cross-check a verified Windows ZIP against the original NuGet archives.
+
+Run dotnet nuget verify separately. This checks distribution content, not
+cryptographic trust, embedded native source versions or legal sufficiency.
+"""
+import argparse
+from collections import Counter, defaultdict
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import xml.etree.ElementTree as ET
+import zipfile
+
+from check_preview import require, verify
+from pack_preview import APACHE_SHA256, ROOT, digest
+
+
+def audit(archive, cache):
+    with zipfile.ZipFile(archive) as z:
+        components = json.loads(z.read("AutoDiag.cdx.json"))["components"]
+        index = z.read("THIRD-PARTY-NOTICES.txt").decode("utf-8").splitlines()
+        require(z.read("LICENSE").split() == (ROOT / "LICENSE").read_bytes().split(), "AutoDiag license")
+        require(digest(z.read("licenses/Apache-2.0.txt")) == APACHE_SHA256, "Apache license")
+        require(" ".join(z.read("LICENSE").decode().split("Permission is hereby granted")[1].split())
+                in " ".join(" ".join(index).split()), "Incomplete MIT terms")
+        declared = {c["bom-ref"]: c for c in components if c["type"] == "library"}
+        assets = defaultdict(dict)
+        deps = [p for p in z.namelist() if p.endswith(".deps.json")]
+        require(len(deps) == 3, "Expected three app manifests")
+        for manifest in deps:
+            path = PurePosixPath(manifest)
+            data = json.loads(z.read(manifest))
+            target = data["targets"][data["runtimeTarget"]["name"]]
+            for lib, entry in target.items():
+                key = lib.removeprefix("runtimepack.")
+                require(key in declared, f"Missing component {key}")
+                if data["libraries"][lib]["type"] == "project":
+                    require(key.split("/")[0] in {"AutoDiag.Cli", "AutoDiag.Desktop", "AutoDiag.Core",
+                                                "AutoDiag.History", "AutoDiag.J2534"}, key)
+                    continue
+                assets.setdefault(key, {})  # include metapackages with no runtime assets
+                for kind in ("native", "runtime", "resources"):
+                    for raw in entry.get(kind, {}):
+                        full = (path.parent / PurePosixPath(raw).name).as_posix()
+                        assets[key][full] = digest(z.read(full))
+        require(set(assets) == {k for k, v in declared.items() if "purl" in v}, "NuGet set mismatch")
+        licenses = Counter()
+        notices = set()
+        matched = set()
+        for key, files in sorted(assets.items()):
+            name, version = key.split("/")
+            n = name.lower()
+            package = cache / n / version / f"{n}.{version}.nupkg"
+            with zipfile.ZipFile(package) as p:
+                require(".signature.p7s" in p.namelist(), f"No signature for {key}")
+                spec, = [f for f in p.namelist() if f.lower() == n + ".nuspec"]
+                meta = ET.fromstring(p.read(spec)).find("{*}metadata")
+                require(meta.findtext("{*}id") == name and meta.findtext("{*}version") == version, key)
+                license_name = meta.findtext("{*}license")
+                rights = meta.findtext("{*}copyright") or meta.findtext("{*}authors")
+                offset = index.index(f"{name} {version}")
+                require(index[offset+1:offset+3] == [rights, "License: " + license_name],
+                        f"Notice mismatch {key}")
+                expected = {"id": license_name}
+                if license_name == "LICENSE":
+                    require(name == "Avalonia.Angle.Windows.Natives" and "LICENSE" in p.namelist(), key)
+                    expected = {"name": name + " bundled LICENSE"}
+                else:
+                    require(license_name in {"MIT", "Apache-2.0"}, f"Review {key}")
+                require(declared[key]["licenses"] == [{"license": expected}], f"SBOM license {key}")
+                licenses[license_name] += 1
+                wanted = {PurePosixPath(f).name for f in files}
+                contents = set()
+                for item in p.namelist():
+                    base = PurePosixPath(item).name
+                    if base in wanted:
+                        contents.add((base, digest(p.read(item))))
+                    if not item.endswith("/") and base.lower().startswith(
+                            ("license", "third-party-notices", "notice", "copying", "copyright")):
+                        note = f"licenses/{name}-{version}/{base}"
+                        require(note in index and z.read(note) == p.read(item), f"Notice mismatch {note}")
+                        notices.add(note)
+                for file, sha in files.items():
+                    require((PurePosixPath(file).name, sha) in contents, f"Package mismatch {key} {file}")
+                    require(file not in matched, f"Duplicate attribution {file}")
+                    matched.add(file)
+        expected = {p for p in z.namelist() if p.startswith("licenses/")}
+        require(notices | {"licenses/Apache-2.0.txt"} == expected, "Unexpected license file")
+        generated = set()
+        for manifest in deps:
+            path = PurePosixPath(manifest)
+            app = path.name.removesuffix(".deps.json")
+            for file in (app + ".exe", app + ".dll", app + ".runtimeconfig.json", path.name,
+                         "AutoDiag.Core.dll", "AutoDiag.History.dll", "AutoDiag.J2534.dll"):
+                generated.add((path.parent / file).as_posix())
+        all_files = {c["name"] for c in components if c["type"] == "file"}
+        require(matched | generated == all_files and not matched & generated, "Unattributed assets")
+        print(f"{len(assets)} packages, {len(matched)} matching files, {len(generated)} build outputs")
+        print(f"{len(notices)} original notice files, licenses {dict(licenses)}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("expected_sha256")
+    parser.add_argument("--cache", type=Path, default=os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
+    args = parser.parse_args()
+    verify(args.archive, args.expected_sha256)
+    audit(args.archive, args.cache)

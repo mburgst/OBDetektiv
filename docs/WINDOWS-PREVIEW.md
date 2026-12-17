@@ -39,7 +39,18 @@ $expected = Read-Host 'SHA-256 aus der geprüften Bauausgabe'
 py -3 tools/check_preview.py $zip $expected --run-workers
 ```
 
-Die Prüfung auf einem frischen Windows ohne SDK und ohne separat installierte .NET-10-Laufzeit steht noch aus. Dort ohne Adapter und Treiber das ZIP prüfen, entpacken, **AutoDiag.Desktop.exe** starten und das SET-Beispiel sowie den regulären Programmabschluss testen. Erwartet werden eine abweichende und elf gleiche Spuren mit Kennzeichnung **SIMULATION**. Beide Hilfsprogramme müssen auch dort den Offline-Status liefern.
+### Herkunft, Lizenzdateien und bekannte Paketwarnungen
+
+Für den Abgleich die ursprünglichen NuGet-Archive aus dem Paketcache des Builds verwenden. Die Python-Prüfung arbeitet lokal. Das PowerShell-Skript prüft die NuGet-Signaturen mit lokalem Sperrlistenstand und lädt die öffentlichen [NuGet-Sicherheitshinweise](https://learn.microsoft.com/en-us/nuget/api/vulnerability-info) für den Versionsvergleich. Dafür braucht es das beim Build verwendete .NET SDK und Internetzugang. Das ZIP wird nicht hochgeladen.
+
+```powershell
+py -3 -B tools/audit_preview.py $zip $expected
+pwsh -NoProfile -File tools/review-preview-packages.ps1 -Archive $zip -ExpectedSha256 $expected
+```
+
+In einem frischen Windows-Gast ohne Adapter, Treiber und separat installierte .NET-10-Laufzeit das ZIP prüfen, entpacken, **AutoDiag.Desktop.exe** starten und das SET-Beispiel sowie den regulären Programmabschluss testen. Erwartet werden eine abweichende und elf gleiche Spuren mit Kennzeichnung **SIMULATION**. Beide Hilfsprogramme müssen auch dort den Offline-Status liefern.
+
+Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) dokumentiert den erfolgreichen Gasttest und die offenen nativen Sicherheitsbefunde. Diesen Kandidaten bis zur Klärung zurückhalten.
 
 ## Übergabe für GitHub
 

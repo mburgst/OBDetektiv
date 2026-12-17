@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Windows-Paketprüfung** · Abgleich der Builddateien mit NuGet-Archiven, Signaturen, Lizenzhinweisen und Sicherheitsmeldungen. [Gasttest und offene Befunde zu SQLite und SkiaSharp](WINDOWS-PREVIEW-REVIEW.md).
+
 - **0.9.27-preview.1 für Windows 11 x64** · Lokales ZIP mit .NET-Laufzeit, x86- und x64-Hilfsprogrammen, zweisprachigem Schnellstart, Lizenzhinweisen, Komponentenliste und Prüfsumme. [Paketprüfung und Freigabe](WINDOWS-PREVIEW.md) bleiben vom Entwicklungspaket getrennt. Noch nicht veröffentlicht.
 
 - GD101 V2.3 · Der Datei- und Treiberabgleich zeigt den tatsächlichen x86-Sandbox-Befund für alle zehn Exporte vom 17.12.2026 an. Zusätzliche Adress- und Speicherprüfung vor bestehenden GD101-Kanaloperationen. Getrennte Freigaben bleiben erhalten.
