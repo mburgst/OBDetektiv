@@ -6,6 +6,8 @@ Der Kandidat **0.9.27-preview.4** richtet sich an Interessierte, die den Signalv
 
 ## Für den ersten Start
 
+Der [Vergleich der Auslieferungsvarianten](WINDOWS-RUNTIME-REVIEW.md) beschreibt die Microsoft-Bedingungen und den intern getesteten Aufbau mit getrennten Laufzeiten. Der folgende Ablauf gilt für das eigenständige ZIP mit mitgelieferter Laufzeit.
+
 Das ZIP vollständig entpacken und im entpackten Ordner **AutoDiag.Desktop.exe** öffnen. [START-HIER.txt](preview/START-HIER.txt) erklärt das Beispiel auf Deutsch und Englisch. Vorhandene lokale Daten zuvor sichern. Auch die portable Ausgabe verwendet das reguläre Datenverzeichnis unter `%LOCALAPPDATA%\AutoDiag`.
 
 ## Für die Paketpflege

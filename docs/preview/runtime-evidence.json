@@ -1,0 +1,184 @@
+{
+  "archives": {
+    "win-x64": {
+      "sha512": "49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e430cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip"
+    },
+    "win-x86": {
+      "sha512": "6d3b64c0d059c54f6515fe70fed11c2304f7e2c2492e81d5f9120b1352db27c18bf9eb5512f2cf8ea190258285f7d5bf80de27db80a87f27b58c6d9125e3594a",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x86.zip"
+    }
+  },
+  "components": {
+    "MsQuic-v2.5.11": {
+      "commit": "0591586443cc73a2d2cfb679527d91a144b4a412",
+      "match": {
+        "x64": {
+          "CRLF": 99,
+          "different": 19
+        },
+        "x86": {
+          "CRLF": 99,
+          "different": 19
+        }
+      },
+      "repository": "microsoft/msquic",
+      "scope": "Public comparison only. Not an exact match."
+    },
+    "MsQuic-v2.5.12": {
+      "commit": "95fb33d11402272ef81082591212e5324cc9a647",
+      "match": {
+        "x64": {
+          "CRLF": 107,
+          "different": 11
+        },
+        "x86": {
+          "CRLF": 107,
+          "different": 11
+        }
+      },
+      "repository": "microsoft/msquic",
+      "scope": "Public comparison only. Not an exact match."
+    },
+    "MsQuic-v2.5.13": {
+      "commit": "30622042eb5f81371a07c545f2240ef0ed309172",
+      "match": {
+        "x64": {
+          "CRLF": 102,
+          "different": 16
+        },
+        "x86": {
+          "CRLF": 102,
+          "different": 16
+        }
+      },
+      "repository": "microsoft/msquic",
+      "scope": "Public comparison only. Not an exact match."
+    },
+    "MsQuic-v2.5.14": {
+      "commit": "b37e390d60634f7f0a967334f1c8ad1b4ae19b38",
+      "match": {
+        "x64": {
+          "CRLF": 83,
+          "different": 35
+        },
+        "x86": {
+          "CRLF": 83,
+          "different": 35
+        }
+      },
+      "repository": "microsoft/msquic",
+      "scope": "Public comparison only. Not an exact match."
+    },
+    "RapidJSON": {
+      "commit": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f",
+      "embeddedFiles": 26,
+      "manifestCommit": "d87b698d0fcc10a5f632ecbc80a9cb2a8fa094a5",
+      "match": {
+        "x64": {
+          "CRLF": 25
+        },
+        "x86": {
+          "CRLF": 25
+        }
+      },
+      "readmeCommit": "3f73edae00aba5b0112a80b4d41e6f1ff7d92a3d",
+      "repository": "Tencent/rapidjson",
+      "runtimeTree": "7e93fa038ca398635ed8b92ad41be9d22422f4b5"
+    },
+    "XDP": {
+      "commit": "f23b1fb4d492d9c20bcd7767bba2278f94355df8",
+      "match": {
+        "x64": {
+          "CRLF": 18
+        },
+        "x86": {
+          "CRLF": 18
+        }
+      },
+      "repository": "microsoft/xdp-for-windows"
+    },
+    "zlib-ng": {
+      "commit": "425439062b114a0f6cf625022c41d929c7e879f9",
+      "embeddedFiles": 208,
+      "manifestCommit": "d54e3769be0c522015b784eca2af258b1c026107",
+      "match": {
+        "x64": {
+          "exact": 76
+        },
+        "x86": {
+          "exact": 80
+        }
+      },
+      "repository": "zlib-ng/zlib-ng",
+      "runtimeTree": "19a05538c7788654eb6c8ec751d276a93df615bb"
+    }
+  },
+  "evidenceScope": "Windows .NET 10.0.16. File comparisons only. No claim of reproducible upstream binaries.",
+  "license": {
+    "file": "DotNet-Windows-10.0.16.txt",
+    "name": ".NET Library License",
+    "sha256": "7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d"
+  },
+  "msQuicBuild": "2cae8a93f0b868857718bdcc00d6e47a336e7f02",
+  "packageCommit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+  "release": "10.0.16",
+  "symbols": {
+    "x64-System.IO.Compression.Native.dll": {
+      "age": 1,
+      "binarySha256": "3c17f42613bd621ea4b32987154296d86924c275ee2bc2a762c4d465f34aafa9",
+      "guid": "2E6205CFEC0443B1A71D4928105D843B",
+      "pdbSha256": "5411f7172865719f6cb1c83435df15eaf424c9220717cdf1bdc46af98b446348",
+      "url": "https://msdl.microsoft.com/download/symbols/System.IO.Compression.Native.pdb/2E6205CFEC0443B1A71D4928105D843B1/System.IO.Compression.Native.pdb"
+    },
+    "x64-hostfxr.dll": {
+      "age": 1,
+      "binarySha256": "a9079f418d751ceb5242da26c18eebc902cf7d6a5f736cccaad0da050fd9ab12",
+      "guid": "4F3786C11390474C8C6BBBD0958C8165",
+      "pdbSha256": "51eba4292bea92ae881bd6434f9bac025a75121b1c4ea6191e5613a59ecef714",
+      "url": "https://msdl.microsoft.com/download/symbols/hostfxr.pdb/4F3786C11390474C8C6BBBD0958C81651/hostfxr.pdb"
+    },
+    "x64-hostpolicy.dll": {
+      "age": 1,
+      "binarySha256": "b73a6a481080d43c40aa2dcb23fa77af724c1061c8174fed8ab84f87519da703",
+      "guid": "12E370D9A9ED49DF828C620FCD33A8B2",
+      "pdbSha256": "06c12c89031688fc439ffd07241231b69fbf54d39d40251be41dfabfd6258e0d",
+      "url": "https://msdl.microsoft.com/download/symbols/hostpolicy.pdb/12E370D9A9ED49DF828C620FCD33A8B21/hostpolicy.pdb"
+    },
+    "x64-msquic.dll": {
+      "age": 1,
+      "binarySha256": "5048afe18f0269735b89913785eee8bc4b33f43dc6341e5a639f30fdae18fcee",
+      "guid": "FD7BB1AFA6614A7FA223552CD4FC7479",
+      "pdbSha256": "208bfad34c5efd38b0b324fad4cc86a87c9fad26918f5217d6fec60619770637",
+      "url": "https://msdl.microsoft.com/download/symbols/msquic.pdb/FD7BB1AFA6614A7FA223552CD4FC74791/msquic.pdb"
+    },
+    "x86-System.IO.Compression.Native.dll": {
+      "age": 1,
+      "binarySha256": "b7ec1cc5e9dfd94c22cc6affea07290daa8445fd971daf56527aa459c7cc8a01",
+      "guid": "91802262BB834476905EA2F45669A831",
+      "pdbSha256": "f169aed29b46da6df7729b3758ff783939d5e7ff8798a2dda8e661e8231c1fbc",
+      "url": "https://msdl.microsoft.com/download/symbols/System.IO.Compression.Native.pdb/91802262BB834476905EA2F45669A8311/System.IO.Compression.Native.pdb"
+    },
+    "x86-hostfxr.dll": {
+      "age": 1,
+      "binarySha256": "5cc22cc2b80005d2ff98262aec620f4fabddbca5632cd3ea2455aed58bedf290",
+      "guid": "F5F1DA16A63E4E87AEFDF4A18B2C3F2D",
+      "pdbSha256": "139ffee7adcac6f71dea6fb28801113a47df3731ae0b200de97a7f3bc4fdda14",
+      "url": "https://msdl.microsoft.com/download/symbols/hostfxr.pdb/F5F1DA16A63E4E87AEFDF4A18B2C3F2D1/hostfxr.pdb"
+    },
+    "x86-hostpolicy.dll": {
+      "age": 1,
+      "binarySha256": "d9d528cdca008602a3242ebca7ffd45740adb17cb4b88e02a32fcc5134436b12",
+      "guid": "0CFA0564E31F42F394763685698FF5C4",
+      "pdbSha256": "9870066913d2b2b68dc35328fdb1a925a0eee8abd1bfc9f37997c554565ba0e8",
+      "url": "https://msdl.microsoft.com/download/symbols/hostpolicy.pdb/0CFA0564E31F42F394763685698FF5C41/hostpolicy.pdb"
+    },
+    "x86-msquic.dll": {
+      "age": 1,
+      "binarySha256": "81198cfd00e620fbd3d88d36f2facd822323ce9ca087a0064c29fe6daa2b01b8",
+      "guid": "A626A79F31AC465CA1B98DBE2EF9F39D",
+      "pdbSha256": "90cbe18c48900ed0085861b15f972fda61794c21c90d80aaf5e4df5e51aaaeb4",
+      "url": "https://msdl.microsoft.com/download/symbols/msquic.pdb/A626A79F31AC465CA1B98DBE2EF9F39D1/msquic.pdb"
+    }
+  }
+}

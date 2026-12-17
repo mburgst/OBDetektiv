@@ -1,5 +1,7 @@
 # Native Bibliotheken der Windows-Vorschau · 17.12.2026
 
+**Nachtrag** · Der [Laufzeitabgleich](WINDOWS-RUNTIME-REVIEW.md) konkretisiert die Weitergabebedingungen, belegt die übernommenen RapidJSON- und zlib-ng-Dateien und grenzt MsQuic anhand der Microsoft-Symbole ein. Die folgenden Befunde beschreiben den ursprünglichen Stand von Preview 4.
+
 **Keine Freigabe zur Weitergabe.** Die Ergebnisse ergänzen den [Prüfbericht zu Preview 3](WINDOWS-PREVIEW-3-REVIEW.md). Sie betreffen die Windows-Pakete mit .NET 10.0.16, Avalonia 12.2.2, SkiaSharp 4.159.0, HarfBuzzSharp 15.0.0.100 und SQLite 3.55.0. Der eigene AutoDiag-Code bleibt MIT-lizenziert. Es gab keinen Zugriff auf Fahrzeug, Adapter oder Treiber.
 
 | Prüfobjekt | Befund |
