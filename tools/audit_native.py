@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 import uuid
@@ -14,6 +15,11 @@ from check_preview import require, verify
 from pack_preview import CACHE, DOCS, digest
 
 
+# The SDK patches these host templates. They are outside the native .deps.json lists.
+HOSTS = {"x64": "d62e00bbc67dcf36519f938fc36cda246da8db8c06ac9df98f31bac9b3206555",
+         "x86": "317771b3fc77dced6de8373b6d44b4be97d3e5d035f53f0ccbf16583a7764ea2"}
+
+
 def archive_hash(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -21,6 +27,43 @@ def archive_hash(path):
 
 def llvm(*args):
     return subprocess.check_output(args, timeout=180).decode("utf-8", errors="replace")
+
+
+def sections(data):
+    pe, = struct.unpack_from("<I", data, 60)
+    require(data[pe:pe+4] == b"PE\0\0", "Invalid PE")
+    count, = struct.unpack_from("<H", data, pe+6)
+    optional, = struct.unpack_from("<H", data, pe+20)
+    result = {}
+    for i in range(count):
+        name, size, _, raw, pos = struct.unpack_from("<8s4I", data, pe+24+optional+40*i)
+        name = name.rstrip(b"\0").decode("ascii")
+        require(name not in result and pos+raw <= len(data), "Invalid host sections")
+        result[name] = data[pos:pos+min(size, raw)]
+    return result
+
+
+def hosts(z, folder):
+    for arch, sha in HOSTS.items():
+        archive = folder / f"host-{arch}.nupkg"
+        require(archive_hash(archive) == sha, f"Unexpected host template package {arch}")
+        with zipfile.ZipFile(archive) as source:
+            template = sections(source.read(f"runtimes/win-{arch}/native/apphost.exe"))
+        placeholder = b"c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
+        require(template[".data"].count(placeholder) == 1, "Host name placeholder")
+        paths = [f"artifacts/probe-{arch}/AutoDiag.Cli.exe"]
+        if arch == "x64":
+            paths.append("AutoDiag.Desktop.exe")
+        for path in paths:
+            expected = template.copy()
+            name = Path(path).with_suffix(".dll").name.encode("ascii")
+            expected[".data"] = template[".data"].replace(placeholder, name.ljust(64, b"\0"))
+            actual = sections(z.read(path))
+            # The SDK adds application resources, including the version and icon.
+            require(actual.pop(".rsrc", None), "Missing application resources")
+            expected.pop(".rsrc", None)
+            require(actual == expected, f"Unexpected host sections in {path}")
+    print("Three app hosts match template sections except resources and expected DLL name")
 
 
 def pdb_identity(dll, symbols, expected):
@@ -116,11 +159,16 @@ if __name__ == "__main__":
     parser.add_argument("expected_sha256")
     parser.add_argument("diasym_package", type=Path, help="Local original Microsoft.DiaSymReader.Native nupkg")
     parser.add_argument("--cache", type=Path, default=CACHE)
+    parser.add_argument("--host-packages", type=Path, help="Directory with original host-x64.nupkg and host-x86.nupkg")
     args = parser.parse_args()
     verify(args.archive, args.expected_sha256)
     reviewed = json.loads((DOCS / "windows-native.json").read_bytes())
     require(archive_hash(args.diasym_package) == reviewed["diaSymReader"]["packageSha256"],
             "Unexpected DiaSymReader archive")
     with tempfile.TemporaryDirectory(prefix="AutoDiag-native-") as directory, zipfile.ZipFile(args.archive) as z:
+        if args.host_packages:
+            hosts(z, args.host_packages)
+        else:
+            print("SDK app host comparison skipped")
         binaries(z, reviewed, args.diasym_package, Path(directory))
         graphics(z, reviewed, args.cache, Path(directory))

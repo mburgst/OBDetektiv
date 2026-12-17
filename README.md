@@ -104,3 +104,5 @@ Die erste Zeile startet die C#-Regressionstests nach dem Build. Das Skript führ
 [Mitmachen](CONTRIBUTING.md) · [Fehler melden](https://github.com/mburgst/AutoDiag/issues) · [Clean-Room-Grundsätze](docs/CLEAN-ROOM.md) · [Freigabekriterien](docs/RELEASE-GATES.md)
 
 AutoDiag steht unter der **[MIT-Lizenz](LICENSE)**. Für Abhängigkeiten und separat bezogene Treiber gelten deren eigene Lizenzen. AutoDiag ist ein unabhängiges Projekt ohne Verbindung zu Audi oder GODIAG.
+
+Für Teile der mitgelieferten Windows-Laufzeit gilt die [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm). Die [Prüfung der nativen Bibliotheken](docs/WINDOWS-NATIVE-REVIEW.md) erklärt die Zuordnung und offene Fragen zur Weitergabe.

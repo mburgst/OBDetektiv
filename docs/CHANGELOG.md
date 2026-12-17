@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **0.9.27-preview.4 für Windows 11 x64** · Ergänzte [Herkunftsnachweise und Lizenztexte](WINDOWS-NATIVE-REVIEW.md) für native Bibliotheken. Das Paket weist gesonderte Windows-Lizenzbedingungen für sechs Dateien aus. Die Weitergabe bleibt bis zur Klärung der Microsoft-Bedingungen und der weiteren Freigabepunkte offen.
+
 - **0.9.27-preview.3 für Windows 11 x64** · Ergänzte Urheberhinweise und [Herkunftsnachweise](preview/sources.json) im Paket. Der Paketbau stoppt bei ungeprüften NuGet-Archiven. Neue [Datenschutztests](../tools/check_preview_privacy.py) kontrollieren Supportdateien und private Sicherungen mit beiden CLI-Versionen. [Lokaler Prüfbericht](WINDOWS-PREVIEW-3-REVIEW.md). Preview 2 wegen unvollständiger Urheberangaben zurückgestellt.
 
 - **0.9.27-preview.2 für Windows 11 x64** · Aktualisierte Laufzeitbibliotheken für Grafik und SQLite, Lizenzdatei des SQLite-Kerns im Paket. Native Debugsymbole von SkiaSharp und HarfBuzzSharp bleiben im lokalen Buildordner. Die bisherige Vorschau bleibt als Vergleichsstand erhalten.

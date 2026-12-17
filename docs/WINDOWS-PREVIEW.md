@@ -1,6 +1,8 @@
 # Windows-Vorschau lokal vorbereiten
 
-Der Kandidat **0.9.27-preview.3** richtet sich an Interessierte, die den Signalvergleich auf Windows 11 x64 offline ausprobieren möchten. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
+Der Kandidat **0.9.27-preview.4** richtet sich an Interessierte, die den Signalvergleich auf Windows 11 x64 offline ausprobieren möchten. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
+
+**Nur für lokale Tests.** Die Windows-Laufzeit enthält sechs Dateikopien unter der .NET Library License. Vor einer Weitergabe ist die Anwendung der Microsoft-Bedingungen zu klären. Der [native Prüfbericht](WINDOWS-NATIVE-REVIEW.md) nennt die betroffenen Dateien und die verwendeten Belege.
 
 ## Für den ersten Start
 
@@ -16,7 +18,7 @@ Für AutoDiag gelten die neuesten stabilen, gelisteten NuGet-Versionen einschlie
 dotnet --info
 pwsh -NoProfile -File .\validate-offline.ps1
 dotnet package list --project AutoDiag.slnx --vulnerable --include-transitive --no-restore
-pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 3
+pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 4
 ```
 
 Den ausgegebenen Staging-Pfad als `$work` einsetzen. Das [Herkunftsverzeichnis](preview/sources.json) muss exakt zum NuGet-Paketstand passen. Bei Änderungen zuerst Signaturen prüfen, Paketquellen und Revisionsangaben aus den Originalarchiven abgleichen, die betroffenen Lizenztexte unter `docs/preview/upstream/` bytegenau prüfen und das Verzeichnis nach fachlicher Prüfung aktualisieren. Die Originaldateien sind durch eigene Git-Attribute vor Zeilenende-Konvertierung geschützt. Der Apache-Lizenztext wird durch seinen fest hinterlegten SHA-256-Wert geprüft. Ein bereits vorhandener Kandidatenordner wird nicht überschrieben.
@@ -35,7 +37,7 @@ Die drei selbstständigen Anwendungen bringen ihre Laufzeiten mit. Die Hilfsprog
 Nur für den eigenen geprüften Build den SHA-256-Wert aus der Bauausgabe verwenden und die Hilfsprogramme starten. Ohne `--run-workers` prüft das Skript ausschließlich Dateien. Der zusätzliche Lauf entpackt das ZIP in einen temporären Ordner und prüft beide Prozessorarchitekturen mit Status, simuliertem SET-Vergleich und einer eigenen SQLite-Testdatenbank.
 
 ```powershell
-$name = 'AutoDiag-0.9.27-preview.3-win-x64'
+$name = 'AutoDiag-0.9.27-preview.4-win-x64'
 $zip = ".\artifacts\$name\$name.zip"
 $expected = Read-Host 'SHA-256 aus der geprüften Bauausgabe'
 py -3 tools/check_preview.py $zip $expected --run-workers
@@ -51,16 +53,18 @@ py -3 -B tools/check_preview_privacy.py $zip $expected
 pwsh -NoProfile -File tools/review-preview-packages.ps1 -Archive $zip -ExpectedSha256 $expected
 ```
 
+Zusätzlich die [native Prüfung mit LLVM](WINDOWS-NATIVE-REVIEW.md#wiederholung-ohne-internet) durchführen. Die genauen Windows-Dateien, Architekturzuordnungen und zwölf Quellstichproben stehen in [windows-native.json](preview/windows-native.json). Bei einem Update können auch eingebettete Lizenzen und Dateiausnahmen wechseln.
+
 Der Datenschutztest führt beide Hilfsprogramme aus. Er prüft das Archiv auf ausgewählte private Muster und testet Supportdateien, Rohdatenexport, Sicherung vor dem Löschen und Wiederherstellung mit synthetischen Testdaten. Nur für den eigenen geprüften Build ausführen. [Daten und Sicherungen](BACKUP-AND-PRIVACY.md) bleiben privat.
 
 In einem frischen Windows-Gast ohne Adapter, Treiber und separat installierte .NET-10-Laufzeit das ZIP prüfen, entpacken, **AutoDiag.Desktop.exe** starten und das SET-Beispiel sowie den regulären Programmabschluss testen. Erwartet werden eine abweichende und elf gleiche Spuren mit Kennzeichnung **SIMULATION**. Beide Hilfsprogramme müssen auch dort den Offline-Status liefern.
 
-Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) gilt nur für das ältere ZIP. Dieses wegen der damaligen SQLite- und libpng-Befunde zurückhalten. Preview 2 wegen unvollständiger Urheberangaben zurückhalten. Den abgegrenzten Prüfstand von Preview 3 und offene Punkte dokumentiert der [aktuelle Prüfbericht](WINDOWS-PREVIEW-3-REVIEW.md).
+Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) gilt nur für das ältere ZIP. Dieses wegen der damaligen SQLite- und libpng-Befunde zurückhalten. Preview 2 wegen unvollständiger Urheberangaben zurückhalten. Auch [Preview 3](WINDOWS-PREVIEW-3-REVIEW.md) bleibt zurückgestellt. Dort fehlen einzelne native Hinweise und die Ausnahmen für die Windows-Laufzeit. Für Preview 4 gelten der [native Prüfbericht](WINDOWS-NATIVE-REVIEW.md) und die [aktuellen Testergebnisse](CODEX-STATUS.md).
 
 ## Übergabe für GitHub
 
-- Geplanter Tag `v0.9.27-preview.3`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
-- Der lokale Ordner `artifacts/AutoDiag-0.9.27-preview.3-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
+- Geplanter Tag `v0.9.27-preview.4`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
+- Der lokale Ordner `artifacts/AutoDiag-0.9.27-preview.4-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
 - Die Zuordnung von Commit, Binärdateien und geplantem Tag vor Freigabe prüfen. Bei einem neuen Build Prüfsumme, Text und Tests erneuern. Keine privaten Prüfprotokolle, Staging-Ordner oder [Entwicklungspakete](LOCAL-PACKAGE.md) verteilen.
 - Der Komponentenabgleich erfasst auch native Dateien, kann aber eingebettete Bibliotheken und deren Lizenzpflichten nicht vollständig beurteilen. Alle [Release-Gates](RELEASE-GATES.md) separat prüfen. Prüfsummen ersetzen keine Codesignatur.
 - Weder Paketbau noch Prüfung erzeugen Tags, Uploads oder GitHub-Entwürfe. Dafür ist eine ausdrückliche Freigabe des Eigentümers erforderlich.

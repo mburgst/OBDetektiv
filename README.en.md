@@ -108,3 +108,5 @@ The first command runs the C# regression tests after a build. The PowerShell scr
 [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/mburgst/AutoDiag/issues) · [Clean-room policy](docs/CLEAN-ROOM.md) · [Release criteria](docs/RELEASE-GATES.md)
 
 AutoDiag is available under the **[MIT License](LICENSE)**. Dependencies and separately obtained drivers have their own licenses. AutoDiag is an independent project with no affiliation to Audi or GODIAG.
+
+Parts of the bundled Windows runtime use the [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm). The [native dependency review](docs/WINDOWS-NATIVE-REVIEW.md) (German) identifies the affected files and open redistribution questions.
