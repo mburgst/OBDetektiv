@@ -18,6 +18,10 @@ Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** m
 
 ## Schnellstart
 
+**Ohne Entwicklungsumgebung** · Sobald eine Windows-Vorschau freigegeben ist, findest du sie unter [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Wähle unter **Assets** das ZIP mit der Endung `-win-x64.zip`, klicke im Explorer auf **Alle extrahieren** und öffne **AutoDiag.Desktop.exe**. Die .NET-Laufzeit ist enthalten. Springe dann zum [Tempomatbeispiel](#den-tempomatfehler-selbst-durchspielen).
+
+### Aus dem Quellcode starten
+
 Für die Desktop-App brauchst du Windows 11 und das [stabile .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Das Repository enthält den Quellcode. Zum ersten Build werden NuGet-Pakete benötigt. Du kannst den [Quellcode als ZIP](https://github.com/mburgst/AutoDiag/archive/refs/heads/main.zip) entpacken und PowerShell im Projektordner öffnen oder mit Git klonen.
 
 ```powershell

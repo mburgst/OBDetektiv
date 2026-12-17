@@ -1,0 +1,172 @@
+"""Assemble a local Windows candidate from fresh publish outputs. Never upload."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs" / "preview"
+CACHE = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
+APACHE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def inspect_app(folder, project, arch, version, packages, edges):
+    deps = read_json(folder / (project + ".deps.json"))
+    config = read_json(folder / (project + ".runtimeconfig.json"))["runtimeOptions"]
+    target = deps["runtimeTarget"]["name"]
+    libraries = deps["targets"][target]
+    runtime = next(x for x in config["includedFrameworks"] if x["name"] == "Microsoft.NETCore.App")
+    require(target.endswith("/win-" + arch) and f"{project}/{version}" in libraries
+            and f"runtimepack.Microsoft.NETCore.App.Runtime.win-{arch}/{runtime['version']}" in libraries,
+            f"Wrong architecture, build or runtime in {folder}")
+    exe = (folder / (project + ".exe")).read_bytes()
+    pe = struct.unpack_from("<I", exe, 60)[0]
+    require(exe[pe:pe+4] == b"PE\0\0" and struct.unpack_from("<H", exe, pe+4)[0]
+            == {"x64": 0x8664, "x86": 0x14c}[arch], "Wrong app host")
+    allowed = {project + suffix for suffix in (".exe", ".deps.json", ".runtimeconfig.json")}
+    for key, entry in libraries.items():
+        name = key.removeprefix("runtimepack.")
+        packages.add(name)
+        for dep, value in entry.get("dependencies", {}).items():
+            edges.setdefault(name, set()).add(dep.removeprefix("runtimepack.") + "/" + value)
+        for asset in ("runtime", "native", "resources"):
+            allowed.update(Path(f).name for f in entry.get(asset, {}))
+    files = {f.name for f in folder.iterdir() if f.is_file()}
+    require(not files - allowed, f"Unexpected files {files - allowed}")
+    require(not allowed - files, f"Missing files {allowed - files}")
+    return [f for f in folder.iterdir() if f.is_file()]
+
+
+def third_party(key, extra, notices):
+    package = CACHE / key.lower()
+    name, version = key.split("/")
+    meta = ET.parse(package / (name.lower() + ".nuspec")).getroot().find("{*}metadata")
+    license_id = meta.findtext("{*}license")
+    rights = meta.findtext("{*}copyright") or meta.findtext("{*}authors")
+    require(license_id in ("MIT", "Apache-2.0", "LICENSE") and rights, f"Review license for {key}")
+    notices.extend(["", f"{name} {version}", rights, "License: " + license_id])
+    for f in sorted(package.rglob("*")):
+        if f.is_file() and f.name.lower().startswith(("license", "third-party-notices", "notice", "copying")):
+            path = f"licenses/{name}-{version}/{f.name}"
+            require(path not in extra, f"Duplicate notice for {key}")
+            extra[path] = f.read_bytes()
+            notices.append(path)
+    if license_id == "LICENSE":
+        require(f"licenses/{name}-{version}/LICENSE" in extra, f"Missing license for {key}")
+        return {"name": f"{name} bundled LICENSE"}
+    return {"id": license_id}
+
+
+def inventory(version, revision, packages, edges, files, extra, apache):
+    require(digest(apache) == APACHE_SHA256, "Check the Apache 2.0 license file")
+    extra["licenses/Apache-2.0.txt"] = apache
+    mit = extra["LICENSE"].decode().split("Permission is hereby granted", 1)[1]
+    notices = ["AutoDiag | Third-party components", "Application source: " + revision,
+               "Apache-2.0: see licenses/Apache-2.0.txt",
+               "MIT terms for entries marked MIT, with their respective copyright notices:",
+               "", "Permission is hereby granted" + mit]
+    components = []
+    for key in sorted(packages):
+        name, ver = key.split("/")
+        component = {"type": "library", "name": name, "version": ver, "bom-ref": key}
+        if name.startswith("AutoDiag."):
+            component["licenses"] = [{"license": {"id": "MIT"}}]
+        else:
+            component["purl"] = f"pkg:nuget/{name}@{ver}"
+            component["licenses"] = [{"license": third_party(key, extra, notices)}]
+        components.append(component)
+    extra["THIRD-PARTY-NOTICES.txt"] = ("\n".join(notices) + "\n").encode()
+    for path, file in sorted(files.items()):
+        components.append({"type": "file", "name": path, "bom-ref": "file:" + path,
+                           "hashes": [{"alg": "SHA-256", "content": digest(file.read_bytes())}]})
+    require(all(deps <= packages for deps in edges.values()), "Unresolved dependency")
+    bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+           "metadata": {"component": {"type": "application", "name": "AutoDiag",
+                                      "version": version, "bom-ref": "preview"}},
+           "components": components,
+           "dependencies": [{"ref": "preview", "dependsOn": sorted(k for k in packages
+                             if k.startswith(("AutoDiag.Desktop/", "AutoDiag.Cli/")))}] +
+                           [{"ref": k, "dependsOn": sorted(edges.get(k, []))} for k in sorted(packages)]}
+    extra["AutoDiag.cdx.json"] = json.dumps(bom, indent=2).encode()
+
+
+def pack(work, apache_path):
+    build = read_json(work / "build.json")
+    version, revision = build["version"], build["revision"]
+    require(re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version)
+            and re.fullmatch("[a-f0-9]{40}", revision), "Invalid build record")
+    payload = work / "payload"
+    files, packages, edges = {}, set(), {}
+    for folder, app, arch in [(payload, "AutoDiag.Desktop", "x64"),
+                              (payload / "artifacts/probe-x86", "AutoDiag.Cli", "x86"),
+                              (payload / "artifacts/probe-x64", "AutoDiag.Cli", "x64")]:
+        for f in inspect_app(folder, app, arch, version, packages, edges):
+            files[f.relative_to(payload).as_posix()] = f
+    require(set(files.values()) == {f for f in payload.rglob("*") if f.is_file()},
+            "Unexpected nested payload")
+    extra = {"LICENSE": (ROOT / "LICENSE").read_bytes(),
+             "START-HIER.txt": (DOCS / "START-HIER.txt").read_bytes()}
+    inventory(version, revision, packages, edges, files, extra, apache_path.read_bytes())
+    print(f"{len(packages)} components, {len(files)} published files, {len(extra)} additions")
+    names = sorted([*files, *extra])
+    require(len(names) == len(set(n.casefold() for n in names)), "Path collision")
+    needles = [str(p).lower().encode(enc) for p in (ROOT, Path.home())
+               for enc in ("utf-8", "utf-16le")]
+    stem = f"AutoDiag-{version}-win-x64"
+    output = ROOT / "artifacts" / stem
+    require(not output.exists(), f"Candidate already exists: {output}")
+    candidate = work / stem
+    candidate.mkdir()
+    archive = candidate / (stem + ".zip")
+    hashes = {}
+    with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as z:
+        for path in names:
+            data = files[path].read_bytes() if path in files else extra[path]
+            lower = data.lower().replace(b"\\", b"/")
+            require(not any(n.replace(b"\\", b"/") in lower for n in needles),
+                    f"Local path in {path}")
+            hashes[path] = digest(data)
+            info = zipfile.ZipInfo(path)
+            z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+    extracted = candidate / "unpacked"
+    with zipfile.ZipFile(archive) as z:
+        require(z.namelist() == names, "ZIP entries differ")
+        z.extractall(extracted)
+    require(hashes == {p.relative_to(extracted).as_posix(): digest(p.read_bytes())
+                       for p in extracted.rglob("*") if p.is_file()}, "ZIP readback mismatch")
+    with archive.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+    (candidate / (archive.name + ".sha256")).write_text(f"{checksum}  {archive.name}\n", encoding="ascii")
+    draft = (DOCS / "github.md").read_text(encoding="utf-8")
+    for marker, value in {"VERSION": version, "ZIP": archive.name, "HASH": checksum,
+                          "SIZE": f"{archive.stat().st_size/1048576:.1f}"}.items():
+        draft = draft.replace("@" + marker + "@", value)
+    (candidate / "release-draft.md").write_text(draft, encoding="utf-8")
+    candidate.rename(output)
+    print(f"LOCAL ONLY {output} SHA256 {checksum}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path)
+    parser.add_argument("apache_path", type=Path, help="Unmodified Apache LICENSE-2.0.txt")
+    args = parser.parse_args()
+    pack(args.work, args.apache_path)

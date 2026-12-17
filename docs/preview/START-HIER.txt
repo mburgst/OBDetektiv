@@ -1,0 +1,42 @@
+AutoDiag   |   Windows 11 x64   |   Vorschau / Preview
+======================================================
+
+Erster Start ohne Fahrzeug
+--------------------------
+1. Wähle im Explorer für das ZIP „Alle extrahieren“. Lass die Dateien und
+   Unterordner zusammen. Eine separate .NET-Installation ist nicht nötig.
+2. Öffne im entpackten Ordner AutoDiag.Desktop.exe (Typ „Anwendung“).
+   Der erste Start kann etwas dauern. Die Vorschau ist nicht codesigniert.
+3. Klicke links auf „Signalvergleich“. Wähle „SET fällt im Motor aus“
+   und klicke auf „Vergleich simulieren“. Dafür brauchst du keinen Adapter.
+4. Vergleiche beide Zündzyklen. In B sieht die Lenksäule den Tastendruck,
+   der Motor jedoch nicht. Eine von zwölf Spuren weicht ab. Das ist ein
+   simuliertes Beispiel und kein Nachweis für ein defektes Bauteil.
+
+Die Vorschau dient dem Offline-Test. Die Fahrzeugfunktionen sind
+experimentell. Die direkte Q5-Abfrage von Tempomat- und Bremssignalen
+ist noch offen. Das Paket enthält keine Herstellertreiber.
+
+AutoDiag arbeitet lokal. Daten unter %LOCALAPPDATA%\AutoDiag bleiben
+nach dem Löschen des Programmordners erhalten. Lokale Daten und Exporte
+sind nicht verschlüsselt. Veröffentliche keine Diagnoseakten, VIN oder
+Rohdaten. Sichere vorhandene Daten vor dem Test einer neuen Version.
+
+English · Offline quick start
+-----------------------------
+Use “Extract All” in Explorer. Keep all files and folders together.
+Open AutoDiag.Desktop.exe. This unsigned preview includes .NET.
+No adapter or driver is needed for the example. In the German interface,
+open “Signalvergleich”, choose “SET fällt im Motor aus” and click
+“Vergleich simulieren”. One of twelve simulated traces differs.
+This example cannot establish a component failure.
+
+Vehicle access is experimental. Direct Q5 cruise and brake signal
+acquisition is pending. No vendor drivers are bundled. Back up existing
+data first. Local data under %LOCALAPPDATA%\AutoDiag persists after
+removing the app folder. Local files and exports are unencrypted.
+Keep vehicle identifiers, recordings and logs private.
+
+https://github.com/mburgst/AutoDiag
+AutoDiag · MIT · LICENSE
+Third-party components · THIRD-PARTY-NOTICES.txt · licenses/

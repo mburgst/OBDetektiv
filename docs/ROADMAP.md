@@ -2,6 +2,8 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
+- **Windows-Vorschau** · [Erstes portables Paket](WINDOWS-PREVIEW.md) lokal erstellt und auf dem Entwicklungsrechner geprüft. Als Nächstes sauberer Windows-Test ohne vorinstalliertes .NET, unabhängige Herkunfts-, Lizenz-, Sicherheits- und Datenschutzprüfung sowie die übrigen [Freigabekriterien](RELEASE-GATES.md). Veröffentlichung nur mit ausdrücklicher Freigabe.
+
 - **GD101 nativ** · Alle zehn Ziele am echten V2.3-Abbild im isolierten Gast geprüft und im [Dateiabgleich](Q5-DIAGNOSEWEGE.md) berücksichtigt. Nächster praktischer Nachweis ist eine ausdrücklich freigegebene Geräteprobe mit Version, Versorgung und bestätigtem Abschluss. Bei erneutem Timeout dort stoppen. Roh-CAN und die einmalige Identifikation am belegten Audi-Kanal separat qualifizieren.
 
 - **Gateway 19** · [Zwei Fremdspuren](Q5-DIAGNOSEWEGE.md) mit gleichem Aufbau, unterschiedlichen ersten Diensten und abweichenden Teilenummern ausgewertet. Überwachte Einzelanfrage mit 1A 9B im Testprozess simuliert. Nächster Schritt ist der Abgleich mit einem belegten Audi-J533-Kanal einschließlich erster Anfrage, Antwort und Abschluss. Für die Standardsitzung ist auch der Zustand vor dem Aufbau relevant. Keine Freigabe aus der Übereinstimmung der beiden VW-Ziele ableiten.

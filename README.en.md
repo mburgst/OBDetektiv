@@ -18,6 +18,10 @@ The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD10
 
 ## Quick start
 
+**Without an SDK** · Once a Windows preview is approved, look under [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Under **Assets**, choose the ZIP ending in `-win-x64.zip`, select **Extract All** in Explorer and open **AutoDiag.Desktop.exe**. The .NET runtime is included. Continue with the cruise control example below.
+
+### Build from source
+
 For the desktop app, use Windows 11 and the [stable .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). This repository provides source code. The first build needs NuGet packages. [Download the source ZIP](https://github.com/mburgst/AutoDiag/archive/refs/heads/main.zip), extract it and open PowerShell in the project directory, or clone with Git.
 
 ```powershell
