@@ -1,6 +1,6 @@
 # Windows-Vorschau lokal vorbereiten
 
-Der Kandidat **0.9.27-preview.1** richtet sich an Interessierte, die den Signalvergleich auf Windows 11 x64 offline ausprobieren möchten. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
+Der Kandidat **0.9.27-preview.2** richtet sich an Interessierte, die den Signalvergleich auf Windows 11 x64 offline ausprobieren möchten. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
 
 ## Für den ersten Start
 
@@ -10,11 +10,13 @@ Das ZIP vollständig entpacken und im entpackten Ordner **AutoDiag.Desktop.exe**
 
 Windows 11 x64, PowerShell 7, Git, .NET 10 SDK und Python ab 3.11 verwenden. Die Paketpflege benötigt die zum Build gehörenden NuGet-Pakete und den unveränderten [Apache-2.0-Lizenztext](https://www.apache.org/licenses/LICENSE-2.0.txt) für SQLitePCLRaw. Ein frischer Checkout des geprüften Stands vermeidet lokale Build-Einflüsse. Die folgenden Schritte einzeln ausführen und bei jedem Fehler anhalten.
 
+Für AutoDiag gelten die neuesten stabilen, gelisteten NuGet-Versionen einschließlich indirekter Abhängigkeiten. [Directory.Packages.props](../Directory.Packages.props) hält die geprüften Versionen fest. Die [Aktualitätsprüfung](../tools/check-nuget.ps1) läuft beim Windows-Paketbau und im Windows-CI-Job. Sie benötigt Zugriff auf nuget.org. Lokal lässt sie sich separat mit `pwsh -NoProfile -File tools/check-nuget.ps1` starten. Ein neuer Paketstand oder eine gemeldete Schwachstelle stoppt die Paketvorbereitung. Dann die zentrale Datei aktualisieren und die Abhängigkeiten samt Lizenzhinweisen und nativen Komponenten erneut prüfen. Für externe Testprojekte außerhalb des Repositorys dieselben zentralen Versionen einbinden und den tatsächlichen Abhängigkeitsbaum vergleichen.
+
 ```powershell
 dotnet --info
 pwsh -NoProfile -File .\validate-offline.ps1
 dotnet package list --project AutoDiag.slnx --vulnerable --include-transitive --no-restore
-pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 1
+pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 2
 ```
 
 Den ausgegebenen Staging-Pfad als `$work` einsetzen. Der Lizenztext wird durch seinen fest hinterlegten SHA-256-Wert geprüft. Ein bereits vorhandener Kandidatenordner wird nicht überschrieben.
@@ -33,7 +35,7 @@ Die drei selbstständigen Anwendungen bringen ihre Laufzeiten mit. Die Hilfsprog
 Nur für den eigenen geprüften Build den SHA-256-Wert aus der Bauausgabe verwenden und die Hilfsprogramme starten. Ohne `--run-workers` prüft das Skript ausschließlich Dateien. Der zusätzliche Lauf entpackt das ZIP in einen temporären Ordner und prüft beide Prozessorarchitekturen mit Status, simuliertem SET-Vergleich und einer eigenen SQLite-Testdatenbank.
 
 ```powershell
-$name = 'AutoDiag-0.9.27-preview.1-win-x64'
+$name = 'AutoDiag-0.9.27-preview.2-win-x64'
 $zip = ".\artifacts\$name\$name.zip"
 $expected = Read-Host 'SHA-256 aus der geprüften Bauausgabe'
 py -3 tools/check_preview.py $zip $expected --run-workers
@@ -50,12 +52,12 @@ pwsh -NoProfile -File tools/review-preview-packages.ps1 -Archive $zip -ExpectedS
 
 In einem frischen Windows-Gast ohne Adapter, Treiber und separat installierte .NET-10-Laufzeit das ZIP prüfen, entpacken, **AutoDiag.Desktop.exe** starten und das SET-Beispiel sowie den regulären Programmabschluss testen. Erwartet werden eine abweichende und elf gleiche Spuren mit Kennzeichnung **SIMULATION**. Beide Hilfsprogramme müssen auch dort den Offline-Status liefern.
 
-Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) dokumentiert den erfolgreichen Gasttest und die offenen nativen Sicherheitsbefunde. Diesen Kandidaten bis zur Klärung zurückhalten.
+Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) gilt nur für das ältere ZIP. Dieses wegen der damaligen SQLite- und libpng-Befunde zurückhalten. Den neuen Stand und seine eigenen Prüfergebnisse dokumentiert [CODEX-STATUS](CODEX-STATUS.md).
 
 ## Übergabe für GitHub
 
-- Geplanter Tag `v0.9.27-preview.1`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
-- Der lokale Ordner `artifacts/AutoDiag-0.9.27-preview.1-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
+- Geplanter Tag `v0.9.27-preview.2`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
+- Der lokale Ordner `artifacts/AutoDiag-0.9.27-preview.2-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
 - Die Zuordnung von Commit, Binärdateien und geplantem Tag vor Freigabe prüfen. Bei einem neuen Build Prüfsumme, Text und Tests erneuern. Keine privaten Prüfprotokolle, Staging-Ordner oder [Entwicklungspakete](LOCAL-PACKAGE.md) verteilen.
 - Der Komponentenabgleich erfasst auch native Dateien, kann aber eingebettete Bibliotheken und deren Lizenzpflichten nicht vollständig beurteilen. Alle [Release-Gates](RELEASE-GATES.md) separat prüfen. Prüfsummen ersetzen keine Codesignatur.
 - Weder Paketbau noch Prüfung erzeugen Tags, Uploads oder GitHub-Entwürfe. Dafür ist eine ausdrückliche Freigabe des Eigentümers erforderlich.

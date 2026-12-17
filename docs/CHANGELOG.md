@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **0.9.27-preview.2 für Windows 11 x64** · Aktualisierte Laufzeitbibliotheken für Grafik und SQLite, Lizenzdatei des SQLite-Kerns im Paket. Native Debugsymbole von SkiaSharp und HarfBuzzSharp bleiben im lokalen Buildordner. Die bisherige Vorschau bleibt als Vergleichsstand erhalten.
+
+- **NuGet und Avalonia 12** · Zentrale Versionsverwaltung, Prüfung auf neue stabile Pakete und Sicherheitshinweise vor Windows-Vorschauen sowie im Windows-CI-Job. Avalonia 12.2.2, SkiaSharp 4.159.0, HarfBuzzSharp 15.0.0.100, Microsoft.Data.Sqlite und System.IO.Ports 11.0.1, SQLite 3.55.0 auf .NET 10. Die Buildstatistik von Avalonia ist ausgeschlossen.
+
 - **Windows-Paketprüfung** · Abgleich der Builddateien mit NuGet-Archiven, Signaturen, Lizenzhinweisen und Sicherheitsmeldungen. [Gasttest und offene Befunde zu SQLite und SkiaSharp](WINDOWS-PREVIEW-REVIEW.md).
 
 - **0.9.27-preview.1 für Windows 11 x64** · Lokales ZIP mit .NET-Laufzeit, x86- und x64-Hilfsprogrammen, zweisprachigem Schnellstart, Lizenzhinweisen, Komponentenliste und Prüfsumme. [Paketprüfung und Freigabe](WINDOWS-PREVIEW.md) bleiben vom Entwicklungspaket getrennt. Noch nicht veröffentlicht.

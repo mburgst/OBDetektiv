@@ -56,6 +56,30 @@ def inspect_app(folder, project, arch, version, packages, edges):
     return [f for f in folder.iterdir() if f.is_file()]
 
 
+def exclude_graphics_symbols(files, work):
+    """Keep upstream publish output intact. Remove only the two known native PDBs from the ZIP and its manifest."""
+    manifest = "AutoDiag.Desktop.deps.json"
+    deps = read_json(files[manifest])
+    libraries = deps["targets"][deps["runtimeTarget"]["name"]]
+    changed = False
+    for key, entry in libraries.items():
+        package = key.split("/")[0]
+        if package not in ("HarfBuzzSharp.NativeAssets.Win32", "SkiaSharp.NativeAssets.Win32"):
+            continue
+        pdb = "lib" + package.split(".")[0] + ".pdb"
+        native = entry.get("native", {})
+        if native.pop("runtimes/win-x64/native/" + pdb, None) is not None:
+            del files[pdb]
+            changed = True
+    if changed:
+        clean = work / manifest
+        clean.write_text(json.dumps(deps, indent=2), encoding="utf-8")
+        files[manifest] = clean
+    for name in files:
+        require(name.endswith((".dll", ".exe", ".deps.json", ".runtimeconfig.json")),
+                f"Unexpected publish asset {name}")
+
+
 def third_party(key, extra, notices):
     package = CACHE / key.lower()
     name, version = key.split("/")
@@ -129,6 +153,7 @@ def pack(work, apache_path):
             files[f.relative_to(payload).as_posix()] = f
     require(set(files.values()) == {f for f in payload.rglob("*") if f.is_file()},
             "Unexpected nested payload")
+    exclude_graphics_symbols(files, work)
     extra = {"LICENSE": (ROOT / "LICENSE").read_bytes(),
              "START-HIER.txt": (DOCS / "START-HIER.txt").read_bytes()}
     inventory(version, revision, packages, edges, files, extra, apache_path.read_bytes())
