@@ -1,0 +1,258 @@
+{
+  "nativeReview": {
+    "manifest": "https://github.com/mono/SkiaSharp/blob/ba5e49b756852a9038d9cec881b4f02f90a954f9/cgmanifest.json",
+    "scope": "Selected upstream notices for possible embedded components. The manifest covers multiple platforms and does not prove Windows linkage.",
+    "sha256": "c5957b442a2e61d4f09f86cab9a8c31fca954d86b794affbbf729681c802ccbe"
+  },
+  "notices": {
+    "avalonia-licence.md": {
+      "file": "avalonia-licence.md.txt",
+      "sha256": "213814d306090074d234d760239ff0f67eb9b8d20eefb4d5631bb39dbe0b769b",
+      "source": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia/544998eebf83ef4682b3201b40118a5554f9a69d/licence.md"
+    },
+    "brotli-LICENSE": {
+      "file": "brotli-LICENSE.txt",
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "source": "https://skia.googlesource.com/external/github.com/google/brotli.git/+/db24a98aed38a16de78cc05ca15cdd8dc2a0d92d/LICENSE"
+    },
+    "d3d12allocator-LICENSE.txt": {
+      "file": "d3d12allocator-LICENSE.txt",
+      "sha256": "e078ee4f8c5ed0673f4d93b5318557eb8b4e0d7dbccef2ab45c763c7693f0f37",
+      "source": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git/+/169895d529dfce00390a20e69c2f516066fe7a3b/LICENSE.txt"
+    },
+    "expat-expat_COPYING": {
+      "file": "expat-expat_COPYING.txt",
+      "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+      "source": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/bbdb35e85b68284cb20ad8876c56e9b80175babb/expat/COPYING"
+    },
+    "freetype-LICENSE.TXT": {
+      "file": "freetype-LICENSE.TXT",
+      "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b",
+      "source": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/0a0221a1347e2f1e07c395263540026e9a0aa7c7/LICENSE.TXT"
+    },
+    "freetype-docs_FTL.TXT": {
+      "file": "freetype-docs_FTL.TXT",
+      "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+      "source": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/0a0221a1347e2f1e07c395263540026e9a0aa7c7/docs/FTL.TXT"
+    },
+    "harfbuzz-COPYING": {
+      "file": "harfbuzz-COPYING.txt",
+      "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+      "source": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/35f656a1a2bab548ea7f54a6dd3fba2b09680d14/COPYING"
+    },
+    "libjpeg-turbo-LICENSE.md": {
+      "file": "libjpeg-turbo-LICENSE.md.txt",
+      "sha256": "e10114e6e40f3d0311c401ca25245ac5ef459a43c20f976fd63f03e816f5741f",
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/9217719d3a58633923b096af4c1d50d304768a64/LICENSE.md"
+    },
+    "libpng-LICENSE": {
+      "file": "libpng-LICENSE.txt",
+      "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+      "source": "https://skia.googlesource.com/third_party/libpng.git/+/cd952f49f95bb27154ae77dbb103032d95f6e580/LICENSE"
+    },
+    "libwebp-COPYING": {
+      "file": "libwebp-COPYING.txt",
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+      "source": "https://chromium.googlesource.com/webm/libwebp.git/+/4fa21912338357f89e4fd51cf2368325b59e9bd9/COPYING"
+    },
+    "libwebp-PATENTS": {
+      "file": "libwebp-PATENTS.txt",
+      "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+      "source": "https://chromium.googlesource.com/webm/libwebp.git/+/4fa21912338357f89e4fd51cf2368325b59e9bd9/PATENTS"
+    },
+    "microcom.runtime-LICENSE": {
+      "file": "microcom.runtime-LICENSE.txt",
+      "sha256": "6ee769c9ac4dac9abb16b98b1341e9528ff9f4ab685481410d3376d14148f3a9",
+      "source": "https://raw.githubusercontent.com/kekekeks/MicroCom/cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815/LICENSE"
+    },
+    "microsoft.data.sqlite.core-src_efcore_LICENSE.txt": {
+      "file": "microsoft.data.sqlite.core-src_efcore_LICENSE.txt",
+      "sha256": "ae48df11a335dc1a615f4f938b69cba73bcf4485c4f97af49b38efb0f216353b",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/efcore/LICENSE.txt"
+    },
+    "skia-LICENSE": {
+      "file": "skia-LICENSE.txt",
+      "sha256": "5f787c1dee3c56547f09ccc2906ab5f5293c4d8dd6c8654e573216c38e908dbd",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/LICENSE"
+    },
+    "spirv-cross-LICENSE": {
+      "file": "Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross/+/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/LICENSE"
+    },
+    "system.io.ports-src_runtime_LICENSE.TXT": {
+      "file": "system.io.ports-src_runtime_LICENSE.TXT",
+      "sha256": "cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/runtime/LICENSE.TXT"
+    },
+    "tmds.dbus.protocol-COPYING": {
+      "file": "tmds.dbus.protocol-COPYING.txt",
+      "sha256": "aca3b49277abcc7886ccb2f115603a9f5b15fc3f96019a10c00f2974098b210c",
+      "source": "https://raw.githubusercontent.com/tmds/Tmds.DBus/5557e043025de2251128ab8048c9d3f0cf50495e/COPYING"
+    },
+    "vulkan-headers-LICENSE.md": {
+      "file": "vulkan-headers-LICENSE.md.txt",
+      "sha256": "95ad366d23fadf701d355bc45fb8b82ae2d700239471d35d41286ac3b08ff903",
+      "source": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers/+/88487f687f3100ebe1d3559a8a34d971ee85b977/LICENSE.md"
+    },
+    "vulkanmemoryallocator-LICENSE.txt": {
+      "file": "vulkanmemoryallocator-LICENSE.txt",
+      "sha256": "52df2c03d6cfc9ffec13c9d3626c530fc9ce0cbe41d5ea3d10cd46edeb1aeb38",
+      "source": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/+/eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7/LICENSE.txt"
+    },
+    "wuffs-LICENSE": {
+      "file": "Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/LICENSE"
+    },
+    "zlib-LICENSE": {
+      "file": "zlib-LICENSE.txt",
+      "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+      "source": "https://chromium.googlesource.com/chromium/src/third_party/zlib/+/4133c30a16e0ab6865decda289e837cabc1cd5f6/LICENSE"
+    }
+  },
+  "packages": {
+    "Avalonia.Angle.Windows.Natives/2.1.27548.20260419": {
+      "commit": "1c89805903c1482166356d3b950d474973180e61",
+      "repository": "https://github.com/AvaloniaUI/angle/",
+      "sha256": "76d67901097e9173d155efc4c2b7d2c8e3122f2c2e0415028eb0c88478a386f9"
+    },
+    "Avalonia.Desktop/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "ec102a4f2bc082283b16a207a87f9efc152897373e506976262e867bfb346a6e"
+    },
+    "Avalonia.FreeDesktop.AtSpi/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "40c58fad90a0dd050275d8124f0c31e09abed8cdcc05c96332b421b43e5d731f"
+    },
+    "Avalonia.FreeDesktop/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "8efa48c403bc4d6c6df5e487047cdd58c249189a947ecaf3348401e2897c1977"
+    },
+    "Avalonia.HarfBuzz/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "e09e1aea5ef7879c1aab8bd31ac71ce533fffc57fbab980c6c09f73eeff5c88e"
+    },
+    "Avalonia.Native/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "b35cbaa88286b5e41d47a135ae275c33f38567ca3b3fdf982ee2abeb7872b70c"
+    },
+    "Avalonia.Remote.Protocol/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "01e2754493c48864e5e3a1c8bc445df80e4c32cb28d13f754ce7362f42e0c5f1"
+    },
+    "Avalonia.Skia/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "84aba338c243c84446eb3711bf9c20a77ab34072c0c8e22889952c29f8762731"
+    },
+    "Avalonia.Themes.Fluent/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "70e53395ee82ae27dec4e6762eea99e95d09b7c721775fa29a0463238816e5ca"
+    },
+    "Avalonia.Win32/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "fcab2f7428108330fbde610c9fe01cd161ff91f3ccf598878857c880602cc0c4"
+    },
+    "Avalonia.X11/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "131efbb96ecaa636a3952e78ff8bec22b2fba593df29b9b12943f03d9a783454"
+    },
+    "Avalonia/12.2.2": {
+      "commit": "544998eebf83ef4682b3201b40118a5554f9a69d",
+      "repository": "https://github.com/AvaloniaUI/Avalonia/",
+      "sha256": "0c1621de2595c8306dda1854beb8468dd12456a02b1f06b9f3403cb74c52b9f0"
+    },
+    "HarfBuzzSharp.NativeAssets.Win32/15.0.0.100": {
+      "commit": "ba5e49b756852a9038d9cec881b4f02f90a954f9",
+      "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "sha256": "e50fc6fba69db07dcea3ae33939a03709a0a0c7f4693184c3d4ad9071a6c8027"
+    },
+    "HarfBuzzSharp/15.0.0.100": {
+      "commit": "ba5e49b756852a9038d9cec881b4f02f90a954f9",
+      "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "sha256": "8c517a0640e9095fe2b0a5a5c3cc642db34a878d0316a2e243f147f5de39e4b8"
+    },
+    "MicroCom.Runtime/0.11.7": {
+      "commit": "cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815",
+      "repository": "https://github.com/kekekeks/MicroCom",
+      "sha256": "5b9c78efe19f4670c324e9df1201b6ef8dce34f30786f7d776578565b6b46ae4"
+    },
+    "Microsoft.Data.Sqlite.Core/11.0.1": {
+      "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "repository": "https://github.com/dotnet/dotnet",
+      "sha256": "4bfef7526e9dfbd6edca7a762e11de850127aebfee3ba39465694885328767c2"
+    },
+    "Microsoft.Data.Sqlite/11.0.1": {
+      "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "repository": "https://github.com/dotnet/dotnet",
+      "sha256": "7061ae6e93b5f89cec9570249b43f9e18bca5d767b53d03fd30110c6250bbead"
+    },
+    "Microsoft.NETCore.App.Runtime.win-x64/10.0.16": {
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "repository": "https://github.com/dotnet/dotnet",
+      "sha256": "e5ecd16b22cc7e7268a7974845e343f893749e17d60a0c5af3913401c534bcfc"
+    },
+    "Microsoft.NETCore.App.Runtime.win-x86/10.0.16": {
+      "commit": "70751fcf866e05a69b085a8d9e233b5da81aef80",
+      "repository": "https://github.com/dotnet/dotnet",
+      "sha256": "ab57b90dc7e311f60ba0d3ba24bcff7cb0317fffd48d31fa5f19099b66bf495d"
+    },
+    "SQLite/3.55.0": {
+      "commit": null,
+      "repository": null,
+      "sha256": "9642674f2a192e383ece726c47a3c104ab926b8034864c300ecdd2ccb201279d"
+    },
+    "SQLitePCLRaw.bundle_e_sqlite3/3.0.5": {
+      "commit": null,
+      "repository": "https://github.com/ericsink/SQLitePCL.raw",
+      "sha256": "e325ce61a86bca381fbd35487264481e1c6a39663546fec82035fa661198c2a1"
+    },
+    "SQLitePCLRaw.config.e_sqlite3/3.0.5": {
+      "commit": "96043b8cff323f21919df86a431c136655d81b4a",
+      "repository": "https://github.com/ericsink/SQLitePCL.raw",
+      "sha256": "1c3908111a4a14e898839836bea9c4da390edc669b297c404de92422abee3ab1"
+    },
+    "SQLitePCLRaw.core/3.0.5": {
+      "commit": "ed046114d5a30534e13294d94d78eb73de896ad4",
+      "repository": "https://github.com/ericsink/SQLitePCL.raw",
+      "sha256": "7476b4b8e067d88c4cb598a31893b511037b88e05c28d524f4b4433fe9f69048"
+    },
+    "SQLitePCLRaw.provider.e_sqlite3/3.0.5": {
+      "commit": "ed046114d5a30534e13294d94d78eb73de896ad4",
+      "repository": "https://github.com/ericsink/SQLitePCL.raw",
+      "sha256": "10c6d3daac432bb382dda06c35e5f7ffcce3618792141bd91656527f06ef5b25"
+    },
+    "SkiaSharp.NativeAssets.Win32/4.159.0": {
+      "commit": "ba5e49b756852a9038d9cec881b4f02f90a954f9",
+      "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "sha256": "a0cdf3230afccac5200eb4a982c9dfb203b599606e07a307f5554f98cc876b74"
+    },
+    "SkiaSharp/4.159.0": {
+      "commit": "ba5e49b756852a9038d9cec881b4f02f90a954f9",
+      "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+      "sha256": "bed0bd0dcf5673419ba0b78777b1a882a067a3a7aead0ed9c6394b663f9e770a"
+    },
+    "System.IO.Ports/11.0.1": {
+      "commit": "d203efbcc95e6e682202de9bfe890a1bfd20a3f9",
+      "repository": "https://github.com/dotnet/dotnet",
+      "sha256": "6eed750e7f7764caa439c1fe78601dc172838bb3a454582a47b105adee3a24e1"
+    },
+    "Tmds.DBus.Protocol/0.95.2": {
+      "commit": "5557e043025de2251128ab8048c9d3f0cf50495e",
+      "repository": "https://github.com/tmds/Tmds.DBus.git",
+      "sha256": "e9a0da3a1ccbeac214cc91a0cf28383eefe12d1dc0cc79d5c8f50865d62a6135"
+    }
+  },
+  "sqliteRelease": "https://sqlite.org/releaselog/3_55_0.html",
+  "sqliteSourceId": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985"
+}

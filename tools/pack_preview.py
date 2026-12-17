@@ -91,7 +91,7 @@ def third_party(key, extra, notices):
             or license_files.get(name) == license_id), f"Review license for {key}")
     notices.extend(["", f"{name} {version}", rights, "License: " + license_id])
     for f in sorted(package.rglob("*")):
-        if f.is_file() and f.name.lower().startswith(("license", "third-party-notices", "notice", "copying")):
+        if f.is_file() and f.name.lower().startswith(("license", "third-party-notices", "notice", "copying", "copyright")):
             path = f"licenses/{name}-{version}/{f.name}"
             require(path not in extra, f"Duplicate notice for {key}")
             extra[path] = f.read_bytes()
@@ -104,6 +104,37 @@ def third_party(key, extra, notices):
             return {"name": "SQLite Public Domain"}
         return {"name": f"{name} bundled LICENSE"}
     return {"id": license_id}
+
+
+def add_reviewed_sources(packages, extra, notices):
+    raw = (DOCS / "sources.json").read_bytes()
+    review = json.loads(raw)
+    external = {k for k in packages if not k.startswith("AutoDiag.")}
+    require(external == set(review["packages"]), "Review sources and licenses for changed dependencies")
+    for key in sorted(external):
+        name, ver = key.lower().split("/")
+        archive = CACHE / name / ver / f"{name}.{ver}.nupkg"
+        with archive.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        require(checksum == review["packages"][key]["sha256"], f"Unreviewed NuGet archive {key}")
+    extra["licenses/sources.json"] = raw
+    notices.extend(["", "Package hashes, source revisions and notice origins: licenses/sources.json",
+                    "Supplementary upstream notices include possible native dependencies across platforms.",
+                    "Where applicable to embedded components:",
+                    "This software is based in part on the work of the Independent JPEG Group.",
+                    "Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). "
+                    "All rights reserved."])
+    for item in review["notices"].values():
+        name = item["file"]
+        require(re.fullmatch(r"[a-zA-Z0-9._-]+", name) and ".." not in name, "Invalid notice path")
+        if name == "Apache-2.0.txt":
+            require(item["sha256"] == APACHE_SHA256, "Unexpected Apache notice")
+            continue
+        path = "licenses/upstream/" + name
+        content = (DOCS / "upstream" / name).read_bytes()
+        require(path not in extra and digest(content) == item["sha256"], f"Check upstream notice {name}")
+        extra[path] = content
+        notices.append(path)
 
 
 def inventory(version, revision, packages, edges, files, extra, apache):
@@ -124,6 +155,7 @@ def inventory(version, revision, packages, edges, files, extra, apache):
             component["purl"] = f"pkg:nuget/{name}@{ver}"
             component["licenses"] = [{"license": third_party(key, extra, notices)}]
         components.append(component)
+    add_reviewed_sources(packages, extra, notices)
     extra["THIRD-PARTY-NOTICES.txt"] = ("\n".join(notices) + "\n").encode()
     for path, file in sorted(files.items()):
         components.append({"type": "file", "name": path, "bom-ref": "file:" + path,
@@ -192,6 +224,7 @@ def pack(work, apache_path):
                           "SIZE": f"{archive.stat().st_size/1048576:.1f}"}.items():
         draft = draft.replace("@" + marker + "@", value)
     (candidate / "release-draft.md").write_text(draft, encoding="utf-8")
+    output.parent.mkdir(exist_ok=True)
     candidate.rename(output)
     print(f"LOCAL ONLY {output} SHA256 {checksum}")
 

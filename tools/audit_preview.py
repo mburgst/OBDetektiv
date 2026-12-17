@@ -16,6 +16,30 @@ from check_preview import require, verify
 from pack_preview import APACHE_SHA256, ROOT, SQLITE_NOTICE_SHA256, digest
 
 
+def check_sources(z, index, packages):
+    source = "licenses/sources.json"
+    require(source in z.namelist(), "Missing provenance and supplemental license review")
+    raw = z.read(source)
+    require(raw == (ROOT / "docs/preview/sources.json").read_bytes(), "Unexpected source inventory")
+    review = json.loads(raw)
+    require(set(review["packages"]) == set(packages), "Unreviewed package set")
+    require(any(source in line for line in index) and
+            any("Independent JPEG Group" in line for line in index) and
+            any("2026 The FreeType Project" in line for line in index), "Incomplete acknowledgements")
+    names = {source, "licenses/Apache-2.0.txt"}
+    for item in review["notices"].values():
+        name = item["file"]
+        path = ("licenses/" if name == "Apache-2.0.txt" else "licenses/upstream/") + name
+        require(any(path in line for line in index) and digest(z.read(path)) == item["sha256"],
+                f"Missing or changed notice {name}")
+        names.add(path)
+    sqlite = [f for f in z.namelist() if PurePosixPath(f).name == "e_sqlite3.dll"]
+    require(len(sqlite) == 3 and all(review["sqliteSourceId"].encode("ascii") in z.read(f) for f in sqlite),
+            "Check SQLite source ID against upstream release")
+    print(f"{len(names)-2} supplemental license files, source inventory and three SQLite IDs OK")
+    return review["packages"], names
+
+
 def audit(archive, cache):
     with zipfile.ZipFile(archive) as z:
         components = json.loads(z.read("AutoDiag.cdx.json"))["components"]
@@ -45,6 +69,7 @@ def audit(archive, cache):
                         full = (path.parent / PurePosixPath(raw).name).as_posix()
                         assets[key][full] = digest(z.read(full))
         require(set(assets) == {k for k, v in declared.items() if "purl" in v}, "NuGet set mismatch")
+        sources, supplements = check_sources(z, index, assets)
         licenses = Counter()
         notices = set()
         matched = set()
@@ -52,11 +77,18 @@ def audit(archive, cache):
             name, version = key.split("/")
             n = name.lower()
             package = cache / n / version / f"{n}.{version}.nupkg"
+            with package.open("rb") as stream:
+                sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
             with zipfile.ZipFile(package) as p:
                 require(".signature.p7s" in p.namelist(), f"No signature for {key}")
                 spec, = [f for f in p.namelist() if f.lower() == n + ".nuspec"]
                 meta = ET.fromstring(p.read(spec)).find("{*}metadata")
                 require(meta.findtext("{*}id") == name and meta.findtext("{*}version") == version, key)
+                repo = meta.find("{*}repository")
+                require(sources[key] == {"sha256": sha256,
+                                         "repository": repo.get("url") if repo is not None else None,
+                                         "commit": (repo.get("commit") or None) if repo is not None else None},
+                        f"Source mismatch {key}")
                 license_name = meta.findtext("{*}license")
                 rights = meta.findtext("{*}copyright") or meta.findtext("{*}authors")
                 offset = index.index(f"{name} {version}")
@@ -90,7 +122,7 @@ def audit(archive, cache):
                     require(file not in matched, f"Duplicate attribution {file}")
                     matched.add(file)
         expected = {p for p in z.namelist() if p.startswith("licenses/")}
-        require(notices | {"licenses/Apache-2.0.txt"} == expected, "Unexpected license file")
+        require(notices | supplements == expected, "Unexpected license file")
         generated = set()
         for manifest in deps:
             path = PurePosixPath(manifest)
