@@ -6,6 +6,6 @@
     <ProjectReference Include="../AutoDiag.Core/AutoDiag.Core.csproj" />
     <ProjectReference Include="../AutoDiag.J2534/AutoDiag.J2534.csproj" />
     <ProjectReference Include="../AutoDiag.History/AutoDiag.History.csproj" />
-    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+    <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
 </Project>

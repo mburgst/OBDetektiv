@@ -24,6 +24,10 @@ jobs:
       - run: python tools/check_recorder_trigger_reference.py
       - run: python tools/verify_source.py
       - run: dotnet restore AutoDiag.slnx
+      - name: Check stable NuGet versions and security advisories
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/check-nuget.ps1 -NoRestore
       - run: dotnet build AutoDiag.slnx --configuration Release --no-restore
       - run: dotnet run --project tests/AutoDiag.Checks --configuration Release --no-build
       - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- status

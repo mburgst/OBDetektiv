@@ -10,9 +10,9 @@
       <StackPanel IsVisible="{Binding !LogEditing}" Spacing="6">
         <TextBlock Text="Ein Standprotokoll öffnen oder zwei Zündzyklen vergleichen. A und B folgen deiner Auswahl." TextWrapping="Wrap"/>
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="6" RowSpacing="5">
-          <TextBox Text="{Binding LogA,Mode=TwoWay}" Watermark="Standprotokoll A · JSON"/>
+          <TextBox Text="{Binding LogA,Mode=TwoWay}" PlaceholderText="Standprotokoll A · JSON"/>
           <Button Grid.Column="1" Content="A wählen" Tag="A" Click="PickLogFile"/>
-          <TextBox Grid.Row="1" Text="{Binding LogB,Mode=TwoWay}" Watermark="Standprotokoll B · optional"/>
+          <TextBox Grid.Row="1" Text="{Binding LogB,Mode=TwoWay}" PlaceholderText="Standprotokoll B · optional"/>
           <Button Grid.Row="1" Grid.Column="1" Content="B wählen" Tag="B" Click="PickLogFile"/>
         </Grid>
         <Button Command="{Binding LogReadCommand}" Content="Standprotokolle auswerten"/>
@@ -25,8 +25,8 @@
         </WrapPanel>
         <TextBlock Text="{Binding HistoryReferenceTarget}" TextWrapping="Wrap" FontWeight="SemiBold"/>
         <Grid ColumnDefinitions="*,1.35*,Auto" ColumnSpacing="6">
-          <TextBox Text="{Binding LogName,Mode=TwoWay}" Watermark="Zyklusname" MaxLength="48"/>
-          <TextBox Grid.Column="1" Text="{Binding LogIgnition,Mode=TwoWay}" Watermark="Zündzeit UTC · optional"/>
+          <TextBox Text="{Binding LogName,Mode=TwoWay}" PlaceholderText="Zyklusname" MaxLength="48"/>
+          <TextBox Grid.Column="1" Text="{Binding LogIgnition,Mode=TwoWay}" PlaceholderText="Zündzeit UTC · optional"/>
           <Button Grid.Column="2" Command="{Binding LogNowCommand}" Content="Jetzt (UTC)"/>
         </Grid>
         <TextBlock Classes="muted" Text="Jetzt nur beim Einschalten wählen. Beispiel 2026-01-02T08:25:00Z. Unbekannte Zeit leer lassen." TextWrapping="Wrap"/>
@@ -38,7 +38,7 @@
           <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding CycleReports}" SelectedIndex="{Binding LogFunction,Mode=TwoWay}" HorizontalAlignment="Stretch"/>
           <ComboBox Grid.Row="1" Grid.Column="2" ItemsSource="{Binding LogStopLabels}" SelectedIndex="{Binding LogStop,Mode=TwoWay}" HorizontalAlignment="Stretch"/>
         </Grid>
-        <TextBox Text="{Binding LogNote,Mode=TwoWay}" Watermark="Notiz · z. B. Fehlerphase oder Anschluss" MaxLength="400" TextWrapping="Wrap"/>
+        <TextBox Text="{Binding LogNote,Mode=TwoWay}" PlaceholderText="Notiz · z. B. Fehlerphase oder Anschluss" MaxLength="400" TextWrapping="Wrap"/>
         <TextBlock Text="Nur Messungen dieses Zündzyklus zuordnen. Spannung und Signale sind optional." TextWrapping="Wrap"/>
         <Button IsVisible="{Binding !HasLogSnapshot}" IsEnabled="{Binding CanCopySeries}" Command="{Binding CopySeriesCommand}" Content="Aktuelle Messreihe übernehmen"/>
         <StackPanel IsVisible="{Binding HasLogSnapshot}" Spacing="4">
@@ -46,9 +46,9 @@
           <Button Command="{Binding RemoveSeriesCommand}" Content="Momentaufnahme entfernen"/>
         </StackPanel>
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="6" RowSpacing="5">
-          <TextBox IsVisible="{Binding !HasLogSnapshot}" Text="{Binding LogSupply,Mode=TwoWay}" Watermark="Spannungsreihe oder ELM-Befund · JSON"/>
+          <TextBox IsVisible="{Binding !HasLogSnapshot}" Text="{Binding LogSupply,Mode=TwoWay}" PlaceholderText="Spannungsreihe oder ELM-Befund · JSON"/>
           <Button IsVisible="{Binding !HasLogSnapshot}" Grid.Column="1" HorizontalAlignment="Stretch" Content="Spannung wählen" Tag="supply" Click="PickLogFile"/>
-          <TextBox Grid.Row="1" Text="{Binding LogSignals,Mode=TwoWay}" Watermark="GRA-Zyklus · JSON"/>
+          <TextBox Grid.Row="1" Text="{Binding LogSignals,Mode=TwoWay}" PlaceholderText="GRA-Zyklus · JSON"/>
           <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Content="GRA-Zyklus wählen" Tag="gra" Click="PickLogFile"/>
         </Grid>
         <Button Command="{Binding LogPreviewCommand}" Content="Zuordnung prüfen"/>

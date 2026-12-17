@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs" / "preview"
 CACHE = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
 APACHE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+SQLITE_NOTICE_SHA256 = "99464c3a88df7b708ce59e462cdcb85f72dfc9b1335b4fcc68be56131b634b95"
 
 
 def require(condition, message):
@@ -61,7 +62,9 @@ def third_party(key, extra, notices):
     meta = ET.parse(package / (name.lower() + ".nuspec")).getroot().find("{*}metadata")
     license_id = meta.findtext("{*}license")
     rights = meta.findtext("{*}copyright") or meta.findtext("{*}authors")
-    require(license_id in ("MIT", "Apache-2.0", "LICENSE") and rights, f"Review license for {key}")
+    license_files = {"Avalonia.Angle.Windows.Natives": "LICENSE", "SQLite": "LICENSE.txt"}
+    require(license_id and rights and (license_id in ("MIT", "Apache-2.0")
+            or license_files.get(name) == license_id), f"Review license for {key}")
     notices.extend(["", f"{name} {version}", rights, "License: " + license_id])
     for f in sorted(package.rglob("*")):
         if f.is_file() and f.name.lower().startswith(("license", "third-party-notices", "notice", "copying")):
@@ -69,8 +72,12 @@ def third_party(key, extra, notices):
             require(path not in extra, f"Duplicate notice for {key}")
             extra[path] = f.read_bytes()
             notices.append(path)
-    if license_id == "LICENSE":
-        require(f"licenses/{name}-{version}/LICENSE" in extra, f"Missing license for {key}")
+    if name in license_files:
+        path = f"licenses/{name}-{version}/{license_id}"
+        require(path in extra, f"Missing license for {key}")
+        if name == "SQLite":
+            require(digest(extra[path]) == SQLITE_NOTICE_SHA256, "Review SQLite public domain notice")
+            return {"name": "SQLite Public Domain"}
         return {"name": f"{name} bundled LICENSE"}
     return {"id": license_id}
 

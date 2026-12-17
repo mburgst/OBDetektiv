@@ -6,8 +6,9 @@ if (!$IsWindows) { throw 'Run on Windows.' }
 Set-Location $PSScriptRoot
 $revision = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or !$revision) { throw 'Cannot identify the source commit.' }
-$changes = git status --porcelain -- src Directory.Build.props global.json
+$changes = git status --porcelain -- src Directory.Build.props Directory.Packages.props global.json
 if ($LASTEXITCODE -or $changes) { throw 'Commit source changes first.' }
+& "$PSScriptRoot/tools/check-nuget.ps1"
 $base = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
 if ($base -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
 $version = "$base-preview.$Preview"

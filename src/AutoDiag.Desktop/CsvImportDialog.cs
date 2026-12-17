@@ -14,7 +14,7 @@ public sealed class CsvImportDialog : Window
     private readonly ComboBox _separator=new(){ItemsSource=new[]{"Semikolon (;) ","Komma (,)","Tabulator"},SelectedIndex=0};
     private readonly ComboBox _decimal=new(){ItemsSource=new[]{"Punkt (.)","Komma (,)"},SelectedIndex=-1};
     private readonly ComboBox _format=new(){ItemsSource=new[]{"Relative Sekunden","ISO-Zeitstempel mit Offset"},SelectedIndex=-1};
-    private readonly TextBox _start=new(){Watermark="2026-01-01T10:00:00+01:00",MaxLength=64};
+    private readonly TextBox _start=new(){PlaceholderText="2026-01-01T10:00:00+01:00",MaxLength=64};
     private readonly ComboBox _time=new();
     private readonly StackPanel _mapping=new(){Spacing=6};
     private readonly TextBlock _preview=new(){TextWrapping=TextWrapping.Wrap};

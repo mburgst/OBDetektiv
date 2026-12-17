@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from check_preview import require, verify
-from pack_preview import APACHE_SHA256, ROOT, digest
+from pack_preview import APACHE_SHA256, ROOT, SQLITE_NOTICE_SHA256, digest
 
 
 def audit(archive, cache):
@@ -63,7 +63,11 @@ def audit(archive, cache):
                 require(index[offset+1:offset+3] == [rights, "License: " + license_name],
                         f"Notice mismatch {key}")
                 expected = {"id": license_name}
-                if license_name == "LICENSE":
+                if name == "SQLite":
+                    require(license_name == "LICENSE.txt" and digest(p.read(license_name)) == SQLITE_NOTICE_SHA256,
+                            "Review SQLite public domain notice")
+                    expected = {"name": "SQLite Public Domain"}
+                elif license_name == "LICENSE":
                     require(name == "Avalonia.Angle.Windows.Natives" and "LICENSE" in p.namelist(), key)
                     expected = {"name": name + " bundled LICENSE"}
                 else:

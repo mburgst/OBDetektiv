@@ -35,9 +35,9 @@
       <StackPanel Spacing="6">
         <TextBlock Text="Zyklus A allein öffnen oder mit B vergleichen. Für neue Zyklen eine GRA-Aufnahme mit Katalog unter UDS auswerten und im Monitor anzeigen." TextWrapping="Wrap"/>
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="5">
-          <TextBox Text="{Binding CycleA,Mode=TwoWay}" Watermark="Zyklus A · JSON"/>
+          <TextBox Text="{Binding CycleA,Mode=TwoWay}" PlaceholderText="Zyklus A · JSON"/>
           <Button Grid.Column="1" Tag="A" Click="PickCycle" Content="A wählen"/>
-          <TextBox Grid.Row="1" Text="{Binding CycleB,Mode=TwoWay}" Watermark="Zyklus B · optional"/>
+          <TextBox Grid.Row="1" Text="{Binding CycleB,Mode=TwoWay}" PlaceholderText="Zyklus B · optional"/>
           <Button Grid.Column="1" Grid.Row="1" Tag="B" Click="PickCycle" Content="B wählen"/>
         </Grid>
         <WrapPanel>
@@ -100,9 +100,9 @@
         <StackPanel Spacing="7">
           <TextBlock Text="{Binding CycleTarget}" TextWrapping="Wrap"/>
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-            <TextBox Text="{Binding CycleId,Mode=TwoWay}" MaxLength="48" Watermark="Zyklusname"/>
+            <TextBox Text="{Binding CycleId,Mode=TwoWay}" MaxLength="48" PlaceholderText="Zyklusname"/>
             <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding CycleReports}" SelectedIndex="{Binding CycleReport,Mode=TwoWay}"/>
-            <TextBox Grid.Column="2" Text="{Binding CycleVoltage,Mode=TwoWay}" Watermark="Volt · optional"/>
+            <TextBox Grid.Column="2" Text="{Binding CycleVoltage,Mode=TwoWay}" PlaceholderText="Volt · optional"/>
           </Grid>
           <CheckBox IsChecked="{Binding ConfirmCycle,Mode=TwoWay}" Content="Profil stimmt · Stand, Automatik, Zündung an, Motor aus"/>
           <Button Content="Privat speichern …" Click="SaveCycle" IsEnabled="{Binding ConfirmCycle}"/>

@@ -7,7 +7,7 @@
     </Grid>
     <TextBlock Text="Gespeicherte Einzelproben offline prüfen. Aktuelle Hardwaredaten bleiben getrennt." TextWrapping="Wrap"/>
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
-      <TextBox Text="{Binding ArchivePath,Mode=TwoWay}" Watermark="Spannungsreihe aus Hardware · JSON"/>
+      <TextBox Text="{Binding ArchivePath,Mode=TwoWay}" PlaceholderText="Spannungsreihe aus Hardware · JSON"/>
       <Button Grid.Column="1" Content="Öffnen …" Click="PickArchive"/>
       <Button Grid.Column="2" Content="Auswerten" Command="{Binding ReadArchiveCommand}"/>
     </Grid>

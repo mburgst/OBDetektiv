@@ -6,9 +6,11 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets/AutoDiag.ico" />
     <AvaloniaResource Include="Assets/AutoDiag.png" />
-    <PackageReference Include="Avalonia" Version="11.3.23" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <!-- Do not import the AvaloniaStats build task. -->
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../AutoDiag.Core/AutoDiag.Core.csproj" />
