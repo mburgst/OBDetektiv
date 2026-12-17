@@ -16,7 +16,37 @@ from check_preview import require, verify
 from pack_preview import APACHE_SHA256, ROOT, SQLITE_NOTICE_SHA256, digest
 
 
-def check_sources(z, index, packages):
+def check_native(z, index, components, manifests):
+    path = "licenses/windows-native.json"
+    require(path in z.namelist(), "Missing Windows native review")
+    raw = z.read(path)
+    require(raw == (ROOT / "docs/preview/windows-native.json").read_bytes(), "Native review changed")
+    native = json.loads(raw)
+    terms = native["windowsLicense"]
+    require(terms["name"] + " applies to " + ", ".join(terms["appliesTo"]) in index
+            and terms["url"] in index and any(path in line for line in index), "Windows terms missing")
+    expected = {(pkg, key, p): item["sha256"] for pkg, files in native["libraries"].items()
+                for key, item in files.items() for p in item["paths"]}
+    actual = {}
+    for manifest in manifests:
+        dep = json.loads(z.read(manifest))
+        target = dep["runtimeTarget"]["name"]
+        rid = target.split("/")[-1]
+        for pkg, entry in dep["targets"][target].items():
+            for asset in entry.get("native", {}):
+                name = PurePosixPath(asset).name
+                location = (PurePosixPath(manifest).parent / name).as_posix()
+                actual[pkg.removeprefix("runtimepack."), rid + "/" + name, location] = digest(z.read(location))
+    require(expected == actual, "Unreviewed native files or architectures")
+    special = {p for _, _, p in expected if PurePosixPath(p).name in terms["appliesTo"]}
+    required = [{"license": {"name": terms["name"], "url": terms["url"]}}]
+    labeled = {c["name"] for c in components if c["type"] == "file" and c.get("licenses") == required}
+    require(labeled == special and len(special) == 6, "Missing or unexpected .NET Library License")
+    print(f"{len(actual)} native paths and {len(special)} Windows license exceptions OK")
+    return native["noticeOrigins"]
+
+
+def check_sources(z, index, packages, native_notices):
     source = "licenses/sources.json"
     require(source in z.namelist(), "Missing provenance and supplemental license review")
     raw = z.read(source)
@@ -26,8 +56,8 @@ def check_sources(z, index, packages):
     require(any(source in line for line in index) and
             any("Independent JPEG Group" in line for line in index) and
             any("2026 The FreeType Project" in line for line in index), "Incomplete acknowledgements")
-    names = {source, "licenses/Apache-2.0.txt"}
-    for item in review["notices"].values():
+    names = {source, "licenses/Apache-2.0.txt", "licenses/windows-native.json"}
+    for item in [*review["notices"].values(), *native_notices.values()]:
         name = item["file"]
         path = ("licenses/" if name == "Apache-2.0.txt" else "licenses/upstream/") + name
         require(any(path in line for line in index) and digest(z.read(path)) == item["sha256"],
@@ -36,7 +66,7 @@ def check_sources(z, index, packages):
     sqlite = [f for f in z.namelist() if PurePosixPath(f).name == "e_sqlite3.dll"]
     require(len(sqlite) == 3 and all(review["sqliteSourceId"].encode("ascii") in z.read(f) for f in sqlite),
             "Check SQLite source ID against upstream release")
-    print(f"{len(names)-2} supplemental license files, source inventory and three SQLite IDs OK")
+    print(f"{len(names)-3} supplemental license files, source inventory and three SQLite IDs OK")
     return review["packages"], names
 
 
@@ -69,7 +99,8 @@ def audit(archive, cache):
                         full = (path.parent / PurePosixPath(raw).name).as_posix()
                         assets[key][full] = digest(z.read(full))
         require(set(assets) == {k for k, v in declared.items() if "purl" in v}, "NuGet set mismatch")
-        sources, supplements = check_sources(z, index, assets)
+        native_notices = check_native(z, index, components, deps)
+        sources, supplements = check_sources(z, index, assets, native_notices)
         licenses = Counter()
         notices = set()
         matched = set()

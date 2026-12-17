@@ -2,6 +2,8 @@
 
 **Probiere die Tempomatdiagnose ohne Fahrzeug aus.** Bei einem sporadischen SET-Ausfall zeigt AutoDiag, wie sich zwei Zündzyklen unterscheiden und welche Prüfung als Nächstes sinnvoll ist.
 
+AutoDiags eigener Code steht unter MIT. Für Teile der mitgelieferten Windows-Laufzeit gelten die [Microsoft-Bedingungen](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm). Die Dateizuordnung steht im ZIP unter `licenses/windows-native.json`.
+
 ### Download und Start
 
 1. Lade unter **Assets** die Datei **`@ZIP@`** herunter (@SIZE@ MiB). Die „Source code“-Archive enthalten den Quellcode für Entwickler.

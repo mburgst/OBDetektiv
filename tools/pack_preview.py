@@ -118,13 +118,20 @@ def add_reviewed_sources(packages, extra, notices):
             checksum = hashlib.file_digest(stream, "sha256").hexdigest()
         require(checksum == review["packages"][key]["sha256"], f"Unreviewed NuGet archive {key}")
     extra["licenses/sources.json"] = raw
+    extra["licenses/windows-native.json"] = (DOCS / "windows-native.json").read_bytes()
+    native = json.loads(extra["licenses/windows-native.json"])
+    terms = native["windowsLicense"]
     notices.extend(["", "Package hashes, source revisions and notice origins: licenses/sources.json",
+                    "Windows binary exceptions take precedence over package-level labels.",
+                    "Native file inventory and supporting evidence: licenses/windows-native.json",
+                    terms["name"] + " applies to " + ", ".join(terms["appliesTo"]),
+                    terms["url"], "See also the original DiaSymReader terms in licenses/upstream/.",
                     "Supplementary upstream notices include possible native dependencies across platforms.",
                     "Where applicable to embedded components:",
                     "This software is based in part on the work of the Independent JPEG Group.",
                     "Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). "
                     "All rights reserved."])
-    for item in review["notices"].values():
+    for item in [*review["notices"].values(), *native["noticeOrigins"].values()]:
         name = item["file"]
         require(re.fullmatch(r"[a-zA-Z0-9._-]+", name) and ".." not in name, "Invalid notice path")
         if name == "Apache-2.0.txt":
@@ -132,9 +139,11 @@ def add_reviewed_sources(packages, extra, notices):
             continue
         path = "licenses/upstream/" + name
         content = (DOCS / "upstream" / name).read_bytes()
-        require(path not in extra and digest(content) == item["sha256"], f"Check upstream notice {name}")
-        extra[path] = content
-        notices.append(path)
+        require(digest(content) == item["sha256"], f"Check upstream notice {name}")
+        if path not in extra:  # identical texts at different pinned origins
+            extra[path] = content
+            notices.append(path)
+    return native
 
 
 def inventory(version, revision, packages, edges, files, extra, apache):
@@ -155,11 +164,20 @@ def inventory(version, revision, packages, edges, files, extra, apache):
             component["purl"] = f"pkg:nuget/{name}@{ver}"
             component["licenses"] = [{"license": third_party(key, extra, notices)}]
         components.append(component)
-    add_reviewed_sources(packages, extra, notices)
+    native = add_reviewed_sources(packages, extra, notices)
+    terms = native["windowsLicense"]
+    pinned = {p: item["sha256"] for group in native["libraries"].values()
+              for item in group.values() for p in item["paths"]}
+    require(pinned.keys() <= files.keys(), "Missing reviewed native assets")
     extra["THIRD-PARTY-NOTICES.txt"] = ("\n".join(notices) + "\n").encode()
     for path, file in sorted(files.items()):
-        components.append({"type": "file", "name": path, "bom-ref": "file:" + path,
-                           "hashes": [{"alg": "SHA-256", "content": digest(file.read_bytes())}]})
+        sha = digest(file.read_bytes())
+        require(path not in pinned or pinned[path] == sha, f"Native file changed: {path}")
+        component = {"type": "file", "name": path, "bom-ref": "file:" + path,
+                     "hashes": [{"alg": "SHA-256", "content": sha}]}
+        if file.name in terms["appliesTo"]:
+            component["licenses"] = [{"license": {"name": terms["name"], "url": terms["url"]}}]
+        components.append(component)
     require(all(deps <= packages for deps in edges.values()), "Unresolved dependency")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
            "metadata": {"component": {"type": "application", "name": "AutoDiag",

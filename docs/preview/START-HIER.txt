@@ -22,6 +22,12 @@ nach dem Löschen des Programmordners erhalten. Lokale Daten und Exporte
 sind nicht verschlüsselt. Veröffentliche keine Diagnoseakten, VIN oder
 Rohdaten. Sichere vorhandene Daten vor dem Test einer neuen Version.
 
+Für AutoDiags eigenen Code gilt MIT. Die Windows-Laufzeit enthält auch
+coreclr.dll und Microsoft.DiaSymReader.Native unter der .NET Library
+License. Die Zuordnung steht in licenses/windows-native.json.
+Bei Abstürzen kann Windows je nach Systemeinstellung Fehlerberichte
+mit Angaben der .NET-Laufzeit verarbeiten.
+
 English · Offline quick start
 -----------------------------
 Use “Extract All” in Explorer. Keep all files and folders together.
@@ -37,6 +43,12 @@ data first. Local data under %LOCALAPPDATA%\AutoDiag persists after
 removing the app folder. Local files and exports are unencrypted.
 Keep vehicle identifiers, recordings and logs private.
 
+AutoDiag's own code is MIT licensed. The bundled Windows runtime
+includes coreclr.dll and Microsoft.DiaSymReader.Native under the
+.NET Library License. Windows Error Reporting may process runtime
+crash information depending on system settings.
+https://dotnet.microsoft.com/en-us/dotnet_library_license.htm
+
 https://github.com/mburgst/AutoDiag
-AutoDiag · MIT · LICENSE
+AutoDiag source · MIT · LICENSE
 Third-party components · THIRD-PARTY-NOTICES.txt · licenses/

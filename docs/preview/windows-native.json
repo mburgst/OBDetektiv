@@ -1,0 +1,580 @@
+{
+  "angle": {
+    "commitPrefix": "1c89805903c1",
+    "evidence": [
+      "libc++",
+      "abseil-cpp",
+      "ASTCENC_SUCCESS"
+    ],
+    "possibleOnly": [
+      "RapidJSON",
+      "JsonCpp"
+    ]
+  },
+  "diaSymReader": {
+    "id": "Microsoft.DiaSymReader.Native",
+    "packageSha256": "6aba168bb1eed08b9b49a57ee68c00db32bc9450e15d19b33080e91761bee10b",
+    "repositoryCommit": "8720ef322747d817d7b2b9bfd4a9818e31e40b13",
+    "url": "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet10/nuget/v3/flat2/microsoft.diasymreader.native/18.9.1-beta1.26515.1/microsoft.diasymreader.native.18.9.1-beta1.26515.1.nupkg",
+    "version": "18.9.1-beta1.26515.1"
+  },
+  "libraries": {
+    "Avalonia.Angle.Windows.Natives/2.1.27548.20260419": {
+      "win-x64/av_libglesv2.dll": {
+        "paths": [
+          "av_libglesv2.dll"
+        ],
+        "sha256": "53191a77fe783cd757ca7767077c2a64a662e7043777a5b4ab74980d4a0b73e3"
+      }
+    },
+    "HarfBuzzSharp.NativeAssets.Win32/15.0.0.100": {
+      "win-x64/libHarfBuzzSharp.dll": {
+        "paths": [
+          "libHarfBuzzSharp.dll"
+        ],
+        "sha256": "4fc97cd4463f0a4596d3c55bc169c658838a8131e22a92ad2a408e76f552032a"
+      }
+    },
+    "Microsoft.NETCore.App.Runtime.win-x64/10.0.16": {
+      "win-x64/Microsoft.DiaSymReader.Native.amd64.dll": {
+        "paths": [
+          "Microsoft.DiaSymReader.Native.amd64.dll",
+          "artifacts/probe-x64/Microsoft.DiaSymReader.Native.amd64.dll"
+        ],
+        "sha256": "ad3e85687b8d2d2eb09d1f097fdf7095372dbb044db5b64179f2d4b8024fed2b"
+      },
+      "win-x64/System.IO.Compression.Native.dll": {
+        "paths": [
+          "System.IO.Compression.Native.dll",
+          "artifacts/probe-x64/System.IO.Compression.Native.dll"
+        ],
+        "sha256": "3c17f42613bd621ea4b32987154296d86924c275ee2bc2a762c4d465f34aafa9"
+      },
+      "win-x64/clretwrc.dll": {
+        "paths": [
+          "artifacts/probe-x64/clretwrc.dll",
+          "clretwrc.dll"
+        ],
+        "sha256": "d55e23d2fb938a6884bb35fdab1bac08d1022c152b8fd6cc6b3221f746188386"
+      },
+      "win-x64/clrgc.dll": {
+        "paths": [
+          "artifacts/probe-x64/clrgc.dll",
+          "clrgc.dll"
+        ],
+        "sha256": "0bcfa6346379d470738bd8bbe84be02c65d39b2513238bf26cbf16b3f0fe6174"
+      },
+      "win-x64/clrgcexp.dll": {
+        "paths": [
+          "artifacts/probe-x64/clrgcexp.dll",
+          "clrgcexp.dll"
+        ],
+        "sha256": "48486f2d657dadce32d85b7c00646848b9a0e4f492f44f3af752f9fd0f7ffc53"
+      },
+      "win-x64/clrjit.dll": {
+        "paths": [
+          "artifacts/probe-x64/clrjit.dll",
+          "clrjit.dll"
+        ],
+        "sha256": "6cf6baa059419173a82f5b22b683251779e4547ec27bc22f145373f3346255a4"
+      },
+      "win-x64/coreclr.dll": {
+        "paths": [
+          "artifacts/probe-x64/coreclr.dll",
+          "coreclr.dll"
+        ],
+        "sha256": "14e0754bf3a6ac6643d16b1813ac716eb20193ec741e2614c73f1b6e3b4495b2"
+      },
+      "win-x64/createdump.exe": {
+        "paths": [
+          "artifacts/probe-x64/createdump.exe",
+          "createdump.exe"
+        ],
+        "sha256": "0e953b660d7785b61bb344f45ff9a43a52d795c90295cb04a4fae6f7c13ff2aa"
+      },
+      "win-x64/hostfxr.dll": {
+        "paths": [
+          "artifacts/probe-x64/hostfxr.dll",
+          "hostfxr.dll"
+        ],
+        "sha256": "a9079f418d751ceb5242da26c18eebc902cf7d6a5f736cccaad0da050fd9ab12"
+      },
+      "win-x64/hostpolicy.dll": {
+        "paths": [
+          "artifacts/probe-x64/hostpolicy.dll",
+          "hostpolicy.dll"
+        ],
+        "sha256": "b73a6a481080d43c40aa2dcb23fa77af724c1061c8174fed8ab84f87519da703"
+      },
+      "win-x64/mscordaccore.dll": {
+        "paths": [
+          "artifacts/probe-x64/mscordaccore.dll",
+          "mscordaccore.dll"
+        ],
+        "sha256": "2148bcf82ee5cb627084cefcf6d5a7545ddcfade2da273d8344cc1d5237ef398"
+      },
+      "win-x64/mscordaccore_amd64_amd64_10.0.1626.57010.dll": {
+        "paths": [
+          "artifacts/probe-x64/mscordaccore_amd64_amd64_10.0.1626.57010.dll",
+          "mscordaccore_amd64_amd64_10.0.1626.57010.dll"
+        ],
+        "sha256": "2148bcf82ee5cb627084cefcf6d5a7545ddcfade2da273d8344cc1d5237ef398"
+      },
+      "win-x64/mscordbi.dll": {
+        "paths": [
+          "artifacts/probe-x64/mscordbi.dll",
+          "mscordbi.dll"
+        ],
+        "sha256": "276484373714cea887e57bd314811858d93defda68aa9a1ca8321894b331142e"
+      },
+      "win-x64/mscorrc.dll": {
+        "paths": [
+          "artifacts/probe-x64/mscorrc.dll",
+          "mscorrc.dll"
+        ],
+        "sha256": "f2a55cf25144049cdf78d55e02803ffc2d4fc6071b3cc316dabb27dcbd10422b"
+      },
+      "win-x64/msquic.dll": {
+        "paths": [
+          "artifacts/probe-x64/msquic.dll",
+          "msquic.dll"
+        ],
+        "sha256": "5048afe18f0269735b89913785eee8bc4b33f43dc6341e5a639f30fdae18fcee"
+      }
+    },
+    "Microsoft.NETCore.App.Runtime.win-x86/10.0.16": {
+      "win-x86/Microsoft.DiaSymReader.Native.x86.dll": {
+        "paths": [
+          "artifacts/probe-x86/Microsoft.DiaSymReader.Native.x86.dll"
+        ],
+        "sha256": "34328fbc265b5ffc58147fdfb7b181bbec71071d56634ae5db50136c59d961e9"
+      },
+      "win-x86/System.IO.Compression.Native.dll": {
+        "paths": [
+          "artifacts/probe-x86/System.IO.Compression.Native.dll"
+        ],
+        "sha256": "b7ec1cc5e9dfd94c22cc6affea07290daa8445fd971daf56527aa459c7cc8a01"
+      },
+      "win-x86/clretwrc.dll": {
+        "paths": [
+          "artifacts/probe-x86/clretwrc.dll"
+        ],
+        "sha256": "2f7e8dba67f8a3cb3d16788551535ecc35bda9f4b9886453d438d4e5c4055223"
+      },
+      "win-x86/clrgc.dll": {
+        "paths": [
+          "artifacts/probe-x86/clrgc.dll"
+        ],
+        "sha256": "9bd98c1f73337925495974be0ab748fe03a0e6547a0645c072d014343415d615"
+      },
+      "win-x86/clrjit.dll": {
+        "paths": [
+          "artifacts/probe-x86/clrjit.dll"
+        ],
+        "sha256": "02a0c96b4236aa6852245827ed5c3f5b34f949c0cc363f99ee6d82fee348d95f"
+      },
+      "win-x86/coreclr.dll": {
+        "paths": [
+          "artifacts/probe-x86/coreclr.dll"
+        ],
+        "sha256": "67acf14fba79e198bc1c9d71e7df964b00e080d1175e6e8a4c4fa7854159a295"
+      },
+      "win-x86/createdump.exe": {
+        "paths": [
+          "artifacts/probe-x86/createdump.exe"
+        ],
+        "sha256": "629caba72b5ad0f613bf15b338a8c7cf3c9949d22ec1808333f03e5895c37784"
+      },
+      "win-x86/hostfxr.dll": {
+        "paths": [
+          "artifacts/probe-x86/hostfxr.dll"
+        ],
+        "sha256": "5cc22cc2b80005d2ff98262aec620f4fabddbca5632cd3ea2455aed58bedf290"
+      },
+      "win-x86/hostpolicy.dll": {
+        "paths": [
+          "artifacts/probe-x86/hostpolicy.dll"
+        ],
+        "sha256": "d9d528cdca008602a3242ebca7ffd45740adb17cb4b88e02a32fcc5134436b12"
+      },
+      "win-x86/mscordaccore.dll": {
+        "paths": [
+          "artifacts/probe-x86/mscordaccore.dll"
+        ],
+        "sha256": "c96b91472c2bc5cdca7a5f4080414905001a0c69d8dc93d7b2f3b6d12188f331"
+      },
+      "win-x86/mscordaccore_x86_x86_10.0.1626.57010.dll": {
+        "paths": [
+          "artifacts/probe-x86/mscordaccore_x86_x86_10.0.1626.57010.dll"
+        ],
+        "sha256": "c96b91472c2bc5cdca7a5f4080414905001a0c69d8dc93d7b2f3b6d12188f331"
+      },
+      "win-x86/mscordbi.dll": {
+        "paths": [
+          "artifacts/probe-x86/mscordbi.dll"
+        ],
+        "sha256": "25668b9d0d27f5c3dc5cc37acdddd746509d2e67e58e22990bfb9b94ee5c9293"
+      },
+      "win-x86/mscorrc.dll": {
+        "paths": [
+          "artifacts/probe-x86/mscorrc.dll"
+        ],
+        "sha256": "5ae00da42449e1b7b4b4eb28c7e23e6398c95f96e26d66575483b7b36a9eb6eb"
+      },
+      "win-x86/msquic.dll": {
+        "paths": [
+          "artifacts/probe-x86/msquic.dll"
+        ],
+        "sha256": "81198cfd00e620fbd3d88d36f2facd822323ce9ca087a0064c29fe6daa2b01b8"
+      }
+    },
+    "SQLite/3.55.0": {
+      "win-x64/e_sqlite3.dll": {
+        "paths": [
+          "artifacts/probe-x64/e_sqlite3.dll",
+          "e_sqlite3.dll"
+        ],
+        "sha256": "5b003f2bda18edbf84cec3c0a8deb2a1b3b7bd1a045937c77f6e698c8b705bb4"
+      },
+      "win-x86/e_sqlite3.dll": {
+        "paths": [
+          "artifacts/probe-x86/e_sqlite3.dll"
+        ],
+        "sha256": "233c963163b97babb5a6524e4f3b922f1af0f85d0c8ba01819ee39bdbd52c560"
+      }
+    },
+    "SkiaSharp.NativeAssets.Win32/4.159.0": {
+      "win-x64/libSkiaSharp.dll": {
+        "paths": [
+          "libSkiaSharp.dll"
+        ],
+        "sha256": "9f01058a37f223fd03ce5e25cdf7a7d986ea5421cc6f291dc27520e646138a44"
+      }
+    }
+  },
+  "metadataSources": {
+    "ag-Avalonia.Angle.Windows.Natives.csproj": {
+      "sha256": "dacd4ba1062fbb80b4bc2da02a5a3bc3ec2a690ab3baee2fae6b905f2a74566a",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/nuget/Avalonia.Angle.Windows.Natives.csproj"
+    },
+    "ag-abseil-cpp-README.chromium": {
+      "sha256": "492a8b626624013d5e8d9264597a6a49371cf4d1a147572feaa7d4ea1e0381eb",
+      "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/677093525ed5a2f357482681a222274866088a2c/README.chromium?format=TEXT"
+    },
+    "ag-build": {
+      "sha256": "d6f709bc6f22e41b67a097ab2d092e285468f7ad774a71ad13465f170cc485ef",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/BUILD.gn"
+    },
+    "ag-build.yml": {
+      "sha256": "0e4dd9657a18d7f2245741b3ff889fa27321145526a100e553ca8d8aede320b6",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/.github/workflows/build.yml"
+    },
+    "ag-chr": {
+      "sha256": "a6b2501d1d83dbf5d2f534c3b7ee9b034fc89b9e88b1426c1e51bec4087ab577",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/src/common/third_party/xxhash/README.chromium"
+    },
+    "ag-gni": {
+      "sha256": "50a852af3c50096ee587a6c816a1889f98b200e1450134693f302901f3adae45",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/gni/angle.gni"
+    },
+    "angle-DEPS": {
+      "sha256": "8e1f0eb58f0561ba97e8727dbe1b94d459e0be9e64657a5b44874320c573242f",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/DEPS"
+    },
+    "dotnet-info-pin": {
+      "sha256": "87f9974735fa705f5ed13367de111b94d09573205c4b90e07cf6d8301081dc10",
+      "url": "https://raw.githubusercontent.com/dotnet/core/3e3ae8f925f839e60c74295b871de8b95b5b5baf/license-information.md"
+    },
+    "dotnet-win-pin": {
+      "sha256": "3bdf7142d570f11780d1a5fcb6cbe47f5cf4a15bc634acf8db93fe3be8837119",
+      "url": "https://raw.githubusercontent.com/dotnet/core/3e3ae8f925f839e60c74295b871de8b95b5b5baf/license-information-windows.md"
+    },
+    "rt-brotli-version.txt": {
+      "sha256": "2b799ebcc4a4d4b13ebf9bad117589e0e97b5d98fe9c52fb0a60b34dd7aeedbf",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/brotli-version.txt"
+    },
+    "rt-cgmanifest.json": {
+      "sha256": "8ea6c54fc1395b0ac7482c7ae57fe794aab9fd0573a33e54abdbe46084bea514",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/cgmanifest.json"
+    },
+    "rt-license": {
+      "sha256": "85b8dd253a396ef80785395fb4f6b0321dc2754a89ec6d7d0182c8c7127887d8",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/docs/project/licensing-assets.md"
+    },
+    "rt-notices": {
+      "sha256": "3f444ebe8821cd7f1ed6c574ac29fff8c5b13424da97f9b72894812b5c390d46",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/THIRD-PARTY-NOTICES.TXT"
+    },
+    "rt-quic": {
+      "sha256": "7f388295fe9b0043f8359ba6f8048c78df4c518849cf28ba5506958019c66f4d",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/libraries/System.Net.Quic/src/System.Net.Quic.csproj"
+    },
+    "rt-rapidjson-version.txt": {
+      "sha256": "34cf630c6ad17f1e43b05c3f9e392674ee1c47e1ad67e6df391a1c86d02f4d96",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/rapidjson-version.txt"
+    },
+    "rt-src_native_libs_System.IO.Compression.Native_CMakeLists.txt": {
+      "sha256": "db9dc247037c182342abeae750fcc1b1941ef33dc76216a474753d3c8745f7ce",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/libs/System.IO.Compression.Native/CMakeLists.txt"
+    },
+    "rt-version": {
+      "sha256": "9b9af5dd1212ebc078db5d25f51b239bb2061c78c183b5345f2d025d17873967",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/eng/Versions.props"
+    },
+    "rt-zlib-ng-version.txt": {
+      "sha256": "b4e011368f4cbc6f33147459df4fb2ad0027bc5011cb85285940442544a6028f",
+      "url": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/zlib-ng-version.txt"
+    },
+    "sk-DEPS": {
+      "sha256": "86997f01109632104a6201aa57e6fb7b854ab2ae10043522a6d0b72c5dbd3a3a",
+      "url": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/DEPS"
+    },
+    "sk-hb": {
+      "sha256": "3e5af2b89418e44e3b96adb1e0d618de8f8d235d970d18e6f62aafa7d198d824",
+      "url": "https://raw.githubusercontent.com/mono/SkiaSharp/ba5e49b756852a9038d9cec881b4f02f90a954f9/native/windows/libHarfBuzzSharp/libHarfBuzzSharp.vcxproj"
+    }
+  },
+  "noticeOrigins": {
+    "ANGLE-ASTC": {
+      "evidence": "binary markers",
+      "file": "ANGLE-ASTC.txt",
+      "sha256": "494accc32e50eb523a0e384d0ae6d4b702db867a89d6971216760e92b240ee12",
+      "source": "https://chromium.googlesource.com/external/github.com/ARM-software/astc-encoder/+/2319d9c4d4af53a7fc7c52985e264ce6e8a02a9b/LICENSE.txt"
+    },
+    "ANGLE-Abseil": {
+      "evidence": "binary markers",
+      "file": "ANGLE-Abseil.txt",
+      "sha256": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747",
+      "source": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/677093525ed5a2f357482681a222274866088a2c/LICENSE"
+    },
+    "ANGLE-JsonCpp": {
+      "evidence": "possible dependency",
+      "file": "ANGLE-JsonCpp.txt",
+      "sha256": "76c45ece83a26117f86f4e349e7df118708e061e87225328fb478ce1e8b3eb86",
+      "source": "https://chromium.googlesource.com/chromium/src/third_party/jsoncpp/+/f62d44704b4da6014aa231cfc116e7fd29617d2a/LICENSE"
+    },
+    "ANGLE-RapidJSON": {
+      "evidence": "possible dependency",
+      "file": "ANGLE-RapidJSON.txt",
+      "sha256": "a140e5d46fe734a1c78f1a3c3ef207871dd75648be71fdda8e309b23ab8b1f32",
+      "source": "https://chromium.googlesource.com/external/github.com/Tencent/rapidjson/+/24b5e7a8b27f42fa16b96fc70aade9106cf7102f/license.txt"
+    },
+    "ANGLE-libcxx": {
+      "evidence": "binary markers",
+      "file": "ANGLE-libcxx.txt",
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+      "source": "https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx/+/cb9c06560a6821f4d8272805df1bb4eb39ba9a2c/LICENSE.TXT"
+    },
+    "ANGLE-xxHash": {
+      "evidence": "build dependency",
+      "file": "ANGLE-xxHash.txt",
+      "sha256": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a",
+      "source": "https://raw.githubusercontent.com/AvaloniaUI/angle/1c89805903c1482166356d3b950d474973180e61/src/common/third_party/xxhash/LICENSE"
+    },
+    "DiaSymReader-Native": {
+      "evidence": "exact package files",
+      "file": "DiaSymReader-Native.txt",
+      "sha256": "b2a6b8b349a2b87d5b05ed687c4618f46052b90090352354b11bacb24f9bcb72",
+      "source": "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet10/nuget/v3/flat2/microsoft.diasymreader.native/18.9.1-beta1.26515.1/microsoft.diasymreader.native.18.9.1-beta1.26515.1.nupkg#License.txt"
+    },
+    "HarfBuzz-MS-USE": {
+      "evidence": "possible input to generated tables",
+      "file": "HarfBuzz-MS-USE.txt",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+      "source": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/35f656a1a2bab548ea7f54a6dd3fba2b09680d14/src/ms-use/COPYING"
+    },
+    "Runtime-Brotli": {
+      "evidence": "binary exports",
+      "file": "brotli-LICENSE.txt",
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/brotli/LICENSE"
+    },
+    "Runtime-zlib-ng": {
+      "evidence": "binary markers",
+      "file": "Runtime-zlib-ng.txt",
+      "sha256": "6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee",
+      "source": "https://raw.githubusercontent.com/dotnet/dotnet/70751fcf866e05a69b085a8d9e233b5da81aef80/src/runtime/src/native/external/zlib-ng/LICENSE.md"
+    },
+    "Skia-Expat": {
+      "evidence": "build files",
+      "file": "Skia-HarfBuzz-config.txt",
+      "sha256": "cca48bacd6e7ed63f00b42a346bcc8549a460b41efe75d93db350fc882f54dca",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/third_party/expat/LICENSE"
+    },
+    "Skia-HarfBuzz-config": {
+      "evidence": "build files",
+      "file": "Skia-HarfBuzz-config.txt",
+      "sha256": "cca48bacd6e7ed63f00b42a346bcc8549a460b41efe75d93db350fc882f54dca",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/third_party/harfbuzz/LICENSE"
+    },
+    "Skia-Vulkan": {
+      "evidence": "build files",
+      "file": "Skia-Wuffs.txt",
+      "sha256": "e59bb5c5c6ba426a9ac4ba9fe667ad14c5166b12aa25be8af1d122b14fbe2e36",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/include/third_party/vulkan/LICENSE"
+    },
+    "Skia-Wuffs": {
+      "evidence": "build files",
+      "file": "Skia-Wuffs.txt",
+      "sha256": "e59bb5c5c6ba426a9ac4ba9fe667ad14c5166b12aa25be8af1d122b14fbe2e36",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/third_party/wuffs/LICENSE"
+    },
+    "Skia-skcms": {
+      "evidence": "linked objects",
+      "file": "Skia-skcms.txt",
+      "sha256": "6187dafb01f90c483349e5e28c37f163f8fe80458c00d0b2f1aacc92513e9605",
+      "source": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/modules/skcms/LICENSE"
+    }
+  },
+  "runtimeCompression": {
+    "brotli": "1.1.1 plus 85d88cbfc2b742e0742286ec277b73bdbf7be433 patch per runtime metadata",
+    "caveat": "zlib-ng and RapidJSON revisions differ between version files and runtime cgmanifest. Exact revisions unresolved.",
+    "zlibNg": "2.2.5"
+  },
+  "samples": {
+    "modules/skcms/skcms.cc": {
+      "algorithm": "MD5",
+      "component": "skcms",
+      "digest": "10b3dbce660ef214c391f1c0e31f7558",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "c33b69e84fb1cfe01b2637a973117fd70c6dcbe32693671643e428451654499d",
+      "url": "https://raw.githubusercontent.com/mono/skia/b2cfee470d3dd16c94fdc84e68184795aead852e/modules/skcms/skcms.cc"
+    },
+    "third_party/externals/d3d12allocator/src/D3D12MemAlloc.cpp": {
+      "algorithm": "MD5",
+      "component": "d3d12allocator",
+      "digest": "79691791ccac0fb595b98d902ada49e8",
+      "dll": "libSkiaSharp.dll",
+      "match": "exact",
+      "sha256": "584734bc067a31cadd80b8d6cb789221dd0b405393cfe8eb5654641026f4d8ea",
+      "url": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git/+/169895d529dfce00390a20e69c2f516066fe7a3b/src/D3D12MemAlloc.cpp"
+    },
+    "third_party/externals/expat/expat/lib/xmlparse.c": {
+      "algorithm": "MD5",
+      "component": "expat",
+      "digest": "745be13b520beda0cda3e5756d937b18",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "9fb20afd85f627248e637f150f5f1031bdaaed2ec3b96fd1c99d56a02fda74d9",
+      "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/bbdb35e85b68284cb20ad8876c56e9b80175babb/expat/lib/xmlparse.c"
+    },
+    "third_party/externals/harfbuzz/src/hb-draw.cc": {
+      "algorithm": "SHA-256",
+      "component": "harfbuzz",
+      "digest": "2e07ae57cfbec6bf1d9f9b3af400a02d1da255eae3c7ebbc4a9260e2f19c253a",
+      "dll": "libHarfBuzzSharp.dll",
+      "match": "crlf",
+      "sha256": "570e2671edb01a876236d5c992b1d0d6a69f8eeb634760d701cdca7d4787e782",
+      "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/35f656a1a2bab548ea7f54a6dd3fba2b09680d14/src/hb-draw.cc"
+    },
+    "third_party/externals/harfbuzz/src/hb-shaper.cc": {
+      "algorithm": "SHA-256",
+      "component": "harfbuzz",
+      "digest": "3c0d0ba8df4177c48f1f1bf14ce7197209d1ec4f61abfb20b1e90ae74f488633",
+      "dll": "libHarfBuzzSharp.dll",
+      "match": "crlf",
+      "sha256": "9b1d7d4edaae3107424510aeeff21524c1893f7b849abf44461e4c0b5566cd8e",
+      "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/35f656a1a2bab548ea7f54a6dd3fba2b09680d14/src/hb-shaper.cc"
+    },
+    "third_party/externals/libjpeg-turbo/src/jdmarker.c": {
+      "algorithm": "MD5",
+      "component": "libjpeg-turbo",
+      "digest": "a97fbb39f3c700a8e35bc367fa3b214e",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "1dd922aff8f92ece4f8f2b11eea08cd49b2e232de797ee98db9e331f6d0e3296",
+      "url": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/9217719d3a58633923b096af4c1d50d304768a64/src/jdmarker.c"
+    },
+    "third_party/externals/libpng/png.c": {
+      "algorithm": "MD5",
+      "component": "libpng",
+      "digest": "f0bfbbd7c51487e5955b80f952f6af24",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "741727b68e19a187bea802c64aea509fa64c78b09fecf4f19822a6a31c324159",
+      "url": "https://skia.googlesource.com/third_party/libpng.git/+/cd952f49f95bb27154ae77dbb103032d95f6e580/png.c"
+    },
+    "third_party/externals/libwebp/src/enc/webp_enc.c": {
+      "algorithm": "MD5",
+      "component": "libwebp",
+      "digest": "7d2bb8ebccaf5b3c395398b7025a69fe",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "62c6fc2b5abeae19ea7af1b249a1896fe22c445f75806bec51bac8478a90ad2f",
+      "url": "https://chromium.googlesource.com/webm/libwebp.git/+/4fa21912338357f89e4fd51cf2368325b59e9bd9/src/enc/webp_enc.c"
+    },
+    "third_party/externals/spirv-cross/spirv_cross.cpp": {
+      "algorithm": "MD5",
+      "component": "spirv-cross",
+      "digest": "4da64a00aa914a460d0cb25d70129fce",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "f1c1fe2076c0e7464c859954294fa47d23518a2a8e1108fd6dc47a5fad458542",
+      "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross/+/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/spirv_cross.cpp"
+    },
+    "third_party/externals/vulkanmemoryallocator/include/vk_mem_alloc.h": {
+      "algorithm": "MD5",
+      "component": "vulkanmemoryallocator",
+      "digest": "71ad4731ef3042061f6e10cc16e9b89e",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a",
+      "url": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/+/eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7/include/vk_mem_alloc.h"
+    },
+    "third_party/externals/wuffs/release/c/wuffs-v0.3.c": {
+      "algorithm": "MD5",
+      "component": "wuffs",
+      "digest": "6fee494f8c815ea9806f4e7d577e289d",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "ca10c422ebd4bf9f2cc469bafec4d5606eed3db0db7cbe21cb5232249ac0fe68",
+      "url": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/release/c/wuffs-v0.3.c"
+    },
+    "third_party/externals/zlib/contrib/optimizations/inflate.c": {
+      "algorithm": "MD5",
+      "component": "zlib",
+      "digest": "ec615b0b90fd57335ffa0e4bfe074a88",
+      "dll": "libSkiaSharp.dll",
+      "match": "crlf",
+      "sha256": "ffa29c35a4896bb9b1b799f29658b4c40991e1a4ed11508659bfe0306458d441",
+      "url": "https://chromium.googlesource.com/chromium/src/third_party/zlib/+/4133c30a16e0ab6865decda289e837cabc1cd5f6/contrib/optimizations/inflate.c"
+    }
+  },
+  "scope": "Windows native entries of three .deps.json files, excluding generated app hosts. Evidence for selected embedded components only. No permission to publish.",
+  "symbols": {
+    "libHarfBuzzSharp.dll": {
+      "age": 1,
+      "guid": "620DCB8C-8114-4CB1-92BA-5806473804DB",
+      "sampledTextObjects": {
+        "harfbuzz-subset-msvc": 1
+      },
+      "sha256": "a249845e6b6e5522c299a68addb5037443bbb1cdc973857befc6410d5558ce80"
+    },
+    "libSkiaSharp.dll": {
+      "age": 1,
+      "guid": "34374DCD-82D5-AA13-4C4C-44205044422E",
+      "sampledTextObjects": {
+        "d3d12allocator": 1,
+        "expat": 1,
+        "libjpeg-turbo": 87,
+        "libpng": 17,
+        "libwebp": 87,
+        "skcms": 4,
+        "spirv-cross": 6,
+        "wuffs": 1,
+        "zlib": 10
+      },
+      "sha256": "992ab90aa04ba7b53d2397ea76704e23163ca3816eaa423d7ab8b6af59b4695c"
+    }
+  },
+  "windowsLicense": {
+    "appliesTo": [
+      "coreclr.dll",
+      "Microsoft.DiaSymReader.Native.amd64.dll",
+      "Microsoft.DiaSymReader.Native.x86.dll"
+    ],
+    "name": ".NET Library License",
+    "url": "https://dotnet.microsoft.com/en-us/dotnet_library_license.htm"
+  }
+}

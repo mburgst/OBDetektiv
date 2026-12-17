@@ -1,3 +1,4 @@
 # Preserve upstream notices byte for byte, including their original whitespace.
 upstream/* -text -whitespace
 sources.json text eol=lf
+windows-native.json text eol=lf
