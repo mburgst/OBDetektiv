@@ -8,4 +8,14 @@
 - Optional operational log: set `AUTODIAG_OPERATION_LOG=1` in the shell that launches the program. Default off. Logs are local JSONL files under the AutoDiag local application data `logs/` directory, capped at 1 MiB per UTC day. Contains time, broad operation category, process outcome and duration only, no request arguments, raw outputs, identifiers, path or exception text. Nested CLI workers can produce multiple entries; a process completing is not a positive ECU response. Logging is best effort, no automatic retention; review before sharing. Existing detailed preflight logs remain private.
 - `support-info` emits a small manually shareable system summary, not logs or data. No uploads. Existing history share summary still requires review.
 
+## What to share for support
+
+| Output | Handling |
+|---|---|
+| `support-info` | Check app version, platform, architecture, mode and logging status before sharing. |
+| `history share ENTRY_ID NEW_FILE` | Review the JSON file itself. It includes technical counts, category and source. The command receipt includes the destination path and can reveal the Windows account name. Keep the receipt private. Maintenance notes are rejected. |
+| `history export`, reports, recordings, logs, database and backups | Keep private. These can contain full payloads or free text in clear text. Deleting a history item leaves both earlier backups and a new pre-deletion snapshot under `backups/`. |
+
+The [Windows package privacy test](../tools/check_preview_privacy.py) exercises these CLI boundaries with synthetic data in temporary folders. It does not certify anonymity, network behavior of dependencies, file dialogs or secure deletion.
+
 Requirements source: Microsoft documentation on SQLite online backup https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup ; implementation original. NuGet JSON inventory command: https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-package-list .

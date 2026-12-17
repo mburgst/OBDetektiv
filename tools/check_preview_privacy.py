@@ -65,6 +65,8 @@ def exercise(root, arch):
     require(MARK.encode() in backup.read_bytes(), "Expected plain text in backup")
     require(history("delete", note, "--confirm")["deleted"], "Delete synthetic note")
     history("show", note, reject=True)
+    auto, = (work / "backups").glob("before-delete-*.db")
+    require((MARK + "Note").encode() in auto.read_bytes(), "Expected plain text in pre-deletion backup")
     history("restore", backup, restored, "--confirm")
     require(MARK + "Note" in history("show", note, database=restored)["payload"], "Restore lost data")
 

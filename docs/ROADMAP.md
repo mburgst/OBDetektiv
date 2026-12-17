@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Windows-Vorschau** · [Preview 2](WINDOWS-PREVIEW.md) verwendet SQLite 3.55.0 auf beiden Architekturen und SkiaSharp 4.159.0 mit libpng 1.6.59. [NuGet-Aktualität](../tools/check-nuget.ps1) vor jedem Windows-Vorschaupaket überprüfen. Offen sind insbesondere die unabhängige Prüfung der eingebetteten Komponenten und ihrer Lizenzen, die vollständige manuelle Abnahme, Hardwarebelege und die weiteren [Freigabekriterien](RELEASE-GATES.md). Veröffentlichung nur mit ausdrücklicher Freigabe.
+- **Windows-Vorschau** · [Preview 3](WINDOWS-PREVIEW-3-REVIEW.md) ergänzt die Urheberhinweise, das Herkunftsverzeichnis und die Datenschutztests. Sie verwendet SQLite 3.55.0 auf beiden Architekturen und SkiaSharp 4.159.0 mit libpng 1.6.59. [NuGet-Aktualität](../tools/check-nuget.ps1) vor jedem Windows-Vorschaupaket überprüfen. Offen sind insbesondere die unabhängige Prüfung der eingebetteten Komponenten und ihrer Lizenzen, die vollständige manuelle Abnahme, Hardwarebelege und die weiteren [Freigabekriterien](RELEASE-GATES.md). Veröffentlichung nur mit ausdrücklicher Freigabe.
 
 - **GD101 nativ** · Alle zehn Ziele am echten V2.3-Abbild im isolierten Gast geprüft und im [Dateiabgleich](Q5-DIAGNOSEWEGE.md) berücksichtigt. Nächster praktischer Nachweis ist eine ausdrücklich freigegebene Geräteprobe mit Version, Versorgung und bestätigtem Abschluss. Bei erneutem Timeout dort stoppen. Roh-CAN und die einmalige Identifikation am belegten Audi-Kanal separat qualifizieren.
 
