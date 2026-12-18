@@ -12,8 +12,13 @@ call :test x86
 if not "%errorlevel%"=="0" goto optional
 if defined onlyCheck exit /b 0
 :launch
+rem START preserves a previous error on success. Clear the optional x86 result.
+call :clearStatus
 start "" /D "%~dp0" "%~dp0AutoDiag.Desktop.exe"
 exit /b %errorlevel%
+
+:clearStatus
+exit /b 0
 
 :test
 if not exist "%~dp0artifacts\probe-%1\AutoDiag.Cli.exe" goto missing

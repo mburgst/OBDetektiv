@@ -653,3 +653,9 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Paketbau auf externes Microsoft.NETCore.App 10.0.x für Desktop x64 und beide CLI-Architekturen umgestellt. Die neue Startprüfung testet die App-Hosts ohne Treiber, Geräte oder Datenbank. x86 bleibt für 32-Bit-J2534 erforderlich und für den Desktop optional.
 - `dotnet --info` mit SDK 10.0.116, `pwsh -NoProfile -ExecutionPolicy Bypass -File ./validate-offline.ps1` erfolgreich. 114 Schritte, 1.874 PASS-Zeilen, Release-Build ohne Warnungen und Fehler. CLI auf x64 meldet 10.0.16, lehnt die falsche Erwartung x86 mit Code 2 ab.
 - Die Vorlagen für die drei EXE-Dateien und ihre Lizenztexte werden separat geprüft. Ausstehend sind der konkrete ZIP-Abgleich, die Testmatrix im frischen Gast und die unabhängigen Freigabeprüfungen. Keine Veröffentlichung.
+
+### Preview 5 · Prüfung des vollständigen ZIP
+
+- Lokaler Build d5f6f60, 18.357.248 Bytes, SHA-256 `fa1ea484c97e0cd116510b2b371fe2bc2d0a89c8e532995bbea87119cb5e1ec3`. Der Paketcheck, beide CLI-Läufe, Datenschutztests mit synthetischen Daten, Signaturen, Paket- und native Herkunftsprüfung bestanden. 26 Pakete, 46 externe Dateien, 22 weitere Dateien im SBOM. Keine Treffer im abgefragten NuGet-Stand.
+- Frische Windows-Sandbox ohne Netzwerk. Laufzeiten aus SHA-512-geprüften Microsoft-ZIPs im Gast bereitgestellt. Alle fünf nichtinteraktiven Konfigurationen und beide Offline-Worker bestanden. Der erste automatisierte Desktopstart meldete Fehler 71. Ein erster separater Abschlusscheck konnte den Exitcode nicht bestätigen (41). Beim direkten Aufruf ohne x86 gab der Starter trotz geöffnetem Desktop Code 1 zurück. Der anschließende UI-Test mit gehaltenem Prozesshandle bestätigte Simulation, 1 unterschiedliche und 11 gleiche Spuren sowie Abschluss 0.
+- Deshalb Preview 5 zurückgestellt. Den Fehlercode der optionalen Prüfung vor dem GUI-Start zurücksetzen und das korrigierte Paket neu prüfen. Kein Hardwarezugriff, kein Upload.
