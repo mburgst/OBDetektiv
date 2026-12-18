@@ -4,9 +4,16 @@ AutoDiag   |   Windows 11 x64   |   Vorschau / Preview
 Erster Start ohne Fahrzeug
 --------------------------
 1. Wähle im Explorer für das ZIP „Alle extrahieren“. Lass die Dateien und
-   Unterordner zusammen. Eine separate .NET-Installation ist nicht nötig.
-2. Öffne im entpackten Ordner AutoDiag.Desktop.exe (Typ „Anwendung“).
-   Der erste Start kann etwas dauern. Die Vorschau ist nicht codesigniert.
+   Unterordner zusammen. Die Vorschau ist nicht codesigniert.
+2. Öffne AutoDiag-Start.cmd. Die Prüfung startet beide Hilfsprogramme
+   ohne Adapterzugriff. Für Desktop und ELM327 genügt .NET Runtime 10
+   für Windows x64. Nur 32-Bit-J2534-Treiber wie der hier getestete
+   GODIAG-Treiber brauchen zusätzlich die x86-Ausgabe. Fehlt x86,
+   kannst du per Tastendruck weiter zum Desktop.
+   Aktuellen 10.0.x-Patch bei Microsoft beziehen, falls erforderlich.
+   https://dotnet.microsoft.com/download/dotnet/10.0
+   Ein SDK ist nicht erforderlich. AutoDiag installiert nichts.
+   Für spätere Direktstarts kannst du AutoDiag.Desktop.exe öffnen.
 3. Klicke links auf „Signalvergleich“. Wähle „SET fällt im Motor aus“
    und klicke auf „Vergleich simulieren“. Dafür brauchst du keinen Adapter.
 4. Vergleiche beide Zündzyklen. In B sieht die Lenksäule den Tastendruck,
@@ -22,16 +29,18 @@ nach dem Löschen des Programmordners erhalten. Lokale Daten und Exporte
 sind nicht verschlüsselt. Veröffentliche keine Diagnoseakten, VIN oder
 Rohdaten. Sichere vorhandene Daten vor dem Test einer neuen Version.
 
-Für AutoDiags eigenen Code gilt MIT. Die Windows-Laufzeit enthält auch
-coreclr.dll und Microsoft.DiaSymReader.Native unter der .NET Library
-License. Die Zuordnung steht in licenses/windows-native.json.
 Bei Abstürzen kann Windows je nach Systemeinstellung Fehlerberichte
 mit Angaben der .NET-Laufzeit verarbeiten.
 
 English · Offline quick start
 -----------------------------
 Use “Extract All” in Explorer. Keep all files and folders together.
-Open AutoDiag.Desktop.exe. This unsigned preview includes .NET.
+Run AutoDiag-Start.cmd. This unsigned preview requires .NET Runtime 10
+for Windows x64. Install the current 10.0.x patch from Microsoft.
+https://dotnet.microsoft.com/download/dotnet/10.0
+Only 32-bit J2534 drivers need the additional x86 runtime. If x86
+is unavailable, press any key to continue to the desktop.
+No SDK is required. No runtime is bundled or installed automatically.
 No adapter or driver is needed for the example. In the German interface,
 open “Signalvergleich”, choose “SET fällt im Motor aus” and click
 “Vergleich simulieren”. One of twelve simulated traces differs.
@@ -43,11 +52,8 @@ data first. Local data under %LOCALAPPDATA%\AutoDiag persists after
 removing the app folder. Local files and exports are unencrypted.
 Keep vehicle identifiers, recordings and logs private.
 
-AutoDiag's own code is MIT licensed. The bundled Windows runtime
-includes coreclr.dll and Microsoft.DiaSymReader.Native under the
-.NET Library License. Windows Error Reporting may process runtime
-crash information depending on system settings.
-https://dotnet.microsoft.com/en-us/dotnet_library_license.htm
+Windows Error Reporting may process runtime crash information depending
+on system settings.
 
 https://github.com/mburgst/AutoDiag
 AutoDiag source · MIT · LICENSE

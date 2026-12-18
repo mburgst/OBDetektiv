@@ -15,9 +15,7 @@ from check_preview import require, verify
 from pack_preview import CACHE, DOCS, digest
 
 
-# The SDK patches these host templates. They are outside the native .deps.json lists.
-HOSTS = {"x64": "d62e00bbc67dcf36519f938fc36cda246da8db8c06ac9df98f31bac9b3206555",
-         "x86": "317771b3fc77dced6de8373b6d44b4be97d3e5d035f53f0ccbf16583a7764ea2"}
+from preview_framework import HOSTS, LAUNCHER, reviews
 
 
 def archive_hash(path):
@@ -130,14 +128,17 @@ def binaries(z, review, dia, work):
             for path in entry["paths"]:
                 require(path not in paths and digest(z.read(path)) == entry["sha256"], "Native digest mismatch")
                 paths[path] = key
-    with zipfile.ZipFile(dia) as original:
-        require(original.read("License.txt") == (DOCS / "upstream/DiaSymReader-Native.txt").read_bytes(),
-                "DiaSymReader terms differ")
-        readers = [p for p in paths if Path(p).name.startswith("Microsoft.DiaSymReader.Native.")]
-        require(len(readers) == 3, "Unexpected reader set")
-        for path in readers:
-            rid, name = paths[path].split("/")
-            require(z.read(path) == original.read(f"runtimes/{rid}/native/{name}"), "Reader mismatch")
+    if "diaSymReader" in review:
+        require(dia and archive_hash(dia) == review["diaSymReader"]["packageSha256"],
+                "Missing or unexpected DiaSymReader archive")
+        with zipfile.ZipFile(dia) as original:
+            require(original.read("License.txt") == (DOCS / "upstream/DiaSymReader-Native.txt").read_bytes(),
+                    "DiaSymReader terms differ")
+            readers = [p for p in paths if Path(p).name.startswith("Microsoft.DiaSymReader.Native.")]
+            require(len(readers) == 3, "Unexpected reader set")
+            for path in readers:
+                rid, name = paths[path].split("/")
+                require(z.read(path) == original.read(f"runtimes/{rid}/native/{name}"), "Reader mismatch")
     for path in paths:
         if path.endswith("System.IO.Compression.Native.dll"):
             data = z.read(path)
@@ -150,22 +151,24 @@ def binaries(z, review, dia, work):
     angle = z.read("av_libglesv2.dll")
     for indicator in ["git hash: " + review["angle"]["commitPrefix"], *review["angle"]["evidence"]]:
         require(indicator.encode() in angle, "ANGLE marker changed")
-    print(f"{len(paths)} pinned native paths, compression, ANGLE and three DiaSymReader payloads OK")
+    print(f"{len(paths)} pinned native paths and ANGLE OK")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("expected_sha256")
-    parser.add_argument("diasym_package", type=Path, help="Local original Microsoft.DiaSymReader.Native nupkg")
+    parser.add_argument("diasym_package", type=Path, nargs="?", help="Local original Microsoft.DiaSymReader.Native nupkg")
     parser.add_argument("--cache", type=Path, default=CACHE)
     parser.add_argument("--host-packages", type=Path, help="Directory with original host-x64.nupkg and host-x86.nupkg")
     args = parser.parse_args()
     verify(args.archive, args.expected_sha256)
     reviewed = json.loads((DOCS / "windows-native.json").read_bytes())
-    require(archive_hash(args.diasym_package) == reviewed["diaSymReader"]["packageSha256"],
-            "Unexpected DiaSymReader archive")
     with tempfile.TemporaryDirectory(prefix="AutoDiag-native-") as directory, zipfile.ZipFile(args.archive) as z:
+        if LAUNCHER in z.namelist():
+            reviewed = reviews()[1]
+            require(json.loads(z.read("licenses/windows-native.json")) == reviewed, "Native inventory changed")
+            require(args.host_packages, "Supply the two original app host packages")
         if args.host_packages:
             hosts(z, args.host_packages)
         else:

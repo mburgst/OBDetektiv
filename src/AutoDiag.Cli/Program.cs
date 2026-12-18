@@ -445,6 +445,16 @@ try
         Console.WriteLine(ReportJson.Serialize(GatewayRehearsal.Simulate(token,labCase)));
         return 0;
     }
+    // The portable launcher checks the actual app host before opening the UI.
+    // No driver discovery, user profile, database or hardware operations here.
+    if(args is ["runtime-check", "x64" or "x86"])
+    {
+        var arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+        var version = Environment.Version;
+        var compatible = arch == args[1] && version.Major == 10 && version.Minor == 0;
+        Console.WriteLine(ReportJson.Serialize(new { architecture = arch, runtime = version.ToString(), compatible }));
+        return compatible ? 0 : 2;
+    }
     if(args.Length>0 && args[0]=="status")
     {
         WriteStatus();

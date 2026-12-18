@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import zipfile
 
+from preview_framework import LAUNCHER, launcher, validate_framework
+
 
 def require(ok, message):
     if not ok:
@@ -39,13 +41,24 @@ def verify(archive, expected):
         docs = {"AutoDiag.cdx.json", "LICENSE", "START-HIER.txt", "THIRD-PARTY-NOTICES.txt",
                 "licenses/Apache-2.0.txt"}
         require(set(assets) | docs <= set(names), "Missing ZIP entries")
+        if not re.fullmatch(r"0\.9\.27-preview\.[1-4]", version):
+            require(LAUNCHER in assets and z.read(LAUNCHER) == launcher(), "Unexpected launcher")
+            apps = ["AutoDiag.Desktop", "artifacts/probe-x64/AutoDiag.Cli", "artifacts/probe-x86/AutoDiag.Cli"]
+            require({p for p in names if p.endswith(".runtimeconfig.json")} ==
+                    {app + ".runtimeconfig.json" for app in apps}, "Unexpected runtime configuration set")
+            for app in apps:
+                validate_framework(json.loads(z.read(app + ".runtimeconfig.json"))["runtimeOptions"])
+                deps = json.loads(z.read(app + ".deps.json"))
+                require(not any(k.startswith("runtimepack.") for k in deps["libraries"]), "Runtime pack in ZIP")
+            require(not any(Path(p).name.lower() in {"msquic.dll", "coreclr.dll", "hostfxr.dll",
+                        "hostpolicy.dll", "system.private.corelib.dll"} for p in names), "Bundled runtime")
         for path in names:
             require(re.fullmatch(r"[a-zA-Z0-9._/-]+", path) and not path.startswith("/")
                     and ".." not in path, f"Unexpected path {path}")
             data = z.read(path)
             if path in assets:
                 require(hashlib.sha256(data).hexdigest() == assets[path], f"SBOM mismatch {path}")
-                require(path.endswith((".dll", ".exe", ".deps.json", ".runtimeconfig.json"))
+                require((path == LAUNCHER or path.endswith((".dll", ".exe", ".deps.json", ".runtimeconfig.json")))
                         and "godiag" not in path.lower(), f"Review asset {path}")
             else:
                 require(path in docs or path.startswith("licenses/"), f"Unexpected file {path}")
@@ -60,12 +73,22 @@ def smoke(archive, version):
         root = Path(temp)
         with zipfile.ZipFile(archive) as z:
             z.extractall(root)
+        if (root / LAUNCHER).exists():
+            subprocess.run(["cmd.exe", "/d", "/c", LAUNCHER, "--check"], cwd=root, check=True, timeout=60)
         for arch in ("x86", "x64"):
             cli = root / f"artifacts/probe-{arch}/AutoDiag.Cli.exe"
 
             def run(*args):
                 return json.loads(subprocess.check_output([cli, *args], cwd=root, timeout=120))
 
+            if (root / LAUNCHER).exists():
+                info = run("runtime-check", arch)
+                require(info["architecture"] == arch and info["runtime"].startswith("10.0.")
+                        and info["compatible"] is True, "Wrong runtime")
+                wrong = "x64" if arch == "x86" else "x86"
+                mismatch = subprocess.run([cli, "runtime-check", wrong], cwd=root, capture_output=True, timeout=60)
+                require(mismatch.returncode == 2 and json.loads(mismatch.stdout)["compatible"] is False,
+                        "Wrong architecture accepted")
             status = run("status")
             require(status["version"] == version.split("-")[0] and status["architecture"].lower() == arch
                     and status["mode"] == "read-only-development", "Unexpected worker")

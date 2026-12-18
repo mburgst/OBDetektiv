@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 import xml.etree.ElementTree as ET
 import zipfile
 
+from preview_framework import HOST_DIR, HOST_NOTICES, LAUNCHER, reviews
 from check_preview import require, verify
 from pack_preview import APACHE_SHA256, ROOT, SQLITE_NOTICE_SHA256, digest
 
@@ -20,11 +21,14 @@ def check_native(z, index, components, manifests):
     path = "licenses/windows-native.json"
     require(path in z.namelist(), "Missing Windows native review")
     raw = z.read(path)
-    require(raw == (ROOT / "docs/preview/windows-native.json").read_bytes(), "Native review changed")
     native = json.loads(raw)
-    terms = native["windowsLicense"]
-    require(terms["name"] + " applies to " + ", ".join(terms["appliesTo"]) in index
-            and terms["url"] in index and any(path in line for line in index), "Windows terms missing")
+    if LAUNCHER in z.namelist():
+        require(native == reviews()[1] and any(path in line for line in index), "Native review changed")
+    else:
+        require(raw == (ROOT / "docs/preview/windows-native.json").read_bytes(), "Native review changed")
+        terms = native["windowsLicense"]
+        require(terms["name"] + " applies to " + ", ".join(terms["appliesTo"]) in index
+                and terms["url"] in index and any(path in line for line in index), "Windows terms missing")
     expected = {(pkg, key, p): item["sha256"] for pkg, files in native["libraries"].items()
                 for key, item in files.items() for p in item["paths"]}
     actual = {}
@@ -38,6 +42,15 @@ def check_native(z, index, components, manifests):
                 location = (PurePosixPath(manifest).parent / name).as_posix()
                 actual[pkg.removeprefix("runtimepack."), rid + "/" + name, location] = digest(z.read(location))
     require(expected == actual, "Unreviewed native files or architectures")
+    if LAUNCHER in z.namelist():
+        require(len(expected) == 6 and all(not k.startswith("Microsoft.NETCore.App.Runtime") for k, _, _ in actual),
+                "Unexpected native payload")
+        for c in components:
+            if c["type"] == "file":
+                expected_license = [{"license": {"id": "MIT"}}] if c["name"].endswith(".exe") else None
+                require(c.get("licenses") == expected_license, "Check file license")
+        print("Six native paths and three MIT app hosts, no runtime packs")
+        return native["noticeOrigins"]
     special = {p for _, _, p in expected if PurePosixPath(p).name in terms["appliesTo"]}
     required = [{"license": {"name": terms["name"], "url": terms["url"]}}]
     labeled = {c["name"] for c in components if c["type"] == "file" and c.get("licenses") == required}
@@ -50,13 +63,21 @@ def check_sources(z, index, packages, native_notices):
     source = "licenses/sources.json"
     require(source in z.namelist(), "Missing provenance and supplemental license review")
     raw = z.read(source)
-    require(raw == (ROOT / "docs/preview/sources.json").read_bytes(), "Unexpected source inventory")
     review = json.loads(raw)
+    if LAUNCHER in z.namelist():
+        require(review == reviews()[0], "Unexpected framework-dependent inventory")
+    else:
+        require(raw == (ROOT / "docs/preview/sources.json").read_bytes(), "Unexpected source inventory")
     require(set(review["packages"]) == set(packages), "Unreviewed package set")
     require(any(source in line for line in index) and
             any("Independent JPEG Group" in line for line in index) and
             any("2026 The FreeType Project" in line for line in index), "Incomplete acknowledgements")
     names = {source, "licenses/Apache-2.0.txt", "licenses/windows-native.json"}
+    if LAUNCHER in z.namelist():
+        for name, sha in HOST_NOTICES.items():
+            path = HOST_DIR + name
+            require(path in index and digest(z.read(path)) == sha, "App host notice mismatch")
+            names.add(path)
     for item in [*review["notices"].values(), *native_notices.values()]:
         name = item["file"]
         path = ("licenses/" if name == "Apache-2.0.txt" else "licenses/upstream/") + name
@@ -154,7 +175,7 @@ def audit(archive, cache):
                     matched.add(file)
         expected = {p for p in z.namelist() if p.startswith("licenses/")}
         require(notices | supplements == expected, "Unexpected license file")
-        generated = set()
+        generated = {LAUNCHER} if LAUNCHER in z.namelist() else set()
         for manifest in deps:
             path = PurePosixPath(manifest)
             app = path.name.removesuffix(".deps.json")

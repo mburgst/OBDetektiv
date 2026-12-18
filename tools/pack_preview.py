@@ -9,6 +9,8 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 
+from preview_framework import LAUNCHER, host_notices, launcher, reviews, validate_framework
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs" / "preview"
 CACHE = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
@@ -34,9 +36,9 @@ def inspect_app(folder, project, arch, version, packages, edges):
     config = read_json(folder / (project + ".runtimeconfig.json"))["runtimeOptions"]
     target = deps["runtimeTarget"]["name"]
     libraries = deps["targets"][target]
-    runtime = next(x for x in config["includedFrameworks"] if x["name"] == "Microsoft.NETCore.App")
+    validate_framework(config)
     require(target.endswith("/win-" + arch) and f"{project}/{version}" in libraries
-            and f"runtimepack.Microsoft.NETCore.App.Runtime.win-{arch}/{runtime['version']}" in libraries,
+            and not any(k.startswith("runtimepack.") for k in libraries),
             f"Wrong architecture, build or runtime in {folder}")
     exe = (folder / (project + ".exe")).read_bytes()
     pe = struct.unpack_from("<I", exe, 60)[0]
@@ -107,8 +109,7 @@ def third_party(key, extra, notices):
 
 
 def add_reviewed_sources(packages, extra, notices):
-    raw = (DOCS / "sources.json").read_bytes()
-    review = json.loads(raw)
+    review, native = reviews()
     external = {k for k in packages if not k.startswith("AutoDiag.")}
     require(external == set(review["packages"]), "Review sources and licenses for changed dependencies")
     for key in sorted(external):
@@ -117,15 +118,10 @@ def add_reviewed_sources(packages, extra, notices):
         with archive.open("rb") as stream:
             checksum = hashlib.file_digest(stream, "sha256").hexdigest()
         require(checksum == review["packages"][key]["sha256"], f"Unreviewed NuGet archive {key}")
-    extra["licenses/sources.json"] = raw
-    extra["licenses/windows-native.json"] = (DOCS / "windows-native.json").read_bytes()
-    native = json.loads(extra["licenses/windows-native.json"])
-    terms = native["windowsLicense"]
+    extra["licenses/sources.json"] = json.dumps(review, indent=2).encode()
+    extra["licenses/windows-native.json"] = json.dumps(native, indent=2).encode()
     notices.extend(["", "Package hashes, source revisions and notice origins: licenses/sources.json",
-                    "Windows binary exceptions take precedence over package-level labels.",
                     "Native file inventory and supporting evidence: licenses/windows-native.json",
-                    terms["name"] + " applies to " + ", ".join(terms["appliesTo"]),
-                    terms["url"], "See also the original DiaSymReader terms in licenses/upstream/.",
                     "Supplementary upstream notices include possible native dependencies across platforms.",
                     "Where applicable to embedded components:",
                     "This software is based in part on the work of the Independent JPEG Group.",
@@ -154,6 +150,9 @@ def inventory(version, revision, packages, edges, files, extra, apache):
                "Apache-2.0: see licenses/Apache-2.0.txt",
                "MIT terms for entries marked MIT, with their respective copyright notices:",
                "", "Permission is hereby granted" + mit]
+    notices.extend(["", "Microsoft.NETCore.App.Host.win-x64 and win-x86 10.0.16 (SDK app host templates)",
+                    "Copyright Microsoft Corporation. MIT. The .NET runtime is installed separately.",
+                    *sorted(p for p in extra if p.startswith("licenses/Microsoft.NETCore.App.Host-"))])
     components = []
     for key in sorted(packages):
         name, ver = key.split("/")
@@ -165,7 +164,6 @@ def inventory(version, revision, packages, edges, files, extra, apache):
             component["licenses"] = [{"license": third_party(key, extra, notices)}]
         components.append(component)
     native = add_reviewed_sources(packages, extra, notices)
-    terms = native["windowsLicense"]
     pinned = {p: item["sha256"] for group in native["libraries"].values()
               for item in group.values() for p in item["paths"]}
     require(pinned.keys() <= files.keys(), "Missing reviewed native assets")
@@ -175,8 +173,8 @@ def inventory(version, revision, packages, edges, files, extra, apache):
         require(path not in pinned or pinned[path] == sha, f"Native file changed: {path}")
         component = {"type": "file", "name": path, "bom-ref": "file:" + path,
                      "hashes": [{"alg": "SHA-256", "content": sha}]}
-        if file.name in terms["appliesTo"]:
-            component["licenses"] = [{"license": {"name": terms["name"], "url": terms["url"]}}]
+        if file.name.endswith(".exe"):
+            component["licenses"] = [{"license": {"id": "MIT"}}]
         components.append(component)
     require(all(deps <= packages for deps in edges.values()), "Unresolved dependency")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
@@ -189,7 +187,7 @@ def inventory(version, revision, packages, edges, files, extra, apache):
     extra["AutoDiag.cdx.json"] = json.dumps(bom, indent=2).encode()
 
 
-def pack(work, apache_path):
+def pack(work, apache_path, host_packages):
     build = read_json(work / "build.json")
     version, revision = build["version"], build["revision"]
     require(re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version)
@@ -206,6 +204,10 @@ def pack(work, apache_path):
     exclude_graphics_symbols(files, work)
     extra = {"LICENSE": (ROOT / "LICENSE").read_bytes(),
              "START-HIER.txt": (DOCS / "START-HIER.txt").read_bytes()}
+    extra.update(host_notices(host_packages))
+    launch = work / LAUNCHER
+    launch.write_bytes(launcher())
+    files[LAUNCHER] = launch
     inventory(version, revision, packages, edges, files, extra, apache_path.read_bytes())
     print(f"{len(packages)} components, {len(files)} published files, {len(extra)} additions")
     names = sorted([*files, *extra])
@@ -230,6 +232,8 @@ def pack(work, apache_path):
             z.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
     extracted = candidate / "unpacked"
     with zipfile.ZipFile(archive) as z:
+        from audit_native import hosts
+        hosts(z, host_packages)
         require(z.namelist() == names, "ZIP entries differ")
         z.extractall(extracted)
     require(hashes == {p.relative_to(extracted).as_posix(): digest(p.read_bytes())
@@ -251,5 +255,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
     parser.add_argument("apache_path", type=Path, help="Unmodified Apache LICENSE-2.0.txt")
+    parser.add_argument("--host-packages", type=Path, required=True, help="Reviewed host-x64 and host-x86 nupkgs")
     args = parser.parse_args()
-    pack(args.work, args.apache_path)
+    pack(args.work, args.apache_path, args.host_packages)
