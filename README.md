@@ -18,7 +18,7 @@ Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** m
 
 ## Schnellstart
 
-**Ohne Entwicklungsumgebung** · Sobald eine Windows-Vorschau freigegeben ist, findest du sie unter [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Wähle unter **Assets** das ZIP mit der Endung `-win-x64.zip`, klicke im Explorer auf **Alle extrahieren** und öffne **AutoDiag.Desktop.exe**. Die .NET-Laufzeit ist enthalten. Springe dann zum [Tempomatbeispiel](#den-tempomatfehler-selbst-durchspielen).
+**Ohne Entwicklungsumgebung** · Sobald eine Windows-Vorschau freigegeben ist, findest du sie unter [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Wähle unter **Assets** das ZIP mit der Endung `-win-x64.zip`, klicke im Explorer auf **Alle extrahieren** und öffne **AutoDiag-Start.cmd**. Die [Windows-Vorschau](docs/WINDOWS-PREVIEW.md) prüft lokal, ob die [.NET Runtime 10 für Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) verfügbar ist. Sie genügt für Desktop und ELM327. Nur für einen 32-Bit-J2534-Treiber brauchst du zusätzlich die x86-Laufzeit. Springe dann zum [Tempomatbeispiel](#den-tempomatfehler-selbst-durchspielen).
 
 ### Aus dem Quellcode starten
 
@@ -105,4 +105,4 @@ Die erste Zeile startet die C#-Regressionstests nach dem Build. Das Skript führ
 
 AutoDiag steht unter der **[MIT-Lizenz](LICENSE)**. Für Abhängigkeiten und separat bezogene Treiber gelten deren eigene Lizenzen. AutoDiag ist ein unabhängiges Projekt ohne Verbindung zu Audi oder GODIAG.
 
-Für Teile der mitgelieferten Windows-Laufzeit gilt die [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm). Die [Prüfung der nativen Bibliotheken](docs/WINDOWS-NATIVE-REVIEW.md) erklärt die Zuordnung und offene Fragen zur Weitergabe.
+Das bevorzugte Windows-ZIP verwendet eine separat installierte .NET-Laufzeit. Lizenztexte und Herkunft der mitgelieferten Komponenten stehen im ZIP unter `licenses/`. Der [Vergleich der Varianten](docs/WINDOWS-RUNTIME-REVIEW.md) beschreibt die älteren Pakete mit eingebetteter Laufzeit.

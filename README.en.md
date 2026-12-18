@@ -18,7 +18,7 @@ The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD10
 
 ## Quick start
 
-**Without an SDK** · Once a Windows preview is approved, look under [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Under **Assets**, choose the ZIP ending in `-win-x64.zip`, select **Extract All** in Explorer and open **AutoDiag.Desktop.exe**. The .NET runtime is included. Continue with the cruise control example below.
+**Without an SDK** · Once a Windows preview is approved, look under [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Under **Assets**, choose the ZIP ending in `-win-x64.zip`, select **Extract All** in Explorer and run **AutoDiag-Start.cmd**. The launcher checks for the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) locally. This covers the desktop and ELM327. Only 32-bit J2534 drivers need the additional x86 runtime. Continue with the cruise control example below.
 
 ### Build from source
 
@@ -109,4 +109,4 @@ The first command runs the C# regression tests after a build. The PowerShell scr
 
 AutoDiag is available under the **[MIT License](LICENSE)**. Dependencies and separately obtained drivers have their own licenses. AutoDiag is an independent project with no affiliation to Audi or GODIAG.
 
-Parts of the bundled Windows runtime use the [.NET Library License](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm). The [native dependency review](docs/WINDOWS-NATIVE-REVIEW.md) (German) identifies the affected files and open redistribution questions.
+The preferred Windows ZIP uses a separately installed .NET runtime. See `licenses/` in the archive for the included components and [runtime comparison](docs/WINDOWS-RUNTIME-REVIEW.md) (German) for previous self-contained builds.

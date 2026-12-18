@@ -1,6 +1,6 @@
 # Release gates (not passed yet)
 
-[Windows 0.9.27-preview.1 evidence](WINDOWS-PREVIEW-REVIEW.md) covers a specific ZIP. Repeat the checks whenever the package changes.
+[Windows 0.9.27-preview.6](WINDOWS-PREVIEW-6-REVIEW.md) is the preferred local candidate. Repeat the checks whenever the package changes.
 
 - [ ] Build/test on supported operating systems; manually verify GUI startup and workflows, including backup and restore, cancellation, simulation labels.
 - [ ] Validate installed GD101 DLL and adapter ABI, real standard OBD evidence, documented OEM route and exact GRA signals. Explicitly document supported vs unsupported scope.
@@ -12,6 +12,8 @@
 - [x] [Preview 3](WINDOWS-PREVIEW-3-REVIEW.md) supersedes Preview 2 for local testing. Rechecked 28 package archives, 606 external files, supplementary notices, both CLI privacy fixtures and the offline Windows Sandbox workflow.
 - [x] [Preview 4 native review](WINDOWS-NATIVE-REVIEW.md) covers 50 native paths, three SDK host templates, 12 source samples, supplementary notices and six Windows file-level license exceptions. Preview 3 lacks these supplementary records.
 - [x] [Runtime review for Preview 4](WINDOWS-RUNTIME-REVIEW.md) matched 560 files to official Windows distributions and checked the RapidJSON and zlib-ng revisions. Both helper architectures and the UI passed a separate framework-dependent smoke test.
-- [ ] Resolve the distribution model before publication. For bundled runtimes, review the [version-specific terms](preview/upstream/DotNet-Windows-10.0.16.txt), recipient agreements, visible own copyright, indemnity and OS crash reporting. Include applicable terms and updated evidence in any replacement package. For a framework-dependent build, review prerequisites, file inventory, licenses and acceptance tests separately. The exact MsQuic source revision in Preview 4 remains unresolved.
+- [x] Prefer the framework-dependent distribution. Check all three runtime configurations, x64-only operation, missing or misdirected runtimes and the x86 worker using isolated runtime directories.
+- [ ] Verify a regular dual-architecture installation and manual first-run experience on Windows. Complete independent review of the distributed components and notices.
+- [ ] Keep Preview 4 on hold. For bundled runtimes, review the [version-specific terms](preview/upstream/DotNet-Windows-10.0.16.txt), recipient agreements, visible own copyright, indemnity and OS crash reporting. Include applicable terms and updated evidence in any replacement package. For a framework-dependent build, review prerequisites, file inventory, licenses and acceptance tests separately. The exact MsQuic source revision in Preview 4 remains unresolved.
 - [ ] Resolve remaining native linkage, subcomponent licenses and provenance gaps, including the bundle without a pinned source revision. Independently review data flows beyond the CLI fixtures and review all outgoing Git history before any publication.
 - [ ] Owner approval before public publication, release tags or GitHub repository creation. No paid AutoDiag features, accounts, ads or cloud dependency.

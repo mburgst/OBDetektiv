@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **[Windows 0.9.27-preview.6](WINDOWS-PREVIEW-6-REVIEW.md)** · Die schlanke Ausgabe verwendet die lokale .NET-10-Laufzeit. `AutoDiag-Start.cmd` prüft die tatsächlichen Hilfsprogramme. Desktop und ELM327 bleiben ohne x86 verfügbar. Der Paketbau kontrolliert die drei Startprogramme, ihre Lizenztexte und die externen Laufzeitvoraussetzungen.
+
 - **Windows-Laufzeit** · [Lizenz- und Herkunftsprüfung](WINDOWS-RUNTIME-REVIEW.md) mit acht Symboldateien, Versionsabgleich für RapidJSON und zlib-ng und dokumentierten Abweichungen für MsQuic. Eine Variante mit separat bereitgestellten Laufzeiten wurde intern geprüft. Preview 4 bleibt unverändert.
 
 - **0.9.27-preview.4 für Windows 11 x64** · Ergänzte [Herkunftsnachweise und Lizenztexte](WINDOWS-NATIVE-REVIEW.md) für native Bibliotheken. Das Paket weist gesonderte Windows-Lizenzbedingungen für sechs Dateien aus. Die Weitergabe bleibt bis zur Klärung der Microsoft-Bedingungen und der weiteren Freigabepunkte offen.
