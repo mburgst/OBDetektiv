@@ -13,15 +13,15 @@ $version = ([xml](Get-Content -Raw (Join-Path $PSScriptRoot 'Directory.Build.pro
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version.' }
 $root=Join-Path $PSScriptRoot 'artifacts'
 New-Item -ItemType Directory -Force $root | Out-Null
-$stage=Join-Path $root ("AutoDiag-$version-win-$DesktopArchitecture-local-"+[Guid]::NewGuid().ToString('N'))
+$stage=Join-Path $root ("OBDetektiv-$version-win-$DesktopArchitecture-local-"+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $stage | Out-Null
-Run-Dotnet @('restore','AutoDiag.slnx')
-Run-Dotnet @('build','AutoDiag.slnx','-c','Release','--no-restore')
-Run-Dotnet @('run','--project','tests/AutoDiag.Checks','-c','Release','--no-build')
-Run-Dotnet @('publish','src/AutoDiag.Desktop','-c','Release','-r',"win-$DesktopArchitecture",'--self-contained','true','-o',$stage)
+Run-Dotnet @('restore','OBDetektiv.slnx')
+Run-Dotnet @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+Run-Dotnet @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
+Run-Dotnet @('publish','src/OBDetektiv.Desktop','-c','Release','-r',"win-$DesktopArchitecture",'--self-contained','true','-o',$stage)
 foreach($arch in ($WorkerArchitectures | Select-Object -Unique)) {
     $worker=Join-Path $stage "artifacts/probe-$arch"
-    Run-Dotnet @('publish','src/AutoDiag.Cli','-c','Release','-r',"win-$arch",'--self-contained','true','-o',$worker)
+    Run-Dotnet @('publish','src/OBDetektiv.Cli','-c','Release','-r',"win-$arch",'--self-contained','true','-o',$worker)
 }
 Copy-Item -Path @('LICENSE','docs/LOCAL-PACKAGE.md','docs/FIRST-HARDWARE-TEST.md','docs/ELM327.md','docs/GRA-CAPTURE.md','docs/GRA-ZYKLEN.md','docs/GD101-STANDTEST.md','docs/Q5-STANDPROTOKOLL.html') -Destination $stage
 Copy-Item -LiteralPath 'docs/Q5-STANDPROTOKOLL.md' -Destination $stage
@@ -33,7 +33,7 @@ Copy-Item -LiteralPath 'examples/gd101-tp20-observation.json','examples/gd101-ga
 Copy-Item -LiteralPath 'examples/gd101-gateway-trace.json' -Destination $stage
 Copy-Item -LiteralPath 'examples/gd101-gateway-first.json' -Destination $stage
 $inventory=Join-Path $stage 'dependency-inventory.json'
-& dotnet package list --project AutoDiag.slnx --include-transitive --format json --output-version 1 > $inventory
+& dotnet package list --project OBDetektiv.slnx --include-transitive --format json --output-version 1 > $inventory
 if($LASTEXITCODE -ne 0){throw 'Dependency inventory failed.'}
 $zip="$stage.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip

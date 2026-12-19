@@ -15,12 +15,12 @@ if ((Get-Command dotnet.exe -ErrorAction SilentlyContinue) -or
     throw 'Use an isolated guest without a configured .NET runtime.'
 }
 function Test-PreviewLauncher([int]$ExpectedCode, [string]$ExpectedOutput) {
-    $output = & "$env:SystemRoot\System32\cmd.exe" /d /c AutoDiag-Start.cmd --check
+    $output = & "$env:SystemRoot\System32\cmd.exe" /d /c OBDetektiv-Start.cmd --check
     $result = $LASTEXITCODE
     if ($result -ne $ExpectedCode -or ($output -join ' ') -notlike $ExpectedOutput) {
         throw "Expected $ExpectedCode $ExpectedOutput, got $result $output"
     }
-    if (Get-Process -Name AutoDiag.Desktop -ErrorAction SilentlyContinue) {
+    if (Get-Process -Name OBDetektiv.Desktop -ErrorAction SilentlyContinue) {
         throw 'Unexpected GUI during the non-interactive runtime check.'
     }
     Write-Output "PASS $ExpectedCode $ExpectedOutput"

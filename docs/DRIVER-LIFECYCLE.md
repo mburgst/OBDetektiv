@@ -19,10 +19,10 @@ The native standard-OBD path and virtual lifecycle lab share `DriverLifecycle`. 
 ## Offline checks
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- lifecycle-lab suite
-dotnet run --project src/AutoDiag.Cli -- lifecycle-lab run exchange+disconnect+close
-dotnet run --project src/AutoDiag.Cli -- probe-lab suite
-dotnet run --project tests/AutoDiag.Checks
+dotnet run --project src/OBDetektiv.Cli -- lifecycle-lab suite
+dotnet run --project src/OBDetektiv.Cli -- lifecycle-lab run exchange+disconnect+close
+dotnet run --project src/OBDetektiv.Cli -- probe-lab suite
+dotnet run --project tests/OBDetektiv.Checks
 ```
 
 Eleven lifecycle scenarios include simultaneous exchange/disconnect/close failures. The tests also start a synthetic process (echo, excessive output, timeout and cancellation). These tests do not load a driver. The existing 16 adapter-exchange tests remain. `prepare-hardware.ps1` and CI include the lifecycle suite.
@@ -40,10 +40,10 @@ The desktop's first probe uses the selected registered path and SHA-256 from the
 Before launching the application or CLI, optionally set:
 
 ```powershell
-$env:AUTODIAG_OPERATION_LOG = '1'
+$env:OBDETEKTIV_OPERATION_LOG = '1'
 ```
 
-Logs are off by default. Per-run files are written under `%LOCALAPPDATA%/AutoDiag/logs/workers/<random-id>.jsonl`. Each line contains schema, UTC timestamp, phase and state. No arguments, device identifiers, ECU payloads, VIN or DLL paths are written by this journal. The parent records process entry/outcome; the worker records entry/return/failure at open, voltage, version, connect, filter, exchange, disconnect and close as applicable. A completed phase means the wrapped operation returned, not that the vehicle is healthy; the probe's nonzero voltage status is reported separately. Writes are best effort and flushed; a crash, logging failure, sudden power loss or the 32 KiB per-file limit can leave incomplete entries. The last stage is an investigation clue, not proof of where the failure occurred. There is no total directory retention policy yet. Private logs are unencrypted. Review before sharing.
+Logs are off by default. Per-run files are written under `%LOCALAPPDATA%/OBDetektiv/logs/workers/<random-id>.jsonl`. Each line contains schema, UTC timestamp, phase and state. No arguments, device identifiers, ECU payloads, VIN or DLL paths are written by this journal. The parent records process entry/outcome; the worker records entry/return/failure at open, voltage, version, connect, filter, exchange, disconnect and close as applicable. A completed phase means the wrapped operation returned, not that the vehicle is healthy; the probe's nonzero voltage status is reported separately. Writes are best effort and flushed; a crash, logging failure, sudden power loss or the 32 KiB per-file limit can leave incomplete entries. The last stage is an investigation clue, not proof of where the failure occurred. There is no total directory retention policy yet. Private logs are unencrypted. Review before sharing.
 
 When logging is enabled, a completed adapter response includes the journal run ID. The offline probe review compares that field with the supplied JSONL filename. A matching name is a local association hint. The journal-only review still works after a timeout with no response. Matching, mismatched and unavailable IDs, recorded Close errors, unfinished phases, and completed processes without probe phases each get their own result. Imported assessments are recalculated from the saved API and voltage fields. The private raw response includes the registry driver ID. The offline summary omits that ID and the journal run ID.
 

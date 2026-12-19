@@ -13,8 +13,8 @@ The time-series analysis uses the whole recording, regardless of chart zoom. Ent
 CLI (invariant decimal syntax):
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- telemetry --demo --seconds 601 --cold --out series-demo.json
-dotnet run --project src/AutoDiag.Cli -- series-review series-demo.json 5 10 coolant rpm voltage
+dotnet run --project src/OBDetektiv.Cli -- telemetry --demo --seconds 601 --cold --out series-demo.json
+dotnet run --project src/OBDetektiv.Cli -- series-review series-demo.json 5 10 coolant rpm voltage
 ```
 
 JSON includes schema, source, settings, counts, runs and delta. The UI shows summaries only; CLI can be redirected to a private file. External source labels do not establish authenticity. Fixed values can be normal, rounded or quantized, not necessarily stuck sensors. A large delta is not automatically anomalous; no vehicle-specific limits are asserted. Results are recomputed manually after metric, input or parameter changes. Series settings are not persisted yet. The implementation is bounded by the existing 3,600-frame telemetry limit. No new hardware services or packet changes.

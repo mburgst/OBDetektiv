@@ -8,7 +8,7 @@ if ($ExpectedSha256 -notmatch '^[A-Fa-f0-9]{64}$' -or
 }
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
 try {
-    $reader = [IO.StreamReader]::new($zip.GetEntry('AutoDiag.cdx.json').Open())
+    $reader = [IO.StreamReader]::new($zip.GetEntry('OBDetektiv.cdx.json').Open())
     try { $bom = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
 } finally { $zip.Dispose() }
 

@@ -9,8 +9,8 @@ Status: Windows offline build, worker and interface tests completed. The GD101 a
 ## A. Offline preparation
 
 1. Use the driver package from the [manufacturer download page](https://godiag.com/pages/download/godiag). Review publisher and file origin before installing. The local portable Windows archive already includes the x64 desktop and x86/x64 workers. The .NET 10 SDK is only required when building from the source checkout.
-2. Before installation, a loose DLL can be checked in **Hardware → Treiberdatei offline prüfen**. The report lists PE architecture, SHA-256 and the exact names used by the adapter probe. A forwarded name is reported with its target unresolved. The command-line equivalent is `driver-file-check FILE` from either packaged worker. The file report has no Windows registration. AutoDiag reads the DLL as data. [Microsoft PE export format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-edata-section-image-only)
-3. After the manufacturer driver is installed, search for drivers on the **Hardware** tab and select the intended J2534 04.04 entry. Use **DLL statisch prüfen (ohne Hardwarezugriff)** and review the registered API, PE architecture, worker architecture, hash and probe export result. On a source checkout, `./prepare-hardware.ps1 -Architecture x86 -SkipRegistryDiscovery` builds an x86 worker and rehearses offline with synthetic data. Select x64 or arm64 instead if the eventual driver requires it. Omit the skip switch only to inspect installed registrations. The script writes private logs under `%LOCALAPPDATA%/AutoDiag/preflight/`.
+2. Before installation, a loose DLL can be checked in **Hardware → Treiberdatei offline prüfen**. The report lists PE architecture, SHA-256 and the exact names used by the adapter probe. A forwarded name is reported with its target unresolved. The command-line equivalent is `driver-file-check FILE` from either packaged worker. The file report has no Windows registration. OBDetektiv reads the DLL as data. [Microsoft PE export format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-edata-section-image-only)
+3. After the manufacturer driver is installed, search for drivers on the **Hardware** tab and select the intended J2534 04.04 entry. Use **DLL statisch prüfen (ohne Hardwarezugriff)** and review the registered API, PE architecture, worker architecture, hash and probe export result. On a source checkout, `./prepare-hardware.ps1 -Architecture x86 -SkipRegistryDiscovery` builds an x86 worker and rehearses offline with synthetic data. Select x64 or arm64 instead if the eventual driver requires it. Omit the skip switch only to inspect installed registrations. The script writes private logs under `%LOCALAPPDATA%/OBDetektiv/preflight/`.
 4. Record the exact registry ID, architecture, API, registered DLL path and SHA-256 privately before discussing the first probe. A matching hash identifies the selected bytes. Use `driver-file-check FILE --sha256 HASH` to compare a loose copy offline. Obtain separate evidence for publisher trust, ABI and adapter behavior. The names required by the existing probe are `PassThruOpen`, `PassThruClose` and `PassThruReadVersion`. If `PassThruIoctl` is absent, a version-only response leaves supply voltage unavailable and keeps ECU checks pending. An invalid target blocks the probe.
 
 For GODIAG V2.3 select **Registry32:04.04:GODIAG - J2534** in the installed driver list. The expected report includes **GD101 V2.3 erkannt**. A loose file has no registered binding and cannot prepare the probe. Stop here until the separate adapter test is approved.
@@ -24,7 +24,7 @@ The [development status](CODEX-STATUS.md) records the completed end-to-end offli
 In GUI use the Hardware page. CLI equivalents, with the architecture from A:
 
 ```powershell
-$worker = '.\artifacts\probe-x86\AutoDiag.Cli.exe'
+$worker = '.\artifacts\probe-x86\OBDetektiv.Cli.exe'
 & $worker drivers
 $id = 'REPLACE WITH EXACT REGISTRY ID'
 $inspection = & $worker driver-check $id | ConvertFrom-Json
@@ -57,7 +57,7 @@ Record engine code, gearbox (manual/automatic), exact ECU identity and software 
 
 - Missing driver: verify installation, registry view, API and absolute DLL path.
 - Architecture mismatch: publish correct worker, not a random replacement DLL.
-- AutoDiag reports `virtual-executable-target` for an executable virtual range without corresponding file bytes. Preparation remains blocked unless the exact reviewed registration and image in section E match. The static export states remain visible in both cases.
+- OBDetektiv reports `virtual-executable-target` for an executable virtual range without corresponding file bytes. Preparation remains blocked unless the exact reviewed registration and image in section E match. The static export states remain visible in both cases.
 - Native worker timeout: no automatic retry; ensure worker exited, inspect connection, then manually reconnect if appropriate.
 - Unsupported/unstable voltage: no ECU queries; check vehicle supply.
 - No route reply: protocol, filter, ignition and adapter behavior are open hypotheses; not proof of a defective ECU or cruise switch.

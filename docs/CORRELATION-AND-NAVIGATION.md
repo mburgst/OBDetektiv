@@ -1,4 +1,4 @@
-# AutoDiag 0.9.17: Messwertkorrelation, Labor und Funktionssuche
+# OBDetektiv 0.9.17: Messwertkorrelation, Labor und Funktionssuche
 
 ## Messwertkorrelation
 In der Messwert-Workbench mindestens zwei unterschiedliche Messgrößen auswählen. Maximal vier UI-Messgrößen (CLI bis acht), Zeitlückengrenze im Zeitreihenbereich eingeben, dann „Korrelation berechnen“. Auswertung der gesamten Aufnahme, nicht nur des sichtbaren Ausschnitts. Die Ergebnisse werden bei Wechsel der Aufnahme, Messgrößen oder Zeitreihenparameter verworfen. Keine neue Seite.
@@ -15,10 +15,10 @@ Im bestehenden virtuellen ECU-Labor steht ein zweiter numerischer Laborbereich z
 
 ```powershell
 # Nur Simulation, kein Adapter erforderlich. PowerShell 7 empfohlen.
-dotnet run --project src/AutoDiag.Cli -- telemetry-lab list
-dotnet run --project src/AutoDiag.Cli -- telemetry-lab recording voltage-dips | Set-Content AutoDiag-lab.json -Encoding utf8
-dotnet run --project src/AutoDiag.Cli -- correlation-review AutoDiag-lab.json 5 rpm voltage load
-dotnet run --project src/AutoDiag.Cli -- telemetry-lab dossier coolant-flat
+dotnet run --project src/OBDetektiv.Cli -- telemetry-lab list
+dotnet run --project src/OBDetektiv.Cli -- telemetry-lab recording voltage-dips | Set-Content OBDetektiv-lab.json -Encoding utf8
+dotnet run --project src/OBDetektiv.Cli -- correlation-review OBDetektiv-lab.json 5 rpm voltage load
+dotnet run --project src/OBDetektiv.Cli -- telemetry-lab dossier coolant-flat
 ```
 
 ## Funktionssuche

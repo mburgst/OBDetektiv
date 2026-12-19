@@ -6,7 +6,7 @@
 - `python tools/check_history_schema.py`: PASS, independent SQLite schema, persistence, chronology, constraints and deletion tests.
 - `python tools/check_backup_sqlite.py`: PASS, independent Python SQLite backup including committed WAL data, standalone restore and integrity. Does not test C# provider or UI.
 - All repository JSON and YAML files parsed successfully (syntax only).
-- Compared source against supplied v0.9.7 ZIP: no previous files removed; LICENSE and all eight files in `src/AutoDiag.J2534` unchanged byte-for-byte. No new NuGet dependency or additional native request.
+- Compared source against supplied v0.9.7 ZIP: no previous files removed; LICENSE and all eight files in `src/OBDetektiv.J2534` unchanged byte-for-byte. No new NuGet dependency or additional native request.
 - New C# checks included for source separation, missing phases, revision invalidation, note vs recommendation, raw digital capture consistency, case roundtrip, diff, and statistics equivalence. **Not executed.**
 
 ## Blockers / limitations

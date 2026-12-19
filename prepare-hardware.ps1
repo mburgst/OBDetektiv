@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if ($env:OS -ne 'Windows_NT') { throw 'Windows is required for the GD101 worker.' }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install the .NET 10 SDK before proceeding.' }
-$logRoot = Join-Path $env:LOCALAPPDATA 'AutoDiag\preflight'
+$logRoot = Join-Path $env:LOCALAPPDATA 'OBDetektiv\preflight'
 $logDir = Join-Path $logRoot ([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $logDir | Out-Null
 function Invoke-Logged([string]$Name,[string]$Executable,[string[]]$Arguments) {
@@ -15,11 +15,11 @@ function Invoke-Logged([string]$Name,[string]$Executable,[string[]]$Arguments) {
     Write-Host "$Name OK"
 }
 Invoke-Logged 'sdk' 'dotnet' @('--info')
-Invoke-Logged 'restore' 'dotnet' @('restore','AutoDiag.slnx')
-Invoke-Logged 'build' 'dotnet' @('build','AutoDiag.slnx','-c','Release','--no-restore')
-Invoke-Logged 'checks' 'dotnet' @('run','--project','tests/AutoDiag.Checks','-c','Release','--no-build')
-Invoke-Logged 'publish' 'dotnet' @('publish','src/AutoDiag.Cli','-c','Release','-r',"win-$Architecture",'--self-contained','true','-o',"artifacts/probe-$Architecture")
-$worker = Join-Path $PSScriptRoot "artifacts/probe-$Architecture/AutoDiag.Cli.exe"
+Invoke-Logged 'restore' 'dotnet' @('restore','OBDetektiv.slnx')
+Invoke-Logged 'build' 'dotnet' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+Invoke-Logged 'checks' 'dotnet' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
+Invoke-Logged 'publish' 'dotnet' @('publish','src/OBDetektiv.Cli','-c','Release','-r',"win-$Architecture",'--self-contained','true','-o',"artifacts/probe-$Architecture")
+$worker = Join-Path $PSScriptRoot "artifacts/probe-$Architecture/OBDetektiv.Cli.exe"
 Invoke-Logged 'worker-status' $worker @('status')
 $status = Get-Content (Join-Path $logDir 'worker-status.stdout.txt') -Raw | ConvertFrom-Json
 $version = ([xml](Get-Content -Raw (Join-Path $PSScriptRoot 'Directory.Build.props'))).Project.PropertyGroup.Version

@@ -20,9 +20,9 @@ In Avalonia: Diagnoseakte öffnen; bei GRA wird das mitgelieferte Standardpaket 
 `repeat-signals BEFORE AFTER` vergleicht normalisierte GRA-Beobachtungen bei gleicher Quelle und gleichem Getriebekontext. Änderungen (auch verschiedene bekannte Bitfolgen mit gleichem Zustand), gleiche bekannte Beobachtungen, unzureichende Daten und nicht anwendbare Signale werden unterschieden. Im vorhandenen Aktenvergleich erscheint diese Auswertung zusätzlich für vergleichbare GRA-Akten. Kein Nachweis intermittierender Defekte oder Reparaturerfolg; Fahrzeug, Zeitpunkt und Definition sind nicht verifiziert.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- workflow-validate examples/q5-cruise-workflow.json
-dotnet run --project src/AutoDiag.Cli -- workflow-review examples/q5-cruise-workflow.json examples/dossier-demo.json
-dotnet run --project src/AutoDiag.Cli -- repeat-signals examples/dossier-demo.json examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- workflow-validate examples/q5-cruise-workflow.json
+dotnet run --project src/OBDetektiv.Cli -- workflow-review examples/q5-cruise-workflow.json examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- repeat-signals examples/dossier-demo.json examples/dossier-demo.json
 ```
 
 Der letzte Befehl vergleicht absichtlich dieselbe Demo als Kontrolle. Alle Funktionen offline, keine neuen Bibliotheken oder ECU-Anfragen.

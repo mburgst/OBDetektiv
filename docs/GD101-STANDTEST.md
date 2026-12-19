@@ -1,4 +1,4 @@
-# AutoDiag · Standtest am Q5
+# OBDetektiv · Standtest am Q5
 
 **Einstieg** · Oben **OBD-Adapter verbinden** oder auf der Übersicht **Zur Adapterprüfung** wählen. Die Schaltflächen öffnen die Vorbereitung. Für den ersten [USB-Adaptertest](ELM327.md) unter **ELM327 · GD101 über USB** auf **Anschlüsse suchen** klicken. Für den getrennten J2534-Weg rechts oben **J2534 · Windows-Treiber** auswählen. Vor einem Wechsel die bisherige Reihe sichern. Kein Weg startet beim Öffnen eine Geräteabfrage.
 
@@ -8,7 +8,7 @@ Das [Standprotokoll zum Ausdrucken](Q5-STANDPROTOKOLL.html) enthält Platz für 
 
 ## Ohne Fahrzeug üben
 
-**1. Programmstart prüfen.** Unter **Hardware** den vorgesehenen Verbindungsweg wählen und **Worker vorab offline prüfen** aufklappen. Den angezeigten Programmpfad prüfen. Nur die eigene vertrauenswürdige AutoDiag-Kopie verwenden. **Worker-Status prüfen** startet einmal das lokale Hilfsprogramm mit `status`. Die Prüfung sucht keine Anschlüsse, lädt keine Hersteller-DLL und sendet nichts zum Fahrzeug. Sie setzt ausstehende Bestätigungen zurück.
+**1. Programmstart prüfen.** Unter **Hardware** den vorgesehenen Verbindungsweg wählen und **Worker vorab offline prüfen** aufklappen. Den angezeigten Programmpfad prüfen. Nur die eigene vertrauenswürdige OBDetektiv-Kopie verwenden. **Worker-Status prüfen** startet einmal das lokale Hilfsprogramm mit `status`. Die Prüfung sucht keine Anschlüsse, lädt keine Hersteller-DLL und sendet nichts zum Fahrzeug. Sie setzt ausstehende Bestätigungen zurück.
 
 Für den GD101 ist vor der Treiberauswahl x86 die Voreinstellung für J2534. Bei einer Auswahl gilt die Architektur des ausgewählten Treibers. ELM327 verwendet wie die Anschlussauswahl den ersten vorhandenen Worker in der Reihenfolge x64, x86, arm64. Den Verbindungsweg **vor** einer Messreihe wählen. Ein Wechsel setzt die Reihe zurück.
 
@@ -18,13 +18,13 @@ Für den GD101 ist vor der Treiberauswahl x86 die Voreinstellung für J2534. Bei
 | Zeitlimit bei der Statusabfrage | Die lokale Statusprüfung ist am Zehn-Sekunden-Limit gescheitert. Keine Adapterprobe. Systemlast und vollständige Paketextraktion prüfen. |
 | Worker fehlt, Startfehler oder falsche Antwort | Ordner und Paketversion prüfen. Keine Dateien aus verschiedenen Programmständen mischen. |
 
-Die angezeigte Zeit umfasst Prozessstart, Antwort und Auswertung. Für die spätere Hardwareoperation prüft AutoDiag den Status erneut. Das Ergebnis der Vorprüfung kann keine Freigabe erteilen. Bei einem Fehler **vor** dem angeforderten Schritt keinen PassThruOpen-Timeout ins Standprotokoll eintragen.
+Die angezeigte Zeit umfasst Prozessstart, Antwort und Auswertung. Für die spätere Hardwareoperation prüft OBDetektiv den Status erneut. Das Ergebnis der Vorprüfung kann keine Freigabe erteilen. Bei einem Fehler **vor** dem angeforderten Schritt keinen PassThruOpen-Timeout ins Standprotokoll eintragen.
 
 Den Programmstart möglichst vor dem Fahrzeugtermin ohne parallel laufenden Build prüfen. Das Zeitlimit löst den Abbruch aus. Das Beenden des Hilfsprozesses und die Auswertung können zusätzliche Zeit kosten. Auch ein schneller Status sagt nichts darüber aus, ob der GD101 erreichbar ist.
 
 **2. Mit Beispieldaten üben.**
 
-Starte **AutoDiag.Desktop.exe → Hardware → J2534 → Standtest simulieren**. Die Auswahl **Spannungsabfall auf 11,79 V** zeigt den Stopp vor dem ersten Fahrzeugkontakt. **Motoridentität vollständig** endet mit einem frei erfundenen Beispiel. Die Simulation öffnet keinen Anschluss, lädt keine Hersteller-DLL und erteilt keine Freigabe.
+Starte **OBDetektiv.Desktop.exe → Hardware → J2534 → Standtest simulieren**. Die Auswahl **Spannungsabfall auf 11,79 V** zeigt den Stopp vor dem ersten Fahrzeugkontakt. **Motoridentität vollständig** endet mit einem frei erfundenen Beispiel. Die Simulation öffnet keinen Anschluss, lädt keine Hersteller-DLL und erteilt keine Freigabe.
 
 | Simulation | Was am Ende offen bleibt |
 |---|---|
@@ -37,9 +37,9 @@ Starte **AutoDiag.Desktop.exe → Hardware → J2534 → Standtest simulieren**.
 Offline aus dem entpackten Paket in PowerShell testen.
 
 ```powershell
-$cli = '.\artifacts\probe-x64\AutoDiag.Cli.exe'
+$cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
 & $cli worker-check elm
-& '.\artifacts\probe-x86\AutoDiag.Cli.exe' worker-check j2534
+& '.\artifacts\probe-x86\OBDetektiv.Cli.exe' worker-check j2534
 & $cli stand-lab suite
 & $cli stand-lab run open-timeout
 & $cli stand-lab run voltage-drop
@@ -66,7 +66,7 @@ Die CLI akzeptiert lokale Dateien im Format `autodiag.supply-review.v1` bis 32 K
 
 **Jeder reale Zugriff braucht eine eigene ausdrückliche Freigabe.** Vorher das Fahrzeug sichern, im Stand bleiben, Motor aus, andere Diagnosesoftware schließen. Keine Diagnosesitzung während der Fahrt. Für Fahrzeugabfragen Zündung ein, stabile Versorgung und geprüfte Treiberschnittstelle voraussetzen. Bei unklarer Versorgung oder Kommunikationsfehlern stoppen. Der Wechsel des Verbindungswegs ist ein neuer Vorgang.
 
-1. **Versorgung klären.** Der letzte externe Einzelwert betrug 11,79 V. Das liegt unter der AutoDiag-Untergrenze von 11,8 V. Vor dem Fahrzeugtest den aktuellen Zustand klären. Ein Adapterwert allein erlaubt keine Beurteilung des Batteriezustands.
+1. **Versorgung klären.** Der letzte externe Einzelwert betrug 11,79 V. Das liegt unter der OBDetektiv-Untergrenze von 11,8 V. Vor dem Fahrzeugtest den aktuellen Zustand klären. Ein Adapterwert allein erlaubt keine Beurteilung des Batteriezustands.
 2. **Bei eigener Freigabe die serielle Adapterprobe durchführen.** [ELM327 über USB](ELM327.md) prüft den ausgewählten Anschluss, die Adapterkennung und bei gültiger Kennung die Spannung. Keine ECU-Abfrage. Das Programm ermittelt den Anschluss neu. Keine feste Annahme über COM4.
 3. **Ergebnis sichern.** Die Spannungsreihe zeigt bis zu vier Werte in Reihenfolge, dazu Minimum und Maximum aus höchstens 16 Einzelproben. Fragezeichen oder „Spannung unbekannt“ bedeuten eine Lücke. Zeitangaben sind UTC. Es gibt keine automatische Wiederholung und keine Überwachung zwischen Messungen. **Messreihe privat speichern** sichert die vorhandenen Punkte als neue unverschlüsselte JSON-Datei. Ein Wechsel des Verbindungswegs setzt die Reihe zurück. Bei Fahrzeug- oder Zündwechsel nach dem Speichern die Messreihe und Vorbereitung zurücksetzen. Der Adapter identifiziert das Fahrzeug dabei nicht.
 4. **J2534 separat vorbereiten.** Im J2534-Modus die installierten Treiber suchen und den registrierten GODIAG-Eintrag der API 04.04 für x86 auswählen. Die statische Prüfung liest die Treiberdatei. Nach gesonderter Freigabe der Adapterprobe können Version und Versorgung gelesen werden. Bei einem Fehler in PassThruOpen stoppen. Es gibt dann keine Steuergerätedaten. Die beiden früheren Treiber-Timeouts traten bereits nach rund 16 Sekunden auf.
@@ -85,7 +85,7 @@ Bei fehlender oder auffälliger Spannung, abweichender API oder nicht bestätigt
 
 Nach der statischen Treiberprüfung ist **Nächste J2534-Probe lokal protokollieren** optional verfügbar. Die Auswahl erteilt keine Freigabe und startet keine Probe. Sie gilt für einen Versuch. Eine bereits über die Umgebungsvariable aktivierte Protokollierung gilt unabhängig davon weiter.
 
-Nach dem Ende des Workers über **Letztes J2534-Probenjournal offline auswerten** die gespeicherten Phasen lesen. Die Journaldatei liegt unverschlüsselt unter `%LOCALAPPDATA%\AutoDiag\logs\workers`. Sie enthält Zeit, Phase, Status und Schema. Der ursprüngliche Fehlertext und eine etwaige Adapterantwort sind separat zu sichern. Ein Journal kann fehlen oder unvollständig sein. Keine Wiederholung zur Ergänzung fehlender Daten.
+Nach dem Ende des Workers über **Letztes J2534-Probenjournal offline auswerten** die gespeicherten Phasen lesen. Die Journaldatei liegt unverschlüsselt unter `%LOCALAPPDATA%\OBDetektiv\logs\workers`. Sie enthält Zeit, Phase, Status und Schema. Der ursprüngliche Fehlertext und eine etwaige Adapterantwort sind separat zu sichern. Ein Journal kann fehlen oder unvollständig sein. Keine Wiederholung zur Ergänzung fehlender Daten.
 
 | Beobachtung | Was im Standprotokoll festzuhalten ist |
 |---|---|

@@ -34,12 +34,12 @@ def scan(z):
 
 
 def exercise(root, arch):
-    cli = root / f"artifacts/probe-{arch}/AutoDiag.Cli.exe"
+    cli = root / f"artifacts/probe-{arch}/OBDetektiv.Cli.exe"
     work = root / (MARK + arch)
     work.mkdir()
     db = work / "private.db"
     env = os.environ.copy()
-    env.pop("AUTODIAG_OPERATION_LOG", None)
+    env.pop("OBDETEKTIV_OPERATION_LOG", None)
 
     def run(*args, reject=False):
         result = subprocess.run([cli, *args], cwd=work, env=env, capture_output=True, timeout=120)
@@ -130,7 +130,7 @@ if __name__ == "__main__":
     parser.add_argument("expected_sha256", help="Digest from a trusted local build. Runs both offline CLIs.")
     args = parser.parse_args()
     verify(args.archive, args.expected_sha256)
-    with tempfile.TemporaryDirectory(prefix="AutoDiag offline privacy ") as temp:
+    with tempfile.TemporaryDirectory(prefix="OBDetektiv offline privacy ") as temp:
         with zipfile.ZipFile(args.archive) as z:
             scan(z)
             z.extractall(temp)

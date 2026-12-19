@@ -28,9 +28,9 @@ def verify(archive, expected):
     with zipfile.ZipFile(archive) as z:
         names = z.namelist()
         require(len(names) == len(set(n.casefold() for n in names)), "ZIP collision")
-        bom = json.loads(z.read("AutoDiag.cdx.json"))
+        bom = json.loads(z.read("OBDetektiv.cdx.json"))
         version = bom["metadata"]["component"]["version"]
-        require(archive.name == f"AutoDiag-{version}-win-x64.zip", "Wrong archive version")
+        require(archive.name == f"OBDetektiv-{version}-win-x64.zip", "Wrong archive version")
         components = bom["components"]
         refs = {c["bom-ref"] for c in components}
         require(len(refs) == len(components), "Duplicate SBOM component")
@@ -38,12 +38,12 @@ def verify(archive, expected):
             require(dep["ref"] in refs | {"preview"} and set(dep["dependsOn"]) <= refs,
                     "Unresolved dependency")
         assets = {c["name"]: c["hashes"][0]["content"] for c in components if c["type"] == "file"}
-        docs = {"AutoDiag.cdx.json", "LICENSE", "START-HIER.txt", "THIRD-PARTY-NOTICES.txt",
+        docs = {"OBDetektiv.cdx.json", "LICENSE", "START-HIER.txt", "THIRD-PARTY-NOTICES.txt",
                 "licenses/Apache-2.0.txt"}
         require(set(assets) | docs <= set(names), "Missing ZIP entries")
         if not re.fullmatch(r"0\.9\.27-preview\.[1-4]", version):
             require(LAUNCHER in assets and z.read(LAUNCHER) == launcher(), "Unexpected launcher")
-            apps = ["AutoDiag.Desktop", "artifacts/probe-x64/AutoDiag.Cli", "artifacts/probe-x86/AutoDiag.Cli"]
+            apps = ["OBDetektiv.Desktop", "artifacts/probe-x64/OBDetektiv.Cli", "artifacts/probe-x86/OBDetektiv.Cli"]
             require({p for p in names if p.endswith(".runtimeconfig.json")} ==
                     {app + ".runtimeconfig.json" for app in apps}, "Unexpected runtime configuration set")
             for app in apps:
@@ -69,14 +69,14 @@ def verify(archive, expected):
 
 
 def smoke(archive, version):
-    with tempfile.TemporaryDirectory(prefix="AutoDiag offline ") as temp:
+    with tempfile.TemporaryDirectory(prefix="OBDetektiv offline ") as temp:
         root = Path(temp)
         with zipfile.ZipFile(archive) as z:
             z.extractall(root)
         if (root / LAUNCHER).exists():
             subprocess.run(["cmd.exe", "/d", "/c", LAUNCHER, "--check"], cwd=root, check=True, timeout=60)
         for arch in ("x86", "x64"):
-            cli = root / f"artifacts/probe-{arch}/AutoDiag.Cli.exe"
+            cli = root / f"artifacts/probe-{arch}/OBDetektiv.Cli.exe"
 
             def run(*args):
                 return json.loads(subprocess.check_output([cli, *args], cwd=root, timeout=120))

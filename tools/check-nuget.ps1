@@ -5,14 +5,14 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
     if (!$NoRestore) {
-        dotnet restore AutoDiag.slnx
+        dotnet restore OBDetektiv.slnx
         if ($LASTEXITCODE) { throw 'NuGet restore failed.' }
     }
 
-    $expected = ([xml](Get-Content AutoDiag.slnx -Raw)).SelectNodes('//Project').Count
+    $expected = ([xml](Get-Content OBDetektiv.slnx -Raw)).SelectNodes('//Project').Count
     $problems = [Collections.Generic.HashSet[string]]::new()
     foreach ($mode in 'outdated', 'vulnerable') {
-        $json = dotnet package list --project AutoDiag.slnx "--$mode" --include-transitive --no-restore --source https://api.nuget.org/v3/index.json --format json --output-version 1
+        $json = dotnet package list --project OBDetektiv.slnx "--$mode" --include-transitive --no-restore --source https://api.nuget.org/v3/index.json --format json --output-version 1
         if ($LASTEXITCODE) { throw "NuGet $mode check failed." }
         $report = $json | ConvertFrom-Json
         if (!$expected -or $report.version -ne 1 -or $report.projects.Count -ne $expected -or $report.problems) {

@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install the .NET 10 SDK first.' }
 $base = [Environment]::GetFolderPath('LocalApplicationData')
 if ([string]::IsNullOrWhiteSpace($base)) { throw 'Local application data directory unavailable.' }
-$logDir = Join-Path (Join-Path $base 'AutoDiag/offline-validation') ([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N'))
+$logDir = Join-Path (Join-Path $base 'OBDetektiv/offline-validation') ([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $logDir | Out-Null
 function Invoke-OfflineCheck([string]$Name,[string[]]$Arguments,[int]$ExpectedExit=0) {
     & dotnet @Arguments > (Join-Path $logDir "$Name.stdout.txt") 2> (Join-Path $logDir "$Name.stderr.txt")
@@ -12,12 +12,12 @@ function Invoke-OfflineCheck([string]$Name,[string[]]$Arguments,[int]$ExpectedEx
     Write-Host "$Name OK"
 }
 Invoke-OfflineCheck 'sdk' @('--info')
-Invoke-OfflineCheck 'restore' @('restore','AutoDiag.slnx')
-Invoke-OfflineCheck 'build' @('build','AutoDiag.slnx','-c','Release','--no-restore')
-Invoke-OfflineCheck 'checks' @('run','--project','tests/AutoDiag.Checks','-c','Release','--no-build')
+Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
+Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+Invoke-OfflineCheck 'checks' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
 # Run the freshly built CLI in a separate process per check, without re-evaluating MSBuild each time.
 $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.TargetFramework
-$cli = @(Join-Path $PSScriptRoot "src/AutoDiag.Cli/bin/Release/$tfm/AutoDiag.Cli.dll")
+$cli = @(Join-Path $PSScriptRoot "src/OBDetektiv.Cli/bin/Release/$tfm/OBDetektiv.Cli.dll")
 if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI missing after solution build.' }
 Invoke-OfflineCheck 'worker-status' ($cli + @('status'))
 $workerInfo = Get-Content -Raw -LiteralPath (Join-Path $logDir 'worker-status.stdout.txt') | ConvertFrom-Json
@@ -247,7 +247,7 @@ if ($dual.source -ne 'simulation' -or $dual.outcome -ne 'probe-failed' -or -not 
     $dual.errors.Count -ne 2 -or $dual.phases[-1].stage -ne 'Close' -or $dual.phases[-1].state -ne 'Failed') {
     throw "Synthetic probe lost the version or cleanup failure. Private logs: $logDir"
 }
-Invoke-OfflineCheck 'driver-file-check' ($cli + @('driver-file-check','src/AutoDiag.J2534/bin/Release/net10.0/AutoDiag.J2534.dll'))
+Invoke-OfflineCheck 'driver-file-check' ($cli + @('driver-file-check','src/OBDetektiv.J2534/bin/Release/net10.0/OBDetektiv.J2534.dll'))
 $pe = Get-Content -Raw -LiteralPath (Join-Path $logDir 'driver-file-check.stdout.txt') | ConvertFrom-Json
 if ($pe.source -ne 'offline-driver-file' -or -not $pe.isDll -or $pe.api -ne 'unregistered' -or
     $pe.canExports.entries.Count -ne 6 -or $pe.canExports.liveAllowed -ne $false -or
@@ -256,7 +256,7 @@ if ($pe.source -ne 'offline-driver-file' -or -not $pe.isDll -or $pe.api -ne 'unr
     ($pe.probeExports.entries | Where-Object name -eq 'PassThruReadVersion').state -ne 'missing') {
     throw "File inspection did not distinguish a managed DLL from a probe candidate. Private logs: $logDir"
 }
-$fixtureDll = 'src/AutoDiag.J2534/bin/Release/net10.0/AutoDiag.J2534.dll'
+$fixtureDll = 'src/OBDetektiv.J2534/bin/Release/net10.0/OBDetektiv.J2534.dll'
 $fixtureHash = (Get-FileHash -LiteralPath $fixtureDll).Hash.ToLowerInvariant()
 Invoke-OfflineCheck 'driver-file-check-pinned' ($cli + @('driver-file-check',$fixtureDll,'--sha256',$fixtureHash))
 $verifiedPin = Get-Content -Raw -LiteralPath (Join-Path $logDir 'driver-file-check-pinned.stdout.txt') | ConvertFrom-Json

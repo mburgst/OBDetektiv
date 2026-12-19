@@ -9,11 +9,11 @@ Für die Aktenübernahme zunächst eine numerische Messwertakte aus der Workbenc
 
 ## CLI
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- repair-compare examples/q5-offline-package.json before.json after.json
-dotnet run --project src/AutoDiag.Cli -- dossier telemetry coolant after.json unknown case.json
-dotnet run --project src/AutoDiag.Cli -- dossier attach-events case.json examples/q5-offline-package.json case-events.json
-dotnet run --project src/AutoDiag.Cli -- investigation case-events.json
-dotnet run --project src/AutoDiag.Cli -- dossier html case-events.json case-events.html
+dotnet run --project src/OBDetektiv.Cli -- repair-compare examples/q5-offline-package.json before.json after.json
+dotnet run --project src/OBDetektiv.Cli -- dossier telemetry coolant after.json unknown case.json
+dotnet run --project src/OBDetektiv.Cli -- dossier attach-events case.json examples/q5-offline-package.json case-events.json
+dotnet run --project src/OBDetektiv.Cli -- investigation case-events.json
+dotnet run --project src/OBDetektiv.Cli -- dossier html case-events.json case-events.html
 ```
 
 ## Grenzen

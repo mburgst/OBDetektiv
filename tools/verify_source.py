@@ -19,7 +19,7 @@ for p in xmls:
     if p.suffix == '.slnx':
         for node in tree.findall('.//Project'):
             assert (p.parent / node.attrib['Path']).is_file(), 'Missing solution project'
-ui = root / 'src/AutoDiag.Desktop'
+ui = root / 'src/OBDetektiv.Desktop'
 window = (ui / 'MainWindow.axaml').read_text(encoding='utf-8')
 code = '\n'.join(p.read_text(encoding='utf-8') for p in ui.glob('*.cs'))
 commands = sorted(set(re.findall(r'Command="\{Binding (\w+)', window)))
@@ -54,6 +54,6 @@ for p in examples:
     json.loads(p.read_text(encoding='utf-8-sig'))
 for name in ['prepare-hardware.ps1', 'package-windows.ps1']:
     assert 'Directory.Build.props' in (root / name).read_text(encoding='utf-8'), f'Version not read centrally: {name}'
-assert 'version=AppVersion.Value' in (root/'src/AutoDiag.Cli/Program.cs').read_text(encoding='utf-8')
+assert 'version=AppVersion.Value' in (root/'src/OBDetektiv.Cli/Program.cs').read_text(encoding='utf-8')
 assert 'MIT License' in (root/'LICENSE').read_text(encoding='utf-8')
 print(json.dumps(dict(version=version,xml_files=len(xmls),project_references=refs,pages=pages,command_properties=len(commands),click_handlers=len(handlers),json_examples=len(examples),named_types=len(declarations),result='static checks passed',limitation='not a C# build or UI runtime validation'),indent=2))

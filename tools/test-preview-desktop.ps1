@@ -9,7 +9,7 @@ param(
     [switch]$TestHistory
 )
 $ErrorActionPreference = 'Stop'
-if ((Get-ChildItem Env:DOTNET_ROOT*) -or (Get-Process AutoDiag.Desktop -ErrorAction SilentlyContinue)) {
+if ((Get-ChildItem Env:DOTNET_ROOT*) -or (Get-Process OBDetektiv.Desktop -ErrorAction SilentlyContinue)) {
     throw 'Expected an isolated guest without runtime overrides or a running desktop.'
 }
 if ($Installed) {
@@ -55,14 +55,14 @@ Push-Location -LiteralPath $PreviewFolder
 try {
     if (!$Installed) { $env:DOTNET_ROOT_X64 = $RuntimeX64 }
     if ($TestHistory) {
-        $profileDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'AutoDiag'
+        $profileDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'OBDetektiv'
         $db = Join-Path $profileDir 'history.db'
-        $backup = Join-Path $profileDir 'private\AutoDiag-backup.db'
-        $restore = Join-Path $profileDir 'private\AutoDiag-restored.db'
+        $backup = Join-Path $profileDir 'private\OBDetektiv-backup.db'
+        $restore = Join-Path $profileDir 'private\OBDetektiv-restored.db'
         if ($env:USERNAME -ne 'WDAGUtilityAccount' -or (Test-Path $profileDir)) {
-            throw 'History fixture requires a fresh Windows Sandbox with no AutoDiag profile.'
+            throw 'History fixture requires a fresh Windows Sandbox with no OBDetektiv profile.'
         }
-        $cli = Join-Path (Get-Location).Path 'artifacts\probe-x64\AutoDiag.Cli.exe'
+        $cli = Join-Path (Get-Location).Path 'artifacts\probe-x64\OBDetektiv.Cli.exe'
         $vehicle = & $cli history --db $db add-vehicle OfflineFixture Model Engine 2010 Auto | ConvertFrom-Json
         if ($LASTEXITCODE -or !$vehicle.id) { throw 'Cannot create synthetic vehicle.' }
         $note = & $cli history --db $db maintenance $vehicle.id Fixture SyntheticOnly 1234 | ConvertFrom-Json
@@ -74,15 +74,15 @@ try {
     $key = [IO.Path]::GetTempFileName()
     'x' | Set-Content -LiteralPath $key -Encoding ascii
     $launcher = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -WindowStyle Hidden -PassThru `
-        -WorkingDirectory (Get-Location).Path -ArgumentList ('/d /c AutoDiag-Start.cmd < "' + $key + '" > "' + $log + '"')
+        -WorkingDirectory (Get-Location).Path -ArgumentList ('/d /c OBDetektiv-Start.cmd < "' + $key + '" > "' + $log + '"')
     $launcherHandle = $launcher.Handle
     if (!$launcher.WaitForExit(60000)) { throw 'Launcher timeout.' }
     $launcherCode = $launcher.ExitCode
     $until = [DateTime]::UtcNow.AddSeconds(120)
     do {
         Start-Sleep -Milliseconds 500
-        $process = Get-Process AutoDiag.Desktop -ErrorAction SilentlyContinue
-        if ($process -and $process.MainWindowHandle -and $process.MainWindowTitle -like 'AutoDiag*') { break }
+        $process = Get-Process OBDetektiv.Desktop -ErrorAction SilentlyContinue
+        if ($process -and $process.MainWindowHandle -and $process.MainWindowTitle -like 'OBDetektiv*') { break }
     } while ([DateTime]::UtcNow -lt $until)
     if (!$process -or !$process.MainWindowHandle) { throw "Desktop startup failed ($launcherCode)" }
     if ($launcherCode -ne 0 -or (Get-Content $log -Raw) -notlike $expected) {

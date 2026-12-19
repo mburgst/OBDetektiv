@@ -3,4 +3,4 @@ upstream/* -text -whitespace
 sources.json text eol=lf
 windows-native.json text eol=lf
 runtime-evidence.json text eol=lf
-AutoDiag-Start.cmd text eol=crlf
+OBDetektiv-Start.cmd text eol=crlf

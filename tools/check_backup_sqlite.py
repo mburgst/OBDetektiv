@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 
-schema = (Path(__file__).resolve().parents[1] / 'src/AutoDiag.History/schema.sql').read_text(encoding='utf-8')
+schema = (Path(__file__).resolve().parents[1] / 'src/OBDetektiv.History/schema.sql').read_text(encoding='utf-8')
 with tempfile.TemporaryDirectory() as tmp:
     source = Path(tmp) / 'history.db'
     backup = Path(tmp) / 'backup.db'

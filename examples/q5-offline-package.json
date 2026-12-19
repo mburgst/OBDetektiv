@@ -3,7 +3,7 @@
   "id": "autodiag.q5-observation",
   "version": "1.0.0",
   "title": "Q5 – Beobachtungsregeln für Kühlung und Bordnetz",
-  "author": "AutoDiag contributors",
+  "author": "OBDetektiv contributors",
   "license": "MIT",
   "provenance": "Eigenständig gewählte illustrative Suchgrenzen für Offline-Aufzeichnungen; keine Audi-Reparaturvorgabe oder verifizierte fahrzeugspezifische Grenzwerte.",
   "scope": "offline-heuristic",

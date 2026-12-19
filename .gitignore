@@ -7,7 +7,7 @@ artifacts/
 .vs/
 *.user
 *.jsonl
-AutoDiag-demo.json
+OBDetektiv-demo.json
 # Diagnostic recordings and local settings must not be published
 **/sessions/
 **/recordings/
@@ -15,9 +15,9 @@ AutoDiag-demo.json
 *.db
 *.db-shm
 *.db-wal
-AutoDiag-*.json
-AutoDiag-*.csv
-AutoDiag-*.html
+OBDetektiv-*.json
+OBDetektiv-*.csv
+OBDetektiv-*.html
 snapshot.json
 *.user.json
 .env
@@ -32,7 +32,7 @@ snapshot.json
 *.db.*.tmp
 *.db.*.tmp-*
 
-# Private case files (default UI name also matches AutoDiag-*.json)
+# Private case files (default UI name also matches OBDetektiv-*.json)
 *.autodiag-case.json
 dossier-ci.json
 dossier-ci.html

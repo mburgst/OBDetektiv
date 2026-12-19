@@ -11,11 +11,11 @@ Im virtuellen ECU-Labor zusätzlich das Gesamtfahrzeug wählen. Szenario auswäh
 CLI:
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- vehicle-lab list
-dotnet run --project src/AutoDiag.Cli -- vehicle-lab run combined resume brake-pedal faults modules
-dotnet run --project src/AutoDiag.Cli -- vehicle-lab run engine-unavailable resume faults modules
-dotnet run --project src/AutoDiag.Cli -- vehicle-lab dossier combined resume brake-pedal faults | Set-Content -Encoding utf8 lab-case.json
-dotnet run --project src/AutoDiag.Cli -- investigation lab-case.json
+dotnet run --project src/OBDetektiv.Cli -- vehicle-lab list
+dotnet run --project src/OBDetektiv.Cli -- vehicle-lab run combined resume brake-pedal faults modules
+dotnet run --project src/OBDetektiv.Cli -- vehicle-lab run engine-unavailable resume faults modules
+dotnet run --project src/OBDetektiv.Cli -- vehicle-lab dossier combined resume brake-pedal faults | Set-Content -Encoding utf8 lab-case.json
+dotnet run --project src/OBDetektiv.Cli -- investigation lab-case.json
 ```
 
 `run` liefert Beobachtungen, kompatible Modelle, verbleibende Prüfungen, Akte, Review, Hypothesen und Investigation. `dossier` liefert ausschließlich die kompatible bestehende Aktenstruktur. Prüfungsschlüssel werden einmal pro Lauf angenommen. Vorab nicht abgefragte Werte bleiben unbekannt. Die neun digitalen Prüfungen erfassen drei normalisierte Stichproben; Fehlerbefund und Modulbeobachtung sind separate Schritte. Modul-Erreichbarkeit 01/03/16/19 wird nur im Laborbericht ausgegeben, nicht als Bestandteil der Akte oder verifizierte Verbauliste. Ein fehlender Motorfehlerbefund ist kein leerer Fehlerspeicher.

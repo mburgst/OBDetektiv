@@ -11,10 +11,10 @@ The review differentiates `different-observations`, `same-known`, `same-known-in
 CLI (offline only; choose a fresh output filename):
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- dossier attach-workflow examples/dossier-demo.json examples/q5-cruise-workflow.json case-A.json
-dotnet run --project src/AutoDiag.Cli -- dossier archive-signals case-A.json examples/dossier-demo.json "Prüfung A" case-B.json
-dotnet run --project src/AutoDiag.Cli -- dossier signal-archive case-B.json
-dotnet run --project src/AutoDiag.Cli -- dossier remove-workflow case-B.json case-C.json
+dotnet run --project src/OBDetektiv.Cli -- dossier attach-workflow examples/dossier-demo.json examples/q5-cruise-workflow.json case-A.json
+dotnet run --project src/OBDetektiv.Cli -- dossier archive-signals case-A.json examples/dossier-demo.json "Prüfung A" case-B.json
+dotnet run --project src/OBDetektiv.Cli -- dossier signal-archive case-B.json
+dotnet run --project src/OBDetektiv.Cli -- dossier remove-workflow case-B.json case-C.json
 ```
 
 The case and HTML report writers now stage a completed UTF-8 file in the same directory and publish without overwriting existing targets. This avoids direct truncation, not a guarantee of persistence through power loss or a privacy/secure-erasure feature. Choose a new filename; temporary files can remain after an abrupt termination. Files are unencrypted. Ctrl+K toggles the function search; no vehicle action is bound to this shortcut. See the public Avalonia documentation https://docs.avaloniaui.net/docs/input-interaction/keyboard-and-hotkeys .

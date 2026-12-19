@@ -24,9 +24,9 @@ In **Diagnoseakte → Messwertplan**, enter the path of a local catalogue and ch
 Candidate descriptions show ID, label, unit, declared validation and provenance. The preview and HTML report carry the case revision, historic reference time and a SHA-256 fingerprint of the normalized catalogue. The fingerprint identifies the input content for reproducibility. The case file itself stays unchanged. Changing the path or reopening the case clears the preview. An exact match does not establish that a definition contains the GRA signal in question. The measurement plan still requires independently supported identities, definitions and routes for real work.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- dossier definition-match CASE CATALOG
-dotnet run --project src/AutoDiag.Cli -- acquisition-plan CASE CATALOG
-dotnet run --project src/AutoDiag.Cli -- dossier html CASE NEW_HTML CATALOG
+dotnet run --project src/OBDetektiv.Cli -- dossier definition-match CASE CATALOG
+dotnet run --project src/OBDetektiv.Cli -- acquisition-plan CASE CATALOG
+dotnet run --project src/OBDetektiv.Cli -- dossier html CASE NEW_HTML CATALOG
 ```
 
 The catalogue is optional for general acquisition review and HTML export. Comparison output includes descriptive fields from the chosen local file. Review provenance text for private information before sharing the report.

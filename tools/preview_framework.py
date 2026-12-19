@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 
 DOCS = Path(__file__).resolve().parents[1] / "docs/preview"
-LAUNCHER = "AutoDiag-Start.cmd"
+LAUNCHER = "OBDetektiv-Start.cmd"
 HOSTS = {"x64": "d62e00bbc67dcf36519f938fc36cda246da8db8c06ac9df98f31bac9b3206555",
          "x86": "317771b3fc77dced6de8373b6d44b4be97d3e5d035f53f0ccbf16583a7764ea2"}
 HOST_NOTICES = {

@@ -5,8 +5,8 @@ Import your own authorized exports only. No proprietary database or code is read
 Example (synthetic input for demonstration, not a real recording):
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- csv-import examples/external-csv-demo.csv examples/external-csv-mapping.json external-demo.json
-dotnet run --project src/AutoDiag.Cli -- telemetry-review external-demo.json
+dotnet run --project src/OBDetektiv.Cli -- csv-import examples/external-csv-demo.csv examples/external-csv-mapping.json external-demo.json
+dotnet run --project src/OBDetektiv.Cli -- telemetry-review external-demo.json
 ```
 
 The mapping explicitly specifies separator (`;`, `,`, tab), decimal separator, time header, time format (`elapsed-seconds` with an operator-provided offset-aware start, or `iso-offset` with offset in each timestamp), and 1–8 metric/header/unit bindings. Column names are matched exactly. Relative seconds must be nonnegative and at most one week. See example mapping. Native standard metric units are those in `ObdMode01.Pids`; conversion supports °F → °C, rpm → 1/min, mph → km/h, bar-absolute / mbar-absolute → kPa, mV → V, kg/h → g/s. Gauge pressure is not accepted. The `voltage` mapping refers to a comparable ECU-voltage metric only; operator must verify meaning and origin. Retain the original CSV and mapping privately for provenance; the normalized recording does not embed them. It is labelled `external-csv-unverified` throughout, not a GD101 result or independently validated vehicle identity. Example import likewise cannot establish origin.

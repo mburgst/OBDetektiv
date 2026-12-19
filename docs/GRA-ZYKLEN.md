@@ -23,7 +23,7 @@ Alle sechs Beispiele sind erfunden. Auch Zeiten, Spannungen und die gemeldete Fu
 4. Nur bei zutreffendem Profil und Kontext bestätigen. Diese Version unterstützt den Automatik-Standtest mit Zündung an und Motor aus. **Privat speichern …** schreibt die ausgewertete Aufnahme und die verwendeten Definitionen in eine neue JSON-Datei. Rohantworten und Kennungen sind unverschlüsselt. Außerhalb des Projekts aufbewahren. Für einen zweiten, tatsächlich getrennten Zündzyklus mit eigenen Daten wiederholen.
 5. Unter **Signalvergleich → Eigene Zündzyklen öffnen** A und B auswählen und **Dateien auswerten**. Die Auswahl bestimmt die Reihenfolge. Ohne B zeigt der Monitor nur A. Eine Zeile auswählen, um Zeitabstände in Millisekunden je Aufnahme, Polarität und Qualität zu sehen. Bei Bedarf **Nur Auffälligkeiten, Lücken und Sperren** aktivieren.
 
-AutoDiag erkennt den Zündwechsel nicht selbst. Die App prüft die Angaben formal. Verschiedene Namen allein belegen keine getrennten Sitzungen. Identische Aufnahmen, gleiche Zyklusnamen oder derselbe bekannte Erfassungszeitpunkt werden abgelehnt. Fehlende UTC-Zeiten bleiben unbekannt. Die drei Felder sind einzelne Stichproben vor, bei und nach der jeweiligen Bedienung. Sie belegen weder den genauen Schaltzeitpunkt noch zeitgleiche Erfassung beider Steuergeräte.
+OBDetektiv erkennt den Zündwechsel nicht selbst. Die App prüft die Angaben formal. Verschiedene Namen allein belegen keine getrennten Sitzungen. Identische Aufnahmen, gleiche Zyklusnamen oder derselbe bekannte Erfassungszeitpunkt werden abgelehnt. Fehlende UTC-Zeiten bleiben unbekannt. Die drei Felder sind einzelne Stichproben vor, bei und nach der jeweiligen Bedienung. Sie belegen weder den genauen Schaltzeitpunkt noch zeitgleiche Erfassung beider Steuergeräte.
 
 ## Ergebnis einordnen
 
@@ -35,7 +35,7 @@ AutoDiag erkennt den Zündwechsel nicht selbst. Die App prüft die Angaben forma
 
 ## Passt die Auffälligkeit zum gemeldeten Ausfall?
 
-Wenn für einen Zyklus eine funktionierende GRA und für den anderen ein Ausfall gemeldet wurde, vergleicht AutoDiag den Verlauf jeder vollständigen, vergleichbaren Spur mit der erwarteten Bedienfolge. Die Dateireihenfolge ist frei wählbar.
+Wenn für einen Zyklus eine funktionierende GRA und für den anderen ein Ausfall gemeldet wurde, vergleicht OBDetektiv den Verlauf jeder vollständigen, vergleichbaren Spur mit der erwarteten Bedienfolge. Die Dateireihenfolge ist frei wählbar.
 
 | Beispiel für 01 SET | Einordnung |
 | --- | --- |
@@ -60,7 +60,7 @@ Auch wenn beispielsweise SET in beiden Aufnahmen fehlt, steht es im Prüfplan. B
 Im entpackten Paket lassen sich alle sechs Simulationen mit PowerShell durchspielen.
 
 ```powershell
-$cli = '.\artifacts\probe-x64\AutoDiag.Cli.exe'
+$cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
 & $cli gra-cycle list
 & $cli gra-cycle suite
 & $cli gra-cycle demo partial

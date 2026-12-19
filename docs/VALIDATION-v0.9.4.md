@@ -1,6 +1,6 @@
 # Validation v0.9.4 — source-only checkpoint
 
-Baseline: AutoDiag-v0.9.3.zip. No files removed; native J2534 project and LICENSE byte-identical to baseline. No new package dependencies or hardware requests.
+Baseline: OBDetektiv-v0.9.3.zip. No files removed; native J2534 project and LICENSE byte-identical to baseline. No new package dependencies or hardware requests.
 
 Executed in this environment:
 - XML parser for 10 XML/XAML/project/solution files; 11 ProjectReference paths exist.

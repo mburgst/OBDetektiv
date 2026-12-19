@@ -8,7 +8,7 @@ Unter **Fehlerspeicher → Tempomat** lassen sich [ABS und Lenksäulenelektronik
 
 Für den GD101 nach einer ELM-Probe den [privaten Einzelbefund](ELM327.md) vor dem Wechsel zu J2534 sichern. Ein gespeicherter Einzelbefund lässt sich jederzeit ohne angeschlossenen Adapter auswerten.
 
-Das ZIP zuerst vollständig in einen neuen Ordner entpacken. Dann **AutoDiag.Desktop.exe → Hardware → Worker vorab offline prüfen**. Bei einem vertrauenswürdigen Paket lässt sich für jeden Weg die Statusabfrage vorab testen. Der [GD101-Leitfaden](GD101-STANDTEST.md) erklärt die Ergebnisse und die CLI-Befehle.
+Das ZIP zuerst vollständig in einen neuen Ordner entpacken. Dann **OBDetektiv.Desktop.exe → Hardware → Worker vorab offline prüfen**. Bei einem vertrauenswürdigen Paket lässt sich für jeden Weg die Statusabfrage vorab testen. Der [GD101-Leitfaden](GD101-STANDTEST.md) erklärt die Ergebnisse und die CLI-Befehle.
 
 Unter **Berichte → Q5 · Standprotokoll und Gegenprobe** zwei Starts simulieren oder einen einzelnen Standtest dokumentieren. [Digitales Standprotokoll](Q5-STANDPROTOKOLL.md).
 
@@ -20,7 +20,7 @@ Für den ersten Test am Q5 siehe [GD101-Standtest](GD101-STANDTEST.md). Die Troc
 
 Use **Hardware → ELM327 · GD101 über USB → Simulieren** for the [offline serial demonstration](ELM327.md). Only an explicitly confirmed adapter check opens a COM port. The serial worker uses Microsoft System.IO.Ports 10.0.0 (MIT).
 
-AutoDiag is a development prototype. No verified vehicle compatibility yet. `package-windows.ps1` builds and runs offline checks, then publishes self-contained Windows desktop and selectable worker runtimes to a fresh staging directory. It does not distribute GD101 drivers. Start `AutoDiag.Desktop.exe` from that directory; workers are in `artifacts/probe-x86` and `artifacts/probe-x64` by default. ARM64 desktop/worker can be selected explicitly; a matching vendor driver is still required. No runtime is required separately for a successful self-contained package, but vendor drivers and applicable OS prerequisites are still needed. Build the package with .NET 10 SDK and PowerShell on Windows.
+OBDetektiv is a development prototype. No verified vehicle compatibility yet. `package-windows.ps1` builds and runs offline checks, then publishes self-contained Windows desktop and selectable worker runtimes to a fresh staging directory. It does not distribute GD101 drivers. Start `OBDetektiv.Desktop.exe` from that directory; workers are in `artifacts/probe-x86` and `artifacts/probe-x64` by default. ARM64 desktop/worker can be selected explicitly; a matching vendor driver is still required. No runtime is required separately for a successful self-contained package, but vendor drivers and applicable OS prerequisites are still needed. Build the package with .NET 10 SDK and PowerShell on Windows.
 
 If the desktop executable has bundled workers, it prefers its own `artifacts` directory, including when started from inside the project checkout. The `status` command checks the portable executable's application version, process architecture and message structure size offline. Adapter/driver ABI verification remains a separate hardware gate.
 

@@ -18,8 +18,8 @@ The editor opens with the current manual case's matrix and gearbox context. Use 
 Replacing a known phase with `?`, blank or an omitted row is rejected. Unchanged digital steps keep their original capture, including explicit unsupported states and recorded input times. Changing a digitally documented step through the manual editor requires all applicable phases for that step. The previous digital association is then removed from the new case revision. New manual values have no digital timestamp or inherited support state. A formatting-only change keeps the existing revision. Changing the gearbox context requires compatible retained evidence. An archived signal matrix remains bound to its original gearbox context, and new clutch observations require an applicable gearbox context.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- dossier preview-signals CASE CSV [GEARBOX]
-dotnet run --project src/AutoDiag.Cli -- dossier update-signals CASE CSV NEW_FILE [GEARBOX]
+dotnet run --project src/OBDetektiv.Cli -- dossier preview-signals CASE CSV [GEARBOX]
+dotnet run --project src/OBDetektiv.Cli -- dossier update-signals CASE CSV NEW_FILE [GEARBOX]
 ```
 
 Both commands take a complete draft CSV for the existing case. Omit the gearbox argument to keep the stored context. The first command outputs a comparison, and the second writes a new private case file after the same validation. Existing input and output files are preserved.
@@ -32,31 +32,31 @@ For a manual dossier, open **Lokales Fahrzeugprofil** in Diagnoseakte, load prof
 
 ### Historical module reference
 
-In **Historische Modulreferenz**, load archived references for the bound profile, choose a manual capture and associate it with the case. The list shows up to 200 eligible captures. The archive ID, original time with offset, provenance, reported identity fields and acquisition context are copied into the private case. The case can be reopened and reviewed offline without the SQLite database. Removing the association changes only the case. A new selection replaces the single case reference and recomputes the evidence revision. Earlier journal entries remain available in the prior revision. Files without a reference retain their existing representation. Older AutoDiag builds cannot open a case containing the new field.
+In **Historische Modulreferenz**, load archived references for the bound profile, choose a manual capture and associate it with the case. The list shows up to 200 eligible captures. The archive ID, original time with offset, provenance, reported identity fields and acquisition context are copied into the private case. The case can be reopened and reviewed offline without the SQLite database. Removing the association changes only the case. A new selection replaces the single case reference and recomputes the evidence revision. Earlier journal entries remain available in the prior revision. Files without a reference retain their existing representation. Older OBDetektiv builds cannot open a case containing the new field.
 
 The cockpit labels the reference as historical. The symptom-based plan distinguishes contradictions, silence, denials, partial reported identity and a full reported set of identity fields. A contradiction in a focus module is considered first for the reference investigation. The normalized primary signals stay intact, and the existing definition requirement for cruise-control inhibition remains open. Use the reference to plan an independent identity check. The module address, part number, version and protocol are documented observations without a confirmed hardware route. The before/after case review reports the archived association and its timestamp when added, removed or replaced. To compare actual module observations across captures, use the existing module history with its source and context checks.
 
 The **Messwertplan** can compare the historical identity fields with an explicitly chosen local definition catalogue. The preview and optional HTML export keep exact unverified matches distinct from missing information and conflicting evidence. [Definition comparison workflow](MEASUREMENT-DEFINITIONS.md)
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- history list-dossier-references VEHICLE_ID --db PATH
-dotnet run --project src/AutoDiag.Cli -- history attach-reference CASE ENTRY_ID NEW_FILE --db PATH
-dotnet run --project src/AutoDiag.Cli -- dossier remove-reference CASE NEW_FILE
+dotnet run --project src/OBDetektiv.Cli -- history list-dossier-references VEHICLE_ID --db PATH
+dotnet run --project src/OBDetektiv.Cli -- history attach-reference CASE ENTRY_ID NEW_FILE --db PATH
+dotnet run --project src/OBDetektiv.Cli -- dossier remove-reference CASE NEW_FILE
 ```
 
 ## CLI examples (PowerShell, from repository root)
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- dossier review examples/dossier-demo.json
-dotnet run --project src/AutoDiag.Cli -- dossier merge-digital examples/dossier-demo.json examples/digital-resume-demo.json AutoDiag-case.json
-dotnet run --project src/AutoDiag.Cli -- dossier html AutoDiag-case.json AutoDiag-case.html
+dotnet run --project src/OBDetektiv.Cli -- dossier review examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- dossier merge-digital examples/dossier-demo.json examples/digital-resume-demo.json OBDetektiv-case.json
+dotnet run --project src/OBDetektiv.Cli -- dossier html OBDetektiv-case.json OBDetektiv-case.html
 ```
 
 `dossier help` describes the other operations. The `note` operation requires the full current revision (returned by `review`), step ID, disposition, note text, and a new output file. CLI writes never overwrite existing files. The GUI uses the native save dialog and overwrite prompt. Use actual operator evidence only for a manual case, not copied demo signal CSV. Manual input provenance is not independently verified. Revision hashes are change detection, not signatures or authentication. The rule revision must be incremented when changing the rule semantics. Older notes do not prove a check was performed. No automatic cross-session causal inference, vehicle identity authentication or part replacement decision.
 
 ## Implementation and provenance
 
-New code uses existing original AutoDiag Core rules, DigitalSignals, SignalMatrix, Telemetry and FaultCases. No competitor implementation, label database or assets. No new package dependency. The data format is `autodiag.dossier.v1`; `autodiag.dossier-review.v1` is analysis output, not editable input. Import is capped at 16 MiB, 10 digital captures (one per step), 200 notes; nested telemetry/digital/fault limits apply. Unknown/duplicate JSON properties are rejected on the dossier path. A successful offline evaluation grants no hardware authorization. A complete case is not a complete vehicle scan.
+New code uses existing original OBDetektiv Core rules, DigitalSignals, SignalMatrix, Telemetry and FaultCases. No competitor implementation, label database or assets. No new package dependency. The data format is `autodiag.dossier.v1`; `autodiag.dossier-review.v1` is analysis output, not editable input. Import is capped at 16 MiB, 10 digital captures (one per step), 200 notes; nested telemetry/digital/fault limits apply. Unknown/duplicate JSON properties are rejected on the dossier path. A successful offline evaluation grants no hardware authorization. A complete case is not a complete vehicle scan.
 
 ## Revision comparison
 
@@ -71,9 +71,9 @@ The plan shows both marked three-phase observations per relevant channel, with m
 Conditions and the plan stay in the current comparison until the case is opened again or changed. The private dossier HTML includes the currently displayed plan. Review the entered conditions before exporting or sharing. Both CLI operations use the existing bounded dossier loader and the same plan.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- dossier recheck BEFORE AFTER
-dotnet run --project src/AutoDiag.Cli -- dossier recheck BEFORE AFTER BEFORE_CONDITIONS AFTER_CONDITIONS
-dotnet run --project src/AutoDiag.Cli -- dossier recheck-html BEFORE AFTER NEW_HTML BEFORE_CONDITIONS AFTER_CONDITIONS
+dotnet run --project src/OBDetektiv.Cli -- dossier recheck BEFORE AFTER
+dotnet run --project src/OBDetektiv.Cli -- dossier recheck BEFORE AFTER BEFORE_CONDITIONS AFTER_CONDITIONS
+dotnet run --project src/OBDetektiv.Cli -- dossier recheck-html BEFORE AFTER NEW_HTML BEFORE_CONDITIONS AFTER_CONDITIONS
 ```
 
 In the CLI, quote each condition description as one argument. To generate a plan with undocumented conditions, omit both arguments. Save the two observations as separate dossiers before comparing. The plan ranks follow-up steps and keeps each input intact. Successful offline review grants no vehicle access.

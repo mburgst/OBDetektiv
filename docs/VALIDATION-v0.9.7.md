@@ -1,6 +1,6 @@
 # Validation v0.9.7 — source checkpoint
 
-Base: AutoDiag-v0.9.6.zip. The existing project is preserved; MIT and all native J2534 source files are byte-identical. No additional NuGet dependencies or ECU requests.
+Base: OBDetektiv-v0.9.6.zip. The existing project is preserved; MIT and all native J2534 source files are byte-identical. No additional NuGet dependencies or ECU requests.
 
 Executed in this environment:
 - Python SQLite schema and backup checks passed; these test engine behavior only, not the C# provider.

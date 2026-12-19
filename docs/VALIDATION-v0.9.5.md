@@ -1,6 +1,6 @@
 # Validation v0.9.5 — source checkpoint
 
-Baseline: AutoDiag-v0.9.4.zip. New UI preference store, partial shell localization, dashboard shortcuts, filterable fault view. No native ECU requests changed. No package changes. MIT license retained byte-for-byte.
+Baseline: OBDetektiv-v0.9.4.zip. New UI preference store, partial shell localization, dashboard shortcuts, filterable fault view. No native ECU requests changed. No package changes. MIT license retained byte-for-byte.
 
 Executed in this environment:
 - XML parsing of 10 project/solution/XAML/props documents; checked 11 project reference paths.

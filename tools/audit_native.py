@@ -49,9 +49,9 @@ def hosts(z, folder):
             template = sections(source.read(f"runtimes/win-{arch}/native/apphost.exe"))
         placeholder = b"c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
         require(template[".data"].count(placeholder) == 1, "Host name placeholder")
-        paths = [f"artifacts/probe-{arch}/AutoDiag.Cli.exe"]
+        paths = [f"artifacts/probe-{arch}/OBDetektiv.Cli.exe"]
         if arch == "x64":
-            paths.append("AutoDiag.Desktop.exe")
+            paths.append("OBDetektiv.Desktop.exe")
         for path in paths:
             expected = template.copy()
             name = Path(path).with_suffix(".dll").name.encode("ascii")
@@ -164,7 +164,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     verify(args.archive, args.expected_sha256)
     reviewed = json.loads((DOCS / "windows-native.json").read_bytes())
-    with tempfile.TemporaryDirectory(prefix="AutoDiag-native-") as directory, zipfile.ZipFile(args.archive) as z:
+    with tempfile.TemporaryDirectory(prefix="OBDetektiv-native-") as directory, zipfile.ZipFile(args.archive) as z:
         if LAUNCHER in z.namelist():
             reviewed = reviews()[1]
             require(json.loads(z.read("licenses/windows-native.json")) == reviewed, "Native inventory changed")

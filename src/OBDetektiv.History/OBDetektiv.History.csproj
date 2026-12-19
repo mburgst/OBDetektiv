@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="schema.sql" />
+    <EmbeddedResource Include="schema-v1-to-v2.sql" />
+  </ItemGroup>
+</Project>

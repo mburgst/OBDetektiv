@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../../src/AutoDiag.Core/AutoDiag.Core.csproj"/>
-    <ProjectReference Include="../../src/AutoDiag.J2534/AutoDiag.J2534.csproj"/>
-    <ProjectReference Include="../../src/AutoDiag.History/AutoDiag.History.csproj"/>
-    <EmbeddedResource Include="../../examples/gd101-gateway-trace.json" LogicalName="gateway-trace.json"/>
-  </ItemGroup>
-</Project>

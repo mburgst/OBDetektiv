@@ -15,8 +15,8 @@ For coolant and battery cases the plan lists the same standard metric IDs as the
 The `autodiag.definitions.v1` file loader now checks size (256000 bytes), strict UTF-8, exact fields (including explicit `bit: null` for a non-bit field and explicit `signed`), unknown/duplicate fields and schema. Older partial definition files need to be completed manually. Existing bundled examples already follow the strict format. Do not copy proprietary label files. No schema change to dossiers or hardware workers.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- acquisition-plan examples/dossier-demo.json
-dotnet run --project src/AutoDiag.Cli -- definition-profiles examples/definitions-demo.json DEMO DEMO-A 0001 synthetic
+dotnet run --project src/OBDetektiv.Cli -- acquisition-plan examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- definition-profiles examples/definitions-demo.json DEMO DEMO-A 0001 synthetic
 ```
 
 All operations are offline, no new packages, no additional ECU calls. The data source is not authenticated, and the feature is not a verified Audi measurement acquisition workflow. Local build, C# checks, Windows UI validation and real GD101 evidence remain required.

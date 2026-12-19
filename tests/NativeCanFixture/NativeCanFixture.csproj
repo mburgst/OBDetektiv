@@ -3,12 +3,12 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/AutoDiag.Core/AutoDiag.Core.csproj" />
+    <ProjectReference Include="../../src/OBDetektiv.Core/OBDetektiv.Core.csproj" />
     <!-- Compile the four production sources here to keep the test loader out of the product. -->
-    <Compile Include="../../src/AutoDiag.J2534/PassThruAbi.cs" />
-    <Compile Include="../../src/AutoDiag.J2534/Tp20CanSession.cs" />
-    <Compile Include="../../src/AutoDiag.J2534/Tp20CanEnvelope.cs" />
-    <Compile Include="../../src/AutoDiag.J2534/DriverLifecycle.cs" />
+    <Compile Include="../../src/OBDetektiv.J2534/PassThruAbi.cs" />
+    <Compile Include="../../src/OBDetektiv.J2534/Tp20CanSession.cs" />
+    <Compile Include="../../src/OBDetektiv.J2534/Tp20CanEnvelope.cs" />
+    <Compile Include="../../src/OBDetektiv.J2534/DriverLifecycle.cs" />
     <AssemblyMetadata Include="FixtureHash" Value="$(FixtureHash)" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@
 
 Öffne **UDS / OEM** oder suche mit **Strg+K** nach **Bremspedal**. Wähle **SET nur an der Lenksäule** und klicke **Ablauf simulieren**. In der Zeile **16 SET** wechselt das Beispiel von aus über aktiv zurück auf aus. **01 SET** bleibt aus. Damit wären Signalzuordnung, Weiterleitung und Freigabe zu prüfen. Aus diesem Verlauf allein ergibt sich kein Bauteildefekt.
 
-Im Beispiel **Bremskanäle weichen ab** ändert sich nur das Bremslichtsignal. Der zweite Kanal ist im Beispiel aktiv-low kodiert. AutoDiag rechnet beide auf aktiv = betätigt um. Zwei übereinstimmende, dauerhaft aktive Kanäle können trotzdem auffällig sein. Deshalb den Verlauf jeder Zeile zusätzlich zum Paarvergleich lesen.
+Im Beispiel **Bremskanäle weichen ab** ändert sich nur das Bremslichtsignal. Der zweite Kanal ist im Beispiel aktiv-low kodiert. OBDetektiv rechnet beide auf aktiv = betätigt um. Zwei übereinstimmende, dauerhaft aktive Kanäle können trotzdem auffällig sein. Deshalb den Verlauf jeder Zeile zusätzlich zum Paarvergleich lesen.
 
 Zwei weitere Fälle helfen beim Einordnen widersprüchlicher Beobachtungen.
 
@@ -17,7 +17,7 @@ Zwei weitere Fälle helfen beim Einordnen widersprüchlicher Beobachtungen.
 
 ## Vorhandene Antworten auswerten
 
-1. **Gespeicherte Antworten oder Aufnahme auswerten** öffnen. Für die Motorvorschau die bestätigte Antwort-ID aus derselben Aufzeichnung und die vollständigen UDS-Antworten für Teilenummer und Softwareversion eintragen. Im bisherigen experimentellen AutoDiag-Ergebnis steht die Nutzlast in `reply.hex`. CAN-Header, ISO-TP-Längen und Padding gehören nicht dazu. Die ID muss aus der Erfassung stammen. Keine Ergänzung aus einer anderen Sitzung.
+1. **Gespeicherte Antworten oder Aufnahme auswerten** öffnen. Für die Motorvorschau die bestätigte Antwort-ID aus derselben Aufzeichnung und die vollständigen UDS-Antworten für Teilenummer und Softwareversion eintragen. Im bisherigen experimentellen OBDetektiv-Ergebnis steht die Nutzlast in `reply.hex`. CAN-Header, ISO-TP-Längen und Padding gehören nicht dazu. Die ID muss aus der Erfassung stammen. Keine Ergänzung aus einer anderen Sitzung.
 2. **Motorantworten prüfen** zeigt eine ungeprüfte ASCII-Vorschau. Die optionale Software-Nummer F188 ersetzt die Softwareversion F189 nicht. Binärdaten, ausstehende oder falsche Antworten bleiben im Detail sichtbar. Ohne lesbare F187 und F189 entsteht kein Profilkandidat. Der optionale Definitionskatalog gilt für beide Auswertungen. Die CLI versteht `motor-preview ID PART SOFTWARE VERSION [DEFINITIONS.json]` mit vollständigen Antwortbytes pro Feld und `-` für fehlende Antworten. Siehe [Standtest](GD101-STANDTEST.md).
 3. Für eine gemeinsame Auswertung **Aufnahme auswerten** mit lokaler JSON-Aufnahme und optionalem Definitionskatalog wählen. Ohne exakte Übereinstimmung von Modul, Teilenummer, Version und Protokoll bleiben die Signalwerte offen. Selbst ein formaler Treffer belegt keine tatsächlich vorhandene OEM-Funktion. Unter **Antwortbytes, Qualität und Zuordnung** stehen die Einzelbefunde.
 4. Eine Aufnahme je Fahrzeug und Zündzyklus führen. Bei sporadischen Problemen die Ergebnisse verschiedener Zyklen getrennt aufbewahren. Keinen unbekannten Messzeitpunkt nachtragen. Alle Dateien privat halten.
@@ -27,8 +27,8 @@ Zwei weitere Fälle helfen beim Einordnen widersprüchlicher Beobachtungen.
 PowerShell 7 im entpackten Windows-Paket, ohne Treiber, Port oder Fahrzeug. Die Befehle legen zwei synthetische Beispiele in einem neuen privaten Ordner an.
 
 ```powershell
-$cli = '.\artifacts\probe-x64\AutoDiag.Cli.exe'
-$dir = Join-Path $env:LOCALAPPDATA ("AutoDiag\gra-demo-" + [Guid]::NewGuid().ToString('N'))
+$cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
+$dir = Join-Path $env:LOCALAPPDATA ("OBDetektiv\gra-demo-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $dir | Out-Null
 & $cli gra-lab list
 & $cli gra-lab suite

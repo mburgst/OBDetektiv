@@ -11,7 +11,7 @@
 
 ## Datenformat und Datenschutz
 
-`%LOCALAPPDATA%/AutoDiag/ui.user.json` (plattformabhängig LocalApplicationData). Maximal 8192 Bytes beim Lesen. Schema `autodiag.ui.v1`, alle Felder erforderlich; unbekannte Felder und ungültige Werte werden abgelehnt. Eine nicht vorhandene Datei nutzt Standards. Eine ungültige/unlesbare Datei wird beim Laden nicht verändert; die Oberfläche meldet den Rückfall auf Standards. Speichern schreibt zunächst eine neue Datei im selben Verzeichnis, flusht und ersetzt die Ziel-Datei. Gleichzeitige Instanzen: zuletzt erfolgreich gespeicherte Einstellungen gelten; keine Zusammenführung. Keine Synchronisation, keine personenbezogenen Daten und keine automatische Hardwarefreigabe. Nicht für Fahrzeugdaten benutzen.
+`%LOCALAPPDATA%/OBDetektiv/ui.user.json` (plattformabhängig LocalApplicationData). Maximal 8192 Bytes beim Lesen. Schema `autodiag.ui.v1`, alle Felder erforderlich; unbekannte Felder und ungültige Werte werden abgelehnt. Eine nicht vorhandene Datei nutzt Standards. Eine ungültige/unlesbare Datei wird beim Laden nicht verändert; die Oberfläche meldet den Rückfall auf Standards. Speichern schreibt zunächst eine neue Datei im selben Verzeichnis, flusht und ersetzt die Ziel-Datei. Gleichzeitige Instanzen: zuletzt erfolgreich gespeicherte Einstellungen gelten; keine Zusammenführung. Keine Synchronisation, keine personenbezogenen Daten und keine automatische Hardwarefreigabe. Nicht für Fahrzeugdaten benutzen.
 
 ## Fehlerspeicher
 
@@ -19,7 +19,7 @@ Die bisherige Demo-Liste bleibt sichtbar, getrennt von der letzten gültigen exp
 
 ## Implementierungsgrundlage
 
-Eigenständige AutoDiag-Implementierung, keine Übernahme fremder Diagnoseprogramme. Avalonia API-Referenz zur Theme-Steuerung: https://v11.docs.avaloniaui.net/docs/guides/styles-and-resources/how-to-use-theme-variants/ ; https://docs.avaloniaui.net/docs/styling/theme-variants . Keine neuen Abhängigkeiten.
+Eigenständige OBDetektiv-Implementierung, keine Übernahme fremder Diagnoseprogramme. Avalonia API-Referenz zur Theme-Steuerung: https://v11.docs.avaloniaui.net/docs/guides/styles-and-resources/how-to-use-theme-variants/ ; https://docs.avaloniaui.net/docs/styling/theme-variants . Keine neuen Abhängigkeiten.
 
 ## Manuelle Prüfung nach erfolgreichem Build
 

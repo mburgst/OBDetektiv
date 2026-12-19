@@ -9,16 +9,16 @@ The loop performs exactly one write attempt. It rejects unsuccessful or ambiguou
 ## Offline laboratory
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- adapter-lab list
-dotnet run --project src/AutoDiag.Cli -- adapter-lab run foreign-positive
-dotnet run --project src/AutoDiag.Cli -- adapter-lab suite
+dotnet run --project src/OBDetektiv.Cli -- adapter-lab list
+dotnet run --project src/OBDetektiv.Cli -- adapter-lab run foreign-positive
+dotnet run --project src/OBDetektiv.Cli -- adapter-lab suite
 ```
 
 The 16 synthetic cases exercise the same receive-loop code for fixed PID 00 only. The GUI Hardware tab provides individual cases and a suite summary. The JSON CLI returns nonzero on expectation mismatch. Tests cover positive, pending-positive, unrelated responder/PID, status indication, negative, truncated, silence, late reply, write error/count, read error/count, timeout with data, invalid extra-data index, pending limit, and trace cap. A simulation performs no native calls; the outer provenance is `simulation`, nested interpreted route evidence is `offline-unverified`, and it cannot satisfy `RouteCheck.IsPositive`. Error cases can contain partial timelines without the live route format's required terminal event. Virtual times do not represent real CAN timings. There is no simulated DLL or complete vehicle transport yet.
 
 ## Local preparation
 
-1. Run `dotnet build AutoDiag.slnx -c Release` and `dotnet run --project tests/AutoDiag.Checks -c Release`. Run `adapter-lab suite`; correct failures before hardware use. Verify GUI and its offline lab.
+1. Run `dotnet build OBDetektiv.slnx -c Release` and `dotnet run --project tests/OBDetektiv.Checks -c Release`. Run `adapter-lab suite`; correct failures before hardware use. Verify GUI and its offline lab.
 2. Install only the official GD101 driver, check vendor documentation, and run `prepare-hardware.ps1 -Architecture x86` (or x64/arm64 matching the installed DLL). This runs the build, Checks, worker status and offline adapter suite without opening the adapter or an ECU. The script outputs private logs.
 3. In the GUI Hardware tab, select the registered driver and worker root. Inspect DLL and its architecture; the current trusted worker must respond with the same project version, expected process architecture, 4152-byte native message layout and read-only development mode. This is a compatibility check, not an authenticity or ABI guarantee; the chosen executable must be trusted by the user. No automatic driver selection or installation.
 4. Only after explicit permission, stationary vehicle, and documented safe power/connection, use the existing adapter probe. Verify firmware, API and voltage. Then explicitly approve the existing single PID-00 route operation, then a snapshot, then standard DTCs as appropriate. Stop on any error or unstable supply; manually inspect connection before trying again. Do not rely on the checklist after unplug/replug or a change outside the software. No driving tests.

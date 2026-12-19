@@ -4,7 +4,7 @@
   "version": "1.0",
   "license": "MIT",
   "topic": "coolant",
-  "provenance": "AutoDiag: eigenständig formulierte heuristische Offline-Prüfhinweise, keine bestätigten Audi-Spezifikationen.",
+  "provenance": "OBDetektiv: eigenständig formulierte heuristische Offline-Prüfhinweise, keine bestätigten Audi-Spezifikationen.",
   "stages": [
     {
       "id": "collect-temperature",

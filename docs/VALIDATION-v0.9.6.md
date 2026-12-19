@@ -1,6 +1,6 @@
 # Validation v0.9.6 — source checkpoint
 
-Base: AutoDiag-v0.9.5.zip. Source changes are independent implementations, no third-party diagnostic code copied, no new package references. MIT and every file in AutoDiag.J2534 byte-identical to base.
+Base: OBDetektiv-v0.9.5.zip. Source changes are independent implementations, no third-party diagnostic code copied, no new package references. MIT and every file in OBDetektiv.J2534 byte-identical to base.
 
 Executed in this environment:
 - Python SQLite schema and backup checks passed; these test engine behavior only, not the C# provider.

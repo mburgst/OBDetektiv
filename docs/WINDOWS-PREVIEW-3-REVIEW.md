@@ -4,7 +4,7 @@
 
 | Gegenstand | Ergebnis |
 |---|---|
-| Datei | `AutoDiag-0.9.27-preview.3-win-x64.zip` mit 122.691.415 Bytes |
+| Datei | `OBDetektiv-0.9.27-preview.3-win-x64.zip` mit 122.691.415 Bytes |
 | SHA-256 | `446d6fcfc43d7ff842de8958a8763e975d845b9b8b243c1f55dd169f8ebadf12` |
 | Build und Paketwerkzeug | Git `24201a37df4f56fd9c9a4f8fac0bfbe499e1838f`, Windows, .NET SDK 10.0.116, Python 3.13 |
 | Inhalt | 665 Dateien. 627 Ausgabedateien mit SHA-256 in CycloneDX, davon 606 Fremddateien und 21 Buildausgaben. 38 Ergänzungen einschließlich Lizenztexten und Inventaren |
@@ -23,7 +23,7 @@ Das [Herkunftsverzeichnis](preview/sources.json) verbindet 28 konkrete NuGet-Arc
 - 22 Pakete deklarieren MIT, vier Apache-2.0. ANGLE und SQLite liefern separate Lizenzdateien. 13 ursprüngliche Paketdateien einschließlich der Hinweise der .NET-Laufzeiten wurden bytegenau geprüft. Die ANGLE- und SkiaSharp-Hauptlizenzen stimmen nach Normalisierung von Leerraum mit den Originalen überein. Für SQLitePCLRaw entspricht der Lizenztext aus den überprüften Quellständen dem beigefügten [Apache-2.0-Text](https://www.apache.org/licenses/LICENSE-2.0.txt).
 - SQLite 3.55.0 nennt im NuGet-Manifest kein Repository. Alle drei ausgelieferten SQLite-DLLs enthalten die vollständige [offizielle SQLite-Quellkennung](https://sqlite.org/releaselog/3_55_0.html). Das belegt die Kennung, nicht den ursprünglichen Buildprozess. Für `SQLitePCLRaw.bundle_e_sqlite3/3.0.5` fehlt die Commit-ID. Keine Zuordnung durch Raten anhand benachbarter Pakete.
 - Für SkiaSharp und HarfBuzzSharp wurde das [Komponentenmanifest des Paketstands](https://github.com/mono/SkiaSharp/blob/ba5e49b756852a9038d9cec881b4f02f90a954f9/cgmanifest.json) herangezogen. Es umfasst mehrere Plattformen. Für mögliche eingebettete Bibliotheken wurden Lizenzdateien an den dort angegebenen Revisionen geprüft, auch bei Chromium- und Skia-Forks. Die ergänzenden Dateien decken unter anderem libpng, zlib, Brotli, Expat, HarfBuzz, Skia, libwebp, FreeType und libjpeg-turbo ab. Für Wuffs und SPIRV-Cross ist der geprüfte Apache-Text identisch und nur einmal enthalten. Die Hinweise im Paket erwähnen die Independent JPEG Group und das FreeType-Projekt.
-- Die Zuordnung eingebetteter Komponenten zu konkreten Windows-Binärdateien bleibt offen. Über mehrere Plattformen gemeldete Komponenten sind keine bestätigte Windows-Stückliste. Insbesondere ANGLE, .NET, Skia, optionale Grafikpfade, abweichende Unterverzeichnislizenzen, zusätzliche NOTICE-Dateien und die tatsächlich verwendete FreeType-Lizenzvariante separat belegen. Die MIT-Lizenz von AutoDiag gilt für den eigenen Code.
+- Die Zuordnung eingebetteter Komponenten zu konkreten Windows-Binärdateien bleibt offen. Über mehrere Plattformen gemeldete Komponenten sind keine bestätigte Windows-Stückliste. Insbesondere ANGLE, .NET, Skia, optionale Grafikpfade, abweichende Unterverzeichnislizenzen, zusätzliche NOTICE-Dateien und die tatsächlich verwendete FreeType-Lizenzvariante separat belegen. Die MIT-Lizenz von OBDetektiv gilt für den eigenen Code.
 
 ## Herkunft der Anwendung
 

@@ -1,16 +1,16 @@
-# AutoDiag @VERSION@ · Windows 11 x64
+# OBDetektiv @VERSION@ · Windows 11 x64
 
-**Probiere die Tempomatdiagnose ohne Fahrzeug aus.** Bei einem sporadischen SET-Ausfall zeigt AutoDiag, wie sich zwei Zündzyklen unterscheiden und welche Prüfung als Nächstes sinnvoll ist.
+**Probiere die Tempomatdiagnose ohne Fahrzeug aus.** Bei einem sporadischen SET-Ausfall zeigt OBDetektiv, wie sich zwei Zündzyklen unterscheiden und welche Prüfung als Nächstes sinnvoll ist.
 
-AutoDiag steht unter MIT. Das ZIP enthält Lizenzhinweise für die mitgelieferten Komponenten. Die .NET-Laufzeit wird separat installiert.
+OBDetektiv steht unter MIT. Das ZIP enthält Lizenzhinweise für die mitgelieferten Komponenten. Die .NET-Laufzeit wird separat installiert.
 
 ### Download und Start
 
 1. Lade unter **Assets** die Datei **`@ZIP@`** herunter (@SIZE@ MiB). Die „Source code“-Archive enthalten den Quellcode für Entwickler.
-2. Wähle im Explorer **Alle extrahieren** und öffne **AutoDiag-Start.cmd**. Die Startprüfung läuft lokal. Für Desktop und ELM327 genügt die [.NET Runtime 10 für Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Installiere bei Bedarf den aktuellen 10.0.x-Patch. Nur für 32-Bit-J2534-Treiber brauchst du zusätzlich x86. Ohne x86 gelangst du per Tastendruck zum Desktop.
+2. Wähle im Explorer **Alle extrahieren** und öffne **OBDetektiv-Start.cmd**. Die Startprüfung läuft lokal. Für Desktop und ELM327 genügt die [.NET Runtime 10 für Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Installiere bei Bedarf den aktuellen 10.0.x-Patch. Nur für 32-Bit-J2534-Treiber brauchst du zusätzlich x86. Ohne x86 gelangst du per Tastendruck zum Desktop.
 3. Öffne **Signalvergleich** → **SET fällt im Motor aus** → **Vergleich simulieren**. In Zyklus B erkennt die Lenksäule den Tastendruck. Am Motor bleibt das Signal aus. Eine von zwölf simulierten Spuren weicht ab.
 
-Diese Vorschau ist für den **Offline-Test** gedacht. Fahrzeugzugriffe sind experimentell. Die direkte Erfassung der Q5-Tempomat- und Bremssignale sowie die Abfrage von ABS und Lenksäule am Fahrzeug sind noch offen. Es sind keine Herstellertreiber enthalten. Lokale Daten unter `%LOCALAPPDATA%\AutoDiag` und Exporte sind unverschlüsselt. Sichere vorhandene Daten vor dem Test.
+Diese Vorschau ist für den **Offline-Test** gedacht. Fahrzeugzugriffe sind experimentell. Die direkte Erfassung der Q5-Tempomat- und Bremssignale sowie die Abfrage von ABS und Lenksäule am Fahrzeug sind noch offen. Es sind keine Herstellertreiber enthalten. Lokale Daten unter `%LOCALAPPDATA%\OBDetektiv` und Exporte sind unverschlüsselt. Sichere vorhandene Daten vor dem Test.
 
 ### Download prüfen
 
@@ -24,6 +24,6 @@ Get-FileHash '.\@ZIP@' -Algorithm SHA256
 
 ### English quick start
 
-Download **`@ZIP@`** under **Assets**, extract all files and run **AutoDiag-Start.cmd**. This unsigned preview requires the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Only 32-bit J2534 drivers also need the x86 runtime. Press any key to continue without x86. Try the German-language offline example via **Signalvergleich** → **SET fällt im Motor aus** → **Vergleich simulieren**. Vehicle access remains experimental. No vendor drivers are bundled. Back up existing data and keep recordings private.
+Download **`@ZIP@`** under **Assets**, extract all files and run **OBDetektiv-Start.cmd**. This unsigned preview requires the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0). Only 32-bit J2534 drivers also need the x86 runtime. Press any key to continue without x86. Try the German-language offline example via **Signalvergleich** → **SET fällt im Motor aus** → **Vergleich simulieren**. Vehicle access remains experimental. No vendor drivers are bundled. Back up existing data and keep recordings private.
 
-[Projekt und Lizenz](https://github.com/mburgst/AutoDiag) · [English guide](https://github.com/mburgst/AutoDiag/blob/main/README.en.md) · [Fehler melden / Report a bug](https://github.com/mburgst/AutoDiag/issues)
+[Projekt und Lizenz](https://github.com/mburgst/OBDetektiv) · [English guide](https://github.com/mburgst/OBDetektiv/blob/main/README.en.md) · [Fehler melden / Report a bug](https://github.com/mburgst/OBDetektiv/issues)

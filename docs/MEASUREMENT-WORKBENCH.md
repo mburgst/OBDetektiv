@@ -11,8 +11,8 @@ Reine Offline-Auswertung für vorhandene Standard-OBD-Telemetrie oder Simulation
 ## CLI (offline)
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- telemetry --demo --seconds 601 --cold --out measurement-demo.json
-dotnet run --project src/AutoDiag.Cli -- measurement-review measurement-demo.json examples/measurement-selection-demo.json
+dotnet run --project src/OBDetektiv.Cli -- telemetry --demo --seconds 601 --cold --out measurement-demo.json
+dotnet run --project src/OBDetektiv.Cli -- measurement-review measurement-demo.json examples/measurement-selection-demo.json
 ```
 
 Auswahl: `first`, `last` (inklusiv), `cursorA`, `cursorB` sind 0-basierte Rahmenindizes. `metrics` enthält 1–4 verschiedene PID-Keys. `manualReference` ist optional; `markers` enthält `frame` und `label`. JSON-Auswahl maximal 64 KiB. Ausgabe `autodiag.measurement-review.v1`. Keine Hardwareberechtigung durch Import oder Auswertung. Zeitstempel beschreiben Rahmen, nicht nachgewiesene Gleichzeitigkeit aller Signale.

@@ -16,7 +16,7 @@ foreach ($arch in 'x86','x64') {
     $out=Join-Path $root $arch
     New-Item -ItemType Directory -Path $out | Out-Null
     $cpu=if ($arch -eq 'x86') {'i686'} else {'x86_64'}
-    $dll=Join-Path $out 'AutoDiag.SyntheticCan.dll'
+    $dll=Join-Path $out 'OBDetektiv.SyntheticCan.dll'
     $obj=Join-Path $out 'fixture.obj'
     $exports=foreach ($entry in $symbols.GetEnumerator()) {
         $name=$entry.Key

@@ -4,7 +4,7 @@
   "version": "1.0",
   "license": "MIT",
   "topic": "cruise",
-  "provenance": "AutoDiag: eigenständig formulierte heuristische Prüfhinweise, keine bestätigten Audi-Messwertdefinitionen.",
+  "provenance": "OBDetektiv: eigenständig formulierte heuristische Prüfhinweise, keine bestätigten Audi-Messwertdefinitionen.",
   "stages": [
     {
       "id": "collect-origin",

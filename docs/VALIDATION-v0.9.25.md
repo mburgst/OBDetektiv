@@ -1,6 +1,6 @@
-# AutoDiag 0.9.25 — Validierungsstatus
+# OBDetektiv 0.9.25 — Validierungsstatus
 
-Basis: AutoDiag-v0.9.24.zip (SHA-256 ec8a5202693188b31be0a5bb0cadc310847559af18bbb7176bd4d969e71ad8ea; entspricht der vorherigen Prüfsumme). Änderungen am Quellcode, nicht kompiliertes Release.
+Basis: OBDetektiv-v0.9.24.zip (SHA-256 ec8a5202693188b31be0a5bb0cadc310847559af18bbb7176bd4d969e71ad8ea; entspricht der vorherigen Prüfsumme). Änderungen am Quellcode, nicht kompiliertes Release.
 
 ## Ausgeführt
 
@@ -8,7 +8,7 @@ Basis: AutoDiag-v0.9.24.zip (SHA-256 ec8a5202693188b31be0a5bb0cadc310847559af18b
 - `check_history_schema.py`, `check_backup_sqlite.py`: unabhängige Python-SQLite-Prüfungen bestanden.
 - `check_correlation_reference.py` (1000), `check_sampling_reference.py` (100000), `check_workflow_reference.py` (64): unabhängige Referenzprüfungen bestanden, keine Ausführung der C#-Implementierung.
 - `check_recorder_trigger_reference.py`: Beispielaufnahme ergibt Schwellenübertritte bei Index 2 und 7, Fenster [0,4] und [5,9]; virtuelle Tickfolge ergibt rpm, voltage, rpm mit vier ausgelassenen Slots bei letzter Auswahl. Unabhängige Python-Referenz, keine C#-Ausführung.
-- GitHub-Workflow als YAML geparst. MIT-Lizenz und alle 14 bisherigen Dateien unter src/AutoDiag.J2534 bytegenau mit 0.9.24 verglichen, unverändert. Keine zusätzlichen Paketabhängigkeiten oder nativen Anfragen.
+- GitHub-Workflow als YAML geparst. MIT-Lizenz und alle 14 bisherigen Dateien unter src/OBDetektiv.J2534 bytegenau mit 0.9.24 verglichen, unverändert. Keine zusätzlichen Paketabhängigkeiten oder nativen Anfragen.
 - ZIP-Inhaltsvergleich und Integrität beim Verpacken.
 
 ## Offen

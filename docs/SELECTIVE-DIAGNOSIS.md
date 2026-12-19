@@ -1,6 +1,6 @@
 # Selective diagnostic workflows (0.9.23)
 
-AutoDiag is a diagnostic workbench, not a feature-for-feature clone of a commercial scanner. Prioritize a function when it adds evidence, narrows a competing hypothesis, improves measurement quality, or validates repair outcomes. New functionality must be available offline, without subscriptions, and use independently authored implementation. Third-party applications are optional black-box reference tools. Do not copy their code, labels, proprietary databases, UI layouts or trace-derived implementation internals. This document records our design policy, not an independent clean-room audit.
+OBDetektiv is a diagnostic workbench, not a feature-for-feature clone of a commercial scanner. Prioritize a function when it adds evidence, narrows a competing hypothesis, improves measurement quality, or validates repair outcomes. New functionality must be available offline, without subscriptions, and use independently authored implementation. Third-party applications are optional black-box reference tools. Do not copy their code, labels, proprietary databases, UI layouts or trace-derived implementation internals. This document records our design policy, not an independent clean-room audit.
 
 ## Reference documentation plan
 
@@ -11,7 +11,7 @@ AutoDiag is a diagnostic workbench, not a feature-for-feature clone of a commerc
 `standard-obd-review READINESS MODE03 MODE07 MODE0A` accepts manually associated, reassembled CAN ISO-TP application payloads (no CAN IDs, transport headers or padding). Use `-` for a missing group. Example, synthetic only:
 
 ```
-dotnet run --project src/AutoDiag.Cli -- standard-obd-review 4101810FC848 43010571 47010571 4A00
+dotnet run --project src/OBDetektiv.Cli -- standard-obd-review 4101810FC848 43010571 47010571 4A00
 ```
 
 In the GUI: Protokollanalyse > Standard-OBD (Readiness and DTC groups). Mode 01 PID 01 is decoded into the reported MIL request, number of stored DTCs, compression/spark layout and monitor support/completion flags. Reserved or revision-dependent bits remain opaque (including spark C/D bit 4). Monitor completion is not a mechanical health verdict, a readiness-setting procedure or a legal emissions/inspection result. No emissions-system modifications, resets, or readiness manipulation are supported.

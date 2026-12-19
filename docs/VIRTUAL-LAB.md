@@ -2,17 +2,17 @@
 
 ## Ziel und Grenzen
 
-Die virtuelle ECU testet vorhandene Anwendungsschicht-Decoder. Keine Simulation des physischen CAN-Busses, keine TP2.0-Kanalsteuerung, kein J2534-Treibertest. Keine neuen ECU-Anfragen, DIDs oder Routen. Es werden ausschließlich die vier in `UdsRead` bereits benannten Lesedienste genutzt. Alle Antworten sind eigenständig konstruierte synthetische Fixtures; keine aus anderen Programmen übernommenen Implementierungen oder realen Fahrzeugdaten. Die Zeitwerte und die 4s/8-Pending-Grenze modellieren den vorhandenen AutoDiag-Offline-Decoder, keine garantierten Fahrzeugtimings. Der finale virtuelle Befund und dessen eingebettete Identitäts-/DTC-Felder bleiben `simulation`; der Zeitstempel Unix epoch ist ein synthetischer Platzhalter.
+Die virtuelle ECU testet vorhandene Anwendungsschicht-Decoder. Keine Simulation des physischen CAN-Busses, keine TP2.0-Kanalsteuerung, kein J2534-Treibertest. Keine neuen ECU-Anfragen, DIDs oder Routen. Es werden ausschließlich die vier in `UdsRead` bereits benannten Lesedienste genutzt. Alle Antworten sind eigenständig konstruierte synthetische Fixtures; keine aus anderen Programmen übernommenen Implementierungen oder realen Fahrzeugdaten. Die Zeitwerte und die 4s/8-Pending-Grenze modellieren den vorhandenen OBDetektiv-Offline-Decoder, keine garantierten Fahrzeugtimings. Der finale virtuelle Befund und dessen eingebettete Identitäts-/DTC-Felder bleiben `simulation`; der Zeitstempel Unix epoch ist ein synthetischer Platzhalter.
 
 ## Bedienung
 
 In der Hardware-Gruppe der Übersicht das virtuelle ECU-Labor öffnen. Dienst und Szenario wählen und die Ausgabe auswerten, oder alle Szenarien ausführen. Nach einem Auswahlwechsel wird das bisherige Ergebnis verworfen. Die 49 Kombinationen (12 Szenarien für alle vier Dienste plus ein zusätzliches ausschließlich für DTC) decken positive, verzögerte, abgelehnte, fehlende, fremde, verkürzte und ungültig kodierte Antworten sowie Grenzfälle ab. Erwartet/erhalten bezieht sich allein auf die Offline-Auswertung.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- lab list
-dotnet run --project src/AutoDiag.Cli -- lab run part delayed
-dotnet run --project src/AutoDiag.Cli -- lab suite
-dotnet run --project src/AutoDiag.Cli -- hypotheses examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- lab list
+dotnet run --project src/OBDetektiv.Cli -- lab run part delayed
+dotnet run --project src/OBDetektiv.Cli -- lab suite
+dotnet run --project src/OBDetektiv.Cli -- hypotheses examples/dossier-demo.json
 ```
 
 Die Suite ist deterministisch und liefert einen Nichtnull-Exitcode bei Abweichungen. Die JSON-Ausgabe enthält synthetische Ereignisse und erwartete Ergebnisse. Keine native Abfrage wird ausgelöst. Ungültige Hex-Eingaben im Offline-Trace werden als `invalid` ohne finales Ergebnis behandelt; ein fehlerhafter Eingabestring wird nicht als Rohdatenbefund ausgegeben.

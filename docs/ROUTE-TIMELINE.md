@@ -10,7 +10,7 @@ The recorder retains the first 128 events and counts omitted events. A truncated
 ## Use without hardware
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- route-review examples/route-trace-synthetic.json
+dotnet run --project src/OBDetektiv.Cli -- route-review examples/route-trace-synthetic.json
 ```
 
 The synthetic fixture has a 94 ms local elapsed time and five recorded events. Imported data are always normalized to `offline-unverified`; the analyzer recomputes PID support and outcome from the final payload, validates the chronology and rejects inconsistent metadata. Older v1 route reports without timing remain readable; elapsed time is null. The `IOfflineRouteTransport` contract is deliberately closed to one named read result, with a scripted replay implementation. It does not expose a native sender or arbitrary byte command surface. Other native operations still use their existing implementations.

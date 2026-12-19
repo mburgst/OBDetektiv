@@ -11,7 +11,7 @@
 
 Grenzen: 4 MiB Text, maximal 3.600 Messrahmen, acht standardisierte Messgrößen, 128 Spalten, einzeilige CSV-Datensätze. Vorschau ist keine Ganzdateiprüfung. Keine herstellerspezifische automatische Format- oder Einheiteninterpretation. Keine getestete VCDS-/OBDeleven-Exportkompatibilität.
 
-CLI: `dotnet run --project src/AutoDiag.Cli -- csv-preview examples/external-csv-demo.csv semicolon`. Vollständiger Import weiterhin über `csv-import CSV MAPPING NEW_JSON`.
+CLI: `dotnet run --project src/OBDetektiv.Cli -- csv-preview examples/external-csv-demo.csv semicolon`. Vollständiger Import weiterhin über `csv-import CSV MAPPING NEW_JSON`.
 
 ## Diagnoseakte und Prüfpfad
 
@@ -19,7 +19,7 @@ In Adaptive Diagnose Thema `coolant` oder `battery` und passenden Kontext auswä
 
 Jeder Prüfschritt wird mit den Hypothesen verknüpft, deren Evidenz-IDs er referenziert. Ausstehende Primärdaten werden einzeln aufgeführt. Die fachlich vorhandene Prüfreihenfolge bleibt erhalten. Dokumentierte (auch blockierte oder zurückgestellte) Untersuchungen werden getrennt ausgegeben. Ein Gegenbefund schließt keine intermittierenden Fehler aus, eine Verknüpfung bestätigt keine Kausalität. Die Ansicht zeigt keine statistischen Wahrscheinlichkeiten.
 
-`dotnet run --project src/AutoDiag.Cli -- investigation examples/dossier-demo.json` liefert die strukturierte Liste inklusive Primärquelle, Revision, offenen/dokumentierten Untersuchungen und gemeinsamer IDs. Diese Funktion ist offline, nicht autorisierend und löst keine Hardwarebefehle aus.
+`dotnet run --project src/OBDetektiv.Cli -- investigation examples/dossier-demo.json` liefert die strukturierte Liste inklusive Primärquelle, Revision, offenen/dokumentierten Untersuchungen und gemeinsamer IDs. Diese Funktion ist offline, nicht autorisierend und löst keine Hardwarebefehle aus.
 
 ## Lokaler UI-Smoke-Test (noch offen)
 - Dialog mit Beispieldatei öffnen, Trennzeichen wechseln, Zuordnung prüfen, danach Einheit ändern: Übernahme muss wieder deaktiviert sein.

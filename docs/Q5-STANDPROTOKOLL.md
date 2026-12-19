@@ -14,11 +14,11 @@ Unter **Berichte → Q5 · Standprotokoll und Gegenprobe** öffnet **Zwei Starts
 
 Das Protokoll ist eine Offline-Funktion. Es führt keine Messung aus und erteilt keine Freigabe. Für jeden realen Schritt gilt das [gesonderte Standtestverfahren](GD101-STANDTEST.md). Bei unklarer Versorgung oder Kommunikationsstörung stoppen. Für Papier gibt es ein [leeres Standprotokoll](Q5-STANDPROTOKOLL.html).
 
-## Was AutoDiag prüfen kann
+## Was OBDetektiv prüfen kann
 
-- **Spannung wählen** akzeptiert auch einen [ELM-Einzelbefund](ELM327.md) desselben Standtests. AutoDiag prüft die Antwortbytes und übernimmt genau einen Punkt mit Messzeit, soweit bekannt. Eine fehlende Spannung bleibt eine Lücke. Unbestätigtes Schließen nach erfolgreicher Öffnung hat als Stopp Vorrang. Den vollständigen ELM-Befund für die getrennte Beurteilung aufbewahren.
+- **Spannung wählen** akzeptiert auch einen [ELM-Einzelbefund](ELM327.md) desselben Standtests. OBDetektiv prüft die Antwortbytes und übernimmt genau einen Punkt mit Messzeit, soweit bekannt. Eine fehlende Spannung bleibt eine Lücke. Unbestätigtes Schließen nach erfolgreicher Öffnung hat als Stopp Vorrang. Den vollständigen ELM-Befund für die getrennte Beurteilung aufbewahren.
 
-- Die Momentaufnahme bleibt bei späteren Messungen unverändert. AutoDiag weist auf Änderungen hin und verwirft die Vorschau. Für eine neue Kopie erst **Momentaufnahme entfernen**. Ein Profilwechsel oder **Eingaben leeren** entfernt die Kopie aus dem Formular. Die ursprüngliche Messreihe unter Hardware bleibt separat. Vor jedem Fahrzeug- oder Zündwechsel sichern und dort zurücksetzen. Vor einem Wechsel des Verbindungswegs ebenfalls sichern.
+- Die Momentaufnahme bleibt bei späteren Messungen unverändert. OBDetektiv weist auf Änderungen hin und verwirft die Vorschau. Für eine neue Kopie erst **Momentaufnahme entfernen**. Ein Profilwechsel oder **Eingaben leeren** entfernt die Kopie aus dem Formular. Die ursprüngliche Messreihe unter Hardware bleibt separat. Vor jedem Fahrzeug- oder Zündwechsel sichern und dort zurücksetzen. Vor einem Wechsel des Verbindungswegs ebenfalls sichern.
 - **Timeout beim Öffnen** nur mit eindeutiger ursprünglicher Fehlermeldung zu PassThruOpen wählen. Bei einem Zeitlimit des Workers ohne dokumentierten Abschluss **Kommunikationsabbruch** wählen und die offene Phase in der Notiz festhalten. Das [Probenjournal](GD101-STANDTEST.md) bleibt eine separate private Datei.
 
 - Ein Standprotokoll ist eine manuelle Zuordnung. Insbesondere die Spannungsdatei enthält keine Fahrzeugkennung. Eine ähnliche Spannung oder zeitliche Nähe stellt keine Verbindung zwischen zwei Dateien her.
@@ -46,7 +46,7 @@ Bei zwei GRA-Aufnahmen bleiben [Gegenbefunde](GRA-ZYKLEN.md) auch bei einem Stop
 ## CLI im entpackten Paket
 
 ```powershell
-$cli = '.\artifacts\probe-x64\AutoDiag.Cli.exe'
+$cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
 & $cli stand-session sample A
 & $cli stand-session sample B
 ```

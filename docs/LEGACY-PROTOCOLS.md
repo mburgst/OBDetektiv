@@ -17,10 +17,10 @@ The new decoders are original source implementations of documented wire-format f
 ## Examples (synthetic only)
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- kwp-offline local 06 6106AABB
-dotnet run --project src/AutoDiag.Cli -- tp20-offline examples/tp20-synthetic.txt
-dotnet run --project src/AutoDiag.Cli -- freeze-offline 02 00 4202000128
-dotnet run --project src/AutoDiag.Cli -- freeze-offline 05 00 42050082
+dotnet run --project src/OBDetektiv.Cli -- kwp-offline local 06 6106AABB
+dotnet run --project src/OBDetektiv.Cli -- tp20-offline examples/tp20-synthetic.txt
+dotnet run --project src/OBDetektiv.Cli -- freeze-offline 02 00 4202000128
+dotnet run --project src/OBDetektiv.Cli -- freeze-offline 05 00 42050082
 ```
 
 Avalonia: select **Protokolle** from the navigation. Enter hex identifier/PID and frame number where relevant, then paste raw application data or directional TP2 frames. Output is structured JSON, not a live diagnosis. Do not share real captures without reviewing identifiers and raw bytes.
@@ -30,6 +30,6 @@ Avalonia: select **Protokolle** from the navigation. Enter hex identifier/PID an
 - ISO/DIS 14230-3 draft, 1996, sections 6.6.2 and 7.1.2: https://www.internetsomething.com/kwp/KWP2000%20ISO%2014230-3.pdf (printed pp. 35, 38). Draft, not a guarantee of implementation by Audi.
 - ACTIA overview of TP1.6/TP2.0 and KWP2000: https://www.ime-actia.de/en/vehicle-diagnostics/tp1-6-2-0/
 - TP2.0 community protocol description, data transmission section: https://icanhack.nl/knowledge-base/diagnostics/vw-tp20/ . Reverse-engineered wire description, not a normative Volkswagen standard; no implementation repository consulted for coding.
-- SAE J1979 Mode 02 response framing, publicly available protocol summary: https://phprell.github.io/obd-diag/en/technik/dienste.html . Numeric scaling reused from existing AutoDiag code, not copied from this reference.
+- SAE J1979 Mode 02 response framing, publicly available protocol summary: https://phprell.github.io/obd-diag/en/technik/dienste.html . Numeric scaling reused from existing OBDetektiv code, not copied from this reference.
 
 No new supported vehicle is asserted. Full independent provenance audit remains a release gate. All three decoders require compilation, regression execution and validation against legitimate evidence before production use.

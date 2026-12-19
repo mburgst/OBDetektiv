@@ -23,99 +23,99 @@ jobs:
       - run: python tools/check_correlation_reference.py
       - run: python tools/check_recorder_trigger_reference.py
       - run: python tools/verify_source.py
-      - run: dotnet restore AutoDiag.slnx
+      - run: dotnet restore OBDetektiv.slnx
       - name: Check stable NuGet versions and security advisories
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./tools/check-nuget.ps1 -NoRestore
-      - run: dotnet build AutoDiag.slnx --configuration Release --no-restore
-      - run: dotnet run --project tests/AutoDiag.Checks --configuration Release --no-build
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- status
+      - run: dotnet build OBDetektiv.slnx --configuration Release --no-restore
+      - run: dotnet run --project tests/OBDetektiv.Checks --configuration Release --no-build
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- status
       - name: Synthetic telemetry lab and correlation
         shell: pwsh
         run: |
-          dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- telemetry-lab recording voltage-dips | Set-Content correlation-lab-ci.json -Encoding utf8
+          dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- telemetry-lab recording voltage-dips | Set-Content correlation-lab-ci.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Virtual telemetry lab failed' }
-          dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- correlation-review correlation-lab-ci.json 5 rpm voltage load
+          dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- correlation-review correlation-lab-ci.json 5 rpm voltage load
           if ($LASTEXITCODE -ne 0) { throw 'Correlation review failed' }
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- plan cruise
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- modules
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- reference-compare examples/reference-baseline-demo.json examples/reference-candidate-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- reference-plan examples/reference-baseline-demo.json cruise
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- standard-obd-review 4101810FC848 43010571 47010571 4A00
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- uds-demo part positive
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- uds-demo faults unsupported
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- definitions examples/definitions-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- signal-decode examples/definitions-demo.json demo-switch DEMO DEMO-A 0001 synthetic AA0104
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- uds-trace examples/uds-trace-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- history help
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- agent cruise examples/agent-resume-transfer.csv automatic
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- route-decode 410008000001
-      - run: dotnet list AutoDiag.slnx package --vulnerable --include-transitive
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- support-info
-      - run: dotnet package list --project AutoDiag.slnx --include-transitive --format json --output-version 1
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- kwp-offline local 06 6106AABB
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- tp20-offline examples/tp20-synthetic.txt
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- freeze-offline 05 00 42050082
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- route-review examples/route-trace-synthetic.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- inventory-review examples/inventory-synthetic.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- inventory-template
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- digital-review examples/digital-resume-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- digital-demo
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- telemetry --demo --seconds 601 --cold --out measurement-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- measurement-review measurement-demo.json examples/measurement-selection-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- series-review measurement-demo.json 5 10 coolant rpm voltage
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- fault-case-review examples/fault-case-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- fault-case-html examples/fault-case-demo.json fault-case-ci.html
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- plan cruise
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- modules
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- reference-compare examples/reference-baseline-demo.json examples/reference-candidate-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- reference-plan examples/reference-baseline-demo.json cruise
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- standard-obd-review 4101810FC848 43010571 47010571 4A00
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- uds-demo part positive
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- uds-demo faults unsupported
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- definitions examples/definitions-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- signal-decode examples/definitions-demo.json demo-switch DEMO DEMO-A 0001 synthetic AA0104
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- uds-trace examples/uds-trace-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- history help
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- agent cruise examples/agent-resume-transfer.csv automatic
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- route-decode 410008000001
+      - run: dotnet list OBDetektiv.slnx package --vulnerable --include-transitive
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- support-info
+      - run: dotnet package list --project OBDetektiv.slnx --include-transitive --format json --output-version 1
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- kwp-offline local 06 6106AABB
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- tp20-offline examples/tp20-synthetic.txt
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- freeze-offline 05 00 42050082
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- route-review examples/route-trace-synthetic.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- inventory-review examples/inventory-synthetic.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- inventory-template
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- digital-review examples/digital-resume-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- digital-demo
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- telemetry --demo --seconds 601 --cold --out measurement-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- measurement-review measurement-demo.json examples/measurement-selection-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- series-review measurement-demo.json 5 10 coolant rpm voltage
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- fault-case-review examples/fault-case-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- fault-case-html examples/fault-case-demo.json fault-case-ci.html
       - run: python tools/verify_source.py
       - run: python tools/check_history_schema.py
       - run: python tools/check_backup_sqlite.py
       - run: python tools/check_workflow_reference.py
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier review examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- guided-signals examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- acquisition-plan examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- recorder-plan battery
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- trigger-review examples/trigger-voltage-demo.json voltage below 12.5 0.2 2 2 2
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- electrical-plan examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- definition-profiles examples/definitions-demo.json DEMO DEMO-A 0001 synthetic
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier merge-digital examples/dossier-demo.json examples/digital-resume-demo.json dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier html dossier-ci.json dossier-ci.html
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier diff examples/dossier-demo.json dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- adapter-lab suite
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- lifecycle-lab suite
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- lab suite
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- vehicle-lab run combined resume brake-pedal faults modules
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- vehicle-lab run engine-unavailable resume faults modules
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- hypotheses examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- investigation examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- workflow-validate examples/q5-cruise-workflow.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- workflow-validate examples/q5-coolant-workflow.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- workflow-validate examples/q5-battery-workflow.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- workflow-review examples/q5-cruise-workflow.json examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- repeat-signals examples/dossier-demo.json examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier attach-workflow examples/dossier-demo.json examples/q5-cruise-workflow.json workflow-dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier archive-signals workflow-dossier-ci.json examples/dossier-demo.json run-A archive-dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier signal-archive archive-dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier html archive-dossier-ci.json archive-dossier-ci.html
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- csv-preview examples/external-csv-demo.csv semicolon
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- csv-import examples/external-csv-demo.csv examples/external-csv-mapping.json external-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- telemetry-review external-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- package-review examples/q5-offline-package.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- event-review examples/q5-offline-package.json measurement-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- csv-import examples/event-synthetic.csv examples/event-synthetic-mapping.json event-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- event-review examples/q5-offline-package.json event-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier telemetry coolant event-ci.json unknown event-dossier-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- dossier attach-events event-dossier-ci.json examples/q5-offline-package.json event-dossier-rules-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- investigation event-dossier-rules-ci.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- session-review examples/dossier-demo.json
-      - run: dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- module-history examples/reference-baseline-demo.json examples/reference-history-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier review examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- guided-signals examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- acquisition-plan examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- recorder-plan battery
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- trigger-review examples/trigger-voltage-demo.json voltage below 12.5 0.2 2 2 2
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- electrical-plan examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- definition-profiles examples/definitions-demo.json DEMO DEMO-A 0001 synthetic
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier merge-digital examples/dossier-demo.json examples/digital-resume-demo.json dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier html dossier-ci.json dossier-ci.html
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier diff examples/dossier-demo.json dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- adapter-lab suite
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- lifecycle-lab suite
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- lab suite
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- vehicle-lab run combined resume brake-pedal faults modules
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- vehicle-lab run engine-unavailable resume faults modules
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- hypotheses examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- investigation examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- workflow-validate examples/q5-cruise-workflow.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- workflow-validate examples/q5-coolant-workflow.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- workflow-validate examples/q5-battery-workflow.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- workflow-review examples/q5-cruise-workflow.json examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- repeat-signals examples/dossier-demo.json examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier attach-workflow examples/dossier-demo.json examples/q5-cruise-workflow.json workflow-dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier archive-signals workflow-dossier-ci.json examples/dossier-demo.json run-A archive-dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier signal-archive archive-dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier html archive-dossier-ci.json archive-dossier-ci.html
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- csv-preview examples/external-csv-demo.csv semicolon
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- csv-import examples/external-csv-demo.csv examples/external-csv-mapping.json external-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- telemetry-review external-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- package-review examples/q5-offline-package.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- event-review examples/q5-offline-package.json measurement-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- csv-import examples/event-synthetic.csv examples/event-synthetic-mapping.json event-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- event-review examples/q5-offline-package.json event-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier telemetry coolant event-ci.json unknown event-dossier-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- dossier attach-events event-dossier-ci.json examples/q5-offline-package.json event-dossier-rules-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- investigation event-dossier-rules-ci.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- session-review examples/dossier-demo.json
+      - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- module-history examples/reference-baseline-demo.json examples/reference-history-demo.json
       - name: Record synthetic benchmark and dependency inventory (private development; no release)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts/ci | Out-Null
-          dotnet run --project src/AutoDiag.Cli --configuration Release --no-build -- bench 3 | Set-Content artifacts/ci/benchmark.json -Encoding utf8
+          dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- bench 3 | Set-Content artifacts/ci/benchmark.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Benchmark failed' }
-          dotnet package list --project AutoDiag.slnx --include-transitive --format json --output-version 1 | Set-Content artifacts/ci/dependencies.json -Encoding utf8
+          dotnet package list --project OBDetektiv.slnx --include-transitive --format json --output-version 1 | Set-Content artifacts/ci/dependencies.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Dependency inventory failed' }
       - uses: actions/upload-artifact@v4
         with:

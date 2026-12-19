@@ -1,6 +1,6 @@
 # Offline-Diagnosepakete und Messwertereignisse (0.9.11)
 
-AutoDiag kann lokale, deklarative Regeln von Community-Beiträgen auswerten. Diese Erweiterung ist unabhängig von Fahrzeug, Adapter und KI. Sie ist kein Plugin-Lader und besitzt keine Schnittstelle zur Fahrzeugkommunikation. MIT ist die im Format verlangte Lizenzangabe; ihre Richtigkeit und die unabhängige Herkunft müssen separat geprüft werden. Keine automatische Paketinstallation, kein Netzwerkzugriff.
+OBDetektiv kann lokale, deklarative Regeln von Community-Beiträgen auswerten. Diese Erweiterung ist unabhängig von Fahrzeug, Adapter und KI. Sie ist kein Plugin-Lader und besitzt keine Schnittstelle zur Fahrzeugkommunikation. MIT ist die im Format verlangte Lizenzangabe; ihre Richtigkeit und die unabhängige Herkunft müssen separat geprüft werden. Keine automatische Paketinstallation, kein Netzwerkzugriff.
 
 ## Beispiel und Bedienung
 
@@ -13,9 +13,9 @@ AutoDiag kann lokale, deklarative Regeln von Community-Beiträgen auswerten. Die
 CLI (offline, kein Adapter):
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- package-review examples/q5-offline-package.json
-dotnet run --project src/AutoDiag.Cli -- csv-import examples/event-synthetic.csv examples/event-synthetic-mapping.json event-demo.json
-dotnet run --project src/AutoDiag.Cli -- event-review examples/q5-offline-package.json event-demo.json
+dotnet run --project src/OBDetektiv.Cli -- package-review examples/q5-offline-package.json
+dotnet run --project src/OBDetektiv.Cli -- csv-import examples/event-synthetic.csv examples/event-synthetic-mapping.json event-demo.json
+dotnet run --project src/OBDetektiv.Cli -- event-review examples/q5-offline-package.json event-demo.json
 ```
 
 Die Beispiel-CSV enthält fiktive Daten, keine tatsächliche Q5-Aufzeichnung. Erwartet: genau ein Kühlmittel-Ereignis in Rahmen 2 bis 5 (0-basiert), 30 s beobachtete Spanne; Rahmen 6 ist unbekannt; kein Spannungsereignis. Die CLI behandelt CSV-Daten grundsätzlich als `external-csv-unverified`.
@@ -32,7 +32,7 @@ Die Beispiel-CSV enthält fiktive Daten, keine tatsächliche Q5-Aufzeichnung. Er
 
 Alle Bedingungen einer Regel müssen im selben Messrahmen beobachtet werden. Sobald ein Wert fehlt, ist der Rahmen unbekannt (auch wenn andere Bedingungen nicht zutreffen). Nicht passende oder unbekannte Rahmen sowie eine Zeitlücke größer als das definierte Maximum unterbrechen einen Abschnitt. Nur Abschnitte mit ausreichender Stichprobenanzahl und beobachteter Spanne werden als Ereignis aufgeführt. Doppelte Zeitstempel können die Anzahl der Rahmen erhöhen, aber nicht die Zeitspanne. Messungen im selben Rahmen können nacheinander erfasst sein; keine garantierte Gleichzeitigkeit. Schwellen sind Suchparameter, keine OEM-Grenzwerte. Fehlende Ereignisse beweisen keine Fehlerfreiheit. Keine Diagnose eines defekten Bauteils, kein automatisches Zusammenführen mit einem anderen Fahrzeug oder einer Diagnoseakte.
 
-Der Bericht enthält die benutzten Regeln, normierte SHA-256-Fingerabdrücke von Paket und Aufnahme, Datenquelle, Rahmenindizes, Zeitstempel und Zähler. Die Fingerabdrücke beziehen sich auf die AutoDiag-JSON-Serialisierung; sie sind keine Signatur, kein Hash der Originaldatei und keine verifizierte Identität. Dateien können private Zeitstempel und Metadaten enthalten; nicht ungeprüft veröffentlichen.
+Der Bericht enthält die benutzten Regeln, normierte SHA-256-Fingerabdrücke von Paket und Aufnahme, Datenquelle, Rahmenindizes, Zeitstempel und Zähler. Die Fingerabdrücke beziehen sich auf die OBDetektiv-JSON-Serialisierung; sie sind keine Signatur, kein Hash der Originaldatei und keine verifizierte Identität. Dateien können private Zeitstempel und Metadaten enthalten; nicht ungeprüft veröffentlichen.
 
 ## Erweiterbarkeit
 

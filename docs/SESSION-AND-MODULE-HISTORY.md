@@ -16,8 +16,8 @@ Je Steuergerät werden beobachtete Antwort-, Verbau- und Identitätsangaben mit 
 ## CLI (vollständig offline)
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- session-review examples/dossier-demo.json
-dotnet run --project src/AutoDiag.Cli -- module-history examples/reference-baseline-demo.json examples/reference-history-demo.json
+dotnet run --project src/OBDetektiv.Cli -- session-review examples/dossier-demo.json
+dotnet run --project src/OBDetektiv.Cli -- module-history examples/reference-baseline-demo.json examples/reference-history-demo.json
 ```
 
 Beide Befehle geben JSON aus. Eingaben aus verschiedenen Fahrzeugen oder Quellen nicht vermischen. Die Ausgaben können private Informationen enthalten; vor Weitergabe überprüfen.

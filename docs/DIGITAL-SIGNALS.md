@@ -14,8 +14,8 @@ The review counts differences between adjacent known samples at most 1000 ms apa
 Schema `autodiag.digital.v1`, fields `source`, `step`, `samples` (milliseconds, column, engine, marker). Times strictly increasing, non-negative, <= 1800000; max 10000 samples and 2 MiB UTF-8. Marker `none` or `before`, `during`, `after` in order, at most once each. Bit values JSON true/false/null. For pedal steps column must be null. See examples/digital-resume-demo.json. Local exports may contain private observations; no automatic upload. GUI uses a save dialog with overwrite prompt; core SaveNew refuses overwrites.
 
 ```
-dotnet run --project src/AutoDiag.Cli -- digital-demo
-dotnet run --project src/AutoDiag.Cli -- digital-review examples/digital-resume-demo.json
+dotnet run --project src/OBDetektiv.Cli -- digital-demo
+dotnet run --project src/OBDetektiv.Cli -- digital-review examples/digital-resume-demo.json
 ```
 
 The CLI emits structured JSON. No native route or ECU authorization can be derived from this data. No external project code copied for this implementation.

@@ -1,19 +1,19 @@
-AutoDiag   |   Windows 11 x64   |   Vorschau / Preview
+OBDetektiv   |   Windows 11 x64   |   Vorschau / Preview
 ======================================================
 
 Erster Start ohne Fahrzeug
 --------------------------
 1. Wähle im Explorer für das ZIP „Alle extrahieren“. Lass die Dateien und
    Unterordner zusammen. Die Vorschau ist nicht codesigniert.
-2. Öffne AutoDiag-Start.cmd. Die Prüfung startet beide Hilfsprogramme
+2. Öffne OBDetektiv-Start.cmd. Die Prüfung startet beide Hilfsprogramme
    ohne Adapterzugriff. Für Desktop und ELM327 genügt .NET Runtime 10
    für Windows x64. Nur 32-Bit-J2534-Treiber wie der hier getestete
    GODIAG-Treiber brauchen zusätzlich die x86-Ausgabe. Fehlt x86,
    kannst du per Tastendruck weiter zum Desktop.
    Aktuellen 10.0.x-Patch bei Microsoft beziehen, falls erforderlich.
    https://dotnet.microsoft.com/download/dotnet/10.0
-   Ein SDK ist nicht erforderlich. AutoDiag installiert nichts.
-   Für spätere Direktstarts kannst du AutoDiag.Desktop.exe öffnen.
+   Ein SDK ist nicht erforderlich. OBDetektiv installiert nichts.
+   Für spätere Direktstarts kannst du OBDetektiv.Desktop.exe öffnen.
 3. Klicke links auf „Signalvergleich“. Wähle „SET fällt im Motor aus“
    und klicke auf „Vergleich simulieren“. Dafür brauchst du keinen Adapter.
 4. Vergleiche beide Zündzyklen. In B sieht die Lenksäule den Tastendruck,
@@ -24,7 +24,7 @@ Die Vorschau dient dem Offline-Test. Die Fahrzeugfunktionen sind
 experimentell. Die direkte Q5-Abfrage von Tempomat- und Bremssignalen
 ist noch offen. Das Paket enthält keine Herstellertreiber.
 
-AutoDiag arbeitet lokal. Daten unter %LOCALAPPDATA%\AutoDiag bleiben
+OBDetektiv arbeitet lokal. Daten unter %LOCALAPPDATA%\OBDetektiv bleiben
 nach dem Löschen des Programmordners erhalten. Lokale Daten und Exporte
 sind nicht verschlüsselt. Veröffentliche keine Diagnoseakten, VIN oder
 Rohdaten. Sichere vorhandene Daten vor dem Test einer neuen Version.
@@ -35,7 +35,7 @@ mit Angaben der .NET-Laufzeit verarbeiten.
 English · Offline quick start
 -----------------------------
 Use “Extract All” in Explorer. Keep all files and folders together.
-Run AutoDiag-Start.cmd. This unsigned preview requires .NET Runtime 10
+Run OBDetektiv-Start.cmd. This unsigned preview requires .NET Runtime 10
 for Windows x64. Install the current 10.0.x patch from Microsoft.
 https://dotnet.microsoft.com/download/dotnet/10.0
 Only 32-bit J2534 drivers need the additional x86 runtime. If x86
@@ -48,13 +48,13 @@ This example cannot establish a component failure.
 
 Vehicle access is experimental. Direct Q5 cruise and brake signal
 acquisition is pending. No vendor drivers are bundled. Back up existing
-data first. Local data under %LOCALAPPDATA%\AutoDiag persists after
+data first. Local data under %LOCALAPPDATA%\OBDetektiv persists after
 removing the app folder. Local files and exports are unencrypted.
 Keep vehicle identifiers, recordings and logs private.
 
 Windows Error Reporting may process runtime crash information depending
 on system settings.
 
-https://github.com/mburgst/AutoDiag
-AutoDiag source · MIT · LICENSE
+https://github.com/mburgst/OBDetektiv
+OBDetektiv source · MIT · LICENSE
 Third-party components · THIRD-PARTY-NOTICES.txt · licenses/

@@ -1,6 +1,6 @@
 # Independent implementation policy
 
-AutoDiag itself is MIT-licensed. The upstream project is free of charge, with no paid feature unlocks, subscriptions, required accounts, telemetry, or cloud dependency. Optional external hardware, operating systems, connectivity or optional AI tools may cost money; none is a paid AutoDiag feature. MIT allows downstream parties to charge for redistribution or modified copies; this policy does not alter the MIT grant.
+OBDetektiv itself is MIT-licensed. The upstream project is free of charge, with no paid feature unlocks, subscriptions, required accounts, telemetry, or cloud dependency. Optional external hardware, operating systems, connectivity or optional AI tools may cost money; none is a paid OBDetektiv feature. MIT allows downstream parties to charge for redistribution or modified copies; this policy does not alter the MIT grant.
 
 ## Clean-room working rules
 

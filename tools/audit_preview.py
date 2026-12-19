@@ -93,9 +93,9 @@ def check_sources(z, index, packages, native_notices):
 
 def audit(archive, cache):
     with zipfile.ZipFile(archive) as z:
-        components = json.loads(z.read("AutoDiag.cdx.json"))["components"]
+        components = json.loads(z.read("OBDetektiv.cdx.json"))["components"]
         index = z.read("THIRD-PARTY-NOTICES.txt").decode("utf-8").splitlines()
-        require(z.read("LICENSE").split() == (ROOT / "LICENSE").read_bytes().split(), "AutoDiag license")
+        require(z.read("LICENSE").split() == (ROOT / "LICENSE").read_bytes().split(), "OBDetektiv license")
         require(digest(z.read("licenses/Apache-2.0.txt")) == APACHE_SHA256, "Apache license")
         require(" ".join(z.read("LICENSE").decode().split("Permission is hereby granted")[1].split())
                 in " ".join(" ".join(index).split()), "Incomplete MIT terms")
@@ -111,8 +111,8 @@ def audit(archive, cache):
                 key = lib.removeprefix("runtimepack.")
                 require(key in declared, f"Missing component {key}")
                 if data["libraries"][lib]["type"] == "project":
-                    require(key.split("/")[0] in {"AutoDiag.Cli", "AutoDiag.Desktop", "AutoDiag.Core",
-                                                "AutoDiag.History", "AutoDiag.J2534"}, key)
+                    require(key.split("/")[0] in {"OBDetektiv.Cli", "OBDetektiv.Desktop", "OBDetektiv.Core",
+                                                "OBDetektiv.History", "OBDetektiv.J2534"}, key)
                     continue
                 assets.setdefault(key, {})  # include metapackages with no runtime assets
                 for kind in ("native", "runtime", "resources"):
@@ -180,7 +180,7 @@ def audit(archive, cache):
             path = PurePosixPath(manifest)
             app = path.name.removesuffix(".deps.json")
             for file in (app + ".exe", app + ".dll", app + ".runtimeconfig.json", path.name,
-                         "AutoDiag.Core.dll", "AutoDiag.History.dll", "AutoDiag.J2534.dll"):
+                         "OBDetektiv.Core.dll", "OBDetektiv.History.dll", "OBDetektiv.J2534.dll"):
                 generated.add((path.parent / file).as_posix())
         all_files = {c["name"] for c in components if c["type"] == "file"}
         require(matched | generated == all_files and not matched & generated, "Unattributed assets")

@@ -6,7 +6,7 @@ import sqlite3
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-schema = (root / 'src/AutoDiag.History/schema.sql').read_text(encoding='utf-8')
+schema = (root / 'src/OBDetektiv.History/schema.sql').read_text(encoding='utf-8')
 with tempfile.TemporaryDirectory() as tmp:
     db = pathlib.Path(tmp) / 'history.db'
     with closing(sqlite3.connect(db)) as c, c:

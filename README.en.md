@@ -1,39 +1,41 @@
-# AutoDiag
+# OBDetektiv
 
 **Local vehicle diagnostics for Windows · OBD-II, trouble codes and signal comparison**
 
+> OBDetektiv was called **AutoDiag** until December 2026. On first start, existing data from `%LocalAppData%\AutoDiag` is copied to `%LocalAppData%\OBDetektiv`; the old folder is left unchanged. Saved files in the `autodiag.*` formats still open.
+
 [Deutsch](README.md) · [Quick start](#quick-start) · [Adapters and vehicles](#adapters-and-vehicles) · [Documentation](#documentation) · [MIT license](LICENSE)
 
-[![Build and offline checks on Windows and Ubuntu](https://github.com/mburgst/AutoDiag/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/AutoDiag/actions/workflows/build.yml)
+[![Build and offline checks on Windows and Ubuntu](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml)
 
-AutoDiag helps you investigate intermittent vehicle faults. Compare measurements, interpret diagnostic trouble codes (DTCs) and record evidence for and against each possible cause. The diagnostic case file helps you choose the next check that could tell those causes apart.
+OBDetektiv helps you investigate intermittent vehicle faults. Compare measurements, interpret diagnostic trouble codes (DTCs) and record evidence for and against each possible cause. The diagnostic case file helps you choose the next check that could tell those causes apart.
 
 The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD101**. Cruise control works on some trips and ignores the controls on others. How can you tell whether the engine control unit receives the SET command?
 
-![AutoDiag comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/autodiag-signal-comparison.png)
+![OBDetektiv comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/obdetektiv-signal-comparison.png)
 
 *The signal monitor shows synthetic data. You can reproduce this example without a vehicle, adapter or driver.*
 
-> **Development status** · Offline analysis is available. Vehicle communication is experimental. Reading cruise stalk and brake pedal signals directly from the Q5 remains unverified. AutoDiag is free and open source. It runs locally without accounts, ads or mandatory AI or cloud services. It sends no usage data.
+> **Development status** · Offline analysis is available. Vehicle communication is experimental. Reading cruise stalk and brake pedal signals directly from the Q5 remains unverified. OBDetektiv is free and open source. It runs locally without accounts, ads or mandatory AI or cloud services. It sends no usage data.
 
 ## Quick start
 
-**Without an SDK** · Once a Windows preview is approved, look under [GitHub Releases](https://github.com/mburgst/AutoDiag/releases). Under **Assets**, choose the ZIP ending in `-win-x64.zip`, select **Extract All** in Explorer and run **AutoDiag-Start.cmd**. The launcher checks for the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) locally. This covers the desktop and ELM327. Only 32-bit J2534 drivers need the additional x86 runtime. Continue with the cruise control example below.
+**Without an SDK** · Once a Windows preview is approved, look under [GitHub Releases](https://github.com/mburgst/OBDetektiv/releases). Under **Assets**, choose the ZIP ending in `-win-x64.zip`, select **Extract All** in Explorer and run **OBDetektiv-Start.cmd**. The launcher checks for the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) locally. This covers the desktop and ELM327. Only 32-bit J2534 drivers need the additional x86 runtime. Continue with the cruise control example below.
 
 ### Build from source
 
-For the desktop app, use Windows 11 and the [stable .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). This repository provides source code. The first build needs NuGet packages. [Download the source ZIP](https://github.com/mburgst/AutoDiag/archive/refs/heads/main.zip), extract it and open PowerShell in the project directory, or clone with Git.
+For the desktop app, use Windows 11 and the [stable .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). This repository provides source code. The first build needs NuGet packages. [Download the source ZIP](https://github.com/mburgst/OBDetektiv/archive/refs/heads/main.zip), extract it and open PowerShell in the project directory, or clone with Git.
 
 ```powershell
-git clone https://github.com/mburgst/AutoDiag.git
-cd AutoDiag
+git clone https://github.com/mburgst/OBDetektiv.git
+cd OBDetektiv
 ```
 
-Run these commands from the directory containing `AutoDiag.slnx`.
+Run these commands from the directory containing `OBDetektiv.slnx`.
 
 ```powershell
-dotnet build AutoDiag.slnx -c Release
-dotnet run --project src/AutoDiag.Desktop -c Release --no-build
+dotnet build OBDetektiv.slnx -c Release
+dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
 ### Reproduce the cruise control problem
@@ -56,7 +58,7 @@ In cycle B, the steering column detects SET while the engine input stays off. Fi
 After building, run this command from the project directory.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -c Release --no-build -- gra-cycle demo set
+dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- gra-cycle demo set
 ```
 
 The CLI and desktop app share the same diagnostic core. The command opens no device. Look for `source` set to `simulation`. Of the twelve signal traces, one differs (`changed`) and eleven match (`same`). The `nextCheck` field suggests what to investigate next.
@@ -76,9 +78,9 @@ An empty Mode 03 response only covers the requested scope. Other modules may sti
 
 ### Prepare for hardware tests
 
-If you need the [local Windows package](docs/LOCAL-PACKAGE.md), build it with `.\package-windows.ps1`. Extract the ZIP from `artifacts` into a new directory. Launch `AutoDiag.Desktop.exe` and choose **Hardware → Worker vorab offline prüfen** to check that the bundled worker processes start. Obtain adapter drivers separately.
+If you need the [local Windows package](docs/LOCAL-PACKAGE.md), build it with `.\package-windows.ps1`. Extract the ZIP from `artifacts` into a new directory. Launch `OBDetektiv.Desktop.exe` and choose **Hardware → Worker vorab offline prüfen** to check that the bundled worker processes start. Obtain adapter drivers separately.
 
-Read the [GD101 guide](docs/GD101-STANDTEST.md) before any real query. Work only with a stationary vehicle, stable power and one diagnostic client. Use individually confirmed read operations on verified routes. Stop if communication fails or device release is uncertain. AutoDiag does not clear codes, change ECU coding, actuate components or flash firmware.
+Read the [GD101 guide](docs/GD101-STANDTEST.md) before any real query. Work only with a stationary vehicle, stable power and one diagnostic client. Use individually confirmed read operations on verified routes. Stop if communication fails or device release is uncertain. OBDetektiv does not clear codes, change ECU coding, actuate components or flash firmware.
 
 ## Documentation
 
@@ -90,23 +92,23 @@ Some guides are in German. GRA is the German abbreviation for cruise control.
 | Analyze measurements | [CSV and TSV import](docs/EXTERNAL-MEASUREMENTS.md) · [Measurement workbench](docs/MEASUREMENT-WORKBENCH.md) · [Time series and triggers](docs/RECORDER-AND-TRIGGERS.md) |
 | Document cruise control checks | [Stationary checks](docs/Q5-STANDPROTOKOLL.md) · [Signal capture](docs/GRA-CAPTURE.md) · [Ignition cycles](docs/GRA-ZYKLEN.md) |
 | Manage vehicle data | [SQLite history](docs/HISTORY.md) · [Reference scans](docs/REFERENCE-SCANS.md) · [Backups and privacy](docs/BACKUP-AND-PRIVACY.md) |
-| Follow development | [Roadmap](docs/ROADMAP.md) · [Changelog](docs/CHANGELOG.md) · [Validation log](docs/CODEX-STATUS.md) · [Earlier version notes](https://github.com/mburgst/AutoDiag/blob/f0c2a9899eacade2897669c13da228a1b4d6646e/README.md) |
+| Follow development | [Roadmap](docs/ROADMAP.md) · [Changelog](docs/CHANGELOG.md) · [Validation log](docs/CODEX-STATUS.md) · [Earlier version notes](https://github.com/mburgst/OBDetektiv/blob/f0c2a9899eacade2897669c13da228a1b4d6646e/README.md) |
 
 **Privacy** · Local case files, databases and exports can contain vehicle identifiers and unencrypted raw data. Store them outside the repository. Use synthetic reproductions for public bug reports. [Safety and security](SECURITY.md)
 
 ## Development and license
 
-AutoDiag combines an Avalonia desktop app, a JSON CLI, a shared C# diagnostic core, local SQLite history and separate Windows processes for adapter access. [CI](https://github.com/mburgst/AutoDiag/actions/workflows/build.yml) builds and runs offline checks on Windows and Ubuntu. Hardware access targets Windows.
+OBDetektiv combines an Avalonia desktop app, a JSON CLI, a shared C# diagnostic core, local SQLite history and separate Windows processes for adapter access. [CI](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml) builds and runs offline checks on Windows and Ubuntu. Hardware access targets Windows.
 
 ```powershell
-dotnet run --project tests/AutoDiag.Checks -c Release --no-build
+dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
 .\validate-offline.ps1
 ```
 
 The first command runs the C# regression tests after a build. The PowerShell script performs full offline validation, including a build and CLI checks. Neither requires an adapter.
 
-[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/mburgst/AutoDiag/issues) · [Clean-room policy](docs/CLEAN-ROOM.md) · [Release criteria](docs/RELEASE-GATES.md)
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/mburgst/OBDetektiv/issues) · [Clean-room policy](docs/CLEAN-ROOM.md) · [Release criteria](docs/RELEASE-GATES.md)
 
-AutoDiag is available under the **[MIT License](LICENSE)**. Dependencies and separately obtained drivers have their own licenses. AutoDiag is an independent project with no affiliation to Audi or GODIAG.
+OBDetektiv is available under the **[MIT License](LICENSE)**. Dependencies and separately obtained drivers have their own licenses. OBDetektiv is an independent project with no affiliation to Audi or GODIAG.
 
 The preferred Windows ZIP uses a separately installed .NET runtime. See `licenses/` in the archive for the included components and [runtime comparison](docs/WINDOWS-RUNTIME-REVIEW.md) (German) for previous self-contained builds.

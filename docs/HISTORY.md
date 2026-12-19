@@ -1,17 +1,17 @@
 # Local vehicle history (0.6.0)
 
-The `AutoDiag.History` project uses the public Microsoft.Data.Sqlite API. The SQLite schema, storage, comparison and privacy filtering are independently written. No diagnostic project source is reused. Microsoft.Data.Sqlite is a separate open-source library, pinned to 10.0.16; see [NuGet metadata](https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.16). Transitive dependencies (including SQLitePCLRaw and native SQLite) must be restored and their licenses/advisories reviewed before distribution. No paid encryption package or other paid dependency is selected. MIT remains the license for our own code.
+The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The SQLite schema, storage, comparison and privacy filtering are independently written. No diagnostic project source is reused. Microsoft.Data.Sqlite is a separate open-source library, pinned to 10.0.16; see [NuGet metadata](https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.16). Transitive dependencies (including SQLitePCLRaw and native SQLite) must be restored and their licenses/advisories reviewed before distribution. No paid encryption package or other paid dependency is selected. MIT remains the license for our own code.
 
 ## Data model and privacy
 
-- Default DB: `%LOCALAPPDATA%/AutoDiag/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. No DB is created until an explicit history operation. Local storage, no network calls or automatic history capture.
+- Default DB: `%LOCALAPPDATA%/OBDetektiv/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. No DB is created until an explicit history operation. Local storage, no network calls or automatic history capture.
 - `vehicles`: manually assigned internal random ID, label, model, engine, model year, transmission, creation time. No VIN required. Q5 defaults are suggestions, not a detected profile. Mileage is optional per entry.
 - `entries`: profile link, random ID, kind, source, UTC capture/entry timestamps, optional mileage, title, bounded JSON payload. SQLite foreign keys, transactional schema initialization, schema version 1. Unknown newer versions are rejected. Parameterized queries; 500 recent entries shown, internal list limit up to 5000. No automatic pruning.
 - Telemetry and demo reports retain their original capture time; mode 03 requires an explicit capture time (actual host response time in GUI or manually specified at import). Manual maintenance time defaults to entry time. Imported sources are not authenticated, and assigning an entry to a profile does not establish a VIN or ECU identity. OBD records are always marked unverified. Simulation never compares against OBD.
 - `history compare`: same profile, source and kind, two distinct chronological records. Telemetry statistics and mean difference (if both values present); fault set differences for positive, internally consistent 7E8 Mode-03 payloads only; demo GRA step changes. Different conditions/ECUs may affect results; a missing fault in a later valid response does not prove a repair. Failed reads are rejected, not represented by an empty DTC list.
 - Private export: selected entry's original JSON only. No overwrite. Reimport using explicit profile, title, mileage and, for fault data, actual capture timestamp. This is not a full database backup or round-trip of all metadata.
 - Support export: fixed allowlist of kind/source and counts/coverage. No profile names, IDs, notes, timestamps, raw data, mileage, VIN, DTC values or imported free text. Maintenance records cannot be shared via this function. Review output before public posting. No automatic upload.
-- SQLite is **not encrypted**. File access is controlled by the local OS account. Local DB and private export can contain sensitive data. Deletion is logical, not certified secure erasure. For a full private backup, close AutoDiag and all CLI processes, ensure no active transaction/journal, then copy the database to a protected location. No restore UI in this version. Never commit the DB, private files or backups. The `.gitignore` is supplementary, not a privacy guarantee.
+- SQLite is **not encrypted**. File access is controlled by the local OS account. Local DB and private export can contain sensitive data. Deletion is logical, not certified secure erasure. For a full private backup, close OBDetektiv and all CLI processes, ensure no active transaction/journal, then copy the database to a protected location. No restore UI in this version. Never commit the DB, private files or backups. The `.gitignore` is supplementary, not a privacy guarantee.
 
 ## GUI
 
@@ -20,16 +20,16 @@ Historie tab: load profiles, create/select vehicle, title/mileage; archive curre
 ## CLI examples (PowerShell, local, no adapter required)
 
 ```powershell
-$h = @('run','--project','src/AutoDiag.Cli','--','history')
+$h = @('run','--project','src/OBDetektiv.Cli','--','history')
 dotnet @h help
 $vehicle = dotnet @h add-vehicle 'Mein Q5' 'Audi Q5 8R' '2.0 TDI 170 PS' 2010 'Unbekannt' | ConvertFrom-Json
-dotnet run --project src/AutoDiag.Cli -- telemetry --demo --seconds 120 --cold --out AutoDiag-before.json
-$before = dotnet @h import $vehicle.id telemetry AutoDiag-before.json 'Vorher (Simulation)' 218000 | ConvertFrom-Json
-dotnet run --project src/AutoDiag.Cli -- telemetry --demo --seconds 120 --out AutoDiag-after.json
-$after = dotnet @h import $vehicle.id telemetry AutoDiag-after.json 'Nachher (Simulation)' 218000 | ConvertFrom-Json
+dotnet run --project src/OBDetektiv.Cli -- telemetry --demo --seconds 120 --cold --out OBDetektiv-before.json
+$before = dotnet @h import $vehicle.id telemetry OBDetektiv-before.json 'Vorher (Simulation)' 218000 | ConvertFrom-Json
+dotnet run --project src/OBDetektiv.Cli -- telemetry --demo --seconds 120 --out OBDetektiv-after.json
+$after = dotnet @h import $vehicle.id telemetry OBDetektiv-after.json 'Nachher (Simulation)' 218000 | ConvertFrom-Json
 dotnet @h compare $before.id $after.id coolant
 dotnet @h maintenance $vehicle.id 'Thermostat' 'Pruefung geplant' 218000
-dotnet @h share $before.id AutoDiag-support.json
+dotnet @h share $before.id OBDetektiv-support.json
 ```
 
 Fault import: `history import VEHICLE_ID faults FILE TITLE [KM] --captured 2026-12-12T10:00:00+01:00`. Use actual capture time, not example time. All `history` commands accept `--db PATH` for an explicit alternate database. `history delete ENTRY_ID --confirm` and `history delete-vehicle VEHICLE_ID --confirm` are destructive local-only actions. Codex must obtain user approval for deletions and any transfer of private data. No ECU operations are triggered by history commands.

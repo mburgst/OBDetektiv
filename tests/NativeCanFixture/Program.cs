@@ -2,16 +2,16 @@ using System.Reflection;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using AutoDiag.Core;
-using AutoDiag.J2534;
-using static AutoDiag.J2534.PassThruAbi;
+using OBDetektiv.Core;
+using OBDetektiv.J2534;
+using static OBDetektiv.J2534.PassThruAbi;
 
 // Test executable only. No path, command, target address or scenario from the user.
 if (!OperatingSystem.IsWindows() || args.Length!=0) return 2;
 var expected=Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
     .Single(a=>a.Key=="FixtureHash").Value;
 if (expected is not {Length:64}) return 2;
-string path=Path.Combine(AppContext.BaseDirectory,"AutoDiag.SyntheticCan.dll");
+string path=Path.Combine(AppContext.BaseDirectory,"OBDetektiv.SyntheticCan.dll");
 using var locked=File.OpenRead(path);
 if (Convert.ToHexString(SHA256.HashData(locked))!=expected) return 3;
 locked.Position=0;

@@ -2,9 +2,9 @@
 
 Für den frühen Q5 8R zuerst die [Recherche zu KWP2000 und TP 2.0](Q5-DIAGNOSEWEGE.md) beachten. Die folgenden UDS-Tests belegen keine UDS-Unterstützung am eigenen Fahrzeug.
 
-## Braucht AutoDiag CarPort?
+## Braucht OBDetektiv CarPort?
 
-Nein. CarPort ist eine optionale Vergleichsquelle. Für die eigenen Leseabläufe benötigt AutoDiag einen belegten Diagnoseweg und das passende Protokoll je Steuergerät. Eine externe Liste mit Teilenummern belegt für sich allein keinen CAN-Diagnoseweg. Die logischen Bezeichnungen 19, 03 und 16 liefern keine Sende- und Antwortkennungen.
+Nein. CarPort ist eine optionale Vergleichsquelle. Für die eigenen Leseabläufe benötigt OBDetektiv einen belegten Diagnoseweg und das passende Protokoll je Steuergerät. Eine externe Liste mit Teilenummern belegt für sich allein keinen CAN-Diagnoseweg. Die logischen Bezeichnungen 19, 03 und 16 liefern keine Sende- und Antwortkennungen.
 
 Die **Erstidentifikation** hat jetzt einen eigenen Offline-Ablauf für 19, 03 und 16. Er benötigt keine vorab bekannten Identitätsfelder, keine Verbauliste, keinen früheren Kontakt und keinen Referenzscan. Der separate Prüfweg für den **Fehlerspeicher** von 03 oder 16 behält seine eigenen Voraussetzungen. Eine Identitätsbeobachtung kann sich nicht selbst als Vergleichsreferenz bestätigen.
 
@@ -12,12 +12,12 @@ Die **Erstidentifikation** hat jetzt einen eigenen Offline-Ablauf für 19, 03 un
 
 1. **Steuergeräte → 19 · 03 · 16 simulieren** zeigt die zwei gelesenen Identitätsfelder pro virtuellem Steuergerät. Die drei unabhängigen Beispiele verwenden erfundene 11-Bit-CAN-Paare und UDS-Antworten. Sie öffnen keinen Anschluss und ändern weder das manuelle Inventar noch Hardwarefreigaben.
 2. **Spannungsabfall testen** zeigt eine unvollständige ABS-Aufnahme. Der zweite Spannungswert liegt bei 11,79 V. Die Teilenummer bleibt sichtbar und die Softwareversion bleibt offen. Bei unbestätigtem Schließen gilt selbst ein Wertepaar als unvollständig.
-3. **ID-Aufnahme öffnen …** wertet jeweils eine AutoDiag-JSON-Datei aus. Im lokalen Windows-Paket liegen die drei Testdateien `gd101-id-19.json`, `gd101-id-03.json` und `gd101-id-16.json` neben der EXE. Neue Ergebnisse ersetzen die vorherige Ansicht. Bei einem Ladefehler werden frühere Ergebnisse ausgeblendet. **ID-Ansicht leeren** lässt die Datei unangetastet.
+3. **ID-Aufnahme öffnen …** wertet jeweils eine OBDetektiv-JSON-Datei aus. Im lokalen Windows-Paket liegen die drei Testdateien `gd101-id-19.json`, `gd101-id-03.json` und `gd101-id-16.json` neben der EXE. Neue Ergebnisse ersetzen die vorherige Ansicht. Bei einem Ladefehler werden frühere Ergebnisse ausgeblendet. **ID-Ansicht leeren** lässt die Datei unangetastet.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -c Release -- gd101-id simulate 19
-dotnet run --project src/AutoDiag.Cli -c Release -- gd101-id simulate 03 supply
-dotnet run --project src/AutoDiag.Cli -c Release -- gd101-id review examples/gd101-id-16.json
+dotnet run --project src/OBDetektiv.Cli -c Release -- gd101-id simulate 19
+dotnet run --project src/OBDetektiv.Cli -c Release -- gd101-id simulate 03 supply
+dotnet run --project src/OBDetektiv.Cli -c Release -- gd101-id review examples/gd101-id-16.json
 ```
 
 `gd101-id sample 19` liefert die synthetische Eingabe. Alle Ziele unterstützen im Labor die Fälle `ok`, `no-route`, `kwp`, `wrong-id`, `silent`, `supply`, `negative` und `close`. Fehlende oder ungeklärte Diagnosewege stoppen den Test vor dem ersten Adapterbefehl. Weder Adresssuche noch Protokollwechsel oder automatische Wiederholungen sind Teil des Ablaufs.
@@ -36,9 +36,9 @@ Das Ergebnis enthält die ursprüngliche Zeit, die zugeordneten Antwortbytes, di
 
 Im Reiter **Fehlerspeicher** unter **Tempomat** startet **03 ABS simulieren** oder **16 Lenksäule simulieren** jeweils eine eigene virtuelle UDS-Abfrage. Das ABS-Beispiel enthält zwei erfundene Rohcodes. Die virtuelle Lenksäule antwortet mit einer leeren Liste. Jeder Aufruf ersetzt die vorangegangene Offline-Ansicht. Der GD101 bleibt geschlossen.
 
-Mit **CAN-Aufnahme öffnen …** lässt sich eine normalisierte AutoDiag-Datei auswerten. Im Paket stehen dafür `gra-direct-03.json` und `gra-direct-16.json` bereit. Die Kennungen und Steuergeräte in beiden Dateien sind erfunden. Die Dateien dienen nur dem Offline-Test. Die virtuelle Lenksäule spricht in diesem Beispiel UDS. Das separate Referenzbeispiel weiter unten verwendet KWP2000. Daraus lässt sich das Protokoll des Q5 nicht ableiten.
+Mit **CAN-Aufnahme öffnen …** lässt sich eine normalisierte OBDetektiv-Datei auswerten. Im Paket stehen dafür `gra-direct-03.json` und `gra-direct-16.json` bereit. Die Kennungen und Steuergeräte in beiden Dateien sind erfunden. Die Dateien dienen nur dem Offline-Test. Die virtuelle Lenksäule spricht in diesem Beispiel UDS. Das separate Referenzbeispiel weiter unten verwendet KWP2000. Daraus lässt sich das Protokoll des Q5 nicht ableiten.
 
-Unter **Fehlerspeicher → Tempomat · ABS und Lenksäulenelektronik** zeigt **Beispiel ansehen** einen erfundenen ABS-Code und eine ausdrücklich leere Liste für die Lenksäule. **Modulbefund öffnen …** liest eine lokale JSON-Datei. Ein AutoDiag-Referenzscan allein zeigt den Prüfbedarf. **Ansicht leeren** entfernt die eingeblendete Aufnahme aus der Ansicht. Die Datei bleibt erhalten. Der Suchfilter gilt für Standard-OBD und die bisherige Demo.
+Unter **Fehlerspeicher → Tempomat · ABS und Lenksäulenelektronik** zeigt **Beispiel ansehen** einen erfundenen ABS-Code und eine ausdrücklich leere Liste für die Lenksäule. **Modulbefund öffnen …** liest eine lokale JSON-Datei. Ein OBDetektiv-Referenzscan allein zeigt den Prüfbedarf. **Ansicht leeren** entfernt die eingeblendete Aufnahme aus der Ansicht. Die Datei bleibt erhalten. Der Suchfilter gilt für Standard-OBD und die bisherige Demo.
 
 Der obere Button **Fehlerspeicher auslesen** bereitet weiterhin nur die bisherige GD101-Einzelabfrage vor. OBD Mode 03 ist der Dienst für gespeicherte Standardcodes. Die gleich geschriebene logische Adresse 03 im Fahrzeugprofil steht für ABS/ESP. Aus der Antwort 7E8 ergeben sich weder der Diagnoseweg zum ABS noch der zur Lenksäulenelektronik. Ein leerer OBD-Befund beantwortet die Frage nach den beiden Speichern nicht.
 
@@ -57,10 +57,10 @@ Für den zeitweiligen Ausfall pro Zündzyklus den Erfassungskontext festhalten. 
 Die Simulation erzeugt zuerst die UDS-Leseanfrage für die Teilenummer (F187), dann für die Softwareversion (F189). Das virtuelle Modul prüft Ziel, Nutzdaten und Reihenfolge. Nur nach exakter Übereinstimmung beider Felder mit der Referenz folgt die Fehlerstatusabfrage (19 02 FF). Die CLI kann auch nach der Identifikation aufhören. Im virtuellen Test lässt sich an `sentFrames` ablesen, welche Anfragen die Gegenstelle erhalten hat. Diese Liste enthält ausschließlich simulierte CAN-Rahmen.
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-direct simulate 03 identity
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-direct simulate 16 faults
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-direct simulate 03 mismatch
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-direct review examples/gra-direct-03.json
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-direct simulate 03 identity
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-direct simulate 16 faults
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-direct simulate 03 mismatch
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-direct review examples/gra-direct-03.json
 ```
 
 Zusätzliche Szenarien sind `supply` für einen Spannungsabfall vor dem Fehlerspeicher, `silent` für die ausbleibende erste Antwort und `negative` für eine abgelehnte Fehlerstatusabfrage. `gra-direct sample 03` oder `gra-direct sample 16` liefert die synthetische Eingabedatei.
@@ -80,8 +80,8 @@ Die Auswertung prüft Anwendungsdaten und Rahmen einer Aufzeichnung. Gateway-Ver
 ## Dateiformat und CLI für Referenzbefunde
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-module-faults examples/gra-module-faults-demo.json
-dotnet run --project src/AutoDiag.Cli -c Release -- gra-module-faults examples/reference-baseline-demo.json
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-module-faults examples/gra-module-faults-demo.json
+dotnet run --project src/OBDetektiv.Cli -c Release -- gra-module-faults examples/reference-baseline-demo.json
 ```
 
 Im Windows-Paket liegen die Datei `gra-module-faults-demo.json` und diese Anleitung neben der EXE. Der CLI-Parameter `demo` erzeugt die synthetische Eingabe. Eigene normalisierte Beobachtungen separat anlegen. Keine Herstellerdateien, fremden Beschreibungen, VIN oder personenbezogenen Angaben übernehmen. Lokale Dateien sind unverschlüsselt.

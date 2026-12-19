@@ -7,13 +7,13 @@ The rule engine is a local, deterministic, independently written component. No L
 From the repository root:
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- agent help
-dotnet run --project src/AutoDiag.Cli -- agent cruise examples/agent-resume-transfer.csv automatic
-dotnet run --project src/AutoDiag.Cli -- cruise --demo --scenario resumeFault --out cruise-demo.json
-dotnet run --project src/AutoDiag.Cli -- agent cruise-demo cruise-demo.json
-dotnet run --project src/AutoDiag.Cli -- telemetry --demo --seconds 120 --cold --out coolant-demo.json
-dotnet run --project src/AutoDiag.Cli -- agent telemetry coolant coolant-demo.json cold-start
-dotnet run --project src/AutoDiag.Cli -- history advise ENTRY_ID coolant
+dotnet run --project src/OBDetektiv.Cli -- agent help
+dotnet run --project src/OBDetektiv.Cli -- agent cruise examples/agent-resume-transfer.csv automatic
+dotnet run --project src/OBDetektiv.Cli -- cruise --demo --scenario resumeFault --out cruise-demo.json
+dotnet run --project src/OBDetektiv.Cli -- agent cruise-demo cruise-demo.json
+dotnet run --project src/OBDetektiv.Cli -- telemetry --demo --seconds 120 --cold --out coolant-demo.json
+dotnet run --project src/OBDetektiv.Cli -- agent telemetry coolant coolant-demo.json cold-start
+dotnet run --project src/OBDetektiv.Cli -- history advise ENTRY_ID coolant
 ```
 
 The CSV example is synthetic documentation; the manual import path cannot authenticate provenance. Never use the fixture as vehicle evidence. `manual` / `automatic` / `unknown` is operator supplied. Normalized signals: 1=active, 0=inactive, empty or ?=missing. On/off latch; momentary functions should return to rest. A combined or unsupported OEM signal is not evidence of failure. No native OEM measurement mapping is included.

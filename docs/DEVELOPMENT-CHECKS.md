@@ -4,12 +4,12 @@ Before adding further native operations, run the following from the repository r
 
 ```powershell
 dotnet --info
-dotnet restore AutoDiag.slnx
-dotnet build AutoDiag.slnx -c Release --no-restore
-dotnet run --project tests/AutoDiag.Checks -c Release --no-build
-dotnet run --project src/AutoDiag.Cli -c Release --no-build -- status
-dotnet run --project src/AutoDiag.Cli -c Release --no-build -- bench 5
-dotnet run --project src/AutoDiag.Desktop -c Release --no-build
+dotnet restore OBDetektiv.slnx
+dotnet build OBDetektiv.slnx -c Release --no-restore
+dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
+dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- status
+dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- bench 5
+dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
 The `global.json` selects .NET 10 stable with feature-band roll-forward, not an exact reproducible SDK pin. `Directory.Build.props` sets the product version; status and UI read the assembly version, preparation and packaging read the project property. This fixes earlier hardcoded 0.9.2 packaging and worker version check. The prior script's architecture and native message-size checks remain. No automatic adapter/ECU probe as part of these checks.

@@ -20,9 +20,9 @@ function Publish-PreviewApp($project, $arch, $destination) {
     dotnet publish "src/$project" -c Release -r "win-$arch" --self-contained false -p:RollForward=LatestPatch "-p:Version=$version" -p:ContinuousIntegrationBuild=true -p:DebugType=None -p:DebugSymbols=false -o $destination
     if ($LASTEXITCODE) { throw "Publish failed for $project win-$arch" }
 }
-Publish-PreviewApp AutoDiag.Desktop x64 $payload
+Publish-PreviewApp OBDetektiv.Desktop x64 $payload
 foreach ($arch in 'x86','x64') {
-    Publish-PreviewApp AutoDiag.Cli $arch (Join-Path $payload "artifacts/probe-$arch")
+    Publish-PreviewApp OBDetektiv.Cli $arch (Join-Path $payload "artifacts/probe-$arch")
 }
 @{version=$version; revision=$revision} | ConvertTo-Json | Set-Content "$work/build.json" -Encoding utf8
 Write-Output "Next: py -3 tools/pack_preview.py `"$work`" <path-to-Apache-2.0.txt> --host-packages <directory>"

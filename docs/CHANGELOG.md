@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Neuer Name OBDetektiv** · Das Projekt hieß bisher AutoDiag; wegen eines gleichnamigen anderen Projekts auf GitHub umbenannt. Namensräume, Projekte, Programme, Paket- und Startdateien heißen jetzt OBDetektiv. Der lokale Datenordner wird beim ersten Zugriff einmalig aus `%LocalAppData%\AutoDiag` kopiert, das Original bleibt erhalten. Unverändert bleiben bewusst die Dateiformat-Kennungen `autodiag.*`, die Dateiendung `.autodiag-case.json`, der Werkzeugname `autodiag` in Referenzscans und der Name der Adaptersperre, damit alte Dateien lesbar bleiben und alte und neue Programme nicht gleichzeitig auf den Adapter zugreifen. `AUTODIAG_OPERATION_LOG` wird weiter als Alternative zu `OBDETEKTIV_OPERATION_LOG` akzeptiert.
+
 - **ELM327 · anstehende und permanente Fehlercodes** · Nach gültiger Mode-03-Antwort liest der ELM-Weg einmal Mode 07 (anstehend) und einmal Mode 0A (permanent) von 7E8. Die Ergebnisse stehen getrennt von den bestätigten Codes; „nicht unterstützt“ und „keine Antwort“ bleiben von einer leeren Liste unterscheidbar. Zehn neue Simulationsfälle, Prüfungen für Zeitstempel, Abbruch nach Timeout und Supervisor-Neudekodierung. Noch nicht am Fahrzeug geprüft.
 
 - **[Windows 0.9.27-preview.6](WINDOWS-PREVIEW-6-REVIEW.md)** · Die schlanke Ausgabe verwendet die lokale .NET-10-Laufzeit. `AutoDiag-Start.cmd` prüft die tatsächlichen Hilfsprogramme. Desktop und ELM327 bleiben ohne x86 verfügbar. Der Paketbau kontrolliert die drei Startprogramme, ihre Lizenztexte und die externen Laufzeitvoraussetzungen.

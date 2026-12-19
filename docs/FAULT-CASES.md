@@ -12,10 +12,10 @@ Offline-Auswertung bereits vorliegender Standard-OBD Mode-03-Nutzdaten und manue
 ## CLI
 
 ```powershell
-dotnet run --project src/AutoDiag.Cli -- fault-case-demo
-dotnet run --project src/AutoDiag.Cli -- fault-case-review examples/fault-case-demo.json
-dotnet run --project src/AutoDiag.Cli -- fault-case-html examples/fault-case-demo.json Befund.html
-dotnet run --project src/AutoDiag.Cli -- history fault-case BEFORE_ID AFTER_ID
+dotnet run --project src/OBDetektiv.Cli -- fault-case-demo
+dotnet run --project src/OBDetektiv.Cli -- fault-case-review examples/fault-case-demo.json
+dotnet run --project src/OBDetektiv.Cli -- fault-case-html examples/fault-case-demo.json Befund.html
+dotnet run --project src/OBDetektiv.Cli -- history fault-case BEFORE_ID AFTER_ID
 ```
 
 Der letzte Befehl erzeugt ein Eingabeobjekt aus zwei gültigen Historieneinträgen. Optional `--db PATH` wie bisher. CLI-HTML überschreibt keine bestehende Datei. GUI-Speichern verwendet einen nativen Dialog mit Überschreibbestätigung. Keine Änderung der Datenbank durch Befunderstellung.
@@ -31,7 +31,7 @@ Der letzte Befehl erzeugt ein Eingabeobjekt aus zwei gültigen Historieneinträg
 
 ## Provenienz der kleinen Prüfhinweis-Matrix
 
-Nur die Code-Zuordnung zu einem Themenbereich wurde anhand öffentlich verfügbarer Diagnoseinformationen überprüft. Die Prüfhinweise sind eigenständig formuliert und beziehen sich auf die bestehenden AutoDiag-Prüfpläne. Keine Kopie von Code, UI oder einer Fehlercodedatenbank, keine fahrzeugspezifische Messwertdefinition übernommen.
+Nur die Code-Zuordnung zu einem Themenbereich wurde anhand öffentlich verfügbarer Diagnoseinformationen überprüft. Die Prüfhinweise sind eigenständig formuliert und beziehen sich auf die bestehenden OBDetektiv-Prüfpläne. Keine Kopie von Code, UI oder einer Fehlercodedatenbank, keine fahrzeugspezifische Messwertdefinition übernommen.
 
 - P0571: Bremssignal – https://wiki.ross-tech.com/wiki/index.php/16955/P0571/001393
 - P0562: Versorgungsspannung – https://wiki.ross-tech.com/wiki/index.php/16946/P0562/001378

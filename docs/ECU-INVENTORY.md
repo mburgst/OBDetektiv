@@ -5,8 +5,8 @@ This is an offline inventory workbench, not a gateway scanner. It is a preparato
 ## Use
 
 - Desktop: Steuergeräte → Manuelle Inventardaten / JSON. Use Beispieldaten to see the synthetic fixture; Leeren starts a new manual capture. Paste or edit a capture, then Auswerten; alternatively use Öffnen… for a local file, or Privat speichern… for an explicit local export. Search by address, name, protocol, part or version. Changes invalidate the previous view.
-- CLI: `dotnet run --project src/AutoDiag.Cli -- inventory-template` creates an empty JSON template on stdout.
-- CLI: `dotnet run --project src/AutoDiag.Cli -- inventory-review examples/inventory-synthetic.json` reviews a local capture.
+- CLI: `dotnet run --project src/OBDetektiv.Cli -- inventory-template` creates an empty JSON template on stdout.
+- CLI: `dotnet run --project src/OBDetektiv.Cli -- inventory-review examples/inventory-synthetic.json` reviews a local capture.
 - Keep manual evidence outside the repository. No upload or auto-save. Preserve source, original capture time and provenance; do not include VIN, serial numbers or personal details. Review before sharing.
 
 ## Capture format

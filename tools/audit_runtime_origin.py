@@ -60,7 +60,7 @@ def runtime_files(z, review, cache, online):
 
 def source_records(z, review, cache, online):
     records = {}
-    with tempfile.TemporaryDirectory(prefix="AutoDiag-origin-") as temp:
+    with tempfile.TemporaryDirectory(prefix="OBDetektiv-origin-") as temp:
         for key, info in review["symbols"].items():
             arch, name = key.split("-", 1)
             data = z.read(f"artifacts/probe-{arch}/{name}")

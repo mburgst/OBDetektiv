@@ -60,7 +60,7 @@ def inspect_app(folder, project, arch, version, packages, edges):
 
 def exclude_graphics_symbols(files, work):
     """Keep upstream publish output intact. Remove only the two known native PDBs from the ZIP and its manifest."""
-    manifest = "AutoDiag.Desktop.deps.json"
+    manifest = "OBDetektiv.Desktop.deps.json"
     deps = read_json(files[manifest])
     libraries = deps["targets"][deps["runtimeTarget"]["name"]]
     changed = False
@@ -110,7 +110,7 @@ def third_party(key, extra, notices):
 
 def add_reviewed_sources(packages, extra, notices):
     review, native = reviews()
-    external = {k for k in packages if not k.startswith("AutoDiag.")}
+    external = {k for k in packages if not k.startswith("OBDetektiv.")}
     require(external == set(review["packages"]), "Review sources and licenses for changed dependencies")
     for key in sorted(external):
         name, ver = key.lower().split("/")
@@ -146,7 +146,7 @@ def inventory(version, revision, packages, edges, files, extra, apache):
     require(digest(apache) == APACHE_SHA256, "Check the Apache 2.0 license file")
     extra["licenses/Apache-2.0.txt"] = apache
     mit = extra["LICENSE"].decode().split("Permission is hereby granted", 1)[1]
-    notices = ["AutoDiag | Third-party components", "Application source: " + revision,
+    notices = ["OBDetektiv | Third-party components", "Application source: " + revision,
                "Apache-2.0: see licenses/Apache-2.0.txt",
                "MIT terms for entries marked MIT, with their respective copyright notices:",
                "", "Permission is hereby granted" + mit]
@@ -157,7 +157,7 @@ def inventory(version, revision, packages, edges, files, extra, apache):
     for key in sorted(packages):
         name, ver = key.split("/")
         component = {"type": "library", "name": name, "version": ver, "bom-ref": key}
-        if name.startswith("AutoDiag."):
+        if name.startswith("OBDetektiv."):
             component["licenses"] = [{"license": {"id": "MIT"}}]
         else:
             component["purl"] = f"pkg:nuget/{name}@{ver}"
@@ -178,13 +178,13 @@ def inventory(version, revision, packages, edges, files, extra, apache):
         components.append(component)
     require(all(deps <= packages for deps in edges.values()), "Unresolved dependency")
     bom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-           "metadata": {"component": {"type": "application", "name": "AutoDiag",
+           "metadata": {"component": {"type": "application", "name": "OBDetektiv",
                                       "version": version, "bom-ref": "preview"}},
            "components": components,
            "dependencies": [{"ref": "preview", "dependsOn": sorted(k for k in packages
-                             if k.startswith(("AutoDiag.Desktop/", "AutoDiag.Cli/")))}] +
+                             if k.startswith(("OBDetektiv.Desktop/", "OBDetektiv.Cli/")))}] +
                            [{"ref": k, "dependsOn": sorted(edges.get(k, []))} for k in sorted(packages)]}
-    extra["AutoDiag.cdx.json"] = json.dumps(bom, indent=2).encode()
+    extra["OBDetektiv.cdx.json"] = json.dumps(bom, indent=2).encode()
 
 
 def pack(work, apache_path, host_packages):
@@ -194,9 +194,9 @@ def pack(work, apache_path, host_packages):
             and re.fullmatch("[a-f0-9]{40}", revision), "Invalid build record")
     payload = work / "payload"
     files, packages, edges = {}, set(), {}
-    for folder, app, arch in [(payload, "AutoDiag.Desktop", "x64"),
-                              (payload / "artifacts/probe-x86", "AutoDiag.Cli", "x86"),
-                              (payload / "artifacts/probe-x64", "AutoDiag.Cli", "x64")]:
+    for folder, app, arch in [(payload, "OBDetektiv.Desktop", "x64"),
+                              (payload / "artifacts/probe-x86", "OBDetektiv.Cli", "x86"),
+                              (payload / "artifacts/probe-x64", "OBDetektiv.Cli", "x64")]:
         for f in inspect_app(folder, app, arch, version, packages, edges):
             files[f.relative_to(payload).as_posix()] = f
     require(set(files.values()) == {f for f in payload.rglob("*") if f.is_file()},
@@ -214,7 +214,7 @@ def pack(work, apache_path, host_packages):
     require(len(names) == len(set(n.casefold() for n in names)), "Path collision")
     needles = [str(p).lower().encode(enc) for p in (ROOT, Path.home())
                for enc in ("utf-8", "utf-16le")]
-    stem = f"AutoDiag-{version}-win-x64"
+    stem = f"OBDetektiv-{version}-win-x64"
     output = ROOT / "artifacts" / stem
     require(not output.exists(), f"Candidate already exists: {output}")
     candidate = work / stem

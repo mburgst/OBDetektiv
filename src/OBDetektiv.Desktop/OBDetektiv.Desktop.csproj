@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets/OBDetektiv.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/OBDetektiv.ico" />
+    <AvaloniaResource Include="Assets/OBDetektiv.png" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <!-- Do not import the AvaloniaStats build task. -->
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
+    <ProjectReference Include="../OBDetektiv.J2534/OBDetektiv.J2534.csproj" />
+    <ProjectReference Include="../OBDetektiv.History/OBDetektiv.History.csproj" />
+  </ItemGroup>
+</Project>

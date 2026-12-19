@@ -1,6 +1,6 @@
 # Audi Q5 8R · Erstidentifikation über den GD101
 
-Stand 17. Dezember 2026 · Recherche, isolierte Ladeprüfung und Offline-Vorbereitung. Keine Verbindung zum Fahrzeug. AutoDiag benötigt für diesen Ablauf weder CarPort noch einen importierten Referenzscan.
+Stand 17. Dezember 2026 · Recherche, isolierte Ladeprüfung und Offline-Vorbereitung. Keine Verbindung zum Fahrzeug. OBDetektiv benötigt für diesen Ablauf weder CarPort noch einen importierten Referenzscan.
 
 ## Was belegt ist
 
@@ -19,9 +19,9 @@ Die genannten Protokollberichte weisen jeweils **KWP2000 CI über VW TP 2.0 auf 
 [ACTIA beschreibt TP 2.0](https://www.ime-actia.de/en/vehicle-diagnostics/tp1-6-2-0/) als verbindungsorientierten Transport. Die [öffentliche Beschreibung des Telegrammformats](https://icanhack.nl/knowledge-base/diagnostics/vw-tp20/) beruht auf Beobachtungen und ist keine verbindliche Audi-Spezifikation.
 
 1. In diesem Profil geht der Kanalwunsch an CAN-ID `0x200`. Er enthält eine eigene TP-Zielnummer. Die Aufbauantwort wird auf `0x200 + TP-Zielnummer` erwartet.
-2. Erst die passende Bestätigung legt das Paar für den anschließenden Datenaustausch fest. Die Sitzung handelt zusätzlich Blockgröße und Zeitparameter aus. Alle Richtungen in AutoDiag gelten aus Sicht des Testers.
+2. Erst die passende Bestätigung legt das Paar für den anschließenden Datenaustausch fest. Die Sitzung handelt zusätzlich Blockgröße und Zeitparameter aus. Alle Richtungen in OBDetektiv gelten aus Sicht des Testers.
 3. Die angezeigten Nummern 19, 03 und 16 belegen keine konkreten TP-Zielbytes. Auch die Aufbauantwort ist keine dauerhafte Datenadresse. Ein [Prüfstandsbeispiel eines anderen VW-Gateways](https://www.mikrocontroller.net/topic/559904#7514406) zeigt 1F und 21F für 3C0 907 530 C. Das rechtfertigt keine Übertragung auf J533 im Q5.
-4. Im Beispiel von I CAN Hack geht der Identifikation ein Sitzungswechsel voraus. Der unten ausgewertete Gateway-Mitschnitt zeigt einen anderen Ablauf. Für den Q5 fehlen der Nachweis in der Standardsitzung und das konkrete Antwortformat. AutoDiag simuliert ausschließlich einen Dialog ohne Sitzungswechsel. Es gibt keine automatische Zuordnung von Teilenummer oder Softwarestand.
+4. Im Beispiel von I CAN Hack geht der Identifikation ein Sitzungswechsel voraus. Der unten ausgewertete Gateway-Mitschnitt zeigt einen anderen Ablauf. Für den Q5 fehlen der Nachweis in der Standardsitzung und das konkrete Antwortformat. OBDetektiv simuliert ausschließlich einen Dialog ohne Sitzungswechsel. Es gibt keine automatische Zuordnung von Teilenummer oder Softwarestand.
 
 ## Nachrecherche zu den TP-Zielnummern
 
@@ -45,7 +45,7 @@ Für einen Nachweis am 8R braucht es den Ursprung einer Aufnahme einschließlich
 
 Ein [zweiter Q5-Scan von einem 2009er Q5](https://www.audizine.com/threads/audi-q5-2009-vehicle-speed-sensor-p150e-implausible-to-abs-control-module.911629/) nennt für J533 dieselbe Softwareteilenummer 8T0 907 468 T und GW-BEM 4CAN-M H09 0105 wie der 2010er Vergleich. Beide nennen die Hardwareteilenummer 8T0 907 468 K. Das [Audi-Diagnoseinterface im VCDS-Wiki](https://wiki.vcdspro.de/steuergeraete/audi-a4s4rs4-8k-diagnoseinterface/) zeigt ebenfalls diese Kombination. Der [separate Protokollbericht](https://www.motor-talk.de/forum/aktion/Attachment.html?attachmentId=804204#page=7) belegt TP 2.0 mit KWP2000 für diesen Softwarestand. Die Scans enthalten keine zugehörigen TP-Frames.
 
-Mit AutoDiag wurde der [öffentliche Prüfstandsmitschnitt](https://www.elektroda.pl/rtvforum/topic3864647.html) von 37,756 bis 39,184 Sekunden als zusammenhängender Kanal ausgewertet. Zeitbasis ist die Zeit seit dem ersten Frame. Der tatsächliche Aufnahmezeitpunkt ist unbekannt. Die Zuordnung der Richtung folgt den CAN-Kennungen im Aufbau. Der Fremdmitschnitt wird nicht mitgeliefert.
+Mit OBDetektiv wurde der [öffentliche Prüfstandsmitschnitt](https://www.elektroda.pl/rtvforum/topic3864647.html) von 37,756 bis 39,184 Sekunden als zusammenhängender Kanal ausgewertet. Zeitbasis ist die Zeit seit dem ersten Frame. Der tatsächliche Aufnahmezeitpunkt ist unbekannt. Die Zuordnung der Richtung folgt den CAN-Kennungen im Aufbau. Der Fremdmitschnitt wird nicht mitgeliefert.
 
 | Prüfung | Beobachtung im fremden Mitschnitt |
 | --- | --- |
@@ -62,7 +62,7 @@ Der Kanal stützt die Interpretation des Paars 19 für das beobachtete Gerät. D
 **Steuergeräte → Gateway-Spur öffnen …** liest eine lokale Datei im Format `autodiag.tp20-gateway-trace.v1`. Das mitgelieferte Beispiel `gd101-gateway-trace.json` verwendet erfundene Werte und ein anderes TP-Ziel. Im lokalen Windows-Paket liegt es neben der EXE. Der reine Antwortdatensatz für `gateway-record` enthält keine Transportinformationen und ist für diesen Dialog ungeeignet.
 
 ```powershell
-dotnet src/AutoDiag.Cli/bin/Release/net10.0/AutoDiag.Cli.dll gd101-tp20 gateway-trace examples/gd101-gateway-trace.json
+dotnet src/OBDetektiv.Cli/bin/Release/net10.0/OBDetektiv.Cli.dll gd101-tp20 gateway-trace examples/gd101-gateway-trace.json
 ```
 
 Das Profil nimmt genau eine bereits vorliegende TP-Spur mit Quelle, Herkunft, Fahrzeugalias, Aufnahmezeit mit Zeitzone oder explizit `null` für unbekannt und höchstens 128 normalisierten Frames über maximal fünf Sekunden an. Die Quelle ist `simulation`, `published-unverified` oder `manual-unverified`. Die relativen Framezeiten sind für dieses Profil Pflicht. Der Prüfer zeichnet nichts auf. Es gibt keine Übernahme in die Fahrzeugakte oder eine Sendeanbindung.
@@ -73,7 +73,7 @@ Das Profil wertet eine vorhandene Beobachtung aus. Die bisherige Einzelprüfung 
 
 ### Kann 1A 9B der erste Dienst sein?
 
-Bei einem anderen Gateway ja. Die [Hochschularbeit zum Passat CC TDI 2009, Tabelle 4.2.1](https://lnu.diva-portal.org/smash/get/diva2%3A224400/FULLTEXT01.pdf#page=16) zeigt 17 Frames vom Aufbau bis zum beidseitigen A8. Im abgebildeten Kanal folgt direkt 1A 9B. AutoDiag erkennt 48 Antwortbytes und das Kennungsmuster 3C0 907 530 L / 0152. Beim letzten Datensegment ergab sich die Länge aus den zwei sichtbaren Bytes. Zeiten fehlen. Der zuvor beschriebene Prüfstand mit 1K0 907 530 E / 0110 beginnt dagegen mit 1A 9F. Beide Spuren zeigen Ziel 0x1F und Aufbauantwort 0x21F. Keine gehört zum Audi-Vergleichsstand 8T0 907 468 T / 0105. Der erste Dienst im Ausschnitt belegt auch keine Vorgeschichte des Steuergeräts vor dem Mitschnitt.
+Bei einem anderen Gateway ja. Die [Hochschularbeit zum Passat CC TDI 2009, Tabelle 4.2.1](https://lnu.diva-portal.org/smash/get/diva2%3A224400/FULLTEXT01.pdf#page=16) zeigt 17 Frames vom Aufbau bis zum beidseitigen A8. Im abgebildeten Kanal folgt direkt 1A 9B. OBDetektiv erkennt 48 Antwortbytes und das Kennungsmuster 3C0 907 530 L / 0152. Beim letzten Datensegment ergab sich die Länge aus den zwei sichtbaren Bytes. Zeiten fehlen. Der zuvor beschriebene Prüfstand mit 1K0 907 530 E / 0110 beginnt dagegen mit 1A 9F. Beide Spuren zeigen Ziel 0x1F und Aufbauantwort 0x21F. Keine gehört zum Audi-Vergleichsstand 8T0 907 468 T / 0105. Der erste Dienst im Ausschnitt belegt auch keine Vorgeschichte des Steuergeräts vor dem Mitschnitt.
 
 Für eine isolierte Erstanfrage öffnet derselbe Dialog auch `autodiag.tp20-gateway-first.v1` wie in `gd101-gateway-first.json`. Nur 1A 9B ist zulässig. Keine Liste, keine Folgeanfrage. Bei fehlenden relativen Zeiten muss jedes `elapsedUs` explizit `null` sein. Dann bleiben Dauer, T1 und T3 ungeprüft. Mischungen sind ungültig. Auch eine passende Kennung bestätigt die Herkunft und den Live-Kanal nicht.
 
@@ -82,7 +82,7 @@ Für eine isolierte Erstanfrage öffnet derselbe Dialog auch `autodiag.tp20-gate
 Im vollständig entpackten lokalen Paket **Steuergeräte → Gateway 19 überwacht simulieren** wählen. Der separate Testprozess simuliert zwei Spannungsmessungen und genau eine Identitätsanfrage. Die Oberfläche zeigt das simulierte Ergebnis oder den Abbruchgrund. **Gateway-Test abbrechen** verwirft den Lauf. Kein Adapter erforderlich. Die CLI unterstützt zusätzlich vier Fehlerfälle.
 
 ```powershell
-$cli = 'src/AutoDiag.Cli/bin/Release/net10.0/AutoDiag.Cli.dll'
+$cli = 'src/OBDetektiv.Cli/bin/Release/net10.0/OBDetektiv.Cli.dll'
 dotnet $cli gd101-tp20 gateway-trace examples/gd101-gateway-first.json
 foreach ($case in 'ok','drop','timeout','wrong-id','cleanup') {
     dotnet $cli gd101-tp20 supervise $case
@@ -114,7 +114,7 @@ Alle sechs liegen in einem [virtuellen Abschnittsbereich ohne Dateibytes](https:
 
 **Realer Ladebefund vom 17. Dezember 2026** · Ein isolierter x86-Prozess in der Windows-Sandbox hat die oben benannte Herstellerdatei einmal geladen. Alle zehn Namen wurden an den erwarteten relativen Adressen aufgelöst. Die jeweils sechs geprüften Bytes enthielten mindestens einen Wert ungleich null. Der Prüfer hat die DLL wieder entladen und keine der Funktionen aufgerufen. Der GD101 war physisch getrennt.
 
-AutoDiag zeigt den historischen Befund, wenn SHA-256, x86-DLL-Format und die zehn virtuellen Verweise einschließlich der relativen Adressen übereinstimmen. Unter `sandboxObservation` stehen die Zeitgrenzen des damaligen überwachten Laufs in UTC. Die normale Dateiprüfung lädt keine Bibliothek. Der Befund ist unabhängig vom Speicherort der identischen Datei. Eine Dateikopie berechtigt zu keiner Geräteprobe. Ein anderer Hash, ein fehlender Verweis oder ein Adresskonflikt schließt diesen Abgleich aus.
+OBDetektiv zeigt den historischen Befund, wenn SHA-256, x86-DLL-Format und die zehn virtuellen Verweise einschließlich der relativen Adressen übereinstimmen. Unter `sandboxObservation` stehen die Zeitgrenzen des damaligen überwachten Laufs in UTC. Die normale Dateiprüfung lädt keine Bibliothek. Der Befund ist unabhängig vom Speicherort der identischen Datei. Eine Dateikopie berechtigt zu keiner Geräteprobe. Ein anderer Hash, ein fehlender Verweis oder ein Adresskonflikt schließt diesen Abgleich aus.
 
 Damit ist die Frage nach den zehn Einsprungadressen für diese Datei im Gast geklärt. Aufrufkonvention, Antwort des Adapters, Buszugriff und die Audi-Zieladresse bleiben offen. Für die spätere Geräteprobe gelten unverändert die Voraussetzungen der vier bisherigen Ziele. Vor einem separat freigegebenen Standard-OBD-Kanal kontrolliert der Worker bei diesem GD101-Abbild zusätzlich die sechs CAN-Ziele. Es gibt keinen neuen Live-Dienst.
 
@@ -134,7 +134,7 @@ Der eigene native C-Test prüft die Aufrufgrenze mit einem synthetischen Gegenü
 **Steuergeräte → Diagnosewege anzeigen** zeigt den Vergleich. **TP 2.0 simulieren** prüft drei getrennte, erfundene Dialoge. **J2534 simulieren** prüft die Aufrufschicht mit längeren Antworten. **TP-Aufnahme öffnen …** wertet eine einzelne lokale Datei wie der CLI-Befehl inspect aus. Die bisherige ELM-UDS-Simulation bleibt getrennt.
 
 ```powershell
-$cli = 'src/AutoDiag.Cli/bin/Release/net10.0/AutoDiag.Cli.dll'
+$cli = 'src/OBDetektiv.Cli/bin/Release/net10.0/OBDetektiv.Cli.dll'
 dotnet $cli gd101-tp20 plan
 dotnet $cli gd101-tp20 simulate 19
 dotnet $cli gd101-tp20 sample 03

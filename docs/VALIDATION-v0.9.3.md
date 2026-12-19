@@ -14,7 +14,7 @@
 - No independently audited clean-room/dependency provenance or release licensing audit. No GitHub publication.
 
 ## Local verification order
-1. `dotnet restore AutoDiag.slnx`; `dotnet build AutoDiag.slnx --no-restore`; `dotnet run --project tests/AutoDiag.Checks`.
-2. `dotnet run --project src/AutoDiag.Cli -- inventory-review examples/inventory-synthetic.json`.
-3. `dotnet run --project src/AutoDiag.Desktop`: verify all 13 tabs, selected state and keyboard operation, dashboard shortcuts, 900×650 and scaled layouts, dark/light, inventory search/demo/open/save/cancel/invalid file, simulation/replay and both plots. Use offline workflows only at first.
+1. `dotnet restore OBDetektiv.slnx`; `dotnet build OBDetektiv.slnx --no-restore`; `dotnet run --project tests/OBDetektiv.Checks`.
+2. `dotnet run --project src/OBDetektiv.Cli -- inventory-review examples/inventory-synthetic.json`.
+3. `dotnet run --project src/OBDetektiv.Desktop`: verify all 13 tabs, selected state and keyboard operation, dashboard shortcuts, 900×650 and scaled layouts, dark/light, inventory search/demo/open/save/cancel/invalid file, simulation/replay and both plots. Use offline workflows only at first.
 4. Review FIRST-HARDWARE-TEST.md and Q5-EVIDENCE.md before any live test; confirm the correct vendor driver, architecture and build, then follow individual stationary approvals. No guessed ECU route.

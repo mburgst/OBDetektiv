@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
+    <ProjectReference Include="../OBDetektiv.J2534/OBDetektiv.J2534.csproj" />
+    <ProjectReference Include="../OBDetektiv.History/OBDetektiv.History.csproj" />
+    <PackageReference Include="System.IO.Ports" />
+  </ItemGroup>
+</Project>
