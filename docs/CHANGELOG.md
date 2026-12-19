@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **ELM327 · anstehende und permanente Fehlercodes** · Nach gültiger Mode-03-Antwort liest der ELM-Weg einmal Mode 07 (anstehend) und einmal Mode 0A (permanent) von 7E8. Die Ergebnisse stehen getrennt von den bestätigten Codes; „nicht unterstützt“ und „keine Antwort“ bleiben von einer leeren Liste unterscheidbar. Zehn neue Simulationsfälle, Prüfungen für Zeitstempel, Abbruch nach Timeout und Supervisor-Neudekodierung. Noch nicht am Fahrzeug geprüft.
+
 - **[Windows 0.9.27-preview.6](WINDOWS-PREVIEW-6-REVIEW.md)** · Die schlanke Ausgabe verwendet die lokale .NET-10-Laufzeit. `AutoDiag-Start.cmd` prüft die tatsächlichen Hilfsprogramme. Desktop und ELM327 bleiben ohne x86 verfügbar. Der Paketbau kontrolliert die drei Startprogramme, ihre Lizenztexte und die externen Laufzeitvoraussetzungen.
 
 - **Windows-Laufzeit** · [Lizenz- und Herkunftsprüfung](WINDOWS-RUNTIME-REVIEW.md) mit acht Symboldateien, Versionsabgleich für RapidJSON und zlib-ng und dokumentierten Abweichungen für MsQuic. Eine Variante mit separat bereitgestellten Laufzeiten wurde intern geprüft. Preview 4 bleibt unverändert.

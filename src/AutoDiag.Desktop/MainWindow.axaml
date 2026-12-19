@@ -235,7 +235,7 @@
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                   <TextBlock IsVisible="{Binding !ElmFaultMode}" Classes="h2" Text="2   Adapter einmal prüfen" VerticalAlignment="Center"/>
-                  <TextBlock IsVisible="{Binding ElmFaultMode}" Classes="h2" Text="2   Fehlerspeicher · Mode 03" VerticalAlignment="Center"/>
+                  <TextBlock IsVisible="{Binding ElmFaultMode}" Classes="h2" Text="2   Fehlerspeicher · Mode 03, 07, 0A" VerticalAlignment="Center"/>
                   <Button Grid.Column="1" IsVisible="{Binding !ElmFaultMode}" Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"/>
                   <Button Grid.Column="1" IsVisible="{Binding ElmFaultMode}" Content="Nur Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}"/>
                 </Grid>
@@ -243,7 +243,7 @@
                   <TextBlock Text="Fahrzeug steht. Ich erlaube einmal ATI und bei gültiger Kennung ATRV." TextWrapping="Wrap"/>
                 </CheckBox>
                 <CheckBox IsVisible="{Binding ElmFaultMode}" IsChecked="{Binding ElmFaultConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmFaults}">
-                  <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht, Motor aus, Zündung an, Versorgung stabil. Ich erlaube Adapter- und Spannungsprüfung, einmal PID 00 und bei gültiger Antwort einmal Mode 03 (7E0 → 7E8)."/>
+                  <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht, Motor aus, Zündung an, Versorgung stabil. Ich erlaube Adapter- und Spannungsprüfung, einmal PID 00, bei gültiger Antwort einmal Mode 03 (bestätigte Codes) und danach je einmal Mode 07 (anstehende) und Mode 0A (permanente Codes), alles 7E0 → 7E8."/>
                 </CheckBox>
                 <WrapPanel>
                   <Button IsVisible="{Binding ElmFaultMode}" Content="Fehlerspeicher auslesen" Command="{Binding ElmFaultCommand}" IsEnabled="{Binding CanReadElmFaults}"

@@ -8,7 +8,7 @@ namespace AutoDiag.Core;
 public enum ElmFaultStep
 {
     Defaults, NoMemory, Can11, Protocol, Formatting, FlowMode, Flow, Headers, Target, Filter,
-    Route, Supply, Stored
+    Route, Supply, Stored, Pending, Permanent
 }
 public interface IElmFaultLink : IElmLink
 {
@@ -17,8 +17,11 @@ public interface IElmFaultLink : IElmLink
 
 public sealed record ElmExchange(string Command,string Outcome,string Hex,DateTimeOffset? ReceivedUtc);
 public sealed record ElmFaultTrace(ElmReading Adapter,ElmExchange[] Exchanges);
+// Stage, State, Message, CapturedUtc and Report describe Mode 03 (or the step that stopped before it).
+// Pending (07) and permanent (0A) codes are read afterwards and reported separately in Additional.
 public sealed record ElmFaultResult(ElmFaultTrace Trace,string Stage,string State,string Message,
-    decimal? SecondVoltage,DateTimeOffset? CapturedUtc,ObdFaultReport? Report);
+    decimal? SecondVoltage,DateTimeOffset? CapturedUtc,ObdFaultReport? Report,ElmFaultMode[]? Additional=null);
+public sealed record ElmFaultMode(string Command,string Kind,string State,string Message,DateTimeOffset? CapturedUtc,ObdFaultReport? Report);
 
 public static class ElmFaults
 {
@@ -27,7 +30,8 @@ public static class ElmFaults
     private static readonly ElmFaultStep[] Sequence=[
         ElmFaultStep.Defaults,ElmFaultStep.NoMemory,ElmFaultStep.Can11,ElmFaultStep.Protocol,
         ElmFaultStep.Formatting,ElmFaultStep.FlowMode,ElmFaultStep.Flow,ElmFaultStep.Headers,
-        ElmFaultStep.Target,ElmFaultStep.Filter,ElmFaultStep.Route,ElmFaultStep.Supply,ElmFaultStep.Stored];
+        ElmFaultStep.Target,ElmFaultStep.Filter,ElmFaultStep.Route,ElmFaultStep.Supply,ElmFaultStep.Stored,
+        ElmFaultStep.Pending,ElmFaultStep.Permanent];
 
     public static string Command(ElmFaultStep step)=>step switch
     {
@@ -35,7 +39,8 @@ public static class ElmFaults
         ElmFaultStep.Protocol=>"ATDPN", ElmFaultStep.Formatting=>"ATCAF1", ElmFaultStep.FlowMode=>"ATFCSM0",
         ElmFaultStep.Flow=>"ATCFC1", ElmFaultStep.Headers=>"ATH1", ElmFaultStep.Target=>"ATSH7E0",
         ElmFaultStep.Filter=>"ATCRA7E8", ElmFaultStep.Route=>"0100", ElmFaultStep.Supply=>"ATRV",
-        ElmFaultStep.Stored=>"03", _=>throw new ArgumentOutOfRangeException(nameof(step))
+        ElmFaultStep.Stored=>"03", ElmFaultStep.Pending=>"07", ElmFaultStep.Permanent=>"0A",
+        _=>throw new ArgumentOutOfRangeException(nameof(step))
     };
 
     public static ElmFaultTrace Read(IElmFaultLink link,ElmPort selected)
@@ -71,13 +76,29 @@ public static class ElmFaults
                 var item=new ElmExchange(command,outcome,Convert.ToHexString(bytes.ToArray()),
                     simulation || outcome!="received"?null:DateTimeOffset.UtcNow);
                 exchanges.Add(item);
-                if(Decode(step,item,simulation).State!="ok")break;
+                if(!Proceed(step,Decode(step,item,simulation).State))break;
             }
         });
         return new(adapter,exchanges.ToArray());
     }
 
-    private static int Limit(ElmFaultStep step)=>step==ElmFaultStep.Stored?FrameLimit:Elm327.MaxBytes;
+    private static bool IsFaultRead(ElmFaultStep step)=>step is ElmFaultStep.Stored or ElmFaultStep.Pending or ElmFaultStep.Permanent;
+    private static int Limit(ElmFaultStep step)=>IsFaultRead(step)?FrameLimit:Elm327.MaxBytes;
+    private static byte Service(ElmFaultStep step)=>step switch
+    {
+        ElmFaultStep.Route=>0x01, ElmFaultStep.Stored=>0x03, ElmFaultStep.Pending=>0x07, ElmFaultStep.Permanent=>0x0A,
+        _=>throw new ArgumentOutOfRangeException(nameof(step))
+    };
+    private static string Kind(ElmFaultStep step)=>step switch
+    {
+        ElmFaultStep.Pending=>"pending", ElmFaultStep.Permanent=>"permanent", _=>"confirmed"
+    };
+
+    // Mode 03 must succeed before 07 is sent. Mode 0A is optional in J1979: an ECU that
+    // rejects or ignores 07 as unsupported still allows the single 0A read. Any communication
+    // problem (timeout, interruption, invalid bytes, NRC 78) stops the sequence. No retries.
+    private static bool Proceed(ElmFaultStep step,string state)=>
+        state=="ok" || step==ElmFaultStep.Pending && state is "unsupported" or "no-data";
 
     private sealed record Decoded(string State,string Message,decimal? Voltage=null,ObdFaultReport? Report=null);
 
@@ -106,14 +127,14 @@ public static class ElmFaults
             return state=="within-development-limits"?new("ok","",volts):
                 new(state,"Versorgung vor Mode 03 unklar oder außerhalb des Prüfbereichs.",volts);
         }
-        if(step is not (ElmFaultStep.Route or ElmFaultStep.Stored))
+        if(step!=ElmFaultStep.Route && !IsFaultRead(step))
             return lines.Length==1 && lines[0]==(step==ElmFaultStep.Protocol?"6":"OK")
                 ? new("ok","") : new("setup","Adaptereinstellung nicht eindeutig bestätigt.");
 
         try
         {
             byte[] data=DecodeCanPayload(lines,"7E8");
-            if(data is [0x7F,var service,var reason] && service==(step==ElmFaultStep.Route?1:3))
+            if(data is [0x7F,var service,var reason] && service==Service(step))
                 return new(reason switch {0x11 or 0x12=>"unsupported",0x78=>"pending",_=>"rejected"},
                     $"Negative Antwort 7E8 · NRC {reason:X2}. Kein weiterer Versuch.");
             if(step==ElmFaultStep.Route)
@@ -122,11 +143,28 @@ public static class ElmFaults
                     return new("route-invalid","Keine verwertbare PID-00-Antwort von 7E8.");
                 return new("ok","");
             }
-            var report=ObdFaults.Parse(data,simulation?"simulation":"elm-mode03-experimental","7E8");
-            return new("ok",report.Codes.Count==0?"7E8 meldet 0 bestätigte Standard-OBD-Codes.":
-                $"{report.Codes.Count} bestätigte Standard-OBD-Codes von 7E8.",Report:report);
+            byte mode=Service(step);
+            var report=ObdFaults.ParseMode(data,mode,simulation?"simulation":$"elm-mode{mode:x2}-experimental","7E8");
+            string label=step switch {ElmFaultStep.Pending=>"anstehende",ElmFaultStep.Permanent=>"permanente",_=>"bestätigte"};
+            return new("ok",report.Codes.Count==0?$"7E8 meldet 0 {label} Standard-OBD-Codes.":
+                $"{report.Codes.Count} {label} Standard-OBD-Codes von 7E8.",Report:report);
         }
         catch(InvalidDataException ex){return new("invalid",ex.Message);}
+    }
+
+    // One line per additional mode for GUI and reports. A missing answer is never shown as zero codes.
+    public static string Describe(ElmFaultMode mode)
+    {
+        string label=mode.Kind switch {"pending"=>"Anstehend (07)","permanent"=>"Permanent (0A)",_=>mode.Command};
+        if(mode.Report is {} r)
+            return r.Codes.Count==0?$"{label}: 0 Codes.":$"{label}: {string.Join(", ",r.Codes)}";
+        string reason=mode.State switch
+        {
+            "unsupported"=>"vom Steuergerät nicht unterstützt",
+            "no-data"=>"keine Antwort (NO DATA)",
+            _=>mode.Message.TrimEnd('.')
+        };
+        return $"{label}: {reason}. Keine Aussage über Fehlerfreiheit.";
     }
 
     // ATH1 keeps the PCI bytes. The live Mode 03 caller always requires 7E8.
@@ -186,7 +224,7 @@ public static class ElmFaults
     // Re-decode the wire evidence in the supervisor. Never accept a worker-supplied list of codes.
     public static ElmFaultResult ParseWorker(string json,ElmPort selected)
     {
-        if(json.Length>32768)throw new InvalidDataException("ELM-Befund zu groß.");
+        if(json.Length>65536)throw new InvalidDataException("ELM-Befund zu groß.");
         try
         {
             var envelope=JsonSerializer.Deserialize<Envelope>(json,Options)??throw new InvalidDataException("ELM-Befund fehlt.");
@@ -202,6 +240,9 @@ public static class ElmFaults
         decimal? volts=null;
         string stage="Adapter";
         Decoded current=new(a.State,a.Advice);
+        Decoded? primary=null;
+        DateTimeOffset? primaryUtc=null;
+        var additional=new List<ElmFaultMode>();
         bool proceed=a.State=="within-development-limits" && a.Opened;
         DateTimeOffset? previous=a.VoltageUtc;
         if(trace.Exchanges.Length>Sequence.Length)throw new InvalidDataException("Zu viele ELM-Antworten.");
@@ -211,15 +252,25 @@ public static class ElmFaults
             if(!proceed || item==null || (item.ReceivedUtc!=null)!=(!simulation && item.Outcome=="received") ||
                 item.ReceivedUtc is {} utc && (utc.Offset!=TimeSpan.Zero || utc<previous))
                 throw new InvalidDataException("ELM-Reihenfolge, Stopp oder Zeit widersprüchlich.");
-            stage=item.Command;
-            current=Decode(Sequence[i],item,simulation);
-            if(Sequence[i]==ElmFaultStep.Supply)volts=current.Voltage;
+            var step=Sequence[i];
+            current=Decode(step,item,simulation);
+            if(step==ElmFaultStep.Supply)volts=current.Voltage;
             previous=item.ReceivedUtc;
-            proceed=current.State=="ok";
+            proceed=Proceed(step,current.State);
+            if(step is ElmFaultStep.Pending or ElmFaultStep.Permanent)
+                additional.Add(new(item.Command,Kind(step),current.State,current.Message,
+                    current.Report==null?null:item.ReceivedUtc,current.Report));
+            else
+            {
+                stage=item.Command;
+                if(step==ElmFaultStep.Stored){primary=current;primaryUtc=item.ReceivedUtc;}
+            }
         }
         if(proceed && trace.Exchanges.Length!=Sequence.Length)throw new InvalidDataException("ELM-Ablauf abgebrochen.");
         if(a.Opened && !a.Closed)
             return new(trace,stage,"close-failed","Anschlussfreigabe ungeklärt. Adapter manuell prüfen.",volts,null,null);
-        return new(trace,stage,current.State,current.Message,volts,current.Report==null?null:previous,current.Report);
+        var main=primary??current;
+        return new(trace,stage,main.State,main.Message,volts,main.Report==null?null:primaryUtc,main.Report,
+            additional.Count==0?null:additional.ToArray());
     }
 }

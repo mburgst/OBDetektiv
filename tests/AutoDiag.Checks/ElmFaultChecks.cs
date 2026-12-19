@@ -29,12 +29,25 @@ internal static class ElmFaultChecks
 
         var sample=Fixture("multi");
         var result=Review(sample);
-        check(result.CapturedUtc==sample.Exchanges[^1].ReceivedUtc &&
+        check(result.CapturedUtc==sample.Exchanges.Single(e=>e.Command=="03").ReceivedUtc &&
             result.Report is {Source:"elm-mode03-experimental",Responder:"7E8",Codes.Count:4} &&
             result.SecondVoltage==12.56m,"ELM supervisor reassembles frames and uses capture UTC");
         check(Review(Fixture("empty")).Report?.Codes.Count==0 && Review(Fixture("timeout")).Report==null,
             "Valid zero is distinct from timeout");
-        check(Review(Fixture("close")) is {State:"close-failed",Report:null},"Close failure cancels a valid result");
+        check(Review(Fixture("close")) is {State:"close-failed",Report:null,Additional:null},"Close failure cancels a valid result");
+        var pending=Review(Fixture("pending-codes"));
+        check(pending is {State:"ok",Report.Codes.Count:0} && pending.Additional is [var p07,var p0a] &&
+            p07 is {Command:"07",Kind:"pending",State:"ok",Report:{Source:"elm-mode07-experimental",Codes:["P0133"]}} &&
+            p07.CapturedUtc==Fixture("pending-codes").Exchanges.Single(e=>e.Command=="07").ReceivedUtc &&
+            p0a is {Command:"0A",Kind:"permanent",State:"ok",Report:{Source:"elm-mode0a-experimental",Codes.Count:0}},
+            "Pending and permanent codes stay separate from confirmed Mode 03 codes");
+        check(Review(Fixture("pending-timeout")) is {State:"ok",Report:not null,Additional:[{Command:"07",State:"timeout",Report:null,CapturedUtc:null}]},
+            "Timeout on 07 keeps the confirmed result, stops before 0A and is not an empty list");
+        check(Review(Fixture("permanent-silent")) is {Additional:[{State:"ok"},{Command:"0A",State:"no-data",Report:null}]},
+            "Silent 0A is distinct from zero permanent codes");
+        var stopped=Fixture("pending-timeout");
+        Reject(()=>Review(stopped with {Exchanges=[..stopped.Exchanges,sample.Exchanges[^1] with {ReceivedUtc=utc.AddSeconds(30)}]}),
+            "No 0A answer accepted after a 07 timeout");
         check(Review(Fixture("drop")) is {SecondVoltage:11.79m,Report:null},"Voltage gate before Mode 03");
         Reject(()=>Review(ElmFaultLab.Run("multi").Result.Trace),"Simulation never a worker result");
         Reject(()=>Review(sample with {Adapter=sample.Adapter with {Port="COM99"}}),"Wrong port");
@@ -46,7 +59,7 @@ internal static class ElmFaultChecks
         var json=ReportJson.Serialize(sample);
         Reject(()=>ElmFaults.ParseWorker(json.Insert(1,"\"codes\":[],"),port),"Worker supplied codes rejected");
         Reject(()=>ElmFaults.ParseWorker(json.Insert(1,"\"exchanges\":[],"),port),"Duplicate fields rejected");
-        Reject(()=>ElmFaults.ParseWorker(new string(' ',32769),port),"Bounded worker response");
+        Reject(()=>ElmFaults.ParseWorker(new string(' ',65537),port),"Bounded worker response");
         var archive=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json");
         try
         {
