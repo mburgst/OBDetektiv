@@ -78,11 +78,13 @@ public sealed partial class MainViewModel
             ShowElmLive(trial.Result, "SIMULATION · erfundene Antworten eines Kaltstarts. Nur zum Ausprobieren der Anzeige.");
         });
         InitializeThermostat();
+        InitializeVehicleData();
     }
 
     private void NotifyElmLive()
     {
         Notify(nameof(CanConfirmElmLive));
+        VehicleDataConsent = false;
         ElmLiveConsent = false;
     }
 

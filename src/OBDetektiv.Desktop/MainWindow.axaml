@@ -182,6 +182,47 @@
             <Button Grid.Column="1" Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"
                     Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
           </Grid>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Fahrzeugdaten · Motorsteuergerät (Standard-OBD)"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest alles, was das Motorsteuergerät über die Standarddiagnose anbietet: Motorkontrollleuchte und Bereitschaft der Abgasprüfungen, Strecke und Warmläufe seit dem letzten Löschen, alle angebotenen Messwerte, Freeze Frame zum Fehler, Ergebnisse der Bordprüfungen und Software-Kennungen. Nur lesend, im Stand, ohne Fahrgestellnummer. Dauer etwa 1–2 Minuten."/>
+              <Grid ColumnDefinitions="Auto,*">
+                <Button Content="Anschlüsse suchen" Command="{Binding ElmLiveDiscoverCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding ElmPorts}" SelectedItem="{Binding SelectedElmPort,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}" PlaceholderText="GD101 auswählen" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <CheckBox IsChecked="{Binding VehicleDataConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmLive}">
+                <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht gesichert, Zündung an oder Motor im Leerlauf. Kein anderes Diagnoseprogramm geöffnet. Ich erlaube die Adapterprüfung und lesende Standardabfragen (Dienste 01, 02, 06, 09 ohne Fahrgestellnummer) an 7E0."/>
+              </CheckBox>
+              <WrapPanel>
+                <Button Content="Fahrzeugdaten lesen" Command="{Binding VehicleDataCommand}" IsEnabled="{Binding CanReadVehicleData}"
+                        Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,10,6"/>
+                <Button Content="Ohne Auto ausprobieren" Command="{Binding VehicleDataSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding VehicleDataStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <ItemsControl ItemsSource="{Binding VehicleDataFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontWeight="Bold"><Run Text="{Binding Area}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Expander Header="Alle gelesenen Werte und Bordprüfungen" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6">
+                  <ItemsControl ItemsSource="{Binding VehicleDataValues}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <TextBlock Text="{Binding VehicleDataExtra}" TextWrapping="Wrap" FontFamily="Consolas"/>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </Border>
           <TextBlock Text="GD101 über ELM327 · Oben werden nur Standard-OBD-Codes des Motors abgefragt. Keine Löschung." TextWrapping="Wrap"/>
           <TextBox Text="{Binding FaultQuery,Mode=TwoWay}" PlaceholderText="Standard-OBD und Demo durchsuchen"/>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Standard-OBD · experimentell"/><TextBlock Text="{Binding StandardFaultSummary}" TextWrapping="Wrap"/>

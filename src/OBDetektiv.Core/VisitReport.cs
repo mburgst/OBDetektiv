@@ -9,7 +9,7 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
-    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC);
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null);
 
 public static class VisitReport
 {
@@ -50,7 +50,8 @@ public static class VisitReport
             live = LiveAnalysis.Analyze(rec);
             thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
         }
-        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource;
+        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource;
+        var dataFindings = input.Data is { } snap ? VehicleDataAnalysis.Analyze(snap) : null;
 
         var h = new StringBuilder();
         h.Append("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">");
@@ -69,6 +70,14 @@ public static class VisitReport
             h.Append(all.Count > 0 ? Li("bad", $"Fehlerspeicher: {all.Count} Code(s) – {string.Join(", ", all)}.")
                 : input.Faults.Any(x => x.Read) ? Li("ok", "Fehlerspeicher: keine Standard-OBD-Codes des Motorsteuergeräts.")
                 : Li("na", "Fehlerspeicher konnte nicht gelesen werden."));
+        }
+        if (dataFindings is { } df)
+        {
+            var bad = df.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area).ToArray();
+            var notice = df.Where(x => x.Level == FindingLevel.Notice).Select(x => x.Area).ToArray();
+            h.Append(bad.Length > 0 ? Li("bad", "Fahrzeugdaten auffällig: " + string.Join(", ", bad) + ".")
+                : notice.Length > 0 ? Li("warn", "Fahrzeugdaten zu beobachten: " + string.Join(", ", notice) + ".")
+                : Li("ok", "Fahrzeugdaten ohne Auffälligkeit."));
         }
         if (thermo is { } t) h.Append(Li(Css(t.Verdict), "Thermostat: " + t.Headline + "."));
         if (live is { } l)
@@ -99,6 +108,30 @@ public static class VisitReport
             h.Append("</table><p class=\"muted\">Nur abgasrelevante Standardcodes (SAE J1979) von 7E8. Andere Steuergeräte wie Tempomat, Lenksäule oder Bremse sind nicht enthalten. OBDetektiv löscht keine Codes.</p>");
         }
         h.Append("</section>");
+
+        if (input.Data is { } data && dataFindings is { } dfs)
+        {
+            h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2>").Append(Findings(dfs));
+            var vals = data.Values.Where(v => v.Key is not ("readiness" or "ff-dtc")).ToArray();
+            if (vals.Length > 0)
+            {
+                h.Append("<h3>Gelesene Werte</h3><table><tr><th>Wert</th><th>Ergebnis</th></tr>");
+                foreach (var v in vals)
+                    h.Append("<tr><td>").Append(E(v.Label)).Append("</td><td>").Append(E(v.Text ?? (v.Value is { } x ? x.ToString("0.##", De) + " " + v.Unit : "—"))).Append("</td></tr>");
+                h.Append("</table>");
+            }
+            if (data.Tests.Count > 0)
+            {
+                h.Append("<h3>Bordprüfungen (Mode 06)</h3><table><tr><th>Prüfung</th><th>Wert</th><th>Grenzen</th><th>Ergebnis</th></tr>");
+                foreach (var mt in data.Tests)
+                    h.Append("<tr><td>").Append(E($"{mt.Name} · Test {mt.Tid}")).Append("</td><td>").Append(E(mt.Value.ToString(De))).Append("</td><td>")
+                     .Append(E($"{mt.Min.ToString(De)} – {mt.Max.ToString(De)}")).Append("</td><td class=\"").Append(mt.Passed switch { true => "ok", false => "bad", _ => "na" }).Append("\">")
+                     .Append(mt.Passed switch { true => "in Ordnung", false => "außerhalb", _ => "Zählerwert" }).Append("</td></tr>");
+                h.Append("</table><p class=\"muted\">Rohwerte ohne Einheitenumrechnung. Bewertet wird nur, ob der Wert innerhalb der vom Steuergerät gemeldeten Grenzen liegt.</p>");
+            }
+            if (data.NotAnswered.Count > 0) h.Append("<p class=\"muted\">Nicht gelesen: ").Append(E(string.Join("; ", data.NotAnswered))).Append("</p>");
+            h.Append("</section>");
+        }
 
         if (input.Recording is { } recording && live is { } la && thermo is { } th)
         {

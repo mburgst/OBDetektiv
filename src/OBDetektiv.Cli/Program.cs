@@ -22,6 +22,7 @@ static void WriteStatus()
         json.WriteBoolean("elm327",true);
         json.WriteBoolean("elmMode03",true);
         json.WriteBoolean("elmLive",true);
+        json.WriteBoolean("elmData",true);
         json.WriteString("gatewayLab",GatewayRehearsal.Schema);
         json.WriteString("mode","read-only-development");
         json.WriteEndObject();
@@ -228,6 +229,33 @@ int Run(string[] args)
                 if(trials.Any(t=>!t.Passed))return 1;
             }
             else throw new ArgumentException("elm-fault-lab suite | run SCENARIO");
+            break;
+        case "elm-data-lab":
+            if(args is [_,"list"])Print(ElmDataLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
+            else if(args is [_,"run",var dataScenario])Print(ElmDataLab.Run(dataScenario));
+            else if(args is [_,"suite"]){var trials=ElmDataLab.Scenarios.Select(s=>ElmDataLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),trials=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});if(trials.Any(t=>!t.Passed))return 1;}
+            else if(args is [_,"review",var dataLab])Print(VehicleDataAnalysis.Analyze(ElmDataLab.Run(dataLab).Result.Data??throw new InvalidDataException("Keine Daten.")));
+            else throw new ArgumentException("elm-data-lab list | run SCENARIO | review SCENARIO | suite");
+            break;
+        case "elm-data":
+        {
+            if(args is not [_,_,_,"--confirm-stationary-stable","--confirm-standard-read"] || !new ElmPort(args[1],args[2]).Valid())
+                throw new ArgumentException("elm-data COMn BINDING --confirm-stationary-stable --confirm-standard-read erforderlich.");
+            var dataExe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
+            var dataArgs=new List<string>();
+            if(Path.GetFileNameWithoutExtension(dataExe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))dataArgs.Add(Assembly.GetEntryAssembly()!.Location);
+            dataArgs.AddRange(["_elm-data-worker",args[1],"--internal-worker",args[2],"--confirm-stationary-stable","--confirm-standard-read"]);
+            var dataResult=ProbeWorker.RunAsync(dataExe,dataArgs,TimeSpan.FromSeconds(ElmVehicleData.WorkerSeconds),CancellationToken.None).GetAwaiter().GetResult();
+            if(dataResult.ExitCode!=0)throw new InvalidOperationException(dataResult.Error.Trim());
+            var vehicleData=ElmVehicleData.ParseWorker(dataResult.Output,new(args[1],args[2]));
+            Print(new{result=vehicleData,findings=vehicleData.Data is {} vd?VehicleDataAnalysis.Analyze(vd):null});
+            break;
+        }
+        case "_elm-data-worker":
+            if(args is not [_,_,"--internal-worker",_,"--confirm-stationary-stable","--confirm-standard-read"] || !new ElmPort(args[1],args[3]).Valid())
+                throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
+            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Data(new(args[1],args[3])));
             break;
         case "elm-live-lab":
             if(args is [_,"list"])Print(new{source="simulation",scenarios=ElmLiveLab.Scenarios.Select(x=>new{id=x.Id,description=x.Description})});
@@ -439,9 +467,9 @@ int Run(string[] args)
         case "live-review": if(args.Length!=2)throw new ArgumentException("live-review FILE");Print(LiveAnalysis.Analyze(Telemetry.Load(args[1])));break;
         case "visit-report":
         {
-            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
+            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
             if(args.Length<2)throw new ArgumentException(usage);
-            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";
+            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";VehicleDataSnapshot? visitData=null;
             for(int i=2;i<args.Length;i++)
             {
                 string opt=args[i];if(i+1>=args.Length&&opt!="--no-codes")throw new ArgumentException(usage);
@@ -452,12 +480,13 @@ int Run(string[] args)
                     case "--no-codes" when visitFaults==null: visitFaults=VisitReport.FromCodes([]);break;
                     case "--fault-lab" when visitFaults==null: visitFaults=VisitReport.FromElm(ElmFaultLab.Run(args[++i]).Result);faultSim=true;break;
                     case "--ambient" when visitAmbient==null: visitAmbient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);break;
+                    case "--data-lab" when visitData==null: visitData=ElmDataLab.Run(args[++i]).Result.Data;break;
                     case "--vehicle": visitVehicle=args[++i];break;
                     case "--notes": var notesFile=new FileInfo(args[++i]);if(notesFile.Length>VisitReport.MaxNotes*4)throw new InvalidDataException("Notizdatei zu groß.");visitNotes=File.ReadAllText(notesFile.FullName);break;
                     default: throw new ArgumentException(usage);
                 }
             }
-            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient));
+            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient,visitData));
             Print(new{path=args[1],faults=visitFaults!=null,live=visitRec!=null,simulated=faultSim||visitRec?.Source is "simulation" or ElmLive.SimulationSource});
             break;
         }

@@ -86,7 +86,7 @@ Lies vor jeder echten Abfrage den [GD101-Leitfaden](docs/GD101-STANDTEST.md). Ar
 | --- | --- |
 | Ein Symptom systematisch untersuchen | [Diagnoseakte](docs/DIAGNOSTIC-DOSSIER.md) · [Hypothesen und Gegenbelege](docs/ADAPTIVE-DIAGNOSIS.md) · [Reparaturvergleich](docs/REPAIR-COMPARISON.md) |
 | Messwerte auswerten | [CSV und TSV importieren](docs/EXTERNAL-MEASUREMENTS.md) · [Messwert-Workbench](docs/MEASUREMENT-WORKBENCH.md) · [Zeitreihen und Trigger](docs/RECORDER-AND-TRIGGERS.md) |
-| Am Auto testen | [Erster Test am Q5](docs/Q5-ERSTTEST.md) · [Thermostat prüfen](docs/THERMOSTAT.md) · Diagnosebericht unter **Berichte** · [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) |
+| Am Auto testen | [Erster Test am Q5](docs/Q5-ERSTTEST.md) · [Thermostat prüfen](docs/THERMOSTAT.md) · Fahrzeugdaten unter **Fehlerspeicher** · Diagnosebericht unter **Berichte** · [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) |
 | Eine Tempomatprüfung dokumentieren | [Standprotokoll](docs/Q5-STANDPROTOKOLL.md) · [GRA-Signale erfassen](docs/GRA-CAPTURE.md) · [Zündzyklen vergleichen](docs/GRA-ZYKLEN.md) |
 | Fahrzeugdaten verwalten | [SQLite-Historie](docs/HISTORY.md) · [Referenzscans](docs/REFERENCE-SCANS.md) · [Sicherung und Datenschutz](docs/BACKUP-AND-PRIVACY.md) |
 | Entwicklung verfolgen | [Roadmap](docs/ROADMAP.md) · [Änderungen](docs/CHANGELOG.md) · [Prüfergebnisse](docs/CODEX-STATUS.md) · [Frühere Versionsnotizen](https://github.com/mburgst/OBDetektiv/blob/f0c2a9899eacade2897669c13da228a1b4d6646e/README.md) |
