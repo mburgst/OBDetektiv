@@ -52,18 +52,33 @@
           <ScrollViewer><StackPanel Spacing="12" Margin="6,18,6,6">
             <Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="3"><TextBlock Classes="h1" Text="{Binding ShellDashboard}"/><TextBlock Classes="muted" Text="{Binding ShellSubtitleDashboard}" TextWrapping="Wrap"/></StackPanel><Button Grid.Column="1" Content="{Binding NavSettings}" Command="{Binding NavigateCommand}" CommandParameter="14" VerticalAlignment="Top" Margin="8,0,0,0"/></Grid>
             <Border Background="#17283D" CornerRadius="10" Padding="16,14">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
-                <StackPanel Spacing="6">
-                  <TextBlock Classes="h2" Foreground="White" Text="{Binding ShellAdapter}"/>
-                  <TextBlock Foreground="#D1E4F8" Text="{Binding ShellAdapterHint}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
-                  <Button Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"
-                          Background="#55DAC8" Foreground="#092A36" FontWeight="Bold" Padding="14,10" CornerRadius="7"/>
-                  <Button Content="{Binding ShellAdapterStart}" Click="OpenAdapter_Click" HorizontalAlignment="Stretch"
-                          HorizontalContentAlignment="Center" Background="#354F6B" Foreground="White" CornerRadius="6"/>
-                </StackPanel>
-              </Grid>
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Foreground="White" Text="Diagnose in vier Schritten"/>
+                <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 per USB anschließen, Fahrzeug im Stand, Zündung an. Jeder Schritt fragt vor dem Zugriff auf das Fahrzeug einzeln nach deiner Bestätigung."/>
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                  <Border Grid.Column="0" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
+                    <Button Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </StackPanel></Border>
+                  <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehlercodes"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Bestätigte, anstehende und permanente Codes des Motorsteuergeräts lesen."/>
+                    <Button Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
+                  </StackPanel></Border>
+                  <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Kühlmittel, Drehzahl, Ladedruck und Spannung über Zeit aufzeichnen."/>
+                    <Button Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </StackPanel></Border>
+                  <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="4  Auswerten"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Befunde in der Diagnoseakte sammeln und Ursachen gegeneinander abwägen."/>
+                    <Button Content="Diagnoseakte" Command="{Binding NavigateCommand}" CommandParameter="17" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </StackPanel></Border>
+                </Grid>
+              </StackPanel>
             </Border>
             <Grid ColumnDefinitions="*,*">
             <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5"><TextBlock Classes="muted" Text="{Binding ShellProfile}"/><TextBlock Classes="h2" Text="Audi Q5 8R"/><TextBlock Text="2.0 TDI · 2010 · quattro"/></StackPanel></Border>
@@ -463,12 +478,32 @@
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Bei einer Störung endet die Messung sofort ohne Wiederholung. Bereits vollständige Messungen bleiben erhalten. Fehlende Werte werden als „nicht unterstützt“ oder „keine Antwort“ markiert, nie als 0."/>
             </StackPanel>
           </Border>
-          <Border Classes="panel"><StackPanel Spacing="10"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>
+          <Border Classes="panel"><StackPanel Spacing="10"><Expander Header="Demo-Daten ohne Fahrzeug (synthetisch)" IsExpanded="False" HorizontalAlignment="Stretch"><StackPanel Spacing="8"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel></StackPanel></Expander><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>
           <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding MetricIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><WrapPanel><Button Margin="0,0,8,6" Content="Kühlmittel / Drehzahl" Command="{Binding CoolingPresetCommand}"/><Button Margin="0,0,8,6" Content="Spannung / Drehzahl" Command="{Binding BatteryPresetCommand}"/><Button Margin="0,0,8,6" Content="Last / Luftmasse" Command="{Binding LoadPresetCommand}"/></WrapPanel>
           <ComboBox ItemsSource="{Binding PlotWindows}" SelectedIndex="{Binding PlotWindowIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"/><TextBlock Text="{Binding PlotTimeSummary}" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding PrimaryPlotSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/><local:TelemetryChart Height="185" Frames="{Binding PlotFrames}" Metric="{Binding MetricKey}"/>
           <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding SecondaryMetricIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
           <TextBlock Text="{Binding SecondaryPlotSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/><local:TelemetryChart Height="185" Frames="{Binding PlotFrames}" Metric="{Binding SecondaryMetricKey}"/>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Automatische Auswertung"/>
+              <ItemsControl ItemsSource="{Binding LiveFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontWeight="Bold"><Run Text="{Binding Area}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
+            </StackPanel>
+          </Border>
           <TextBlock Text="Getrennte Y-Skalierung je Messwert. Gemeinsame Zeitachse, keine Interpolation fehlender Werte. Alter relativ zum Ende des angezeigten Fensters." Classes="muted" TextWrapping="Wrap"/>
           <TextBox Text="{Binding PresetPath,Mode=TwoWay}" PlaceholderText="Favoriten-Dateipfad"/><WrapPanel><Button Margin="0,0,8,6" Content="Ansicht speichern (überschreiben)" Command="{Binding SavePresetCommand}"/><Button Margin="0,0,8,6" Content="Ansicht laden" Command="{Binding RestorePresetCommand}"/></WrapPanel><TextBlock Text="{Binding PresetStatus}" TextWrapping="Wrap" Classes="muted"/></StackPanel></Border>
           <ItemsControl ItemsSource="{Binding LatestValues}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="*,110,80,140" Margin="4,4"><TextBlock Text="{Binding Label}"/><TextBlock Grid.Column="1" Text="{Binding Value, StringFormat='{}{0:F2}', TargetNullValue='–'}"/><TextBlock Grid.Column="2" Text="{Binding Unit}"/><TextBlock Grid.Column="3" Text="{Binding Quality}" Classes="muted"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>

@@ -83,7 +83,7 @@ public static class ElmLiveLab
             if (scenario.Id == "drop-out" && _sample >= 2) return "NO DATA";
             if (scenario.Id == "timeout" && _sample >= 1) return "";
             if (scenario.Id == "wrong-pid") return "7E8 03 41 0D 00";
-            int coolant = scenario.Id == "cold-start" ? 15 + _sample * 2 : 88;
+            int coolant = scenario.Id == "cold-start" ? 15 + _sample / 3 : 88;
             return command switch
             {
                 "0104" => "7E8 03 41 04 33",

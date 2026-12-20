@@ -43,7 +43,7 @@ internal static class ElmLiveChecks
             "Drop-out keeps complete frames and names the stop point");
         check(Review(Fixture("close")) is {State:"close-failed",Recording:null},"Unconfirmed close discards the recording");
         var cold=Review(Fixture("cold-start")).Recording!;
-        check(cold.Frames[0].Values.Single(v=>v.Id=="coolant").Value==15 && cold.Frames[^1].Values.Single(v=>v.Id=="coolant").Value==73,
+        check(cold.Frames[0].Values.Single(v=>v.Id=="coolant").Value==15 && cold.Frames[^1].Values.Single(v=>v.Id=="coolant").Value==24,
             "Warm-up trend survives the round trip");
         Reject(()=>Review(ElmLiveLab.Run("warm-idle").Result.Trace),"Simulation never accepted as worker result");
         Reject(()=>ElmLive.ParseWorker(ReportJson.Serialize(warm),port,new(6,1)),"Plan mismatch rejected");

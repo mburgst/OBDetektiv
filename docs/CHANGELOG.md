@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Live-Werte über ELM327** · Der Reiter Live-Daten zeichnet über den GD101 bis zu 300 Messungen der Standard-OBD-Werte des Motorsteuergeräts auf (1–10 s Abstand). Rohantworten werden im Supervisor erneut dekodiert. Stopp ohne Wiederholung bei der ersten Störung. Elf Simulationsfälle, CLI `elm-live`, `elm-live-lab`.
+- **Automatische Auswertung** · Verständliche Befunde zu Bordnetz/Ladung, Kühlmittel-Warmlauf, Leerlaufruhe, Saugrohrdruck und Datenqualität mit nächstem Prüfschritt (CLI `live-review`). Heuristische, dokumentierte Grenzen, keine Bauteilaussage.
+- **Bedienung** · Übersicht mit „Diagnose in vier Schritten“, ELM327 als Standardverbindung, Demo-Bereiche eingeklappt, [Anleitung für den ersten Test am Q5](Q5-ERSTTEST.md).
+
 - **Neuer Name OBDetektiv** · Das Projekt hieß bisher AutoDiag; wegen eines gleichnamigen anderen Projekts auf GitHub umbenannt. Namensräume, Projekte, Programme, Paket- und Startdateien heißen jetzt OBDetektiv. Der lokale Datenordner wird beim ersten Zugriff einmalig aus `%LocalAppData%\AutoDiag` kopiert, das Original bleibt erhalten. Unverändert bleiben bewusst die Dateiformat-Kennungen `autodiag.*`, die Dateiendung `.autodiag-case.json`, der Werkzeugname `autodiag` in Referenzscans und der Name der Adaptersperre, damit alte Dateien lesbar bleiben und alte und neue Programme nicht gleichzeitig auf den Adapter zugreifen. `AUTODIAG_OPERATION_LOG` wird weiter als Alternative zu `OBDETEKTIV_OPERATION_LOG` akzeptiert.
 
 - **ELM327 · anstehende und permanente Fehlercodes** · Nach gültiger Mode-03-Antwort liest der ELM-Weg einmal Mode 07 (anstehend) und einmal Mode 0A (permanent) von 7E8. Die Ergebnisse stehen getrennt von den bestätigten Codes; „nicht unterstützt“ und „keine Antwort“ bleiben von einer leeren Liste unterscheidbar. Zehn neue Simulationsfälle, Prüfungen für Zeitstempel, Abbruch nach Timeout und Supervisor-Neudekodierung. Noch nicht am Fahrzeug geprüft.

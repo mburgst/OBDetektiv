@@ -10,7 +10,7 @@ namespace OBDetektiv.Desktop;
 public sealed partial class MainViewModel
 {
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
-    private int _connectionIndex;
+    private int _connectionIndex = 1; // GD101 answers as ELM327; J2534 stays selectable.
     private ElmPort? _elmPort;
     private ElmReading? _elmResult;
     private ElmScenario _elmExample = ElmLab.Scenarios[0];

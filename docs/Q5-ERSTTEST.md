@@ -1,0 +1,36 @@
+# Erster Test am Q5 · Schritt für Schritt
+
+Diese Anleitung führt durch den ersten echten Einsatz von OBDetektiv mit dem GD101 am Audi Q5. Alle Schritte lesen nur. Es wird nichts gelöscht, codiert oder angesteuert.
+
+## Vorher (am Schreibtisch)
+
+1. Im Projektordner `.\validate-offline.ps1` ausführen. Am Ende dürfen nur Zeilen mit „OK“ stehen.
+2. OBDetektiv starten: `src\OBDetektiv.Desktop\bin\Release\net10.0\OBDetektiv.Desktop.exe`.
+3. Unter **Live-Daten** auf **Ohne Auto ausprobieren** klicken. Diagramme und **Automatische Auswertung** müssen erscheinen.
+4. Laptop-Akku laden. Für die Messung mit Motor aus ein Batterieladegerät bereithalten. Beim letzten Mal lagen nur 11,79 V an. OBDetektiv stoppt unter 11,8 V.
+
+## Am Auto
+
+Fahrzeug steht gesichert auf ebenem Grund, Handbremse an, Wählhebel in P bzw. Leerlauf. Andere Diagnoseprogramme (CarPort, J1979-Tester) sind geschlossen.
+
+| Schritt | Wo in OBDetektiv | Fahrzeugzustand | Was du festhältst |
+| --- | --- | --- | --- |
+| 1 Adapter | Übersicht → **Adapter prüfen** → **Anschlüsse suchen**, GD101 wählen, Häkchen, **Kennung und Spannung lesen** | Zündung an, Motor aus | Kennung und Spannung. Bei weniger als 11,8 V zuerst laden. |
+| 2 Fehlercodes | Übersicht → **Fehlerspeicher auslesen** | Zündung an, Motor aus | Bestätigte, anstehende und permanente Codes. **ELM-Prüfprotokoll privat speichern …** |
+| 3 Spannung mit Motor | **Live-Daten** → 30 Messungen, 2 s | Motor im Leerlauf, warm oder kalt | Auswertung „Bordnetz / Batterie“ (Ladespannung) |
+| 4 Warmlauf | **Live-Daten** → 120 Messungen, 10 s (20 min) | Kaltstart, Leerlauf, Heizung aus | Auswertung „Kühlmittel / Warmlauf“, Außentemperatur notieren |
+| 5 Tempomat | Ablauf im [Standprotokoll](Q5-STANDPROTOKOLL.md) | Zündung an | Hebelstellung, Reaktion und Bemerkungen pro Zündzyklus |
+
+Nach jeder Live-Messung unter **Live-Daten** die Aufzeichnung mit **JSON speichern** sichern. Mit **CSV exportieren** kannst du sie zusätzlich weitergeben.
+
+## Wenn etwas nicht klappt
+
+- **„Kein passender GD101 gefunden“** · USB neu stecken, im Geräte-Manager unter „Anschlüsse (COM & LPT)“ nachsehen.
+- **„Zeitlimit ohne Antwort“** bei 0100 · Zündung wirklich an? Stecker fest? Nicht wiederholen, bevor die Ursache klar ist.
+- **„Spannung außerhalb des Prüfbereichs“** · Batterie laden oder Ladegerät anschließen, dann neu beginnen.
+- **„Anschlussfreigabe ungeklärt“** · GD101 abziehen, 10 s warten, wieder einstecken. OBDetektiv neu starten.
+- Bei jedem Stopp das Ergebnis speichern bzw. ein Bildschirmfoto machen und mir schicken. Bitte keine Fahrgestellnummer veröffentlichen.
+
+## Was die Ergebnisse bedeuten
+
+Ein Fehlercode oder ein auffälliger Messwert sagt, wo als Nächstes geprüft werden sollte, nicht welches Teil defekt ist. Eine leere Fehlerliste bedeutet nur, dass das Motorsteuergerät keine abgasrelevanten Standardcodes meldet. Tempomat, Lenksäule und Bremse haben eigene Steuergeräte. Deren direkte Abfrage folgt erst, wenn der Diagnoseweg am Q5 belegt ist.
