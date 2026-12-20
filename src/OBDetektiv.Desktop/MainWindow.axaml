@@ -504,6 +504,47 @@
               <TextBlock Text="{Binding LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>
+          <Border Classes="panel" BorderBrush="{Binding ThermostatAccent}" BorderThickness="3,0,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Thermostat-Prüfung"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor im Leerlauf richtig warm wird und warm bleibt. Ablauf: Auto mindestens 6 Stunden stehen lassen. Zuerst den Fehlerspeicher lesen. Heizung und Gebläse aus. Thermostat-Test einstellen, Motor kalt starten, Messung starten und den Motor 30 Minuten im Stand laufen lassen."/>
+              <WrapPanel>
+                <Button Content="Thermostat-Test einstellen (30 min)" Command="{Binding ThermostatPresetCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <TextBlock Text="Außentemperatur (°C)" VerticalAlignment="Center" Margin="6,0,8,6"/>
+                <TextBox Text="{Binding ThermostatAmbient,Mode=TwoWay}" Width="80" PlaceholderText="z. B. 5" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <WrapPanel>
+                <TextBlock Text="Ohne Auto ausprobieren:" VerticalAlignment="Center" Classes="muted" Margin="0,0,8,6"/>
+                <Button Content="Beispiel: Thermostat in Ordnung" Command="{Binding ThermostatSimulateOkCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <Button Content="Beispiel: Thermostat hängt offen" Command="{Binding ThermostatSimulateOpenCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding ThermostatHeadline}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Foreground="{Binding ThermostatAccent}"/>
+              <TextBlock Text="{Binding ThermostatExplanation}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding ThermostatMilestones}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding ThermostatInputInfo}" TextWrapping="Wrap" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding ThermostatFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontWeight="Bold"><Run Text="{Binding Area}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock FontWeight="Bold" Text="Was jetzt zu tun ist"/>
+              <ItemsControl ItemsSource="{Binding ThermostatRemedies}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBlock TextWrapping="Wrap" Margin="0,2"><Run Text="•  "/><Run Text="{Binding}"/></TextBlock></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
+            </StackPanel>
+          </Border>
           <TextBlock Text="Getrennte Y-Skalierung je Messwert. Gemeinsame Zeitachse, keine Interpolation fehlender Werte. Alter relativ zum Ende des angezeigten Fensters." Classes="muted" TextWrapping="Wrap"/>
           <TextBox Text="{Binding PresetPath,Mode=TwoWay}" PlaceholderText="Favoriten-Dateipfad"/><WrapPanel><Button Margin="0,0,8,6" Content="Ansicht speichern (überschreiben)" Command="{Binding SavePresetCommand}"/><Button Margin="0,0,8,6" Content="Ansicht laden" Command="{Binding RestorePresetCommand}"/></WrapPanel><TextBlock Text="{Binding PresetStatus}" TextWrapping="Wrap" Classes="muted"/></StackPanel></Border>
           <ItemsControl ItemsSource="{Binding LatestValues}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="*,110,80,140" Margin="4,4"><TextBlock Text="{Binding Label}"/><TextBlock Grid.Column="1" Text="{Binding Value, StringFormat='{}{0:F2}', TargetNullValue='–'}"/><TextBlock Grid.Column="2" Text="{Binding Unit}"/><TextBlock Grid.Column="3" Text="{Binding Quality}" Classes="muted"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>

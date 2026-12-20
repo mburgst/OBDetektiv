@@ -8,7 +8,7 @@ public sealed record ElmLiveTrial(string Scenario, ElmLiveResult Result, string[
 // decoder, stop rules and supervisor review run as with the real adapter.
 public static class ElmLiveLab
 {
-    private sealed record Scenario(string Id, string Description, string Expected, int Frames, int Samples = 5);
+    private sealed record Scenario(string Id, string Description, string Expected, int Frames, int Samples = 5, int Interval = 1);
     private static readonly Scenario[] Cases = [
         new("warm-idle", "Warmer Motor im Leerlauf, alle Werte unterstützt", "ok", 5),
         new("cold-start", "Kaltstart: Kühlmittel steigt über 30 Messungen", "ok", 30, 30),
@@ -20,7 +20,11 @@ public static class ElmLiveLab
         new("low-voltage", "Versorgung 11,6 V vor den Messwerten", "voltage-out-of-range", 0),
         new("no-route", "Keine Antwort auf 0100", "no-data", 0),
         new("nothing-supported", "Bitmap ohne einen der vorgesehenen Werte", "no-supported-values", 0),
-        new("close", "Port lässt sich nicht bestätigt schließen", "close-failed", 0)
+        new("close", "Port lässt sich nicht bestätigt schließen", "close-failed", 0),
+        new("thermostat-ok", "Thermostat-Test: Kaltstart bei 8 °C, nach etwa 25 min warm und stabil", "ok", 180, 180, 10),
+        new("thermostat-open", "Thermostat-Test: Kaltstart bei 8 °C, Temperatur bleibt bei etwa 62 °C stehen", "ok", 180, 180, 10),
+        new("sensor-open", "Thermostat-Test: Kühlmittelgeber meldet dauerhaft −40 °C", "ok", 30, 30, 10),
+        new("overheat", "Thermostat-Test: warmer Motor steigt über 110 °C", "ok", 60, 60, 10)
     ];
 
     public static IEnumerable<(string Id, string Description)> Scenarios => Cases.Select(c => (c.Id, c.Description));
@@ -30,7 +34,7 @@ public static class ElmLiveLab
     {
         var scenario = Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter ELM-Messwerttest.");
         var link = new Link(scenario);
-        var trace = ElmLive.Run(link, "DEMO", new(scenario.Samples, 1), true);
+        var trace = ElmLive.Run(link, "DEMO", new(scenario.Samples, scenario.Interval), true);
         var result = ElmLive.Review(trace, true);
         bool passed = link.Closed == 1 && result.State == scenario.Expected && result.CompleteSamples == scenario.Frames &&
             (result.Recording == null || result.Recording.Source == ElmLive.SimulationSource) &&
@@ -83,7 +87,17 @@ public static class ElmLiveLab
             if (scenario.Id == "drop-out" && _sample >= 2) return "NO DATA";
             if (scenario.Id == "timeout" && _sample >= 1) return "";
             if (scenario.Id == "wrong-pid") return "7E8 03 41 0D 00";
-            int coolant = scenario.Id == "cold-start" ? 15 + _sample / 3 : 88;
+            double minutes = _sample * scenario.Interval / 60.0;
+            int coolant = scenario.Id switch
+            {
+                "cold-start" => 15 + _sample / 3,
+                "thermostat-ok" => minutes < 25 ? (int)(8 + 3.2 * minutes) : 87 + _sample % 3,
+                "thermostat-open" => (int)Math.Round(8 + 54 * (1 - Math.Exp(-minutes / 6))),
+                "sensor-open" => -40,
+                "overheat" => (int)(95 + 2 * minutes),
+                _ => 88
+            };
+            int iat = scenario.Id is "thermostat-ok" or "thermostat-open" or "sensor-open" ? 8 : 20;
             return command switch
             {
                 "0104" => "7E8 03 41 04 33",
@@ -91,7 +105,7 @@ public static class ElmLiveLab
                 "010B" => "7E8 03 41 0B 65",
                 "010C" => "7E8 04 41 0C 0C 80",
                 "010D" => "7E8 03 41 0D 00",
-                "010F" => "7E8 03 41 0F 3C",
+                "010F" => $"7E8 03 41 0F {iat + 40:X2}",
                 "0110" => "7E8 04 41 10 04 4C",
                 "0142" => "7E8 04 41 42 37 3C",
                 _ => "NO DATA"

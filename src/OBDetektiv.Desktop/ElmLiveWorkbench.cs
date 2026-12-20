@@ -13,7 +13,7 @@ public sealed partial class MainViewModel
     private string _elmLiveStatus = "Noch keine Live-Messung. Zuerst den GD101 suchen und auswählen.";
     private ElmLiveResult? _elmLiveResult;
 
-    public IReadOnlyList<int> ElmLiveSampleOptions { get; } = [10, 30, 60, 120, 300];
+    public IReadOnlyList<int> ElmLiveSampleOptions { get; } = [10, 30, 60, 120, 180, 300];
     public IReadOnlyList<int> ElmLiveIntervalOptions { get; } = [1, 2, 5, 10];
     public int ElmLiveSamples
     {
@@ -69,6 +69,7 @@ public sealed partial class MainViewModel
             var trial = ElmLiveLab.Run("cold-start");
             ShowElmLive(trial.Result, "SIMULATION · erfundene Antworten eines Kaltstarts. Nur zum Ausprobieren der Anzeige.");
         });
+        InitializeThermostat();
     }
 
     private void NotifyElmLive()

@@ -6,10 +6,12 @@ Diese Anleitung führt durch den ersten echten Einsatz von OBDetektiv mit dem GD
 
 1. Im Projektordner `.\validate-offline.ps1` ausführen. Am Ende dürfen nur Zeilen mit „OK“ stehen.
 2. OBDetektiv starten: `src\OBDetektiv.Desktop\bin\Release\net10.0\OBDetektiv.Desktop.exe`.
-3. Unter **Live-Daten** auf **Ohne Auto ausprobieren** klicken. Diagramme und **Automatische Auswertung** müssen erscheinen.
+3. Unter **Live-Daten** auf **Ohne Auto ausprobieren** klicken. Diagramme und **Automatische Auswertung** müssen erscheinen. Unter **Thermostat-Prüfung** die beiden Beispiele anklicken.
 4. Laptop-Akku laden. Für die Messung mit Motor aus ein Batterieladegerät bereithalten. Beim letzten Mal lagen nur 11,79 V an. OBDetektiv stoppt unter 11,8 V.
 
 ## Am Auto
+
+Für den Thermostat-Test das Auto über Nacht stehen lassen und mit Schritt 1 und 2 beginnen, bevor der Motor zum ersten Mal läuft. Schritt 3 lässt sich danach mit warmem Motor machen.
 
 Fahrzeug steht gesichert auf ebenem Grund, Handbremse an, Wählhebel in P bzw. Leerlauf. Andere Diagnoseprogramme (CarPort, J1979-Tester) sind geschlossen.
 
@@ -18,7 +20,7 @@ Fahrzeug steht gesichert auf ebenem Grund, Handbremse an, Wählhebel in P bzw. L
 | 1 Adapter | Übersicht → **Adapter prüfen** → **Anschlüsse suchen**, GD101 wählen, Häkchen, **Kennung und Spannung lesen** | Zündung an, Motor aus | Kennung und Spannung. Bei weniger als 11,8 V zuerst laden. |
 | 2 Fehlercodes | Übersicht → **Fehlerspeicher auslesen** | Zündung an, Motor aus | Bestätigte, anstehende und permanente Codes. **ELM-Prüfprotokoll privat speichern …** |
 | 3 Spannung mit Motor | **Live-Daten** → 30 Messungen, 2 s | Motor im Leerlauf, warm oder kalt | Auswertung „Bordnetz / Batterie“ (Ladespannung) |
-| 4 Warmlauf | **Live-Daten** → 120 Messungen, 10 s (20 min) | Kaltstart, Leerlauf, Heizung aus | Auswertung „Kühlmittel / Warmlauf“, Außentemperatur notieren |
+| 4 Thermostat | **Live-Daten** → **Thermostat-Test einstellen** (180 × 10 s, 30 min), Außentemperatur eintragen | Mindestens 6 h Standzeit, Kaltstart, Leerlauf, Heizung und Gebläse aus | Ergebnis „Thermostat-Prüfung“ mit Warmlaufzeiten. Ablauf und Abhilfe: [Thermostat prüfen](THERMOSTAT.md) |
 | 5 Tempomat | Ablauf im [Standprotokoll](Q5-STANDPROTOKOLL.md) | Zündung an | Hebelstellung, Reaktion und Bemerkungen pro Zündzyklus |
 
 Nach jeder Live-Messung unter **Live-Daten** die Aufzeichnung mit **JSON speichern** sichern. Mit **CSV exportieren** kannst du sie zusätzlich weitergeben.

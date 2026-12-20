@@ -437,6 +437,17 @@ int Run(string[] args)
         case "plan": if(args.Length>2)throw new ArgumentException("plan [ID]");if(args.Length==2)Print(Workshop.Get(args[1]));else Print(Workshop.Plans);break;
         case "signal-assess": if(args.Length!=2)throw new ArgumentException("signal-assess FILE");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");Print(SignalMatrix.Analyze(File.ReadAllText(args[1])));break;
         case "live-review": if(args.Length!=2)throw new ArgumentException("live-review FILE");Print(LiveAnalysis.Analyze(Telemetry.Load(args[1])));break;
+        case "thermostat-review":
+            if(args.Length<2)throw new ArgumentException("thermostat-review FILE [--ambient GRAD] [--codes P0128,...|--no-codes]");
+            double? ambient=null;IReadOnlyList<string>? thermoCodes=null;
+            for(int i=2;i<args.Length;i++)
+            {
+                if(args[i]=="--ambient"&&i+1<args.Length&&ambient==null)ambient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);
+                else if(args[i]=="--codes"&&i+1<args.Length&&thermoCodes==null)thermoCodes=args[++i].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(c=>System.Text.RegularExpressions.Regex.IsMatch(c,"^[PCBU][0-9A-F]{4}$")?c:throw new ArgumentException("Ungültiger Fehlercode: "+c)).ToArray();
+                else if(args[i]=="--no-codes"&&thermoCodes==null)thermoCodes=[];
+                else throw new ArgumentException("thermostat-review FILE [--ambient GRAD] [--codes P0128,...|--no-codes]");
+            }
+            Print(ThermostatAnalysis.Analyze(Telemetry.Load(args[1]),new(ambient,thermoCodes)));break;
         case "telemetry-review": if(args.Length!=2)throw new ArgumentException("telemetry-review FILE");Print(RecordingReview.Analyze(Telemetry.Load(args[1])));break;
         case "uds-dtc-decode": if(args.Length!=2)throw new ArgumentException("uds-dtc-decode HEX");Print(UdsEvidence.Dtcs(args[1]));break;
         case "uds-identity-decode": if(args.Length!=2)throw new ArgumentException("uds-identity-decode HEX");Print(UdsEvidence.Identity(args[1]));break;

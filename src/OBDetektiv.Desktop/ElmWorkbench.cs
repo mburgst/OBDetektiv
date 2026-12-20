@@ -148,6 +148,7 @@ public sealed partial class MainViewModel
     {
         ElmFaultSnapshot=fault;
         Notify(nameof(CanSaveElmFaults));
+        NotifyThermostat();
         _elmResult = reading;
         _elmStatus = message;
         Notify(nameof(ElmIdentity));
