@@ -8,7 +8,15 @@ namespace OBDetektiv.Desktop;
 // the selection is consumed, the supervisor decodes the raw answers again, a stop is never shown as zero.
 public sealed partial class MainViewModel
 {
-    private bool _elmLiveConsent;
+    private bool _elmLiveConsent, _elmLiveDrive;
+    public bool ElmLiveDrive
+    {
+        get => _elmLiveDrive;
+        set { if (!HardwareIdle) return; _elmLiveDrive = value; ElmLiveConsent = false; Notify(); Notify(nameof(ElmLiveConsentText)); }
+    }
+    public string ElmLiveConsentText => _elmLiveDrive
+        ? "Aufzeichnung während der Fahrt: Ich starte sie jetzt im Stand. Der Laptop liegt sicher verstaut, der Fahrer bedient ihn während der Fahrt nicht. Gespeichert oder abgebrochen wird erst wieder im Stand. Kein anderes Diagnoseprogramm geöffnet. Ich erlaube die Adapterprüfung, einmal PID 00 und die gewählte Zahl lesender Standard-OBD-Abfragen an 7E0."
+        : "Fahrzeug steht gesichert (Handbremse, P bzw. Leerlauf). Zündung an oder Motor im Leerlauf. Kein anderes Diagnoseprogramm geöffnet. Ich erlaube die Adapterprüfung, einmal PID 00 und die gewählte Zahl lesender Standard-OBD-Abfragen an 7E0.";
     private int _elmLiveSamples = 60, _elmLiveInterval = 2;
     private string _elmLiveStatus = "Noch keine Live-Messung. Zuerst den GD101 suchen und auswählen.";
     private ElmLiveResult? _elmLiveResult;
@@ -83,10 +91,13 @@ public sealed partial class MainViewModel
         if (!CanReadElmLive) return;
         var selected = SelectedElmPort!;
         var plan = new ElmLivePlan(_elmLiveSamples, _elmLiveInterval);
+        bool drive = _elmLiveDrive;
         ResetElmSelection(); // Each live attempt consumes binding and consent.
         NotifyElmLive();
         BeginHardware();
-        ElmLiveStatus = $"Messung läuft · {plan.Samples} Messungen alle {plan.IntervalSeconds} s ({ElmLiveDuration}). Fahrzeug nicht bewegen.";
+        ElmLiveStatus = drive
+            ? $"Fahrtaufzeichnung läuft · {plan.Samples} Messungen alle {plan.IntervalSeconds} s ({ElmLiveDuration}). Während der Fahrt nichts bedienen. Ergebnis erst im Stand ansehen und speichern."
+            : $"Messung läuft · {plan.Samples} Messungen alle {plan.IntervalSeconds} s ({ElmLiveDuration}). Fahrzeug nicht bewegen.";
         bool awaitingClose = false;
         try
         {
@@ -98,7 +109,7 @@ public sealed partial class MainViewModel
             string[] request = ["_elm-live-worker", selected.Port, "--internal-worker", selected.Binding,
                 plan.Samples.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plan.IntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "--confirm-stationary-stable", "--confirm-mode01"];
+                drive ? ElmLive.DriveConsent : "--confirm-stationary-stable", "--confirm-mode01"];
             awaitingClose = true;
             var response = await RunHardwareWorker(path, request, TimeSpan.FromSeconds(ElmLive.WorkerSeconds(plan)));
             HardwareToken.ThrowIfCancellationRequested();

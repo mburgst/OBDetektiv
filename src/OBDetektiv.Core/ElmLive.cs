@@ -30,6 +30,10 @@ public sealed record ElmLiveResult(ElmLiveTrace Trace, string State, string Mess
 
 public static class ElmLive
 {
+    // Passive recording while driving (approved by the owner on 2026-12-20): the same bounded Mode 01
+    // reads as in the stationary case, started and confirmed while parked, no input during the drive.
+    public const string DriveConsent = "--confirm-drive-passive";
+
     public const string Source = "elm-mode01-experimental";
     public const string SimulationSource = "simulation-elm";
     private const int SetupBudgetMs = 25000;

@@ -63,6 +63,15 @@ internal static class ThermostatChecks
         check(driveR.Limits[0].StartsWith("Importiert"), "Imported source labelled");
         check(L(A(Make(60, 10, i => P(88 - (i % 2) * 5))), "Regelverhalten") == FindingLevel.Notice, "5 °C swing is a notice");
 
+        // Drive recording over ELM: warm-up while driving, stable when warm, then a cool-down at speed.
+        var driveOk = Make(300, 5, i => P(Math.Min(88, 8 + i * 0.6), 1800, 8, i < 6 ? 0 : 90), ElmLive.SimulationSource);
+        var driveOkR = A(driveOk, null, []);
+        check(driveOkR.Verdict == ThermostatVerdict.NoFinding && driveOkR.Findings.Single(f => f.Area.StartsWith("Regel")).Meaning.Contains("Fahrt"), "Stable while driving is rated normal and says so");
+        check(driveOkR.Limits.Any(l => l.StartsWith("Fahrtaufzeichnung")), "Drive recording gets drive limits");
+        check(A(ok).Limits.Any(l => l.StartsWith("Standmessung")), "Stationary recording points to the drive test");
+        var driveCold = Make(300, 5, i => P(i < 150 ? Math.Min(86, 8 + i * 0.6) : 86 - (i - 150) * 0.1, 2000, 8, 110), ElmLive.SimulationSource);
+        check(A(driveCold).Verdict == ThermostatVerdict.StuckOpenSuspected, "Cool-down at 110 km/h after warm-up flagged");
+
         // Sensor faults.
         var openCircuit = Make(30, 10, _ => P(-40));
         var ocR = A(openCircuit);

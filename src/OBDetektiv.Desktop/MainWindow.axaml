@@ -460,7 +460,7 @@
           <Border Classes="panel">
             <StackPanel Spacing="10">
               <TextBlock Classes="h2" Text="Live-Werte vom Fahrzeug · GD101 als ELM327"/>
-              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest Standard-OBD-Werte des Motorsteuergeräts: Motorlast, Kühlmittel, Saugrohrdruck, Drehzahl, Geschwindigkeit, Ansaugluft, Luftmasse und Steuergerätespannung. Nur lesend, nur im Stand. Das Ergebnis erscheint direkt in den Diagrammen darunter."/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest Standard-OBD-Werte des Motorsteuergeräts: Motorlast, Kühlmittel, Saugrohrdruck, Drehzahl, Geschwindigkeit, Ansaugluft, Luftmasse und Steuergerätespannung. Nur lesend. Start im Stand, auf Wunsch läuft die Aufzeichnung während der Fahrt weiter. Das Ergebnis erscheint direkt in den Diagrammen darunter."/>
               <TextBlock FontWeight="SemiBold" Text="1   Adapter auswählen"/>
               <Grid ColumnDefinitions="Auto,*">
                 <Button Content="Anschlüsse suchen" Command="{Binding ElmLiveDiscoverCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,0"/>
@@ -476,9 +476,12 @@
                 <ComboBox ItemsSource="{Binding ElmLiveIntervalOptions}" SelectedItem="{Binding ElmLiveInterval,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/>
                 <TextBlock Text="{Binding ElmLiveDuration}" VerticalAlignment="Center" Classes="muted" Margin="0,0,0,6"/>
               </WrapPanel>
+              <CheckBox IsChecked="{Binding ElmLiveDrive,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}">
+                <TextBlock TextWrapping="Wrap" Text="Während der Fahrt weiter aufzeichnen (nur lesend). Start und Auswertung nur im Stand, unterwegs nichts bedienen."/>
+              </CheckBox>
               <TextBlock FontWeight="SemiBold" Text="3   Bedingungen bestätigen und starten"/>
               <CheckBox IsChecked="{Binding ElmLiveConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmLive}">
-                <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht gesichert (Handbremse, P bzw. Leerlauf). Zündung an oder Motor im Leerlauf. Kein anderes Diagnoseprogramm geöffnet. Ich erlaube die Adapterprüfung, einmal PID 00 und die gewählte Zahl lesender Standard-OBD-Abfragen an 7E0."/>
+                <TextBlock TextWrapping="Wrap" Text="{Binding ElmLiveConsentText}"/>
               </CheckBox>
               <WrapPanel>
                 <Button Content="Live-Messung starten" Command="{Binding ElmLiveCommand}" IsEnabled="{Binding CanReadElmLive}"
@@ -521,9 +524,10 @@
           <Border Classes="panel" BorderBrush="{Binding ThermostatAccent}" BorderThickness="3,0,0,0">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Thermostat-Prüfung"/>
-              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor im Leerlauf richtig warm wird und warm bleibt. Ablauf: Auto mindestens 6 Stunden stehen lassen. Zuerst den Fehlerspeicher lesen. Heizung und Gebläse aus. Thermostat-Test einstellen, Motor kalt starten, Messung starten und den Motor 30 Minuten im Stand laufen lassen."/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor richtig warm wird und warm bleibt. Auto mindestens 6 Stunden stehen lassen und zuerst den Fehlerspeicher lesen. Standtest: 30 Minuten Leerlauf, Heizung und Gebläse aus. Fahrtest: kalt starten und 25 Minuten fahren, am besten Landstraße oder Autobahn. Er zeigt am deutlichsten, ob der Motor bei Fahrt abkühlt."/>
               <WrapPanel>
-                <Button Content="Thermostat-Test einstellen (30 min)" Command="{Binding ThermostatPresetCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <Button Content="Standtest einstellen (30 min Leerlauf)" Command="{Binding ThermostatPresetCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <Button Content="Fahrtest einstellen (25 min Fahrt)" Command="{Binding ThermostatDrivePresetCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
                 <TextBlock Text="Außentemperatur (°C)" VerticalAlignment="Center" Margin="6,0,8,6"/>
                 <TextBox Text="{Binding ThermostatAmbient,Mode=TwoWay}" Width="80" PlaceholderText="z. B. 5" Margin="0,0,10,6"/>
               </WrapPanel>

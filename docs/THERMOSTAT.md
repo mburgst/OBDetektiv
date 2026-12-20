@@ -12,14 +12,16 @@ Ein zu kalter Motor ist kein Notfall. Er verbraucht aber mehr, die Heizung wird 
 
 ## Ablauf mit OBDetektiv
 
-OBDetektiv misst nur im Stand. Der Test braucht etwa 35 Minuten.
+Es gibt zwei Tests. Der **Standtest** läuft 30 Minuten im Leerlauf. Der **Fahrtest** zeichnet 25 Minuten während der Fahrt auf und zeigt am deutlichsten, ob der Motor bei Fahrt abkühlt. Beide beginnen mit kaltem Motor.
 
 1. Auto mindestens 6 Stunden stehen lassen, am besten über Nacht. Der Motor muss ganz kalt sein.
 2. Kühlmittelstand bei kaltem Motor prüfen (zwischen MIN und MAX). Ist zu wenig drin, zuerst auffüllen bzw. die Ursache klären.
 3. Zündung an, Motor aus. Unter **Übersicht → Fehlerspeicher auslesen** die Codes lesen. Sie fließen automatisch in die Thermostat-Bewertung ein.
-4. **Live-Daten → Thermostat-Prüfung → Thermostat-Test einstellen**. Das stellt 180 Messungen im Abstand von 10 s ein (30 min). Außentemperatur eintragen.
-5. Heizung, Gebläse, Sitzheizung und Heckscheibenheizung aus. Motor starten, Bedingungen bestätigen, **Live-Messung starten**. Motor 30 Minuten im Leerlauf laufen lassen, Fahrzeug nicht bewegen.
-6. Nach dem Ende **JSON speichern**. Die Bewertung steht unter **Thermostat-Prüfung**.
+4. **Live-Daten → Thermostat-Prüfung → Standtest einstellen** (180 Messungen alle 10 s, 30 min) oder **Fahrtest einstellen** (300 Messungen alle 5 s, 25 min, Aufzeichnung während der Fahrt). Außentemperatur eintragen.
+5. Heizung, Gebläse, Sitzheizung und Heckscheibenheizung aus. Motor starten, Bedingungen bestätigen, **Live-Messung starten**.
+   - Standtest: Motor 30 Minuten im Leerlauf laufen lassen, Fahrzeug nicht bewegen.
+   - Fahrtest: Laptop sicher verstauen (nicht auf dem Beifahrersitz lose liegen lassen), USB-Kabel so führen, dass es Pedale und Wählhebel nicht berührt. Dann losfahren, möglichst Landstraße oder Autobahn mit gleichmäßiger Geschwindigkeit. **Während der Fahrt nichts am Laptop bedienen.** Die Aufzeichnung endet von selbst.
+6. Im Stand nach dem Ende **JSON speichern**. Die Bewertung steht unter **Thermostat-Prüfung**.
 
 Optional, während der Messung (Hände weg von Lüfter und Riemen): Den dicken Schlauch zum Kühler vorsichtig anfassen. Er muss kalt bleiben, bis die Kühlmitteltemperatur etwa 80–90 °C erreicht, und wird dann recht schnell warm. Wird er schon bei 50–60 °C warm, öffnet das Thermostat zu früh.
 
@@ -57,7 +59,7 @@ OBDetektiv löscht keine Fehlercodes. P0128 erlischt nach der Reparatur nach ein
 
 ## Fahrtdaten
 
-Das Abkühlen bei Fahrt ist das deutlichste Zeichen, aber OBDetektiv liest bewusst nicht während der Fahrt. Wer Fahrtdaten mit einem anderen Gerät aufgezeichnet hat, kann sie als CSV importieren (siehe [CSV und TSV importieren](EXTERNAL-MEASUREMENTS.md)); die Thermostat-Prüfung erkennt dann den Abfall bei Geschwindigkeit. Ohne solche Daten genügt die Beobachtung der Anzeige: Strecke, Geschwindigkeit, Außentemperatur und Stellung des Zeigers notieren.
+Beim Fahrtest liest OBDetektiv dieselben Standardwerte wie im Stand, nur lesend, und hört bei der ersten Störung ohne Wiederholung auf. Fehlerspeicher und alle anderen Abfragen bleiben dem Stand vorbehalten. Die Thermostat-Prüfung erkennt einen Temperaturabfall bei Geschwindigkeit und benennt ihn. Fahrtdaten aus einem anderen Gerät lassen sich auch als CSV importieren (siehe [CSV und TSV importieren](EXTERNAL-MEASUREMENTS.md)).
 
 ## Bericht
 

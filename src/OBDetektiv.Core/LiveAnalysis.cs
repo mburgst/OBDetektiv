@@ -159,7 +159,7 @@ public static class LiveAnalysis
     private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames)
     {
         const string area = "Saugrohrdruck / Ladedruck";
-        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         var off = frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         if (off.Length > 0 && idle.Length == 0)
         {

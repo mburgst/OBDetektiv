@@ -256,16 +256,16 @@ int Run(string[] args)
         {
             string? liveOut=args.Length==9 && args[7]=="--out"?args[8]:null;
             if(args.Length is not (7 or 9) || args.Length==9 && liveOut==null ||
-                args[..7] is not [_,_,_,var countText,var intervalText,"--confirm-stationary-stable","--confirm-mode01"] || !new ElmPort(args[1],args[2]).Valid() ||
+                args[..7] is not [_,_,_,var countText,var intervalText,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] || !new ElmPort(args[1],args[2]).Valid() ||
                 !int.TryParse(countText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int count) ||
                 !int.TryParse(intervalText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int interval) ||
                 !new ElmLivePlan(count,interval).Valid)
-                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10) --confirm-stationary-stable --confirm-mode01 [--out NEU.json] erforderlich.");
+                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10) --confirm-stationary-stable|"+ElmLive.DriveConsent+" --confirm-mode01 [--out NEU.json] erforderlich.");
             var plan=new ElmLivePlan(count,interval);
             var exe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
             var workerArgs=new List<string>();
             if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))workerArgs.Add(Assembly.GetEntryAssembly()!.Location);
-            workerArgs.AddRange(["_elm-live-worker",args[1],"--internal-worker",args[2],countText,intervalText,"--confirm-stationary-stable","--confirm-mode01"]);
+            workerArgs.AddRange(["_elm-live-worker",args[1],"--internal-worker",args[2],countText,intervalText,args[5],"--confirm-mode01"]);
             using var cancellation=new CancellationTokenSource();
             ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
             Console.CancelKeyPress+=handler;
@@ -279,7 +279,7 @@ int Run(string[] args)
             break;
         }
         case "_elm-live-worker":
-            if(args is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable","--confirm-mode01"] ||
+            if(args is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] ||
                 !new ElmPort(args[1],args[3]).Valid() || !int.TryParse(args[4],out int liveCount) || !int.TryParse(args[5],out int liveInterval) ||
                 !new ElmLivePlan(liveCount,liveInterval).Valid)throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
             if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");

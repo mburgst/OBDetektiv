@@ -16,6 +16,7 @@ public sealed partial class MainViewModel
     private IReadOnlyList<string>? _thermostatSimCodes;
 
     public ICommand ThermostatPresetCommand { get; private set; } = null!;
+    public ICommand ThermostatDrivePresetCommand { get; private set; } = null!;
     public ICommand ThermostatSimulateOkCommand { get; private set; } = null!;
     public ICommand ThermostatSimulateOpenCommand { get; private set; } = null!;
 
@@ -100,9 +101,18 @@ public sealed partial class MainViewModel
         ThermostatPresetCommand = new ActionCommand(_ =>
         {
             if (!HardwareIdle) return;
+            ElmLiveDrive = false;
             ElmLiveSamples = ThermostatSamples;
             ElmLiveInterval = ThermostatInterval;
             ElmLiveStatus = "Thermostat-Test eingestellt: 180 Messungen alle 10 s (30 min). Motor muss kalt sein (mindestens 6 h Standzeit). Heizung und Gebläse aus, dann Motor starten und Messung starten.";
+        });
+        ThermostatDrivePresetCommand = new ActionCommand(_ =>
+        {
+            if (!HardwareIdle) return;
+            ElmLiveDrive = true;
+            ElmLiveSamples = 300;
+            ElmLiveInterval = 5;
+            ElmLiveStatus = "Thermostat-Fahrtest eingestellt: 300 Messungen alle 5 s (25 min), Aufzeichnung während der Fahrt. Motor kalt. Im Stand Adapter wählen, bestätigen und starten, Laptop verstauen, dann kalt losfahren, möglichst Landstraße oder Autobahn. Nach der Fahrt im Stand auswerten und speichern.";
         });
         ThermostatSimulateOkCommand = new ActionCommand(_ => SimulateThermostat("thermostat-ok", [], "Thermostat in Ordnung"));
         ThermostatSimulateOpenCommand = new ActionCommand(_ => SimulateThermostat("thermostat-open", ["P0128"], "Thermostat hängt offen"));

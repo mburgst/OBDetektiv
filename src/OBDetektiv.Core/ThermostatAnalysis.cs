@@ -84,7 +84,8 @@ public static class ThermostatAnalysis
 
         var verdict = Decide(sensor, warmup, regulation, heat, codeHints);
         var (headline, explanation) = Headline(verdict, points, milestones);
-        return new(recording.Source, verdict, headline, explanation, milestones, findings, Remedies(verdict), Limits(recording.Source));
+        bool drove = points.Any(p => p.Speed is > 10);
+        return new(recording.Source, verdict, headline, explanation, milestones, findings, Remedies(verdict), Limits(recording.Source, drove));
     }
 
     private static double? Value(TelemetryFrame f, string key) => f.Values.SingleOrDefault(v => v.Id == key)?.Value;
@@ -145,7 +146,7 @@ public static class ThermostatAnalysis
         var running = points.Where(Running).ToArray();
         if (running.Length < 2)
             return new(area, FindingLevel.NotAssessable, "Motor lief während der Messung nicht.", "Ohne laufenden Motor kein Warmlauf.",
-                "Kalt starten und im Leerlauf aufzeichnen (Thermostat-Test: 180 Messungen alle 10 s).");
+                "Kalt starten und aufzeichnen (Standtest 30 min Leerlauf oder Fahrtest 25 min).");
         if (running[0].C > ColdStartMaxC)
             return new(area, FindingLevel.NotAssessable, $"Messung beginnt mit warmem Motor ({N(running[0].C, "0")} °C).",
                 "Die Warmlaufkurve lässt sich nur ab Kaltstart bewerten.", "Nach mindestens 6 Stunden Standzeit kalt starten.");
@@ -212,7 +213,10 @@ public static class ThermostatAnalysis
         if (drop >= DropNoticeC)
             return new(area, FindingLevel.Notice, obs + $" Schwankung bis {N(drop, "0")} °C.",
                 "Etwas Schwankung ist normal, wenn das Thermostat öffnet und der Lüfter anläuft.", "Bei längerer Messung beobachten.");
-        return new(area, FindingLevel.Normal, obs, "Die Temperatur bleibt nach dem Warmlauf stabil. Das Thermostat regelt.", "—");
+        bool droveWarm = warm.Any(p => p.Speed is > 50);
+        return new(area, FindingLevel.Normal, obs,
+            droveWarm ? "Die Temperatur bleibt auch bei Fahrt über 50 km/h stabil. Das Thermostat schließt und regelt." : "Die Temperatur bleibt nach dem Warmlauf stabil. Das Thermostat regelt.",
+            droveWarm ? "—" : "Ob die Temperatur auch bei Fahrt hält, zeigt der Fahrtest.");
     }
 
     private static LiveFinding Heat(Point[] points)
@@ -315,20 +319,22 @@ public static class ThermostatAnalysis
         ThermostatVerdict.NoFinding =>
         [
             "Kein Handlungsbedarf aus dieser Messung.",
-            "Fällt die Anzeige trotzdem bei Fahrt ab, die Beobachtung mit Strecke, Geschwindigkeit und Außentemperatur notieren. Ein Thermostat kann im Stand schließen und bei Fahrt trotzdem zu weit offen sein."
+            "Fällt die Anzeige trotzdem bei Fahrt ab, den Fahrtest machen (kalt starten, 25 min Landstraße oder Autobahn). Ein Thermostat kann im Stand reichen und bei Fahrt trotzdem zu weit offen sein."
         ],
         _ =>
         [
-            "Ablauf aus der Anleitung einhalten: Auto mindestens 6 Stunden stehen lassen, Fehlerspeicher lesen, Thermostat-Test einstellen (180 × 10 s), kalt starten und im Leerlauf messen."
+            "Ablauf aus der Anleitung einhalten: Auto mindestens 6 Stunden stehen lassen, Fehlerspeicher lesen, dann Standtest (30 min Leerlauf) oder Fahrtest (25 min Fahrt) ab Kaltstart."
         ]
     };
 
-    private static IReadOnlyList<string> Limits(string source)
+    private static IReadOnlyList<string> Limits(string source, bool drove)
     {
         var limits = new List<string>
         {
             "Grenzwerte sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben. Das Ergebnis ist ein Verdacht für die nächste Prüfung, kein Bauteilbefund.",
-            "OBDetektiv misst nur im Stand. Abkühlen bei Fahrt wird nur aus importierten Messdaten erkannt oder durch Beobachtung der Anzeige im Kombiinstrument.",
+            drove
+                ? "Fahrtaufzeichnung: Heizung, Außentemperatur, Geschwindigkeit und Steigungen beeinflussen den Verlauf. Für einen Vergleich dieselbe Strecke wählen."
+                : "Standmessung: Ob der Motor bei Fahrt abkühlt, zeigt erst der Fahrtest (Aufzeichnung während der Fahrt) oder die Anzeige im Kombiinstrument.",
             "Die Temperaturanzeige im Kombiinstrument ist bei vielen Audi-Modellen gedämpft und steht über einen breiten Bereich auf 90. Fällt der Zeiger sichtbar darunter, ist das Kühlmittel deutlich kälter."
         };
         if (source is "simulation" or ElmLive.SimulationSource)
