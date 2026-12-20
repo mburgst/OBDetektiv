@@ -169,6 +169,8 @@ public sealed partial class MainViewModel
         Notify(nameof(CanReadElmFaults));
         Notify(nameof(CanFindElm));
         Notify(nameof(ElmNeedsReset));
+        Notify(nameof(CanConfirmElmLive));
+        Notify(nameof(CanReadElmLive));
     }
 
     private void ClearElmFaults()

@@ -43,6 +43,7 @@ internal static class ElmWindows
 
     public static ElmReading Probe(ElmPort selected)=>WithPort(selected,link=>Elm327.Probe(link,selected));
     public static ElmFaultTrace Faults(ElmPort selected)=>WithPort(selected,link=>ElmFaults.Read(link,selected));
+    public static ElmLiveTrace Live(ElmPort selected,ElmLivePlan plan)=>WithPort(selected,link=>ElmLive.Read(link,selected,plan));
 
     private static T WithPort<T>(ElmPort selected,Func<SerialLink,T> read)
     {
@@ -70,7 +71,7 @@ internal static class ElmWindows
         finally { if (held) mutex.ReleaseMutex(); }
     }
 
-    private sealed class SerialLink(string port) : IElmFaultLink, IDisposable
+    private sealed class SerialLink(string port) : IElmLiveLink, IDisposable
     {
         private readonly SerialPort _port = new(port, ElmPort.Baud, Parity.None, 8, StopBits.One)
         {
@@ -107,6 +108,11 @@ internal static class ElmWindows
         {
             if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
             _port.Write(ElmFaults.Command(step)+"\r");
+        }
+        public void SendPid(byte pid)
+        {
+            if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
+            _port.Write(ElmLive.PidCommand(pid)+"\r");
         }
     }
 }

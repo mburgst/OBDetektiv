@@ -14,7 +14,7 @@ public sealed partial class MainViewModel
     private readonly System.Diagnostics.Stopwatch _replayClock=new();
     private string _telemetryStatus="Keine Aufzeichnung geladen.";
     public string TelemetryStatus{get=>_telemetryStatus;private set{_telemetryStatus=value;Notify();}}
-    public string TelemetrySource=>_recording?.Source switch{"simulation"=>"SIMULATION · synthetische Messwerte","obd-mode01-experimental"=>"EXPERIMENTELL · OBD-Standardwerte · Herkunft nicht unabhängig geprüft",ExternalMeasurements.Source=>"EXTERN · CSV · Herkunft nicht unabhängig geprüft",_=>"Keine Daten"};
+    public string TelemetrySource=>_recording?.Source switch{"simulation"=>"SIMULATION · synthetische Messwerte","obd-mode01-experimental"=>"EXPERIMENTELL · OBD-Standardwerte · Herkunft nicht unabhängig geprüft",ElmLive.Source=>"FAHRZEUG · ELM327-Live-Messung (OBD-Standardwerte) · Fahrzeugidentität nicht geprüft",ElmLive.SimulationSource=>"SIMULATION · erfundene ELM327-Antworten",ExternalMeasurements.Source=>"EXTERN · CSV · Herkunft nicht unabhängig geprüft",_=>"Keine Daten"};
     private IReadOnlyList<TelemetryFrame> _visibleFrames=[];
     public IReadOnlyList<TelemetryFrame> VisibleFrames=>_visibleFrames;
     public IReadOnlyList<Measurement> LatestValues=>VisibleFrames.LastOrDefault()?.Values??[];

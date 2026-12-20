@@ -86,7 +86,7 @@ public static class Telemetry
     }
     public static void Validate(TelemetryRecording r)
     {
-        if(r.Schema!="autodiag.telemetry.v1"||r.Source is not ("simulation" or "obd-mode01-experimental" or ExternalMeasurements.Source)||r.Frames is null||r.Frames.Count<1||r.Frames.Count>MaxFrames||string.IsNullOrWhiteSpace(r.Vehicle))throw new InvalidDataException("Unbekannte oder ungültige Aufzeichnung.");
+        if(r.Schema!="autodiag.telemetry.v1"||r.Source is not ("simulation" or "obd-mode01-experimental" or ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source)||r.Frames is null||r.Frames.Count<1||r.Frames.Count>MaxFrames||string.IsNullOrWhiteSpace(r.Vehicle))throw new InvalidDataException("Unbekannte oder ungültige Aufzeichnung.");
         DateTimeOffset previous=DateTimeOffset.MinValue;
         foreach(var f in r.Frames){if(f is null||f.CapturedAt<previous||f.Values is null||f.Values.Count!=ObdMode01.Pids.Count||f.Values.Any(v=>v is null)||f.Values.Select(v=>v.Id).Distinct().Count()!=f.Values.Count)throw new InvalidDataException("Ungültiger Messrahmen.");previous=f.CapturedAt;
             foreach(var v in f.Values){var p=ObdMode01.Pids.SingleOrDefault(x=>x.Key==v.Id);if(p is null||p.Unit!=v.Unit||p.Label!=v.Label||(v.Value is double n&&!double.IsFinite(n))||(r.Source=="simulation"?v.Quality!="synthetic"||v.Value is null:r.Source==ExternalMeasurements.Source ? v.Raw is not null||v.Quality is not ("external-unverified" or "external-missing")||(v.Quality=="external-unverified")!=(v.Value is not null) : v.Quality is not ("ok" or "unsupported" or "no-response" or "invalid-response")||(v.Quality=="ok")!=(v.Value is not null)))throw new InvalidDataException("Ungültige Messwertqualität oder Quelle.");}}

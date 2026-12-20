@@ -21,6 +21,7 @@ static void WriteStatus()
         json.WriteBoolean("pinnedEcu",true);
         json.WriteBoolean("elm327",true);
         json.WriteBoolean("elmMode03",true);
+        json.WriteBoolean("elmLive",true);
         json.WriteString("gatewayLab",GatewayRehearsal.Schema);
         json.WriteString("mode","read-only-development");
         json.WriteEndObject();
@@ -228,6 +229,18 @@ int Run(string[] args)
             }
             else throw new ArgumentException("elm-fault-lab suite | run SCENARIO");
             break;
+        case "elm-live-lab":
+            if(args is [_,"list"])Print(new{source="simulation",scenarios=ElmLiveLab.Scenarios.Select(x=>new{id=x.Id,description=x.Description})});
+            else if(args is [_,"run",var liveExample])Print(ElmLiveLab.Run(liveExample));
+            else if(args is [_,"suite"])
+            {
+                var trials=ElmLiveLab.Names.Select(ElmLiveLab.Run).ToArray();
+                Print(new{source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),
+                    cases=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.State,t.Result.CompleteSamples})});
+                if(trials.Any(t=>!t.Passed))return 1;
+            }
+            else throw new ArgumentException("elm-live-lab list | run SCENARIO | suite");
+            break;
         case "elm-faults":
             if(args is not [_,_,_,"--confirm-stationary-stable","--confirm-0100-03"] || !new ElmPort(args[1],args[2]).Valid())
                 throw new ArgumentException("elm-faults COMn BINDING --confirm-stationary-stable --confirm-0100-03 erforderlich.");
@@ -238,6 +251,39 @@ int Run(string[] args)
                 !new ElmPort(args[1],args[3]).Valid())throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
             if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
             Print(ElmWindows.Faults(new(args[1],args[3])));
+            break;
+        case "elm-live":
+        {
+            string? liveOut=args.Length==9 && args[7]=="--out"?args[8]:null;
+            if(args.Length is not (7 or 9) || args.Length==9 && liveOut==null ||
+                args[..7] is not [_,_,_,var countText,var intervalText,"--confirm-stationary-stable","--confirm-mode01"] || !new ElmPort(args[1],args[2]).Valid() ||
+                !int.TryParse(countText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int count) ||
+                !int.TryParse(intervalText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int interval) ||
+                !new ElmLivePlan(count,interval).Valid)
+                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10) --confirm-stationary-stable --confirm-mode01 [--out NEU.json] erforderlich.");
+            var plan=new ElmLivePlan(count,interval);
+            var exe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
+            var workerArgs=new List<string>();
+            if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))workerArgs.Add(Assembly.GetEntryAssembly()!.Location);
+            workerArgs.AddRange(["_elm-live-worker",args[1],"--internal-worker",args[2],countText,intervalText,"--confirm-stationary-stable","--confirm-mode01"]);
+            using var cancellation=new CancellationTokenSource();
+            ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
+            Console.CancelKeyPress+=handler;
+            WorkerResult result;
+            try{result=ProbeWorker.RunAsync(exe,workerArgs,TimeSpan.FromSeconds(ElmLive.WorkerSeconds(plan)),cancellation.Token).GetAwaiter().GetResult();}
+            finally{Console.CancelKeyPress-=handler;}
+            if(result.ExitCode!=0)throw new InvalidOperationException(result.Error.Trim());
+            var live=ElmLive.ParseWorker(result.Output,new(args[1],args[2]),plan);
+            if(liveOut!=null && live.Recording!=null)DiagnosticDossier.SaveNewText(liveOut,ReportJson.Serialize(live.Recording));
+            Print(live);
+            break;
+        }
+        case "_elm-live-worker":
+            if(args is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable","--confirm-mode01"] ||
+                !new ElmPort(args[1],args[3]).Valid() || !int.TryParse(args[4],out int liveCount) || !int.TryParse(args[5],out int liveInterval) ||
+                !new ElmLivePlan(liveCount,liveInterval).Valid)throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
+            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Live(new(args[1],args[3]),new(liveCount,liveInterval)));
             break;
         case "elm-ports":
             if (args.Length != 1) throw new ArgumentException("elm-ports");

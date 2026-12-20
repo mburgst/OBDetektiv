@@ -428,6 +428,41 @@
           <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer></TabItem>
         <TabItem Header="{Binding NavLive}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Messwertaufzeichnung"/><TextBlock FontWeight="Bold" Text="{Binding TelemetrySource}" TextWrapping="Wrap"/>
+          <Border Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="h2" Text="Live-Werte vom Fahrzeug · GD101 als ELM327"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest Standard-OBD-Werte des Motorsteuergeräts: Motorlast, Kühlmittel, Saugrohrdruck, Drehzahl, Geschwindigkeit, Ansaugluft, Luftmasse und Steuergerätespannung. Nur lesend, nur im Stand. Das Ergebnis erscheint direkt in den Diagrammen darunter."/>
+              <TextBlock FontWeight="SemiBold" Text="1   Adapter auswählen"/>
+              <Grid ColumnDefinitions="Auto,*">
+                <Button Content="Anschlüsse suchen" Command="{Binding ElmLiveDiscoverCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,0"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding ElmPorts}" SelectedItem="{Binding SelectedElmPort,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}" PlaceholderText="GD101 auswählen" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <TextBlock FontWeight="SemiBold" Text="2   Messdauer wählen"/>
+              <WrapPanel>
+                <TextBlock Text="Messungen" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding ElmLiveSampleOptions}" SelectedItem="{Binding ElmLiveSamples,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/>
+                <TextBlock Text="Abstand (Sekunden)" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding ElmLiveIntervalOptions}" SelectedItem="{Binding ElmLiveInterval,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/>
+                <TextBlock Text="{Binding ElmLiveDuration}" VerticalAlignment="Center" Classes="muted" Margin="0,0,0,6"/>
+              </WrapPanel>
+              <TextBlock FontWeight="SemiBold" Text="3   Bedingungen bestätigen und starten"/>
+              <CheckBox IsChecked="{Binding ElmLiveConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmLive}">
+                <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht gesichert (Handbremse, P bzw. Leerlauf). Zündung an oder Motor im Leerlauf. Kein anderes Diagnoseprogramm geöffnet. Ich erlaube die Adapterprüfung, einmal PID 00 und die gewählte Zahl lesender Standard-OBD-Abfragen an 7E0."/>
+              </CheckBox>
+              <WrapPanel>
+                <Button Content="Live-Messung starten" Command="{Binding ElmLiveCommand}" IsEnabled="{Binding CanReadElmLive}"
+                        Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,10,6"/>
+                <Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}" Margin="0,0,10,6"/>
+                <Button Content="Ohne Auto ausprobieren" Command="{Binding ElmLiveSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding HardwareBusy}" Height="4"/>
+              <TextBlock Text="{Binding ElmLiveStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding ElmLiveSupport}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Bei einer Störung endet die Messung sofort ohne Wiederholung. Bereits vollständige Messungen bleiben erhalten. Fehlende Werte werden als „nicht unterstützt“ oder „keine Antwort“ markiert, nie als 0."/>
+            </StackPanel>
+          </Border>
           <Border Classes="panel"><StackPanel Spacing="10"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>
           <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding MetricIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><WrapPanel><Button Margin="0,0,8,6" Content="Kühlmittel / Drehzahl" Command="{Binding CoolingPresetCommand}"/><Button Margin="0,0,8,6" Content="Spannung / Drehzahl" Command="{Binding BatteryPresetCommand}"/><Button Margin="0,0,8,6" Content="Last / Luftmasse" Command="{Binding LoadPresetCommand}"/></WrapPanel>
           <ComboBox ItemsSource="{Binding PlotWindows}" SelectedIndex="{Binding PlotWindowIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"/><TextBlock Text="{Binding PlotTimeSummary}" TextWrapping="Wrap"/>

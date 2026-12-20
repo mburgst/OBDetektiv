@@ -33,7 +33,7 @@ public sealed partial class MainViewModel
     public string RealFaultText{get=>_realFaultText;private set{_realFaultText=value;Notify();Notify(nameof(FilteredStandardFaults));Notify(nameof(StandardFaultSummary));}}
     public ICommand SnapshotCommand{get;private set;}=null!;
     public ICommand ReadDtcCommand{get;private set;}=null!;
-    private void InitializeHardwareDiagnostics(){InitializeAdapterLab();InitializeHardwareCancellation();InitializeElm();InitializeDriverFileInspection();InitializeProbeEvidence();RouteCommand=new ActionCommand(async _=>await QueryRoute());DriverCheckCommand=new ActionCommand(async _=>await CheckDriver());SnapshotCommand=new ActionCommand(async _=>await QueryEcu(false));ReadDtcCommand=new ActionCommand(async _=>await QueryEcu(true));}
+    private void InitializeHardwareDiagnostics(){InitializeElmLive();InitializeAdapterLab();InitializeHardwareCancellation();InitializeElm();InitializeDriverFileInspection();InitializeProbeEvidence();RouteCommand=new ActionCommand(async _=>await QueryRoute());DriverCheckCommand=new ActionCommand(async _=>await CheckDriver());SnapshotCommand=new ActionCommand(async _=>await QueryEcu(false));ReadDtcCommand=new ActionCommand(async _=>await QueryEcu(true));}
     private void InvalidateHardware(){_lastFaultReport=null;RealFaultText="Kein aktueller gültiger Mode-03-Befund.";_probedBinding=null;_snapshotDriverId=null;_routeDriverId=null;ConfirmStationary=false;Notify(nameof(HardwareChecklist));}
     private async Task CheckDriver()
     {
