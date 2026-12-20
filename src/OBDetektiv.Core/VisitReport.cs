@@ -117,6 +117,13 @@ public static class VisitReport
         {
             var verdict = VehicleDataAnalysis.UsedCarVerdict(data);
             h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2><p class=\"verdict ").Append(Css(verdict.Level)).Append("\">").Append(E(verdict.Text)).Append("</p>").Append(Findings(dfs));
+            var guide = ReadinessGuide.Build(data);
+            h.Append("<h3>Selbsttests und Vorcheck Abgasuntersuchung</h3><p class=\"").Append(Css(guide.Level)).Append("\">").Append(E(guide.Headline)).Append("</p>");
+            if (guide.Open.Count > 0)
+                h.Append("<table><tr><th>Offener Selbsttest</th><th>So wird er meist fertig</th></tr>")
+                 .Append(string.Concat(guide.Open.Select(o => "<tr><td>" + E(o.Monitor) + "</td><td>" + E(o.Condition) + "</td></tr>"))).Append("</table>")
+                 .Append("<p><strong>Fahrprogramm:</strong></p><ol>").Append(string.Concat(guide.DrivePlan.Select(x => "<li>" + E(x) + "</li>"))).Append("</ol>");
+            h.Append("<p>").Append(E(guide.Inspection)).Append("</p>").Append(List(guide.Limits, "muted"));
             var vals = data.Values.Where(v => v.Key is not ("readiness" or "ff-dtc")).ToArray();
             if (vals.Length > 0)
             {

@@ -21,6 +21,26 @@ public sealed partial class MainViewModel
     }
     public bool CanRunBattery => CanConfirmElmLive && _batteryConsent;
     public string BatteryStatus { get => _batteryStatus; private set { _batteryStatus = value; Notify(); } }
+    private IReadOnlyList<LiveFinding> _batteryHistory = [];
+    private string _batteryHistoryStatus = "";
+    internal Func<string> BatteryHistoryPath { get; set; } = () => BatteryHistory.DefaultPath;
+    public IReadOnlyList<LiveFinding> BatteryHistoryFindings => _batteryHistory;
+    public string BatteryHistoryStatus { get => _batteryHistoryStatus; private set { _batteryHistoryStatus = value; Notify(); } }
+
+    private void RememberBattery(ElmBatteryResult result)
+    {
+        try
+        {
+            var record = BatteryHistory.FromResult(result, DateTimeOffset.UtcNow, AmbientValue(out _));
+            var path = BatteryHistoryPath();
+            var list = record is null ? BatteryHistory.Load(path) : BatteryHistory.Append(path, record);
+            _batteryHistory = BatteryHistory.Analyze(list);
+            BatteryHistoryStatus = (record is null ? "Test nicht im Verlauf abgelegt (zu wenige Werte). " : "Test im lokalen Batterie-Verlauf abgelegt. ") + $"{list.Count} Test(s) gespeichert.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { BatteryHistoryStatus = "Batterie-Verlauf nicht verfügbar · " + ex.Message; }
+        Notify(nameof(BatteryHistoryFindings));
+    }
+
     public IReadOnlyList<LiveFinding> BatteryFindings => Battery?.Findings ?? [];
     public IReadOnlyList<double> BatteryCurve => Battery?.Points.Select(p => p.Volts).ToArray() ?? [];
     public string BatterySummary => Battery is { Points.Count: > 0 } b
@@ -28,6 +48,13 @@ public sealed partial class MainViewModel
 
     private void InitializeBattery()
     {
+        try
+        {
+            var saved = BatteryHistory.Load(BatteryHistoryPath());
+            _batteryHistory = saved.Count > 0 ? BatteryHistory.Analyze(saved) : [];
+            _batteryHistoryStatus = saved.Count == 0 ? "Noch kein Starttest gespeichert." : $"{saved.Count} Starttest(s) im lokalen Verlauf.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { _batteryHistoryStatus = "Batterie-Verlauf nicht lesbar · " + ex.Message; }
         BatteryCommand = new ActionCommand(async _ => await RunBattery());
         BatterySimulateCommand = new ActionCommand(_ =>
         {
@@ -77,6 +104,8 @@ public sealed partial class MainViewModel
     {
         Battery = result;
         BatteryStatus = (label != null ? label + "\n" : "") + result.Message;
+        if (label == null) RememberBattery(result);
+        else { _batteryHistory = BatteryHistory.Analyze(BatteryHistory.Example()); BatteryHistoryStatus = "SIMULATION · erfundener Verlauf über fünf Tests (Batterie wird schwächer). Wird nicht gespeichert."; Notify(nameof(BatteryHistoryFindings)); }
         foreach (var n in new[] { nameof(BatteryFindings), nameof(BatteryCurve), nameof(BatterySummary) }) Notify(n);
         NotifyVisit();
     }

@@ -228,6 +228,9 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <Expander Header="Offene Selbsttests: Fahrprogramm und Vorcheck Abgasuntersuchung" HorizontalAlignment="Stretch" IsVisible="{Binding HasVehicleData}">
+                <TextBlock Text="{Binding ReadinessGuideText}" TextWrapping="Wrap"/>
+              </Expander>
               <Expander Header="Alle gelesenen Werte und Bordprüfungen" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6">
                   <ItemsControl ItemsSource="{Binding VehicleDataValues}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -617,6 +620,16 @@
                         <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
                       </StackPanel>
                     </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="h2" Text="Batterie-Verlauf" Margin="0,8,0,0"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Jeder echte Starttest wird lokal gespeichert (nur Spannungen und Außentemperatur). So zeigt sich eine nachlassende Batterie, bevor sie an einem kalten Morgen versagt."/>
+              <TextBlock Text="{Binding BatteryHistoryStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <ItemsControl ItemsSource="{Binding BatteryHistoryFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"><Run Text="{Binding Area}" FontWeight="Bold"/><Run Text=" · "/><Run Text="{Binding LevelText}"/><Run Text=": "/><Run Text="{Binding Observation}"/><Run Text=" "/><Run Text="{Binding Meaning}"/></TextBlock>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

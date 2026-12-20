@@ -32,6 +32,7 @@ BatteryChecks.Run(Assert);
 VehicleCompareChecks.Run(Assert);
 UsedCarChecks.Run(Assert);
 VehicleHistoryChecks.Run(Assert);
+ReadinessBatteryChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
 GraDirectChecks.Run(Assert);
 Gd101IdentityChecks.Run(Assert);

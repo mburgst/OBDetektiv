@@ -93,6 +93,22 @@ public static class ElmBatteryTest
         return new(trace, state, message, points, Analyze(points), source);
     }
 
+    public sealed record BatteryMeasures(double Rest, double Min, bool Cranked, double? Charge);
+
+    // Rest voltage (median of the first 2 s), lowest value, whether a crank was seen, charge voltage (median of the last 5 s).
+    public static BatteryMeasures? Measure(IReadOnlyList<BatteryPoint> points)
+    {
+        if (points.Count < 10) return null;
+        double Median(IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a.Length == 0 ? double.NaN : a[a.Length / 2]; }
+        double rest = Median(points.Where(p => p.Seconds <= 2).Select(p => p.Volts));
+        int minIndex = 0;
+        for (int i = 1; i < points.Count; i++) if (points[i].Volts < points[minIndex].Volts) minIndex = i;
+        double min = points[minIndex].Volts;
+        bool cranked = rest - min >= 1.0;
+        var after = cranked ? points.Where(p => p.Seconds >= points[^1].Seconds - 5 && p.Seconds > points[minIndex].Seconds + 3).Select(p => p.Volts).ToArray() : [];
+        return new(rest, min, cranked, after.Length >= 5 ? Median(after) : null);
+    }
+
     public static IReadOnlyList<LiveFinding> Analyze(IReadOnlyList<BatteryPoint> points)
     {
         var de = CultureInfo.GetCultureInfo("de-DE");

@@ -291,6 +291,16 @@ int Run(string[] args)
             else if(args is [_,"suite"]){var hts=VehicleHistoryLab.Scenarios.Select(s=>VehicleHistoryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=hts.Length,passed=hts.Count(t=>t.Passed),trials=hts.Select(t=>new{t.Id,t.Passed,summary=VehicleHistory.Summary(t.Result).Text})});if(hts.Any(t=>!t.Passed))return 1;}
             else throw new ArgumentException("history-lab list | run SZENARIO | suite");
             break;
+        case "readiness-guide":
+            if(args is [_,"--data-lab",var guideLab])Print(ReadinessGuide.Build(ElmDataLab.Run(guideLab).Result.Data??throw new InvalidDataException("Keine Daten.")));
+            else if(args.Length==2)Print(ReadinessGuide.Build(VehicleDataFile.Load(args[1])));
+            else throw new ArgumentException("readiness-guide (FAHRZEUGDATEN.json | --data-lab SZENARIO)");
+            break;
+        case "battery-history":
+            if(args is [_,"--example"]){Print(BatteryHistory.Analyze(BatteryHistory.Example()));}
+            else if(args is [_]||args is [_,_]){var bpath=args.Length==2?args[1]:BatteryHistory.DefaultPath;var recs=BatteryHistory.Load(bpath);Print(new{path=bpath,records=recs,findings=BatteryHistory.Analyze(recs)});}
+            else throw new ArgumentException("battery-history [DATEI.json | --example]");
+            break;
         case "vehicle-data-compare":
             if(args.Length!=3)throw new ArgumentException("vehicle-data-compare VORHER.json NACHHER.json");
             Print(VehicleDataFile.Compare(VehicleDataFile.Load(args[1]),VehicleDataFile.Load(args[2])));break;
