@@ -9,7 +9,7 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
-    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null);
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null);
 
 public static class VisitReport
 {
@@ -50,7 +50,7 @@ public static class VisitReport
             live = LiveAnalysis.Analyze(rec);
             thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
         }
-        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource;
+        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true;
         var dataFindings = input.Data is { } snap ? VehicleDataAnalysis.Analyze(snap) : null;
 
         var h = new StringBuilder();
@@ -79,6 +79,7 @@ public static class VisitReport
                 : notice.Length > 0 ? Li("warn", "Fahrzeugdaten zu beobachten: " + string.Join(", ", notice) + ".")
                 : Li("ok", "Fahrzeugdaten ohne Auffälligkeit."));
         }
+        if (input.History is { } hist) { var hs = VehicleHistory.Summary(hist); h.Append(Li(Css(hs.Level), hs.Text)); }
         if (thermo is { } t) h.Append(Li(Css(t.Verdict), "Thermostat: " + t.Headline + "."));
         if (input.Battery is { Findings.Count: > 0 } bt)
             h.Append(bt.Findings.Any(x => x.Level == FindingLevel.Abnormal) ? Li("bad", "Batterie/Start auffällig: " + string.Join(", ", bt.Findings.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area)) + ".")
@@ -137,6 +138,8 @@ public static class VisitReport
             h.Append("</section>");
         }
 
+        if (input.History is { } history) h.Append(VehicleHistory.SectionHtml(history));
+
         if (input.Battery is { } bat && bat.Findings.Count > 0)
             h.Append("<section><h2>Batterie- und Starttest</h2><p>").Append(E(bat.Message)).Append("</p>").Append(Findings(bat.Findings)).Append("</section>");
 
@@ -168,7 +171,7 @@ public static class VisitReport
         File.WriteAllText(path, Render(input), new UTF8Encoding(false));
     }
 
-    private static string E(string s) => WebUtility.HtmlEncode(s);
+    internal static string E(string s) => WebUtility.HtmlEncode(s);
     private static string Li(string cls, string text) => $"<li class=\"{cls}\">{E(text)}</li>";
     private static string List(IEnumerable<string> items, string cls) =>
         "<ul class=\"" + cls + "\">" + string.Concat(items.Select(i => "<li>" + E(i) + "</li>")) + "</ul>";
@@ -179,7 +182,7 @@ public static class VisitReport
         ThermostatVerdict.NotAssessable => "na",
         _ => "bad"
     };
-    private static string Css(FindingLevel l) => l switch { FindingLevel.Normal => "ok", FindingLevel.Notice => "warn", FindingLevel.Abnormal => "bad", _ => "na" };
+    internal static string Css(FindingLevel l) => l switch { FindingLevel.Normal => "ok", FindingLevel.Notice => "warn", FindingLevel.Abnormal => "bad", _ => "na" };
     private static string SourceText(string source) => source switch
     {
         ElmLive.Source => "Fahrzeug über ELM327 (experimentell)",
@@ -188,7 +191,7 @@ public static class VisitReport
         _ => "Standard-OBD (experimentell)"
     };
 
-    private static string Findings(IEnumerable<LiveFinding> findings)
+    internal static string Findings(IEnumerable<LiveFinding> findings)
     {
         var b = new StringBuilder("<table class=\"findings\"><tr><th>Bereich</th><th>Bewertung</th><th>Beobachtung und Bedeutung</th><th>Nächster Schritt</th></tr>");
         foreach (var f in findings)
@@ -231,7 +234,7 @@ public static class VisitReport
         return s.ToString();
     }
 
-    private const string Style =
+    internal const string Style =
         "body{font:15px/1.5 system-ui,Segoe UI,sans-serif;max-width:960px;margin:32px auto;padding:0 20px;color:#18263a}" +
         "h1{margin:0}h2{border-bottom:2px solid #d7dee8;padding-bottom:4px;margin-top:32px}.sub{color:#516178;margin:4px 0 0}" +
         ".sim{background:#fff3cd;border:1px solid #e0b400;padding:8px 12px;font-weight:600}" +

@@ -110,6 +110,7 @@ public sealed partial class MainViewModel
         VehicleDataStatus = (label != null ? label + "\n" : "") + head;
         VehicleDataComparison = [];
         VehicleFileStatus = "";
+        if (label == null) RememberInHistory(result.Data);
         foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(VehicleDataVerdict), nameof(VehicleDataAccent) }) Notify(n);
         NotifyVisit();
     }

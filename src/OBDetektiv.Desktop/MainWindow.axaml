@@ -236,6 +236,49 @@
               </Expander>
             </StackPanel>
           </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Verlauf über mehrere Besuche"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Vergleicht alle gespeicherten Fahrzeugdaten-Lesungen: wurde zwischendurch gelöscht, sinkt der Kilometerstand, kommt ein Fehler wieder, nähert sich eine Bordprüfung ihrer Grenze, wandert die Gemischkorrektur. So fallen Fehler oft auf, bevor die Motorkontrollleuchte angeht."/>
+              <CheckBox IsChecked="{Binding VehicleHistoryAutoSave,Mode=TwoWay}">
+                <TextBlock TextWrapping="Wrap" Text="Echte Lesungen automatisch im lokalen Verlauf ablegen (nur auf diesem PC, ohne Fahrgestellnummer)."/>
+              </CheckBox>
+              <WrapPanel>
+                <Button Content="Verlauf auswerten" Command="{Binding VehicleHistoryEvaluateCommand}" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,10,6"/>
+                <Button Content="Beispielverlauf ansehen" Command="{Binding VehicleHistorySimulateCommand}" Margin="0,0,10,6"/>
+                <Button Content="Verlauf als HTML speichern …" Click="SaveHistoryReport_Click" IsEnabled="{Binding HasVehicleHistory}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding VehicleHistoryStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding VehicleHistoryVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding VehicleHistoryAccent}"/>
+              <ItemsControl ItemsSource="{Binding VehicleHistoryFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontWeight="Bold"><Run Text="{Binding Area}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Expander Header="Lesungen und Bordprüfungen im Verlauf" HorizontalAlignment="Stretch" IsVisible="{Binding HasVehicleHistory}">
+                <StackPanel Spacing="6">
+                  <ItemsControl ItemsSource="{Binding VehicleHistoryRows}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                  <ItemsControl ItemsSource="{Binding VehicleHistoryTrends}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h2" Text="Fehlercode nachschlagen"/>
+              <TextBox Text="{Binding DtcLookup,Mode=TwoWay}" PlaceholderText="z. B. P0128" MaxLength="12" Width="200" HorizontalAlignment="Left"/>
+              <TextBlock Text="{Binding DtcLookupResult}" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
           <TextBlock Text="GD101 über ELM327 · Oben werden nur Standard-OBD-Codes des Motors abgefragt. Keine Löschung." TextWrapping="Wrap"/>
           <TextBox Text="{Binding FaultQuery,Mode=TwoWay}" PlaceholderText="Standard-OBD und Demo durchsuchen"/>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Standard-OBD · experimentell"/><TextBlock Text="{Binding StandardFaultSummary}" TextWrapping="Wrap"/>

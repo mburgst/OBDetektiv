@@ -28,6 +28,7 @@ public sealed partial class MainViewModel
                     : "– Live-Messung: keine geladen",
                 VehicleData is { } vd ? "✓ Fahrzeugdaten" + (vd.Source == ElmVehicleData.SimulationSource ? " (SIMULATION)" : "") : "– Fahrzeugdaten: nicht gelesen",
                 Battery is { Findings.Count: > 0 } ? "✓ Batterie- und Starttest" : "– Batterie- und Starttest: nicht gemacht",
+                VehicleHistoryData is { } hi ? $"✓ Verlauf über {hi.Rows.Count} Lesung(en)" + (hi.Rows.Any(r => r.Simulated) ? " (SIMULATION)" : "") : "– Verlauf: nicht ausgewertet (Fehlerspeicher → Verlauf)",
                 _visitNotes.Trim().Length > 0 ? "✓ Notizen" : "– Notizen: leer"
             };
             if (_visitNotes.Length > VisitReport.MaxNotes) parts.Add($"Notizen zu lang (höchstens {VisitReport.MaxNotes} Zeichen).");
@@ -36,7 +37,7 @@ public sealed partial class MainViewModel
     }
 
     internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
-        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery);
+        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData);
 
     private void NotifyVisit() => Notify(nameof(VisitContents));
 }

@@ -79,6 +79,7 @@ public sealed partial class MainViewModel
         });
         InitializeThermostat();
         InitializeVehicleData();
+        InitializeVehicleHistory();
         InitializeBattery();
     }
 

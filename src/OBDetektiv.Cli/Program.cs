@@ -264,6 +264,33 @@ int Run(string[] args)
             else if(args is [_,"review",var dataLab])Print(VehicleDataAnalysis.Analyze(ElmDataLab.Run(dataLab).Result.Data??throw new InvalidDataException("Keine Daten.")));
             else throw new ArgumentException("elm-data-lab list | run SCENARIO | review SCENARIO | suite");
             break;
+        case "vehicle-history":
+        {
+            const string histUsage="vehicle-history (--store | DATEI.json DATEI.json ...) [--html AUSGABE.html] [--vehicle TEXT]";
+            var histFiles=new List<string>();bool useStore=false;string? histHtml=null;string histVehicle="";
+            for(int i=1;i<args.Length;i++)
+            {
+                if(args[i]=="--store")useStore=true;
+                else if(args[i]=="--html"&&i+1<args.Length&&histHtml==null)histHtml=args[++i];
+                else if(args[i]=="--vehicle"&&i+1<args.Length)histVehicle=args[++i];
+                else if(!args[i].StartsWith("--",StringComparison.Ordinal))histFiles.Add(args[i]);
+                else throw new ArgumentException(histUsage);
+            }
+            if(useStore==(histFiles.Count>0))throw new ArgumentException(histUsage);
+            int skipped=0;IReadOnlyList<VehicleDataSnapshot> readings;
+            if(useStore){var loaded=VehicleHistoryStore.Default.LoadAll();readings=loaded.Readings;skipped=loaded.Skipped;}
+            else readings=histFiles.Select(VehicleDataFile.Load).ToArray();
+            var history=VehicleHistory.Analyze(readings);
+            if(histHtml!=null){if(!Path.GetExtension(histHtml).Equals(".html",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("HTML-Dateiendung erforderlich.");File.WriteAllText(histHtml,VehicleHistory.RenderHtml(history,histVehicle,DateTimeOffset.Now),new System.Text.UTF8Encoding(false));}
+            Print(new{summary=VehicleHistory.Summary(history),skipped,history,html=histHtml});
+            break;
+        }
+        case "history-lab":
+            if(args is [_,"list"])Print(VehicleHistoryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
+            else if(args is [_,"run",var histScenario]){var ht=VehicleHistoryLab.Run(histScenario);Print(new{ht.Id,ht.Passed,summary=VehicleHistory.Summary(ht.Result),ht.Result.Findings,ht.Result.Trends});}
+            else if(args is [_,"suite"]){var hts=VehicleHistoryLab.Scenarios.Select(s=>VehicleHistoryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=hts.Length,passed=hts.Count(t=>t.Passed),trials=hts.Select(t=>new{t.Id,t.Passed,summary=VehicleHistory.Summary(t.Result).Text})});if(hts.Any(t=>!t.Passed))return 1;}
+            else throw new ArgumentException("history-lab list | run SZENARIO | suite");
+            break;
         case "vehicle-data-compare":
             if(args.Length!=3)throw new ArgumentException("vehicle-data-compare VORHER.json NACHHER.json");
             Print(VehicleDataFile.Compare(VehicleDataFile.Load(args[1]),VehicleDataFile.Load(args[2])));break;
@@ -497,12 +524,12 @@ int Run(string[] args)
         case "live-review": if(args.Length!=2)throw new ArgumentException("live-review FILE");Print(LiveAnalysis.Analyze(Telemetry.Load(args[1])));break;
         case "visit-report":
         {
-            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
+            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--history-lab SZENARIO|--history-store] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
             if(args.Length<2)throw new ArgumentException(usage);
-            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";VehicleDataSnapshot? visitData=null;
+            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";VehicleDataSnapshot? visitData=null;VehicleHistoryResult? visitHistory=null;
             for(int i=2;i<args.Length;i++)
             {
-                string opt=args[i];if(i+1>=args.Length&&opt!="--no-codes")throw new ArgumentException(usage);
+                string opt=args[i];if(i+1>=args.Length&&opt is not ("--no-codes" or "--history-store"))throw new ArgumentException(usage);
                 switch(opt)
                 {
                     case "--live" when visitRec==null: visitRec=Telemetry.Load(args[++i]);break;
@@ -511,12 +538,14 @@ int Run(string[] args)
                     case "--fault-lab" when visitFaults==null: visitFaults=VisitReport.FromElm(ElmFaultLab.Run(args[++i]).Result);faultSim=true;break;
                     case "--ambient" when visitAmbient==null: visitAmbient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);break;
                     case "--data-lab" when visitData==null: visitData=ElmDataLab.Run(args[++i]).Result.Data;break;
+                    case "--history-lab" when visitHistory==null: visitHistory=VehicleHistory.Analyze(VehicleHistoryLab.Series(args[++i]));break;
+                    case "--history-store" when visitHistory==null: visitHistory=VehicleHistory.Analyze(VehicleHistoryStore.Default.LoadAll().Readings);break;
                     case "--vehicle": visitVehicle=args[++i];break;
                     case "--notes": var notesFile=new FileInfo(args[++i]);if(notesFile.Length>VisitReport.MaxNotes*4)throw new InvalidDataException("Notizdatei zu groß.");visitNotes=File.ReadAllText(notesFile.FullName);break;
                     default: throw new ArgumentException(usage);
                 }
             }
-            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient,visitData));
+            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient,visitData,null,visitHistory));
             Print(new{path=args[1],faults=visitFaults!=null,live=visitRec!=null,simulated=faultSim||visitRec?.Source is "simulation" or ElmLive.SimulationSource});
             break;
         }
