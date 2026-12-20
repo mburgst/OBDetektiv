@@ -230,6 +230,33 @@ int Run(string[] args)
             }
             else throw new ArgumentException("elm-fault-lab suite | run SCENARIO");
             break;
+        case "elm-battery":
+        {
+            if(args is not [_,_,_,var secText,"--confirm-stationary","--confirm-start-test"] || !new ElmPort(args[1],args[2]).Valid() ||
+               !int.TryParse(secText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int batSeconds) || !ElmBatteryTest.ValidSeconds(batSeconds))
+                throw new ArgumentException("elm-battery COMn BINDING SEKUNDEN(15-60) --confirm-stationary --confirm-start-test erforderlich.");
+            var batExe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
+            var batArgs=new List<string>();
+            if(Path.GetFileNameWithoutExtension(batExe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))batArgs.Add(Assembly.GetEntryAssembly()!.Location);
+            batArgs.AddRange(["_elm-battery-worker",args[1],"--internal-worker",args[2],secText,"--confirm-stationary","--confirm-start-test"]);
+            var batResult=ProbeWorker.RunAsync(batExe,batArgs,TimeSpan.FromSeconds(ElmBatteryTest.WorkerSeconds(batSeconds)),CancellationToken.None).GetAwaiter().GetResult();
+            if(batResult.ExitCode!=0)throw new InvalidOperationException(batResult.Error.Trim());
+            Print(ElmBatteryTest.ParseWorker(batResult.Output,new(args[1],args[2]),batSeconds));
+            break;
+        }
+        case "_elm-battery-worker":
+            if(args is not [_,_,"--internal-worker",_,_,"--confirm-stationary","--confirm-start-test"] || !new ElmPort(args[1],args[3]).Valid() ||
+               !int.TryParse(args[4],out int workerSeconds) || !ElmBatteryTest.ValidSeconds(workerSeconds))
+                throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
+            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Battery(new(args[1],args[3]),workerSeconds));
+            break;
+        case "battery-lab":
+            if(args is [_,"list"])Print(ElmBatteryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
+            else if(args is [_,"run",var batScenario]){var bt=ElmBatteryLab.Run(batScenario);Print(new{bt.Scenario,bt.Passed,bt.Result.State,bt.Result.Message,bt.Result.Findings,points=bt.Result.Points.Count});}
+            else if(args is [_,"suite"]){var bts=ElmBatteryLab.Scenarios.Select(s=>ElmBatteryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=bts.Length,passed=bts.Count(t=>t.Passed),trials=bts.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});if(bts.Any(t=>!t.Passed))return 1;}
+            else throw new ArgumentException("battery-lab list | run SCENARIO | suite");
+            break;
         case "elm-data-lab":
             if(args is [_,"list"])Print(ElmDataLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
             else if(args is [_,"run",var dataScenario])Print(ElmDataLab.Run(dataScenario));
@@ -237,6 +264,9 @@ int Run(string[] args)
             else if(args is [_,"review",var dataLab])Print(VehicleDataAnalysis.Analyze(ElmDataLab.Run(dataLab).Result.Data??throw new InvalidDataException("Keine Daten.")));
             else throw new ArgumentException("elm-data-lab list | run SCENARIO | review SCENARIO | suite");
             break;
+        case "vehicle-data-compare":
+            if(args.Length!=3)throw new ArgumentException("vehicle-data-compare VORHER.json NACHHER.json");
+            Print(VehicleDataFile.Compare(VehicleDataFile.Load(args[1]),VehicleDataFile.Load(args[2])));break;
         case "elm-data":
         {
             if(args is not [_,_,_,"--confirm-stationary-stable","--confirm-standard-read"] || !new ElmPort(args[1],args[2]).Valid())
@@ -504,6 +534,7 @@ int Run(string[] args)
         case "telemetry-review": if(args.Length!=2)throw new ArgumentException("telemetry-review FILE");Print(RecordingReview.Analyze(Telemetry.Load(args[1])));break;
         case "uds-dtc-decode": if(args.Length!=2)throw new ArgumentException("uds-dtc-decode HEX");Print(UdsEvidence.Dtcs(args[1]));break;
         case "uds-identity-decode": if(args.Length!=2)throw new ArgumentException("uds-identity-decode HEX");Print(UdsEvidence.Identity(args[1]));break;
+        case "dtc-info": if(args.Length!=2)throw new ArgumentException("dtc-info CODE");Print(DtcCatalog.Describe(args[1].Trim().ToUpperInvariant()));break;
         case "dtc-decode": if(args.Length!=2)throw new ArgumentException("dtc-decode HEX (ISO-TP Nutzdaten)");Print(ObdFaults.ParseHex(args[1]));break;
         case "workshop-html": if(args.Length!=3)throw new ArgumentException("workshop-html SIGNAL-CSV OUTPUT.html");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");var evidence=SignalMatrix.Analyze(File.ReadAllText(args[1]));WorkshopHtml.Save(args[2],"Tempomat · manuelle Auswertung",evidence.Source,ReportJson.Serialize(evidence));Print(new{source=evidence.Source,path=args[2]});break;
         case "support-info": if(args.Length!=1)throw new ArgumentException("support-info");Print(new{schema="autodiag.support-info.v1",version=AppVersion.Value,platform=OperatingSystem.IsWindows()?"Windows":OperatingSystem.IsLinux()?"Linux":OperatingSystem.IsMacOS()?"macOS":"Other",architecture=RuntimeInformation.ProcessArchitecture.ToString(),nativeMessageSize=StandardObd.NativeMessageSize,operationalLogging=OperationalLog.Enabled,liveScope="experimental",privacy="review-before-sharing; no raw data or device identifiers"});break;

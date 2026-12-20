@@ -28,6 +28,8 @@ LiveAnalysisChecks.Run(Assert);
 ThermostatChecks.Run(Assert);
 VisitReportChecks.Run(Assert);
 VehicleDataChecks.Run(Assert);
+BatteryChecks.Run(Assert);
+VehicleCompareChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
 GraDirectChecks.Run(Assert);
 Gd101IdentityChecks.Run(Assert);

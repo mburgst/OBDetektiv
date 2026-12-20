@@ -110,7 +110,7 @@ public static partial class Elm327
         return (value is >=11.8m and <=15.5m?"within-development-limits":"voltage-out-of-range",value);
     }
 
-    internal static bool Receive(IElmLink link, List<byte> bytes, bool initial = false, int limit = MaxBytes)
+    internal static bool Receive(IElmLink link, List<byte> bytes, bool initial = false, int limit = MaxBytes, int quietMs = 400)
     {
         long start = link.Milliseconds, last = start;
         bool prompt = false;
@@ -123,7 +123,7 @@ public static partial class Elm327
                 prompt |= value == '>';
                 last = link.Milliseconds;
             }
-            else if ((initial ? link.Milliseconds - start >= 1800 : prompt) && link.Milliseconds - last >= 400)
+            else if ((initial ? link.Milliseconds - start >= 1800 : prompt) && link.Milliseconds - last >= quietMs)
                 return true;
             else link.Wait();
         }

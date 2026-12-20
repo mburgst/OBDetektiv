@@ -1,3 +1,5 @@
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using OBDetektiv.Core;
 using OBDetektiv.J2534;
 using System.Globalization;
@@ -13,6 +15,11 @@ public sealed partial class MainViewModel
     private string _vehicleDataStatus = "Noch nicht gelesen. Zuerst den GD101 suchen und auswählen.";
     internal VehicleDataSnapshot? VehicleData { get; private set; }
 
+    private IReadOnlyList<LiveFinding> _vehicleCompare = [];
+    private string _vehicleFileStatus = "";
+    public IReadOnlyList<LiveFinding> VehicleDataComparison { get => _vehicleCompare; set { _vehicleCompare = value; Notify(); } }
+    public string VehicleFileStatus { get => _vehicleFileStatus; set { _vehicleFileStatus = value; Notify(); } }
+    public bool HasVehicleData => VehicleData != null;
     public ICommand VehicleDataCommand { get; private set; } = null!;
     public ICommand VehicleDataSimulateCommand { get; private set; } = null!;
     public bool VehicleDataConsent
@@ -96,7 +103,41 @@ public sealed partial class MainViewModel
         VehicleData = result.Data;
         string head = result.State == "ok" ? result.Message : result.Data != null ? result.Message : result.Message + " Keine Daten übernommen.";
         VehicleDataStatus = (label != null ? label + "\n" : "") + head;
-        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra) }) Notify(n);
+        VehicleDataComparison = [];
+        VehicleFileStatus = "";
+        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData) }) Notify(n);
         NotifyVisit();
+    }
+}
+
+public partial class MainWindow
+{
+    private static readonly FilePickerFileType VehicleJson = new("Fahrzeugdaten JSON") { Patterns = ["*.json"] };
+
+    private async void SaveVehicleData_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || vm.VehicleData is not { } data) return;
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Fahrzeugdaten privat speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugdaten-{DateTime.Now:yyyy-MM-dd}.json", DefaultExtension = "json", FileTypeChoices = [VehicleJson], ShowOverwritePrompt = true });
+            if (file == null) return;
+            VehicleDataFile.SaveNew(file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich."), data);
+            vm.VehicleFileStatus = "Gespeichert. Nach einer Reparatur erneut lesen und mit dieser Datei vergleichen.";
+        }
+        catch (Exception ex) { vm.VehicleFileStatus = "Nicht gespeichert · " + ex.Message; }
+    }
+
+    private async void CompareVehicleData_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || vm.VehicleData is not { } now) return;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Frühere Fahrzeugdaten öffnen", AllowMultiple = false, FileTypeFilter = [VehicleJson] });
+            if (files.Count == 0) return;
+            var before = VehicleDataFile.Load(files[0].TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich."));
+            vm.VehicleDataComparison = VehicleDataFile.Compare(before, now);
+            vm.VehicleFileStatus = "Vergleich: frühere Datei (vorher) mit der aktuellen Lesung (nachher).";
+        }
+        catch (Exception ex) { vm.VehicleFileStatus = "Kein Vergleich · " + ex.Message; }
     }
 }

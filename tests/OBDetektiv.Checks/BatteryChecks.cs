@@ -1,0 +1,50 @@
+using OBDetektiv.Core;
+
+internal static class BatteryChecks
+{
+    private static FindingLevel L(string scenario, string area) => ElmBatteryLab.Run(scenario).Result.Findings.Single(f => f.Area.StartsWith(area)).Level;
+
+    internal static void Run(Action<bool, string> check)
+    {
+        foreach (var (id, _) in ElmBatteryLab.Scenarios) check(ElmBatteryLab.Run(id).Passed, $"Battery lab {id} passes");
+        var good = ElmBatteryLab.Run("good").Result;
+        check(good.Points.Count > 100 && good.Points.Min(p => p.Volts) < 10.6, "Fast sampling captures the cranking dip");
+        check(L("good", "Ruhespannung") == FindingLevel.Normal && L("good", "Startspannung") == FindingLevel.Normal && L("good", "Ladespannung") == FindingLevel.Normal, "Good battery without findings");
+        check(L("weak", "Startspannung") == FindingLevel.Abnormal && L("weak", "Ruhespannung") == FindingLevel.Notice, "Weak battery flagged");
+        check(L("no-charge", "Ladespannung") == FindingLevel.Abnormal, "Missing charge flagged");
+        check(L("no-start", "Startspannung") == FindingLevel.NotAssessable, "No crank is not assessable");
+        var flat = ElmBatteryLab.Run("flat").Result;
+        check(flat.Points.Count == 0 && flat.Message.Contains("laden"), "Flat battery: no test, advice to charge");
+        var timeout = ElmBatteryLab.Run("timeout").Result;
+        check(timeout.State == "timeout" && timeout.Points.Count > 5, "Timeout keeps earlier values");
+        var t = good.Trace;
+        var shuffled = t with { Samples = t.Samples.Reverse().ToArray() };
+        bool rejected = false; try { ElmBatteryTest.ReviewSimulation(shuffled); } catch (InvalidDataException) { rejected = true; }
+        check(rejected, "Out-of-order samples rejected");
+        check(!ElmBatteryTest.ValidSeconds(5) && !ElmBatteryTest.ValidSeconds(120) && ElmBatteryTest.ValidSeconds(30), "Test duration bounded");
+        check(DtcCatalog.Describe("P0128").Title.Contains("Thermostat") && DtcCatalog.Describe("P1234").Title.StartsWith("Hersteller") && DtcCatalog.Count > 80, "DTC texts known and manufacturer codes not guessed");
+    }
+}
+
+internal static class VehicleCompareChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var before = ElmDataLab.Run("mil-on").Result.Data!;
+        var after = ElmDataLab.Run("recently-cleared").Result.Data!;
+        var round = VehicleDataFile.Parse(VehicleDataFile.Serialize(before));
+        check(round.FreezeFrameDtc == "P0128" && round.Readiness!.MilRequested && round.Values.Count == before.Values.Count, "Vehicle data survives save and load");
+        var cmp = VehicleDataFile.Compare(before, after);
+        check(cmp.Single(f => f.Area == "Löschen").Level == FindingLevel.Notice, "Clearing between readings detected");
+        check(cmp.Single(f => f.Area == "Motorkontrollleuchte").Observation.Contains("nachher aus"), "MIL change reported");
+        check(cmp.Single(f => f.Area == "Bereitschaft").Level == FindingLevel.Notice, "Open monitors after repair noticed");
+        var fail = ElmDataLab.Run("mode06-fail").Result.Data!;
+        var ok = ElmDataLab.Run("diesel").Result.Data!;
+        check(VehicleDataFile.Compare(fail, ok).Single(f => f.Area == "Bordprüfungen").Observation.StartsWith("Wieder innerhalb"), "Fixed on-board test confirmed");
+        check(VehicleDataFile.Compare(ok, fail).Single(f => f.Area == "Bordprüfungen").Level == FindingLevel.Abnormal, "New failed test flagged");
+        bool rejected = false; try { VehicleDataFile.Parse("{\"schema\":\"x\",\"data\":null}"); } catch (InvalidDataException) { rejected = true; }
+        check(rejected, "Foreign file rejected");
+        var html = VisitReport.Render(new(DateTimeOffset.Parse("2026-12-20T10:00:00+01:00"), "Q5", "", null, false, null, null, null, ElmBatteryLab.Run("weak").Result));
+        check(html.Contains("Batterie- und Starttest") && html.Contains("SIMULATION"), "Visit report includes battery test");
+    }
+}

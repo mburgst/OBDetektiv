@@ -79,12 +79,14 @@ public sealed partial class MainViewModel
         });
         InitializeThermostat();
         InitializeVehicleData();
+        InitializeBattery();
     }
 
     private void NotifyElmLive()
     {
         Notify(nameof(CanConfirmElmLive));
         VehicleDataConsent = false;
+        BatteryConsent = false;
         ElmLiveConsent = false;
     }
 

@@ -90,7 +90,7 @@ public static class VehicleDataAnalysis
     private static LiveFinding FreezeFrame(VehicleDataSnapshot s, string dtc)
     {
         var parts = s.FreezeFrame.Where(v => v.Value is not null).Select(v => $"{v.Label} {N(v.Value!.Value, v.Unit is "1/min" or "km/h" ? "0" : "0.#")} {v.Unit}".TrimEnd());
-        string desc = ThermostatAnalysis.Describe(dtc) is { } d ? $" ({d})" : "";
+        string desc = $" ({DtcCatalog.Describe(dtc).Title})";
         return new("Freeze Frame", FindingLevel.Notice, $"{dtc}{desc}: " + (s.FreezeFrame.Count > 0 ? string.Join(", ", parts) + "." : "keine Umgebungswerte gelesen."),
             "So sah es im Motor aus, als der Fehler gespeichert wurde. Das hilft einzugrenzen, unter welchen Bedingungen er auftritt.",
             "Bedingungen beim nächsten Test nachstellen, zum Beispiel gleiche Geschwindigkeit oder Temperatur.");

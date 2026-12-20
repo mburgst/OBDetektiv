@@ -43,6 +43,7 @@ internal static class ElmWindows
 
     public static ElmReading Probe(ElmPort selected)=>WithPort(selected,link=>Elm327.Probe(link,selected));
     public static ElmFaultTrace Faults(ElmPort selected)=>WithPort(selected,link=>ElmFaults.Read(link,selected));
+    public static ElmBatteryTrace Battery(ElmPort selected,int seconds)=>WithPort(selected,link=>ElmBatteryTest.Read(link,selected,seconds));
     public static ElmDataTrace Data(ElmPort selected)=>WithPort(selected,link=>ElmVehicleData.Read(link,selected));
     public static ElmLiveTrace Live(ElmPort selected,ElmLivePlan plan)=>WithPort(selected,link=>ElmLive.Read(link,selected,plan));
 

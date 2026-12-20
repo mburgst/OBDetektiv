@@ -157,7 +157,7 @@ public static class ElmFaults
     {
         string label=mode.Kind switch {"pending"=>"Anstehend (07)","permanent"=>"Permanent (0A)",_=>mode.Command};
         if(mode.Report is {} r)
-            return r.Codes.Count==0?$"{label}: 0 Codes.":$"{label}: {string.Join(", ",r.Codes)}";
+            return r.Codes.Count==0?$"{label}: 0 Codes.":$"{label}: {string.Join("; ",r.Codes.Select(DtcCatalog.Text))}";
         string reason=mode.State switch
         {
             "unsupported"=>"vom Steuergerät nicht unterstützt",

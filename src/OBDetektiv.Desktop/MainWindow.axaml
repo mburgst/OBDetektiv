@@ -215,6 +215,18 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <WrapPanel>
+                <Button Content="Fahrzeugdaten speichern …" Click="SaveVehicleData_Click" IsEnabled="{Binding HasVehicleData}" Margin="0,0,10,6"/>
+                <Button Content="Mit früherer Lesung vergleichen …" Click="CompareVehicleData_Click" IsEnabled="{Binding HasVehicleData}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding VehicleFileStatus}" TextWrapping="Wrap" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding VehicleDataComparison}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock TextWrapping="Wrap" Margin="0,2"><Run Text="{Binding Area}" FontWeight="Bold"/><Run Text=" · "/><Run Text="{Binding LevelText}"/><Run Text=": "/><Run Text="{Binding Observation}"/><Run Text=" "/><Run Text="{Binding Meaning}"/></TextBlock>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <Expander Header="Alle gelesenen Werte und Bordprüfungen" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6">
                   <ItemsControl ItemsSource="{Binding VehicleDataValues}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -534,6 +546,36 @@
               <TextBlock Text="{Binding ElmLiveStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding ElmLiveSupport}" TextWrapping="Wrap" Classes="muted"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Bei einer Störung endet die Messung sofort ohne Wiederholung. Bereits vollständige Messungen bleiben erhalten. Fehlende Werte werden als „nicht unterstützt“ oder „keine Antwort“ markiert, nie als 0."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Batterie- und Starttest"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Misst 30 Sekunden lang mehrmals pro Sekunde die Spannung an der OBD-Buchse, während du den Motor startest: Ruhespannung, Einbruch beim Anlassen und Ladespannung danach. Nur der Adapter misst, kein Steuergerät wird abgefragt. Adapter oben unter 1 auswählen."/>
+              <CheckBox IsChecked="{Binding BatteryConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmLive}">
+                <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht gesichert, Wählhebel in P bzw. Leerlauf, Zündung an, Motor aus. Ich starte den Motor nach dem Klick innerhalb von 10 Sekunden. Kein anderes Diagnoseprogramm geöffnet."/>
+              </CheckBox>
+              <WrapPanel>
+                <Button Content="Starttest beginnen" Command="{Binding BatteryCommand}" IsEnabled="{Binding CanRunBattery}"
+                        Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,10,6"/>
+                <Button Content="Ohne Auto ausprobieren" Command="{Binding BatterySimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding BatteryStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding BatterySummary}" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding BatteryFindings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock FontWeight="Bold"><Run Text="{Binding Area}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                        <TextBlock Text="{Binding Observation}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Classes="muted"><Run Text="Nächster Schritt: "/><Run Text="{Binding NextStep}"/></TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
           <Border Classes="panel"><StackPanel Spacing="10"><Expander Header="Demo-Daten ohne Fahrzeug (synthetisch)" IsExpanded="False" HorizontalAlignment="Stretch"><StackPanel Spacing="8"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel></StackPanel></Expander><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>

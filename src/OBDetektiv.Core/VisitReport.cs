@@ -9,7 +9,7 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
-    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null);
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null);
 
 public static class VisitReport
 {
@@ -50,7 +50,7 @@ public static class VisitReport
             live = LiveAnalysis.Analyze(rec);
             thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
         }
-        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource;
+        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource;
         var dataFindings = input.Data is { } snap ? VehicleDataAnalysis.Analyze(snap) : null;
 
         var h = new StringBuilder();
@@ -80,6 +80,9 @@ public static class VisitReport
                 : Li("ok", "Fahrzeugdaten ohne Auffälligkeit."));
         }
         if (thermo is { } t) h.Append(Li(Css(t.Verdict), "Thermostat: " + t.Headline + "."));
+        if (input.Battery is { Findings.Count: > 0 } bt)
+            h.Append(bt.Findings.Any(x => x.Level == FindingLevel.Abnormal) ? Li("bad", "Batterie/Start auffällig: " + string.Join(", ", bt.Findings.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area)) + ".")
+                : Li(bt.Findings.Any(x => x.Level == FindingLevel.Notice) ? "warn" : "ok", "Batterie/Start: " + string.Join("; ", bt.Findings.Select(x => x.Observation))));
         if (live is { } l)
         {
             var bad = l.Findings.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area).ToArray();
@@ -102,7 +105,7 @@ public static class VisitReport
                 h.Append("<tr><td>").Append(E(s.Label)).Append("</td><td>");
                 if (!s.Read) h.Append("<span class=\"muted\">").Append(E(s.Note)).Append("</span>");
                 else if (s.Codes.Count == 0) h.Append(E(s.Note));
-                else h.Append(string.Join("<br>", s.Codes.Select(c => "<strong>" + E(c) + "</strong>" + (ThermostatAnalysis.Describe(c) is { } d ? " · " + E(d) : ""))));
+                else h.Append(string.Join("<br>", s.Codes.Select(c => DtcCatalog.Describe(c) is var d ? "<strong>" + E(c) + "</strong> · " + E(d.Title) + "<br><span class=\"muted\">" + E(d.Hint) + "</span>" : "")));
                 h.Append("</td></tr>");
             }
             h.Append("</table><p class=\"muted\">Nur abgasrelevante Standardcodes (SAE J1979) von 7E8. Andere Steuergeräte wie Tempomat, Lenksäule oder Bremse sind nicht enthalten. OBDetektiv löscht keine Codes.</p>");
@@ -132,6 +135,9 @@ public static class VisitReport
             if (data.NotAnswered.Count > 0) h.Append("<p class=\"muted\">Nicht gelesen: ").Append(E(string.Join("; ", data.NotAnswered))).Append("</p>");
             h.Append("</section>");
         }
+
+        if (input.Battery is { } bat && bat.Findings.Count > 0)
+            h.Append("<section><h2>Batterie- und Starttest</h2><p>").Append(E(bat.Message)).Append("</p>").Append(Findings(bat.Findings)).Append("</section>");
 
         if (input.Recording is { } recording && live is { } la && thermo is { } th)
         {
