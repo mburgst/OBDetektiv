@@ -48,3 +48,14 @@ internal static class VehicleCompareChecks
         check(html.Contains("Batterie- und Starttest") && html.Contains("SIMULATION"), "Visit report includes battery test");
     }
 }
+
+internal static class UsedCarChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        check(VehicleDataAnalysis.UsedCarVerdict(ElmDataLab.Run("diesel").Result.Data!).Level == FindingLevel.Normal, "Used-car check clean for healthy diesel");
+        var cleared = VehicleDataAnalysis.UsedCarVerdict(ElmDataLab.Run("recently-cleared").Result.Data!);
+        check(cleared.Level == FindingLevel.Notice && cleared.Text.Contains("Seit dem letzten Löschen"), "Used-car check asks about recent clearing");
+        check(VehicleDataAnalysis.UsedCarVerdict(ElmDataLab.Run("mil-on").Result.Data!).Level == FindingLevel.Abnormal, "Used-car check flags MIL");
+    }
+}

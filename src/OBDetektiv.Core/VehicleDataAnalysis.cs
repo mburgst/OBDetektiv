@@ -9,6 +9,17 @@ public static class VehicleDataAnalysis
     private static string N(double v, string f = "0") => v.ToString(f, De);
     private static double? V(VehicleDataSnapshot s, string key) => s.Values.FirstOrDefault(v => v.Key == key)?.Value;
 
+    // One-line summary in the style of a used-car check: what is conspicuous, what to ask about.
+    public static (FindingLevel Level, string Text) UsedCarVerdict(VehicleDataSnapshot s)
+    {
+        var f = Analyze(s).Where(x => x.Area != "Steuergerät").ToArray();
+        var bad = f.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area).ToArray();
+        var ask = f.Where(x => x.Level == FindingLevel.Notice).Select(x => x.Area).ToArray();
+        if (bad.Length > 0) return (FindingLevel.Abnormal, "Gebrauchtwagen-Check: auffällig – " + string.Join(", ", bad) + (ask.Length > 0 ? "; nachfragen: " + string.Join(", ", ask) : "") + ".");
+        if (ask.Length > 0) return (FindingLevel.Notice, "Gebrauchtwagen-Check: nachfragen – " + string.Join(", ", ask) + ".");
+        return (FindingLevel.Normal, "Gebrauchtwagen-Check: im Motorsteuergerät keine Auffälligkeiten. Andere Steuergeräte und der technische Zustand sind damit nicht geprüft.");
+    }
+
     public static IReadOnlyList<LiveFinding> Analyze(VehicleDataSnapshot s)
     {
         var list = new List<LiveFinding> { Mil(s), Readiness(s), SinceCleared(s), Tests(s) };

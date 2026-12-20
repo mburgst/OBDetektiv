@@ -114,7 +114,8 @@ public static class VisitReport
 
         if (input.Data is { } data && dataFindings is { } dfs)
         {
-            h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2>").Append(Findings(dfs));
+            var verdict = VehicleDataAnalysis.UsedCarVerdict(data);
+            h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2><p class=\"verdict ").Append(Css(verdict.Level)).Append("\">").Append(E(verdict.Text)).Append("</p>").Append(Findings(dfs));
             var vals = data.Values.Where(v => v.Key is not ("readiness" or "ff-dtc")).ToArray();
             if (vals.Length > 0)
             {

@@ -30,6 +30,7 @@ VisitReportChecks.Run(Assert);
 VehicleDataChecks.Run(Assert);
 BatteryChecks.Run(Assert);
 VehicleCompareChecks.Run(Assert);
+UsedCarChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
 GraDirectChecks.Run(Assert);
 Gd101IdentityChecks.Run(Assert);

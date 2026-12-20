@@ -62,20 +62,20 @@
                     <Button Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                   <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehlercodes"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Bestätigte, anstehende und permanente Codes des Motorsteuergeräts lesen."/>
-                    <Button Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
+                    <Button Content="Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
                   </StackPanel></Border>
                   <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
                     <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Kühlmittel, Drehzahl, Ladedruck und Spannung über Zeit aufzeichnen."/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
                     <Button Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                   <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="4  Auswerten"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Befunde in der Diagnoseakte sammeln und Ursachen gegeneinander abwägen."/>
-                    <Button Content="Diagnoseakte" Command="{Binding NavigateCommand}" CommandParameter="17" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
+                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
+                    <Button Content="Diagnosebericht" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                 </Grid>
               </StackPanel>
@@ -201,6 +201,7 @@
                 <Button Content="Ohne Auto ausprobieren" Command="{Binding VehicleDataSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
               <TextBlock Text="{Binding VehicleDataStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding VehicleDataVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding VehicleDataAccent}"/>
               <ItemsControl ItemsSource="{Binding VehicleDataFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

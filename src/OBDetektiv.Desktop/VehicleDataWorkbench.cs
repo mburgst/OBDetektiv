@@ -20,6 +20,11 @@ public sealed partial class MainViewModel
     public IReadOnlyList<LiveFinding> VehicleDataComparison { get => _vehicleCompare; set { _vehicleCompare = value; Notify(); } }
     public string VehicleFileStatus { get => _vehicleFileStatus; set { _vehicleFileStatus = value; Notify(); } }
     public bool HasVehicleData => VehicleData != null;
+    public string VehicleDataVerdict => VehicleData is { } d ? VehicleDataAnalysis.UsedCarVerdict(d).Text : "";
+    public Avalonia.Media.IBrush VehicleDataAccent => VehicleData is { } d ? VehicleDataAnalysis.UsedCarVerdict(d).Level switch
+    {
+        FindingLevel.Abnormal => Avalonia.Media.Brushes.DarkOrange, FindingLevel.Notice => Avalonia.Media.Brushes.Goldenrod, _ => Avalonia.Media.Brushes.SeaGreen
+    } : Avalonia.Media.Brushes.SlateGray;
     public ICommand VehicleDataCommand { get; private set; } = null!;
     public ICommand VehicleDataSimulateCommand { get; private set; } = null!;
     public bool VehicleDataConsent
@@ -105,7 +110,7 @@ public sealed partial class MainViewModel
         VehicleDataStatus = (label != null ? label + "\n" : "") + head;
         VehicleDataComparison = [];
         VehicleFileStatus = "";
-        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData) }) Notify(n);
+        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(VehicleDataVerdict), nameof(VehicleDataAccent) }) Notify(n);
         NotifyVisit();
     }
 }
