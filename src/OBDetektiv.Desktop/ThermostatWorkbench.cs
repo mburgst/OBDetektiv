@@ -122,5 +122,6 @@ public sealed partial class MainViewModel
         foreach (var n in new[] { nameof(ThermostatHeadline), nameof(ThermostatExplanation), nameof(ThermostatMilestones), nameof(ThermostatFindings),
                      nameof(ThermostatRemedies), nameof(ThermostatLimits), nameof(ThermostatInputInfo), nameof(ThermostatAccent) })
             Notify(n);
+        NotifyVisit();
     }
 }

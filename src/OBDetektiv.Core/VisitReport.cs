@@ -1,0 +1,207 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+
+namespace OBDetektiv.Core;
+
+// One self-contained HTML page per workshop visit: fault memory, live analysis, thermostat check and
+// the user's notes. Contains no VIN, no raw traces and no adapter serials; review before sharing.
+public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
+
+public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC);
+
+public static class VisitReport
+{
+    public const int MaxNotes = 8000, MaxVehicle = 120;
+    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+
+    public static IReadOnlyList<VisitFaultSection> FromElm(ElmFaultResult fault)
+    {
+        var list = new List<VisitFaultSection>
+        {
+            fault.Report is { } r
+                ? new("Bestätigt (Mode 03)", true, r.Codes, r.Codes.Count == 0 ? "Keine bestätigten Codes." : "")
+                : new("Bestätigt (Mode 03)", false, [], fault.Message)
+        };
+        foreach (var m in fault.Additional ?? [])
+        {
+            string label = m.Kind switch { "pending" => "Anstehend (Mode 07)", "permanent" => "Permanent (Mode 0A)", _ => m.Command };
+            list.Add(m.Report is { } mr
+                ? new(label, true, mr.Codes, mr.Codes.Count == 0 ? "Keine Codes." : "")
+                : new(label, false, [], ElmFaults.Describe(m)));
+        }
+        return list;
+    }
+
+    public static IReadOnlyList<VisitFaultSection> FromCodes(IReadOnlyList<string> codes) =>
+        [new("Übergebene Codes (nicht von OBDetektiv gelesen)", true, codes, codes.Count == 0 ? "Keine Codes." : "")];
+
+    public static IReadOnlyList<string> AllCodes(IReadOnlyList<VisitFaultSection>? faults) =>
+        faults is null || !faults.Any(f => f.Read) ? [] : faults.SelectMany(f => f.Codes).Distinct(StringComparer.Ordinal).ToArray();
+
+    public static string Render(VisitReportInput input)
+    {
+        if (input.Vehicle.Length > MaxVehicle || input.Notes.Length > MaxNotes) throw new ArgumentException("Fahrzeugtext oder Notizen zu lang.");
+        IReadOnlyList<string>? codes = input.Faults is { } f && f.Any(x => x.Read) ? AllCodes(f) : null;
+        LiveAnalysisResult? live = null; ThermostatResult? thermo = null;
+        if (input.Recording is { } rec)
+        {
+            live = LiveAnalysis.Analyze(rec);
+            thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
+        }
+        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource;
+
+        var h = new StringBuilder();
+        h.Append("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">");
+        h.Append("<title>").Append(E("Diagnosebericht " + input.Vehicle)).Append("</title><style>").Append(Style).Append("</style></head><body>");
+        h.Append("<header><h1>Diagnosebericht</h1><p class=\"sub\">").Append(E(input.Vehicle.Length > 0 ? input.Vehicle : "Fahrzeug nicht angegeben"))
+         .Append(" · ").Append(E(input.CreatedLocal.ToString("dd.MM.yyyy HH:mm", De))).Append("</p>");
+        if (simulated) h.Append("<p class=\"sim\">SIMULATION · Dieser Bericht enthält erfundene Werte und sagt nichts über ein echtes Fahrzeug aus.</p>");
+        h.Append("</header>");
+
+        // Summary
+        h.Append("<section><h2>Zusammenfassung</h2><ul class=\"summary\">");
+        if (input.Faults is null) h.Append(Li("na", "Fehlerspeicher wurde bei diesem Termin nicht gelesen."));
+        else
+        {
+            var all = AllCodes(input.Faults);
+            h.Append(all.Count > 0 ? Li("bad", $"Fehlerspeicher: {all.Count} Code(s) – {string.Join(", ", all)}.")
+                : input.Faults.Any(x => x.Read) ? Li("ok", "Fehlerspeicher: keine Standard-OBD-Codes des Motorsteuergeräts.")
+                : Li("na", "Fehlerspeicher konnte nicht gelesen werden."));
+        }
+        if (thermo is { } t) h.Append(Li(Css(t.Verdict), "Thermostat: " + t.Headline + "."));
+        if (live is { } l)
+        {
+            var bad = l.Findings.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area).ToArray();
+            var notice = l.Findings.Where(x => x.Level == FindingLevel.Notice).Select(x => x.Area).ToArray();
+            h.Append(bad.Length > 0 ? Li("bad", "Live-Werte auffällig: " + string.Join(", ", bad) + ".")
+                : notice.Length > 0 ? Li("warn", "Live-Werte zu beobachten: " + string.Join(", ", notice) + ".")
+                : Li("ok", "Live-Werte ohne Auffälligkeit."));
+        }
+        else h.Append(Li("na", "Keine Live-Messung in diesem Bericht."));
+        h.Append("</ul></section>");
+
+        // Fault memory
+        h.Append("<section><h2>Fehlerspeicher Motorsteuergerät</h2>");
+        if (input.Faults is null) h.Append("<p class=\"muted\">Nicht gelesen.</p>");
+        else
+        {
+            h.Append("<table><tr><th>Speicher</th><th>Ergebnis</th></tr>");
+            foreach (var s in input.Faults)
+            {
+                h.Append("<tr><td>").Append(E(s.Label)).Append("</td><td>");
+                if (!s.Read) h.Append("<span class=\"muted\">").Append(E(s.Note)).Append("</span>");
+                else if (s.Codes.Count == 0) h.Append(E(s.Note));
+                else h.Append(string.Join("<br>", s.Codes.Select(c => "<strong>" + E(c) + "</strong>" + (ThermostatAnalysis.Describe(c) is { } d ? " · " + E(d) : ""))));
+                h.Append("</td></tr>");
+            }
+            h.Append("</table><p class=\"muted\">Nur abgasrelevante Standardcodes (SAE J1979) von 7E8. Andere Steuergeräte wie Tempomat, Lenksäule oder Bremse sind nicht enthalten. OBDetektiv löscht keine Codes.</p>");
+        }
+        h.Append("</section>");
+
+        if (input.Recording is { } recording && live is { } la && thermo is { } th)
+        {
+            double minutes = la.DurationSeconds / 60;
+            h.Append("<section><h2>Live-Messung</h2><p>").Append(E($"{la.Frames} Messungen über {minutes.ToString("0.0", De)} min · Quelle: {SourceText(recording.Source)}"));
+            if (input.AmbientC is { } amb) h.Append(E($" · Außentemperatur {amb.ToString("0", De)} °C"));
+            h.Append("</p>").Append(Chart(recording)).Append(Findings(la.Findings)).Append(List(la.Limits, "muted")).Append("</section>");
+
+            h.Append("<section><h2>Thermostat-Prüfung</h2><p class=\"verdict ").Append(Css(th.Verdict)).Append("\">").Append(E(th.Headline)).Append("</p><p>").Append(E(th.Explanation)).Append("</p>");
+            if (th.Milestones.Count > 0) h.Append("<p><strong>Warmlauf:</strong> ").Append(E(th.MilestoneText)).Append("</p>");
+            h.Append(Findings(th.Findings)).Append("<h3>Was jetzt zu tun ist</h3>").Append(List(th.Remedies, "")).Append(List(th.Limits, "muted")).Append("</section>");
+        }
+
+        h.Append("<section><h2>Notizen</h2>");
+        h.Append(input.Notes.Trim().Length > 0 ? "<p class=\"notes\">" + E(input.Notes.Trim()) + "</p>"
+            : "<p class=\"muted\">Keine Notizen. Hier gehören Beobachtungen hin, zum Beispiel Tempomat-Verhalten, Anzeige im Kombiinstrument, Außentemperatur, Strecke.</p>");
+        h.Append("</section>");
+
+        h.Append("<footer>Erstellt mit OBDetektiv ").Append(E(AppVersion.Value)).Append(". Nur lesende Standarddiagnose. Befunde sind Hinweise für die nächste Prüfung, keine Bauteilaussage und keine Reparaturfreigabe. Enthält keine Fahrgestellnummer und keine Rohdaten; vor dem Weitergeben trotzdem prüfen.</footer>");
+        h.Append("</body></html>");
+        return h.ToString();
+    }
+
+    public static void Save(string path, VisitReportInput input)
+    {
+        if (!Path.GetExtension(path).Equals(".html", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("HTML-Dateiendung erforderlich.");
+        File.WriteAllText(path, Render(input), new UTF8Encoding(false));
+    }
+
+    private static string E(string s) => WebUtility.HtmlEncode(s);
+    private static string Li(string cls, string text) => $"<li class=\"{cls}\">{E(text)}</li>";
+    private static string List(IEnumerable<string> items, string cls) =>
+        "<ul class=\"" + cls + "\">" + string.Concat(items.Select(i => "<li>" + E(i) + "</li>")) + "</ul>";
+    private static string Css(ThermostatVerdict v) => v switch
+    {
+        ThermostatVerdict.NoFinding => "ok",
+        ThermostatVerdict.Borderline => "warn",
+        ThermostatVerdict.NotAssessable => "na",
+        _ => "bad"
+    };
+    private static string Css(FindingLevel l) => l switch { FindingLevel.Normal => "ok", FindingLevel.Notice => "warn", FindingLevel.Abnormal => "bad", _ => "na" };
+    private static string SourceText(string source) => source switch
+    {
+        ElmLive.Source => "Fahrzeug über ELM327 (experimentell)",
+        ElmLive.SimulationSource or "simulation" => "Simulation",
+        ExternalMeasurements.Source => "importierte CSV, nicht geprüft",
+        _ => "Standard-OBD (experimentell)"
+    };
+
+    private static string Findings(IEnumerable<LiveFinding> findings)
+    {
+        var b = new StringBuilder("<table class=\"findings\"><tr><th>Bereich</th><th>Bewertung</th><th>Beobachtung und Bedeutung</th><th>Nächster Schritt</th></tr>");
+        foreach (var f in findings)
+            b.Append("<tr><td>").Append(E(f.Area)).Append("</td><td class=\"").Append(Css(f.Level)).Append("\">").Append(E(f.LevelText))
+             .Append("</td><td>").Append(E(f.Observation)).Append("<br><span class=\"muted\">").Append(E(f.Meaning)).Append("</span></td><td>")
+             .Append(E(f.NextStep)).Append("</td></tr>");
+        return b.Append("</table>").ToString();
+    }
+
+    // Coolant (left axis) and engine speed (right axis) over time; gaps stay gaps.
+    private static string Chart(TelemetryRecording r)
+    {
+        const int W = 820, H = 240, L = 46, R = 52, T = 14, B = 30;
+        var t0 = r.Frames[0].CapturedAt;
+        double span = Math.Max(1, (r.Frames[^1].CapturedAt - t0).TotalMinutes);
+        string Path(string key, double min, double max)
+        {
+            var sb = new StringBuilder(); bool pen = false;
+            foreach (var f in r.Frames)
+            {
+                var v = f.Values.SingleOrDefault(x => x.Id == key)?.Value;
+                if (v is not double d) { pen = false; continue; }
+                double x = L + (f.CapturedAt - t0).TotalMinutes / span * (W - L - R);
+                double y = T + (1 - (Math.Clamp(d, min, max) - min) / (max - min)) * (H - T - B);
+                sb.Append(pen ? " L" : " M").Append(x.ToString("0.0", CultureInfo.InvariantCulture)).Append(' ').Append(y.ToString("0.0", CultureInfo.InvariantCulture));
+                pen = true;
+            }
+            return sb.ToString();
+        }
+        string Y(double frac) => (T + (1 - frac) * (H - T - B)).ToString("0.0", CultureInfo.InvariantCulture);
+        var s = new StringBuilder($"<svg viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Kühlmittel und Drehzahl über die Zeit\">");
+        foreach (var c in new[] { 0, 40, 80, 120 })
+            s.Append($"<line x1=\"{L}\" x2=\"{W - R}\" y1=\"{Y((c + 40) / 160.0)}\" y2=\"{Y((c + 40) / 160.0)}\" class=\"grid\"/><text x=\"{L - 6}\" y=\"{Y((c + 40) / 160.0)}\" class=\"axl\">{c} °C</text>");
+        foreach (var rpm in new[] { 0, 2000, 4000 })
+            s.Append($"<text x=\"{W - R + 6}\" y=\"{Y(rpm / 5000.0)}\" class=\"axr\">{rpm}</text>");
+        s.Append($"<rect x=\"{L}\" y=\"{Y(0.8125)}\" width=\"{W - L - R}\" height=\"{(0.0625 * (H - T - B)).ToString("0.0", CultureInfo.InvariantCulture)}\" class=\"band\"/>");
+        s.Append($"<path d=\"{Path("rpm", 0, 5000)}\" class=\"rpm\"/><path d=\"{Path("coolant", -40, 120)}\" class=\"cool\"/>");
+        s.Append($"<text x=\"{L}\" y=\"{H - 8}\" class=\"axb\">0 min</text><text x=\"{W - R}\" y=\"{H - 8}\" class=\"axe\">{span.ToString("0", De)} min</text>");
+        s.Append("</svg><p class=\"legend\"><span class=\"k cool\"></span>Kühlmittel °C (links) <span class=\"k rpm\"></span>Drehzahl 1/min (rechts) <span class=\"k band\"></span>übliche Betriebstemperatur 80–90 °C</p>");
+        return s.ToString();
+    }
+
+    private const string Style =
+        "body{font:15px/1.5 system-ui,Segoe UI,sans-serif;max-width:960px;margin:32px auto;padding:0 20px;color:#18263a}" +
+        "h1{margin:0}h2{border-bottom:2px solid #d7dee8;padding-bottom:4px;margin-top:32px}.sub{color:#516178;margin:4px 0 0}" +
+        ".sim{background:#fff3cd;border:1px solid #e0b400;padding:8px 12px;font-weight:600}" +
+        "table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #e2e7ee;padding:6px 8px}th{background:#f2f5f9}" +
+        ".muted{color:#5d6b80}.notes{white-space:pre-wrap;background:#f7f9fb;padding:10px;border-left:3px solid #9fb3c8}" +
+        "td.ok,li.ok{color:#1d7a46}td.warn,li.warn{color:#9a6a00}td.bad,li.bad{color:#b33a1a}td.na,li.na{color:#5d6b80}" +
+        "ul.summary li{font-weight:600}.verdict{font-size:18px;font-weight:700}.verdict.ok{color:#1d7a46}.verdict.warn{color:#9a6a00}.verdict.bad{color:#b33a1a}.verdict.na{color:#5d6b80}" +
+        "svg{width:100%;height:auto;background:#fbfcfd;border:1px solid #e2e7ee}.grid{stroke:#e2e7ee}.band{fill:#1d7a46;opacity:.10}" +
+        ".cool{fill:none;stroke:#c2410c;stroke-width:2}.rpm{fill:none;stroke:#2563eb;stroke-width:1.2;opacity:.6}" +
+        "text{font-size:11px;fill:#5d6b80}.axl{text-anchor:end;dominant-baseline:middle}.axr{dominant-baseline:middle}.axe{text-anchor:end}" +
+        ".legend{font-size:13px;color:#5d6b80}.k{display:inline-block;width:14px;height:3px;margin:0 4px 3px 12px;vertical-align:middle}.k.cool{background:#c2410c}.k.rpm{background:#2563eb}.k.band{background:#1d7a4633;height:8px}" +
+        "footer{margin-top:36px;color:#5d6b80;font-size:13px;border-top:1px solid #e2e7ee;padding-top:10px}@media print{body{margin:0}section{break-inside:avoid-page}}";
+}

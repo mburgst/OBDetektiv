@@ -26,6 +26,7 @@ AppPathChecks.Run(Assert);
 ElmLiveChecks.Run(Assert);
 LiveAnalysisChecks.Run(Assert);
 ThermostatChecks.Run(Assert);
+VisitReportChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
 GraDirectChecks.Run(Assert);
 Gd101IdentityChecks.Run(Assert);

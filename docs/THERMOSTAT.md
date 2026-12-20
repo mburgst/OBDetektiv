@@ -59,6 +59,10 @@ OBDetektiv löscht keine Fehlercodes. P0128 erlischt nach der Reparatur nach ein
 
 Das Abkühlen bei Fahrt ist das deutlichste Zeichen, aber OBDetektiv liest bewusst nicht während der Fahrt. Wer Fahrtdaten mit einem anderen Gerät aufgezeichnet hat, kann sie als CSV importieren (siehe [CSV und TSV importieren](EXTERNAL-MEASUREMENTS.md)); die Thermostat-Prüfung erkennt dann den Abfall bei Geschwindigkeit. Ohne solche Daten genügt die Beobachtung der Anzeige: Strecke, Geschwindigkeit, Außentemperatur und Stellung des Zeigers notieren.
 
+## Bericht
+
+Unter **Berichte → Diagnosebericht für diesen Termin** entsteht eine HTML-Datei mit Fehlerspeicher, Live-Auswertung, Thermostat-Prüfung und Notizen. Per CLI: `visit-report bericht.html --live messung.json --codes P0128 --ambient 5`.
+
 ## Kommandozeile
 
 ```

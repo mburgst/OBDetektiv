@@ -1,0 +1,63 @@
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using OBDetektiv.Core;
+
+namespace OBDetektiv.Desktop;
+
+// Per-visit HTML report from what this session holds: the last real ELM fault read, the current live
+// recording with its thermostat check, and the user's notes.
+public sealed partial class MainViewModel
+{
+    private string _visitVehicle = "Audi Q5 8R", _visitNotes = "", _visitStatus = "";
+
+    public string VisitVehicle { get => _visitVehicle; set { _visitVehicle = (value ?? "").Length > VisitReport.MaxVehicle ? value![..VisitReport.MaxVehicle] : value ?? ""; Notify(); } }
+    public string VisitNotes { get => _visitNotes; set { _visitNotes = value ?? ""; Notify(); Notify(nameof(VisitContents)); } }
+    public string VisitStatus { get => _visitStatus; set { _visitStatus = value; Notify(); } }
+
+    public string VisitContents
+    {
+        get
+        {
+            var parts = new List<string>
+            {
+                ElmFaultSnapshot is { } f
+                    ? "✓ Fehlerspeicher" + (f.CapturedUtc is { } t ? $" vom {t.ToLocalTime():dd.MM.yyyy HH:mm}" : "")
+                    : "– Fehlerspeicher: in dieser Sitzung nicht gelesen",
+                _recording is { } r
+                    ? $"✓ Live-Messung mit {r.Frames.Count} Messungen" + (r.Source is "simulation" or ElmLive.SimulationSource ? " (SIMULATION)" : "") + " und Thermostat-Prüfung"
+                    : "– Live-Messung: keine geladen",
+                _visitNotes.Trim().Length > 0 ? "✓ Notizen" : "– Notizen: leer"
+            };
+            if (_visitNotes.Length > VisitReport.MaxNotes) parts.Add($"Notizen zu lang (höchstens {VisitReport.MaxNotes} Zeichen).");
+            return string.Join("\n", parts);
+        }
+    }
+
+    internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
+        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _));
+
+    private void NotifyVisit() => Notify(nameof(VisitContents));
+}
+
+public partial class MainWindow
+{
+    private async void SaveVisitReport_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        try
+        {
+            var input = vm.VisitInput();
+            var html = VisitReport.Render(input);
+            var file = await StorageProvider.SaveFilePickerAsync(new()
+            {
+                Title = "Diagnosebericht speichern", SuggestedFileName = $"OBDetektiv-Bericht-{DateTime.Now:yyyy-MM-dd}.html",
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+            });
+            if (file == null) return;
+            var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            vm.VisitStatus = "Gespeichert: " + path + ". Mit Doppelklick im Browser öffnen; zum Drucken oder als PDF über das Druckmenü des Browsers.";
+        }
+        catch (Exception ex) { vm.VisitStatus = "Nicht gespeichert · " + ex.Message; }
+    }
+}

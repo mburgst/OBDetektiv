@@ -438,6 +438,20 @@
           <TextBox Text="{Binding RouteTraceText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="320" FontFamily="Consolas"/>
         </StackPanel></Border></StackPanel></StackPanel></ScrollViewer></TabItem>
         <TabItem Header="{Binding NavReports}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12"><TextBlock Classes="h1" Text="Berichte &amp; Replay"/>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
+              <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>
+              <TextBox Text="{Binding VisitVehicle,Mode=TwoWay}" MaxLength="120"/>
+              <TextBlock Text="Notizen und Beobachtungen"/>
+              <TextBox Text="{Binding VisitNotes,Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxLength="8000"
+                       PlaceholderText="z. B. Temperaturanzeige fällt auf der Autobahn unter 90; Tempomat lässt sich nicht einschalten; Außentemperatur 4 °C"/>
+              <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
+              <Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
+              <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
+            </StackPanel>
+          </Border>
           <local:StandSessionView/>
           <local:SupplyReplayView/>
           <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer></TabItem>

@@ -437,6 +437,30 @@ int Run(string[] args)
         case "plan": if(args.Length>2)throw new ArgumentException("plan [ID]");if(args.Length==2)Print(Workshop.Get(args[1]));else Print(Workshop.Plans);break;
         case "signal-assess": if(args.Length!=2)throw new ArgumentException("signal-assess FILE");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");Print(SignalMatrix.Analyze(File.ReadAllText(args[1])));break;
         case "live-review": if(args.Length!=2)throw new ArgumentException("live-review FILE");Print(LiveAnalysis.Analyze(Telemetry.Load(args[1])));break;
+        case "visit-report":
+        {
+            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
+            if(args.Length<2)throw new ArgumentException(usage);
+            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";
+            for(int i=2;i<args.Length;i++)
+            {
+                string opt=args[i];if(i+1>=args.Length&&opt!="--no-codes")throw new ArgumentException(usage);
+                switch(opt)
+                {
+                    case "--live" when visitRec==null: visitRec=Telemetry.Load(args[++i]);break;
+                    case "--codes" when visitFaults==null: visitFaults=VisitReport.FromCodes(args[++i].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(c=>System.Text.RegularExpressions.Regex.IsMatch(c,"^[PCBU][0-9A-F]{4}$")?c:throw new ArgumentException("Ungültiger Fehlercode: "+c)).ToArray());break;
+                    case "--no-codes" when visitFaults==null: visitFaults=VisitReport.FromCodes([]);break;
+                    case "--fault-lab" when visitFaults==null: visitFaults=VisitReport.FromElm(ElmFaultLab.Run(args[++i]).Result);faultSim=true;break;
+                    case "--ambient" when visitAmbient==null: visitAmbient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);break;
+                    case "--vehicle": visitVehicle=args[++i];break;
+                    case "--notes": var notesFile=new FileInfo(args[++i]);if(notesFile.Length>VisitReport.MaxNotes*4)throw new InvalidDataException("Notizdatei zu groß.");visitNotes=File.ReadAllText(notesFile.FullName);break;
+                    default: throw new ArgumentException(usage);
+                }
+            }
+            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient));
+            Print(new{path=args[1],faults=visitFaults!=null,live=visitRec!=null,simulated=faultSim||visitRec?.Source is "simulation" or ElmLive.SimulationSource});
+            break;
+        }
         case "thermostat-review":
             if(args.Length<2)throw new ArgumentException("thermostat-review FILE [--ambient GRAD] [--codes P0128,...|--no-codes]");
             double? ambient=null;IReadOnlyList<string>? thermoCodes=null;

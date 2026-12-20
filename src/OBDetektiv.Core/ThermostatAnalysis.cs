@@ -49,6 +49,8 @@ public static class ThermostatAnalysis
         ["P2181"] = (FindingLevel.Abnormal, "Kühlsystem: Funktion", ThermostatVerdict.StuckOpenSuspected)
     };
 
+    public static string? Describe(string code) => Codes.TryGetValue(code, out var c) ? c.Text : null;
+
     public static string VerdictText(ThermostatVerdict v) => v switch
     {
         ThermostatVerdict.NoFinding => "Kein Hinweis auf einen Thermostatfehler",
