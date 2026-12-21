@@ -29,6 +29,32 @@ public static class VehicleProfileHints
         return EngineKind.Unknown;
     }
 
+    // Displacement in litres from free text such as "2.0 TDI", "1,4 TSI", "3.0l" or "1968 ccm".
+    // Only plausible car engine sizes (0.6–8.0 l) are accepted; anything else stays unknown.
+    public static double? DisplacementLiters(string? text)
+    {
+        var t = (text ?? "").ToLowerInvariant();
+        var ccm = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])(\d{3,4})\s*(ccm|cm3|cm³|cc)\b");
+        if (ccm.Success) return Plausible(int.Parse(ccm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 1000.0);
+        var litres = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])(\d)[.,](\d)(?![\d.,])\s*(l\b|liter|[a-z])?");
+        if (litres.Success && (litres.Groups[3].Success || DieselWords.Concat(PetrolWords).Any(w => t.Contains(w, StringComparison.Ordinal))))
+            return Plausible(double.Parse(litres.Groups[1].Value + "." + litres.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+        return null;
+        static double? Plausible(double l) => l is >= 0.6 and <= 8.0 ? l : null;
+    }
+
+    private static readonly string[] TurboWords = ["tdi", "tfsi", "tsi", "turbo", "cdi", "hdi", "dci", "crdi", "tdci", "bluetec", "ecoboost", "multijet", "d-4d", "jtd"];
+
+    // A charged engine is expected for current diesel engines and for names that say so (TFSI, TSI, turbo).
+    // null means: the text does not tell.
+    public static bool? TurboExpected(string? text, EngineKind kind)
+    {
+        var t = (text ?? "").ToLowerInvariant();
+        if (t.Contains("sauger") || t.Contains("naturally aspirated")) return false;
+        if (TurboWords.Any(w => t.Contains(w, StringComparison.Ordinal))) return true;
+        return kind == EngineKind.Diesel ? true : null;
+    }
+
     public static string Name(EngineKind k) => k switch { EngineKind.Diesel => "Diesel", EngineKind.Petrol => "Benziner", _ => "unbekannt" };
 
     public static LiveFinding? ProfileMatch(string profileName, string engineText, VehicleDataSnapshot data)

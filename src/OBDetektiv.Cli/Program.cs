@@ -539,8 +539,23 @@ int Run(string[] args)
         case "plan": if(args.Length>2)throw new ArgumentException("plan [ID]");if(args.Length==2)Print(Workshop.Get(args[1]));else Print(Workshop.Plans);break;
         case "signal-assess": if(args.Length!=2)throw new ArgumentException("signal-assess FILE");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");Print(SignalMatrix.Analyze(File.ReadAllText(args[1])));break;
         case "live-review":
-            if(args.Length is not (2 or 4) || args.Length==4&&args[2]!="--engine")throw new ArgumentException("live-review FILE [--engine diesel|benzin]");
-            Print(LiveAnalysis.Analyze(Telemetry.Load(args[1]),args.Length==4?args[3] switch{"diesel"=>EngineKind.Diesel,"benzin"=>EngineKind.Petrol,_=>throw new ArgumentException("--engine diesel|benzin")}:EngineKind.Unknown));break;
+        {
+            const string liveUsage="live-review FILE [--engine diesel|benzin] [--motor TEXT]";
+            if(args.Length<2)throw new ArgumentException(liveUsage);
+            EngineKind liveKind=EngineKind.Unknown;string? motor=null;
+            for(int i=2;i<args.Length;i+=2)
+            {
+                if(i+1>=args.Length)throw new ArgumentException(liveUsage);
+                switch(args[i])
+                {
+                    case "--engine": liveKind=args[i+1] switch{"diesel"=>EngineKind.Diesel,"benzin"=>EngineKind.Petrol,_=>throw new ArgumentException(liveUsage)};break;
+                    case "--motor": motor=args[i+1];break;
+                    default: throw new ArgumentException(liveUsage);
+                }
+            }
+            if(liveKind==EngineKind.Unknown)liveKind=VehicleProfileHints.FromText(motor);
+            Print(LiveAnalysis.Analyze(Telemetry.Load(args[1]),liveKind,VehicleProfileHints.DisplacementLiters(motor),VehicleProfileHints.TurboExpected(motor,liveKind)));break;
+        }
         case "visit-report":
         {
             const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--history-lab SZENARIO|--history-store] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";

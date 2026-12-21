@@ -562,6 +562,9 @@
                         Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,10,6"/>
                 <Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}" Margin="0,0,10,6"/>
                 <Button Content="Ohne Auto ausprobieren" Command="{Binding ElmLiveSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <Button Content="Beispiel Volllastfahrt" Command="{Binding ElmLiveSimulateCommand}" CommandParameter="drive-boost-ok" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"
+                        ToolTip.Tip="Erfundene Fahrt mit Volllast: zeigt Ladedruck- und Luftmassen-Prüfung"/>
+                <Button Content="Beispiel zu wenig Ladedruck" Command="{Binding ElmLiveSimulateCommand}" CommandParameter="drive-boost-low" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
               <ProgressBar IsIndeterminate="True" IsVisible="{Binding HardwareBusy}" Height="4"/>
               <TextBlock Text="{Binding ElmLiveStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>

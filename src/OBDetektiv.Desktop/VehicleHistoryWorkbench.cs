@@ -13,6 +13,13 @@ public sealed partial class MainViewModel
     private string _historyStatus = "";
     private VehicleHistoryResult? _vehicleHistory;
     internal EngineKind ProfileEngine => VehicleProfileHints.FromText(HistoryVehicle?.Engine + " " + HistoryVehicle?.Model);
+    // Engine for the live analysis: simulated recordings belong to the simulated engine, never to the profile.
+    internal (EngineKind Kind, double? Litres, bool? Turbo) LiveEngine(TelemetryRecording? recording)
+    {
+        string text = recording?.Source == ElmLive.SimulationSource ? ElmLiveLab.EngineText : HistoryVehicle?.Engine + " " + HistoryVehicle?.Model;
+        var kind = VehicleProfileHints.FromText(text);
+        return (kind, VehicleProfileHints.DisplacementLiters(text), VehicleProfileHints.TurboExpected(text, kind));
+    }
     internal Func<string> VehicleHistoryRoot { get; set; } = () => VehicleHistoryStore.Root;
     internal VehicleHistoryStore VehicleHistoryStoreFactory() => VehicleHistoryStore.ForProfile(VehicleHistoryRoot(), HistoryVehicle?.Id);
     public string VehicleHistoryProfileText => HistoryVehicle is { } p

@@ -208,6 +208,8 @@ public static class ThermostatAnalysis
         return dt > 0 ? (end.C - start.C) / dt : 0;
     }
 
+    public const double MinStableMinutes = 3;
+
     private static LiveFinding Regulation(Point[] points)
     {
         const string area = "Regelverhalten warm";
@@ -233,6 +235,10 @@ public static class ThermostatAnalysis
         if (drop >= DropNoticeC)
             return new(area, FindingLevel.Notice, obs + $" Schwankung bis {N(drop, "0")} °C.",
                 "Etwas Schwankung ist normal, wenn das Thermostat öffnet und der Lüfter anläuft.", "Bei längerer Messung beobachten.");
+        // Stability needs some minutes of warm data; a short snapshot of a warm engine says nothing about regulation.
+        if (span < MinStableMinutes)
+            return new(area, FindingLevel.NotAssessable, obs, $"Zu kurz: Ob das Thermostat regelt, zeigt sich erst nach mindestens {MinStableMinutes:0} Minuten warmer Messung.",
+                "Für die Thermostat-Prüfung die Voreinstellung Standtest oder Fahrtest nutzen.");
         bool droveWarm = warm.Any(p => p.Speed is > 50);
         return new(area, FindingLevel.Normal, obs,
             droveWarm ? "Die Temperatur bleibt auch bei Fahrt über 50 km/h stabil. Das Thermostat schließt und regelt." : "Die Temperatur bleibt nach dem Warmlauf stabil. Das Thermostat regelt.",
@@ -296,7 +302,7 @@ public static class ThermostatAnalysis
         string text = VerdictText(verdict);
         string why = verdict switch
         {
-            ThermostatVerdict.NoFinding => "Der Motor wurde im Leerlauf warm und die Temperatur blieb danach stabil.",
+            ThermostatVerdict.NoFinding => "Der Motor wurde warm und die Temperatur blieb danach stabil.",
             ThermostatVerdict.Borderline => "Einzelne Werte liegen im Grenzbereich. Eine zweite Messung unter gleichen Bedingungen schafft Klarheit.",
             ThermostatVerdict.StuckOpenSuspected => "Der Motor erreicht oder hält die Betriebstemperatur nicht. Das ist der häufigste Thermostatfehler und passt zu einer Temperaturanzeige, die nicht konstant auf 90 steht.",
             ThermostatVerdict.SensorSuspected => "Der Temperaturwert selbst ist nicht plausibel. Vor einem Thermostattausch erst Geber und Leitung prüfen.",

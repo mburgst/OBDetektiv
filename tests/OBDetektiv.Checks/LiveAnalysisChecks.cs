@@ -46,6 +46,6 @@ internal static class LiveAnalysisChecks
         check(Get(gaps, "Datenqualität").Level == FindingLevel.Notice, "Gaps in supported values reported");
         var lab = ElmLiveLab.Run("cold-start").Result.Recording!;
         var result = LiveAnalysis.Analyze(lab);
-        check(result.Findings.Count == 5 && result.Limits[0].StartsWith("SIMULATION"), "Simulation is labelled in the analysis");
+        check(result.Findings.Count == 6 && result.Limits[0].StartsWith("SIMULATION"), "Simulation is labelled in the analysis");
     }
 }

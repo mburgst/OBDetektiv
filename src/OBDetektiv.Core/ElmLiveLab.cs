@@ -27,8 +27,14 @@ public static class ElmLiveLab
         new("overheat", "Thermostat-Test: warmer Motor steigt über 110 °C", "ok", 60, 60, 10),
         new("extended-ok", "Erweiterte Werte: Gemischkorrektur, Raildruck, AGR, Öl, Außentemperatur unauffällig", "ok", 10, 10, 2, true),
         new("mixture-lean", "Erweiterte Werte: Gemisch stark nachgeregelt (+22 %), typisch Falschluft", "ok", 10, 10, 2, true),
-        new("thermostat-open-oil", "Thermostat-Test mit Öltemperatur: Kühlmittel bleibt bei 62 °C, Öl wird 85 °C warm", "ok", 180, 180, 10, true)
+        new("thermostat-open-oil", "Thermostat-Test mit Öltemperatur: Kühlmittel bleibt bei 62 °C, Öl wird 85 °C warm", "ok", 180, 180, 10, true),
+        new("drive-boost-ok", "Fahrt mit Volllast: 3000 1/min, Ladedruck 132 kPa über Umgebung, Luftmasse passend", "ok", 10, 10, 2, true),
+        new("drive-boost-low", "Fahrt mit Volllast: nur 12 kPa Ladedruck, typisch undichter Ladeluftschlauch", "ok", 10, 10, 2, true),
+        new("airflow-low", "Fahrt mit Volllast: Luftmassenmesser meldet nur gut ein Drittel der zu erwartenden Luft", "ok", 10, 10, 2, true)
     ];
+
+    // The simulated engine: the analysis uses it like a vehicle profile for the simulated examples.
+    public const string EngineText = "2.0 TDI";
 
     public static IEnumerable<(string Id, string Description)> Scenarios => Cases.Select(c => (c.Id, c.Description));
     public static IEnumerable<string> Names => Cases.Select(c => c.Id);
@@ -106,6 +112,24 @@ public static class ElmLiveLab
             int iat = scenario.Id is "thermostat-ok" or "thermostat-open" or "thermostat-open-oil" or "sensor-open" ? 8 : 20;
             int oil = scenario.Id == "thermostat-open-oil" ? (int)Math.Round(8 + 77 * (1 - Math.Exp(-minutes / 9))) : 92;
             bool lean = scenario.Id == "mixture-lean";
+            bool drive = scenario.Id is "drive-boost-ok" or "drive-boost-low" or "airflow-low";
+            if (drive)
+            {
+                // 90 % load, 3000 1/min, 100 km/h, intake 30 °C, EGR closed.
+                string drivenAnswer = command switch
+                {
+                    "0104" => "7E8 03 41 04 E6",
+                    "010B" => scenario.Id == "drive-boost-low" ? "7E8 03 41 0B 6E" : "7E8 03 41 0B E6",
+                    "010C" => "7E8 04 41 0C 2E E0",
+                    "010D" => "7E8 03 41 0D 64",
+                    "010F" => "7E8 03 41 0F 46",
+                    "0110" => scenario.Id switch { "drive-boost-low" => "7E8 04 41 10 14 FA", "airflow-low" => "7E8 04 41 10 13 88", _ => "7E8 04 41 10 2B C0" },
+                    "012C" => "7E8 03 41 2C 00",
+                    "012D" => "7E8 03 41 2D 80",
+                    _ => ""
+                };
+                if (drivenAnswer.Length > 0) return drivenAnswer;
+            }
             return command switch
             {
                 "0104" => "7E8 03 41 04 33",

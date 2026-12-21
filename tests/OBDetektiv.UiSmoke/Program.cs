@@ -73,6 +73,12 @@ try
             try { command.Execute(null); Pump(); Check(true, name); }
             catch (Exception ex) { Check(false, name, ex.GetType().Name + ": " + ex.Message); }
         }
+        try
+        {
+            vm.ElmLiveSimulateCommand.Execute("drive-boost-low"); Pump();
+            Check(vm.LiveFindings.Any(f => f.Area == "Ladedruck unter Last" && f.Level == OBDetektiv.Core.FindingLevel.Abnormal), "drive-example-boost-finding");
+        }
+        catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
         vm.DtcLookup = "P0128"; Pump();
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 

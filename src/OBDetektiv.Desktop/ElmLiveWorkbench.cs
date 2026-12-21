@@ -80,11 +80,13 @@ public sealed partial class MainViewModel
             ElmLiveStatus = ElmPorts.Count == 0 ? ElmStatus : "GD101 gefunden. Anschluss auswählen, Bedingungen bestätigen und Messung starten.";
         });
         ElmLiveCommand = new ActionCommand(async _ => await RunElmLive());
-        ElmLiveSimulateCommand = new ActionCommand(_ =>
+        ElmLiveSimulateCommand = new ActionCommand(p =>
         {
             if (!HardwareIdle) return;
-            var trial = ElmLiveLab.Run("cold-start");
-            ShowElmLive(trial.Result, "SIMULATION · erfundene Antworten eines Kaltstarts. Nur zum Ausprobieren der Anzeige.");
+            string scenario = p as string is { Length: > 0 } chosen && ElmLiveLab.Names.Contains(chosen) ? chosen : "cold-start";
+            var trial = ElmLiveLab.Run(scenario);
+            string what = ElmLiveLab.Scenarios.Single(c => c.Id == scenario).Description;
+            ShowElmLive(trial.Result, $"SIMULATION · {what}. Erfundene Antworten eines {ElmLiveLab.EngineText}, nur zum Ausprobieren der Anzeige.");
         });
         InitializeThermostat();
         InitializeVehicleData();

@@ -22,7 +22,8 @@ public static class LiveAnalysis
 {
     public const double IdleRpmMin = 500, IdleRpmMax = 1200;
 
-    public static LiveAnalysisResult Analyze(TelemetryRecording recording, EngineKind engine = EngineKind.Unknown)
+    public static LiveAnalysisResult Analyze(TelemetryRecording recording, EngineKind engine = EngineKind.Unknown,
+        double? displacementLiters = null, bool? turbo = null)
     {
         Telemetry.Validate(recording);
         var frames = recording.Frames;
@@ -33,8 +34,11 @@ public static class LiveAnalysis
             Voltage(frames),
             Coolant(frames, duration),
             Idle(frames),
-            Manifold(frames, engine)
+            Manifold(frames, engine, frames.Any(f => Value(f, "speed") is > 0)),
+            Airflow(frames, engine, displacementLiters)
         };
+        // Only for recordings made while driving: charge pressure under load.
+        if (frames.Any(f => Value(f, "speed") is > 0)) findings.Add(Boost(frames, engine, turbo));
         // Extended ELM set only: mixture adaptation, oil temperature, EGR.
         if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
@@ -198,7 +202,7 @@ public static class LiveAnalysis
         return new(area, FindingLevel.Normal, obs, "Ruhiger Leerlauf.", "—");
     }
 
-    private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames, EngineKind engine)
+    private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool driving)
     {
         const string area = "Saugrohrdruck / Ladedruck";
         var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
@@ -212,10 +216,11 @@ public static class LiveAnalysis
                     "Ladedrucksensor und Leitung prüfen lassen.");
         }
         if (idle.Length < 3)
-            return new(area, FindingLevel.NotAssessable, "Keine Werte im Leerlauf.", "Ohne Leerlaufwerte keine Einordnung.", "Ladedruck lässt sich nur unter Last bewerten, nicht im Stand.");
+            return new(area, FindingLevel.NotAssessable, "Keine Werte im Leerlauf.", "Ohne Leerlaufwerte keine Einordnung des Leerlaufdrucks.",
+                driving ? "Ladedruck unter Last: siehe eigenen Befund." : "Ladedruck lässt sich nur unter Last bewerten, nicht im Stand.");
         double mean = idle.Average();
         string obs = $"Leerlauf: Mittel {N(mean, "0")} kPa.";
-        const string load = "Der Ladedruck unter Last lässt sich nur bei einer Fahrt prüfen. Das ist bewusst nicht Teil der Standprüfung.";
+        string load = driving ? "Ladedruck unter Last: siehe eigenen Befund." : "Der Ladedruck unter Last lässt sich nur bei einer Fahrt prüfen. Das ist bewusst nicht Teil der Standprüfung.";
         // Diesel engines run unthrottled (near ambient pressure); petrol engines draw a vacuum at idle (about 20–55 kPa).
         bool dieselLike = mean is >= 85 and <= 115, petrolLike = mean is >= 20 and <= 55;
         return (engine, dieselLike, petrolLike) switch
@@ -226,5 +231,92 @@ public static class LiveAnalysis
             _ => new(area, FindingLevel.Abnormal, obs, engine == EngineKind.Petrol ? "Beim Benziner liegt der Leerlauf-Unterdruck üblicherweise bei etwa 20–55 kPa." : "Im Leerlauf weicht der Druck deutlich von den üblichen Werten ab (Diesel nahe Umgebungsdruck, Benziner deutlicher Unterdruck).",
                 engine == EngineKind.Petrol ? "Auf Falschluft prüfen; Saugrohrdrucksensor und Schläuche prüfen lassen." : "Ladedrucksensor, Schläuche und Unterdrucksystem prüfen lassen.")
         };
+    }
+
+    // Air mass plausibility (speed-density comparison): the air mass an engine of this size can draw at the
+    // measured speed, manifold pressure and intake temperature is compared with the air mass meter (PID 10).
+    // The ratio is the volumetric efficiency. Generic rule of thumb for four-stroke engines: about 0.65–1.10
+    // with fresh air only. Exhaust gas recirculation replaces fresh air, so a diesel is judged finely only
+    // when the EGR command is (near) zero or under high load, otherwise only coarsely.
+    public const double AirGasConstant = 287.05;
+
+    public static double? VolumetricEfficiency(double maf, double rpm, double mapKpa, double iatC, double litres)
+    {
+        if (rpm < 400 || mapKpa <= 0 || litres <= 0) return null;
+        double theoretical = mapKpa * 1000 / (AirGasConstant * (iatC + 273.15)) * (litres / 1000) * rpm / 120 * 1000;
+        return theoretical > 0 ? maf / theoretical : null;
+    }
+
+    private static LiveFinding Airflow(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, double? litres)
+    {
+        const string area = "Luftmasse (Plausibilität)";
+        if (litres is not double l)
+            return new(area, FindingLevel.NotAssessable, "Hubraum unbekannt.", "Ohne Hubraum lässt sich nicht abschätzen, wie viel Luft der Motor ansaugen müsste.",
+                "Im Fahrzeugprofil den Motor mit Hubraum eintragen, z. B. „2.0 TDI“.");
+        var warm = frames.Where(f => Value(f, "coolant") is >= 70 && Value(f, "maf") is > 0 && Value(f, "rpm") is >= 600 && Value(f, "map") is > 0 && Value(f, "iat") is not null).ToList();
+        bool Fine(TelemetryFrame f) => engine != EngineKind.Diesel || Opt(f, "egr-cmd") is <= 5 || Value(f, "load") is >= 70;
+        double Ve(TelemetryFrame f) => VolumetricEfficiency(Value(f, "maf")!.Value, Value(f, "rpm")!.Value, Value(f, "map")!.Value, Value(f, "iat")!.Value, l) ?? double.NaN;
+        var fine = warm.Where(Fine).Select(Ve).Where(double.IsFinite).ToArray();
+        var coarse = warm.Where(f => !Fine(f)).Select(Ve).Where(double.IsFinite).ToArray();
+        string basis = $"Hubraum {N(l, "0.0")} l";
+        if (fine.Length >= 5)
+        {
+            double ve = Median(fine);
+            string obs = $"Liefergrad {N(ve * 100, "0")} % (Median aus {fine.Length} Messungen bei warmem Motor, {basis}).";
+            if (ve is >= 0.65 and <= 1.10)
+                return new(area, FindingLevel.Normal, obs, "Gemessene Luftmasse passt zu Drehzahl, Saugrohrdruck und Hubraum.", "—");
+            bool low = ve < 0.65;
+            var level = ve is >= 0.5 and <= 1.25 ? FindingLevel.Notice : FindingLevel.Abnormal;
+            return new(area, level, obs,
+                low ? "Der Luftmassenmesser meldet weniger Luft, als der Motor bei diesem Saugrohrdruck ansaugen müsste. Typische Ursachen: verschmutzter oder alternder Luftmassenmesser, Falschluft hinter dem Messer, beim Diesel offenes AGR-Ventil."
+                    : "Der Luftmassenmesser meldet mehr Luft, als bei diesem Saugrohrdruck möglich ist. Typisch: Luftmassenmesser misst zu hoch oder Saugrohrdrucksensor zu niedrig.",
+                low ? "Ansaugtrakt hinter dem Luftmassenmesser auf Risse und lose Schellen prüfen, Luftfilter prüfen, Messung mit warmem Motor wiederholen. Bleibt es so, Luftmassenmesser in der Werkstatt prüfen lassen."
+                    : "Messung wiederholen; bleibt es so, Luftmassenmesser und Saugrohrdrucksensor in der Werkstatt vergleichen lassen.");
+        }
+        if (coarse.Length >= 5)
+        {
+            double ve = Median(coarse);
+            bool egrKnown = warm.Any(f => Opt(f, "egr-cmd") is not null);
+            string obs = $"Liefergrad Frischluft {N(ve * 100, "0")} % (Median aus {coarse.Length} Messungen, {basis}), " +
+                (egrKnown ? "bei geöffneter Abgasrückführung." : "Abgasrückführung nicht mitgelesen, im Leerlauf meist offen.");
+            return ve is >= 0.30 and <= 1.15
+                ? new(area, FindingLevel.Normal, obs, "Grob plausibel. Die Abgasrückführung ersetzt einen Teil der Frischluft, daher nur eine grobe Einordnung.", "Genauer lässt sich das bei einer Fahrt unter Last bewerten (Abgasrückführung dann zu).")
+                : new(area, FindingLevel.Notice, obs, "Selbst mit Abgasrückführung ungewöhnlich. Luftmassenmesser, Ansaugtrakt oder AGR-Ventil könnten beteiligt sein.", "Bei einer Fahrt mit Volllast wiederholen; dann ist die Bewertung genauer.");
+        }
+        return new(area, FindingLevel.NotAssessable, $"{fine.Length + coarse.Length} geeignete Messungen ({basis}).", "Zu wenige Messungen mit warmem Motor und laufender Luftmassenmessung.", "Mit warmem Motor mindestens 10 Messungen aufzeichnen.");
+    }
+
+    // Charge pressure under load, only from drives: manifold pressure minus barometric pressure at high load.
+    // Generic rule of thumb for charged car engines: clearly more than 60 kPa above ambient at full load.
+    private static LiveFinding Boost(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool? turbo)
+    {
+        const string area = "Ladedruck unter Last";
+        double? baro = frames.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b
+            : frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var o && double.IsFinite(o) ? o : null;
+        var load = frames.Where(f => Value(f, "load") is >= 80 && Value(f, "rpm") is >= 1800 && Value(f, "speed") is > 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        if (load.Length < 3)
+            return new(area, FindingLevel.NotAssessable, $"{load.Length} Messungen unter hoher Last.", "Ladedruck lässt sich nur bei kräftigem Beschleunigen bewerten (Last ab 80 %, ab etwa 1800 1/min).",
+                "Bei der nächsten Fahrt einmal zügig im 3. oder 4. Gang beschleunigen, wo das sicher und erlaubt ist.");
+        if (baro is not double ambient)
+            return new(area, FindingLevel.NotAssessable, $"Saugrohrdruck unter Last bis {N(load.Max(), "0")} kPa.", "Ohne Luftdruck (PID 33) oder Messung bei stehendem Motor fehlt der Bezug.", "Erweiterte Werte mitlesen oder die Aufzeichnung mit Zündung an und Motor aus beginnen.");
+        double peak = load.OrderByDescending(v => v).Take(3).Average() - ambient;
+        string obs = $"Bis {N(peak, "0")} kPa über Umgebungsdruck ({N(ambient, "0")} kPa) bei {load.Length} Messungen unter hoher Last.";
+        if (turbo != true)
+            return peak >= 30
+                ? new(area, FindingLevel.Normal, obs, "Der Motor ist aufgeladen und baut Ladedruck auf.", "Für eine genauere Einordnung im Profil den Motor eintragen (z. B. TDI, TFSI).")
+                : new(area, turbo == false ? FindingLevel.Normal : FindingLevel.NotAssessable, obs,
+                    turbo == false ? "Saugmotor: kein Ladedruck zu erwarten." : "Aus dem Profil geht nicht hervor, ob der Motor aufgeladen ist.", turbo == false ? "—" : "Motor im Fahrzeugprofil eintragen.");
+        if (peak >= 60)
+            return new(area, FindingLevel.Normal, obs, "Der Turbolader baut unter Last deutlich Ladedruck auf.", "—");
+        return new(area, peak >= 30 ? FindingLevel.Notice : FindingLevel.Abnormal, obs,
+            "Für einen aufgeladenen Motor ist das unter Volllast wenig. Typische Ursachen: undichter Ladeluftschlauch oder Ladeluftkühler, Fehler an Ladedruckregelung oder Unterdruckdose, Turbolader. Bei Leistungsmangel oder Notlauf passt das ins Bild.",
+            "Ladeluftschläuche und Schellen auf Ölnebel und Risse prüfen; Fehlerspeicher lesen (z. B. P0299 Ladedruck zu niedrig). Bleibt es so, Ladedrucksystem in der Werkstatt prüfen lassen.");
+    }
+
+    private static double Median(double[] values)
+    {
+        var sorted = values.OrderBy(v => v).ToArray();
+        int n = sorted.Length;
+        return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
     }
 }
