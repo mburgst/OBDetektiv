@@ -115,7 +115,7 @@ public sealed partial class MainViewModel
             ElmLiveStatus = "Thermostat-Fahrtest eingestellt: 300 Messungen alle 5 s (25 min), Aufzeichnung während der Fahrt. Motor kalt. Im Stand Adapter wählen, bestätigen und starten, Laptop verstauen, dann kalt losfahren, möglichst Landstraße oder Autobahn. Nach der Fahrt im Stand auswerten und speichern.";
         });
         ThermostatSimulateOkCommand = new ActionCommand(_ => SimulateThermostat("thermostat-ok", [], "Thermostat in Ordnung"));
-        ThermostatSimulateOpenCommand = new ActionCommand(_ => SimulateThermostat("thermostat-open", ["P0128"], "Thermostat hängt offen"));
+        ThermostatSimulateOpenCommand = new ActionCommand(_ => SimulateThermostat("thermostat-open-oil", ["P0128"], "Thermostat hängt offen (mit Öltemperatur)"));
     }
 
     private void SimulateThermostat(string scenario, IReadOnlyList<string> codes, string title)

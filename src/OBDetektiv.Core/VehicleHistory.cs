@@ -260,7 +260,14 @@ public static class VehicleHistory
 public sealed class VehicleHistoryStore(string directory)
 {
     public string Directory { get; } = directory;
-    public static VehicleHistoryStore Default => new(AppPaths.Combine("history", "vehicle-data"));
+    public static string Root => AppPaths.Combine("history", "vehicle-data");
+    public static VehicleHistoryStore Default => new(Root);
+
+    // Readings of one vehicle profile live in a subfolder named by the profile id (32 hex digits).
+    public static VehicleHistoryStore ForProfile(string root, string? profileId) =>
+        profileId is null ? new(root)
+        : IsProfileFolder(profileId) ? new(Path.Combine(root, profileId)) : throw new ArgumentException("Ungültige Profil-ID.");
+    public static bool IsProfileFolder(string name) => name.Length == 32 && name.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     public string Add(VehicleDataSnapshot s)
     {

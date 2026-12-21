@@ -12,11 +12,12 @@ public interface IElmLiveLink : IElmFaultLink
     void SendPid(byte pid);
 }
 
-public sealed record ElmLivePlan(int Samples, int IntervalSeconds)
+public sealed record ElmLivePlan(int Samples, int IntervalSeconds, bool Extended = false)
 {
     public const int MaxSamples = 300;
     public const int MaxIntervalSeconds = 10;
-    public bool Valid => Samples is >= 1 and <= MaxSamples && IntervalSeconds is >= 1 and <= MaxIntervalSeconds;
+    // The extended set needs about twice the requests per sample, so it needs at least 2 s between samples.
+    public bool Valid => Samples is >= 1 and <= MaxSamples && IntervalSeconds is >= 1 and <= MaxIntervalSeconds && (!Extended || IntervalSeconds >= 2);
     public TimeSpan Duration => TimeSpan.FromSeconds((Samples - 1) * IntervalSeconds);
 }
 
@@ -44,14 +45,14 @@ public static class ElmLive
         ElmFaultStep.Target, ElmFaultStep.Filter, ElmFaultStep.Route, ElmFaultStep.Supply];
 
     public static IReadOnlySet<byte> AllowedPids { get; } =
-        new HashSet<byte>(ObdMode01.Pids.Select(p => p.Id).Concat([(byte)0x20, (byte)0x40]));
+        new HashSet<byte>(ObdMode01.Pids.Concat(ObdMode01.Extra).Select(p => p.Id).Concat([(byte)0x20, (byte)0x40]));
 
     public static string PidCommand(byte pid) =>
         AllowedPids.Contains(pid) ? "01" + pid.ToString("X2") : throw new ArgumentOutOfRangeException(nameof(pid));
 
     // Generous: setup, bitmaps and per-sample time with eight values of up to 4 s each would be far longer,
     // but a stop on the first timeout keeps the real run short. The worker never waits past this limit.
-    public static int WorkerSeconds(ElmLivePlan plan) => 45 + (int)plan.Duration.TotalSeconds + plan.Samples * 3;
+    public static int WorkerSeconds(ElmLivePlan plan) => 45 + (int)plan.Duration.TotalSeconds + plan.Samples * (plan.Extended ? 6 : 3);
 
     public static ElmLiveTrace Read(IElmLiveLink link, ElmPort selected, ElmLivePlan plan)
     {
@@ -77,7 +78,7 @@ public static class ElmLive
             }
             // Bitmap 00 was already read as the route check. Follow the documented chain only as far as needed.
             byte[] page0 = Payload(setup[^2])!;
-            bool needs20 = ObdMode01.Pids.Any(p => p.Id > 0x20);
+            bool needs20 = ObdMode01.Live(plan.Extended).Any(p => p.Id > 0x20);
             if (needs20 && ObdMode01.Supports(0x00, page0, 0x20))
             {
                 var p20 = Exchange(link, PidCommand(0x20), () => link.SendPid(0x20), simulation, false);
@@ -90,7 +91,7 @@ public static class ElmLive
                     if (DecodePid(p40, 0x40).State != "ok") return;
                 }
             }
-            var supported = SupportedPids(page0, bitmaps.Select(Payload).ToArray());
+            var supported = SupportedPids(page0, bitmaps.Select(Payload).ToArray(), plan.Extended);
             if (supported.Count == 0) return;
             long sampleStart = link.Milliseconds;
             for (int i = 0; i < plan.Samples; i++)
@@ -196,7 +197,7 @@ public static class ElmLive
                 if (data.Length != 6) return new("invalid", "Ungültige PID-Bitmap.");
                 if (pid == 0 && data.AsSpan(2).IndexOfAnyExcept((byte)0) < 0) return new("route-invalid", "Keine verwertbare PID-00-Antwort von 7E8.");
             }
-            else if (data.Length != ObdMode01.Pids.Single(p => p.Id == pid).Bytes + 2) return new("invalid", "Falsche Länge der Messwertantwort.");
+            else if (data.Length != ObdMode01.Live(true).Single(p => p.Id == pid).Bytes + 2) return new("invalid", "Falsche Länge der Messwertantwort.");
             return new("ok", "", data);
         }
         catch (InvalidDataException ex) { return new("invalid", ex.Message); }
@@ -205,11 +206,11 @@ public static class ElmLive
     private static byte[]? Payload(ElmExchange item) =>
         item.Command == "0100" ? DecodePid(item, 0x00).Payload : DecodePid(item, item.Command).Payload;
 
-    private static List<ObdMode01.Pid> SupportedPids(byte[] page0, byte[]?[] pages)
+    private static List<ObdMode01.Pid> SupportedPids(byte[] page0, byte[]?[] pages, bool extended)
     {
         byte[]? page20 = pages.FirstOrDefault(p => p is [_, 0x20, ..]);
         byte[]? page40 = pages.FirstOrDefault(p => p is [_, 0x40, ..]);
-        return ObdMode01.Pids.Where(p => p.Id switch
+        return ObdMode01.Live(extended).Where(p => p.Id switch
         {
             < 0x20 => ObdMode01.Supports(0x00, page0, p.Id),
             < 0x40 => page20 != null && ObdMode01.Supports(0x20, page20, p.Id),
@@ -262,7 +263,8 @@ public static class ElmLive
 
         byte[] page0 = Payload(trace.Setup[^2])!;
         var expected = new List<byte>();
-        if (ObdMode01.Pids.Any(p => p.Id > 0x20) && ObdMode01.Supports(0x00, page0, 0x20)) expected.Add(0x20);
+        var livePids = ObdMode01.Live(trace.Plan.Extended);
+        if (livePids.Any(p => p.Id > 0x20) && ObdMode01.Supports(0x00, page0, 0x20)) expected.Add(0x20);
         var pages = new List<byte[]?>();
         for (int i = 0; i < trace.Bitmaps.Length; i++)
         {
@@ -278,9 +280,9 @@ public static class ElmLive
             if (expected[i] == 0x20 && ObdMode01.Supports(0x20, d.Payload!, 0x40)) expected.Add(0x40);
         }
         if (trace.Bitmaps.Length != expected.Count) throw new InvalidDataException("Bitmap-Abfrage unvollständig.");
-        var supported = SupportedPids(page0, pages.ToArray());
+        var supported = SupportedPids(page0, pages.ToArray(), trace.Plan.Extended);
         string[] supportedKeys = supported.Select(p => p.Key).ToArray();
-        string[] unsupportedKeys = ObdMode01.Pids.Where(p => !supported.Contains(p)).Select(p => p.Key).ToArray();
+        string[] unsupportedKeys = livePids.Where(p => !supported.Contains(p)).Select(p => p.Key).ToArray();
         if (supported.Count == 0)
         {
             if (trace.Samples.Length != 0) throw new InvalidDataException("Messungen ohne unterstützte Werte.");
@@ -315,7 +317,7 @@ public static class ElmLive
             DateTimeOffset at = simulation
                 ? DateTimeOffset.UnixEpoch.AddSeconds((long)s * trace.Plan.IntervalSeconds)
                 : row[^1].ReceivedUtc!.Value;
-            frames.Add(new(at, ObdMode01.Pids.Select(p => values.TryGetValue(p.Key, out var m) ? m
+            frames.Add(new(at, livePids.Select(p => values.TryGetValue(p.Key, out var m) ? m
                 : ObdMode01.Missing(p, supported.Contains(p) ? "no-response" : "unsupported")).ToArray()));
         }
         if (state == "ok" && frames.Count != trace.Plan.Samples) throw new InvalidDataException("Messreihe vorzeitig beendet.");

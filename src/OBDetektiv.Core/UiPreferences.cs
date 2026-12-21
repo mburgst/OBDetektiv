@@ -12,7 +12,9 @@ public sealed record UiPreferences(
     [property:JsonRequired] int Height,
     [property:JsonRequired] bool ShowCruise,
     [property:JsonRequired] bool ShowHardware,
-    [property:JsonRequired] bool ShowHistory)
+    [property:JsonRequired] bool ShowHistory,
+    bool ExpertMode = false,
+    bool AutoSaveHistory = true)
 {
     public static UiPreferences Default { get; } = new("autodiag.ui.v1", "dark", "de", 1180, 790, true, true, true);
 }

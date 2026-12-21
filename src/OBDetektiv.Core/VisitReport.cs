@@ -9,7 +9,7 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
-    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null);
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown);
 
 public static class VisitReport
 {
@@ -47,7 +47,7 @@ public static class VisitReport
         LiveAnalysisResult? live = null; ThermostatResult? thermo = null;
         if (input.Recording is { } rec)
         {
-            live = LiveAnalysis.Analyze(rec);
+            live = LiveAnalysis.Analyze(rec, input.Engine);
             thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
         }
         bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true;

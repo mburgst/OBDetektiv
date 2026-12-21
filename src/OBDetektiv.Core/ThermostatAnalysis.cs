@@ -81,11 +81,31 @@ public static class ThermostatAnalysis
         var heat = Heat(points);
         var codes = FaultCodes(conditions.FaultCodes, out var codeHints);
         var findings = new List<LiveFinding> { sensor, warmup, regulation, heat, codes };
+        if (OilFinding(frames, points) is { } oil) findings.Insert(2, oil);
 
         var verdict = Decide(sensor, warmup, regulation, heat, codeHints);
         var (headline, explanation) = Headline(verdict, points, milestones);
         bool drove = points.Any(p => p.Speed is > 10);
         return new(recording.Source, verdict, headline, explanation, milestones, findings, Remedies(verdict), Limits(recording.Source, drove));
+    }
+
+    // Extended ELM set only. Oil that runs clearly warmer than the coolant while the coolant stays low is a
+    // further hint that heat leaves through the radiator (thermostat open). A hint, never a part verdict.
+    private static LiveFinding? OilFinding(IReadOnlyList<TelemetryFrame> frames, Point[] points)
+    {
+        var pairs = frames.Select(f => (Oil: Value(f, "oil"), Cool: Value(f, "coolant"), T: (f.CapturedAt - frames[0].CapturedAt).TotalMinutes))
+            .Where(p => p.Oil is not null && p.Cool is not null).ToArray();
+        if (pairs.Length < 5) return null;
+        var late = pairs.Where(p => p.T >= pairs[^1].T - 5).ToArray();
+        double oil = late.Average(p => p.Oil!.Value), cool = late.Average(p => p.Cool!.Value);
+        string obs = $"Am Ende Öl {N(oil, "0")} °C, Kühlmittel {N(cool, "0")} °C.";
+        if (cool < 75 && oil - cool >= 10)
+            return new("Öl und Kühlmittel", FindingLevel.Abnormal, obs,
+                "Das Öl wird deutlich wärmer als das Kühlmittel, während das Kühlmittel niedrig bleibt. Der Motor erzeugt also genug Wärme, sie geht aber über den Kühler verloren. Das stützt den Verdacht auf ein offen hängendes Thermostat.",
+                "Thermostat prüfen lassen; vorher Kühlmittelstand prüfen.");
+        if (cool < 75 && oil < 70)
+            return new("Öl und Kühlmittel", FindingLevel.Notice, obs, "Auch das Öl ist noch kalt. Der Motor hatte vermutlich zu wenig Last oder Zeit zum Warmwerden.", "Länger messen oder den Fahrtest machen.");
+        return new("Öl und Kühlmittel", FindingLevel.Normal, obs, "Öl- und Kühlmitteltemperatur passen zueinander.", "—");
     }
 
     private static double? Value(TelemetryFrame f, string key) => f.Values.SingleOrDefault(v => v.Id == key)?.Value;

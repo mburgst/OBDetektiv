@@ -23,6 +23,7 @@ static void WriteStatus()
         json.WriteBoolean("elmMode03",true);
         json.WriteBoolean("elmLive",true);
         json.WriteBoolean("elmData",true);
+        json.WriteBoolean("elmLiveExtended",true);
         json.WriteString("gatewayLab",GatewayRehearsal.Schema);
         json.WriteString("mode","read-only-development");
         json.WriteEndObject();
@@ -349,18 +350,21 @@ int Run(string[] args)
             break;
         case "elm-live":
         {
+            bool liveExtended=args.Contains("--extended");
+            if(liveExtended)args=args.Where(a=>a!="--extended").ToArray();
             string? liveOut=args.Length==9 && args[7]=="--out"?args[8]:null;
             if(args.Length is not (7 or 9) || args.Length==9 && liveOut==null ||
                 args[..7] is not [_,_,_,var countText,var intervalText,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] || !new ElmPort(args[1],args[2]).Valid() ||
                 !int.TryParse(countText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int count) ||
                 !int.TryParse(intervalText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int interval) ||
-                !new ElmLivePlan(count,interval).Valid)
-                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10) --confirm-stationary-stable|"+ElmLive.DriveConsent+" --confirm-mode01 [--out NEU.json] erforderlich.");
-            var plan=new ElmLivePlan(count,interval);
+                !new ElmLivePlan(count,interval,liveExtended).Valid)
+                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10, erweitert ab 2) --confirm-stationary-stable|"+ElmLive.DriveConsent+" --confirm-mode01 [--extended] [--out NEU.json] erforderlich.");
+            var plan=new ElmLivePlan(count,interval,liveExtended);
             var exe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
             var workerArgs=new List<string>();
             if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))workerArgs.Add(Assembly.GetEntryAssembly()!.Location);
             workerArgs.AddRange(["_elm-live-worker",args[1],"--internal-worker",args[2],countText,intervalText,args[5],"--confirm-mode01"]);
+            if(liveExtended)workerArgs.Add("--extended-values");
             using var cancellation=new CancellationTokenSource();
             ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
             Console.CancelKeyPress+=handler;
@@ -374,11 +378,14 @@ int Run(string[] args)
             break;
         }
         case "_elm-live-worker":
-            if(args is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] ||
+        {
+            bool workerExtended=args.Length==9&&args[8]=="--extended-values";
+            if(args[..Math.Min(args.Length,8)] is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] || args.Length is not (8 or 9) || args.Length==9&&!workerExtended ||
                 !new ElmPort(args[1],args[3]).Valid() || !int.TryParse(args[4],out int liveCount) || !int.TryParse(args[5],out int liveInterval) ||
-                !new ElmLivePlan(liveCount,liveInterval).Valid)throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
+                !new ElmLivePlan(liveCount,liveInterval,workerExtended).Valid)throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
             if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Live(new(args[1],args[3]),new(liveCount,liveInterval)));
+            Print(ElmWindows.Live(new(args[1],args[3]),new(liveCount,liveInterval,workerExtended)));
+        }
             break;
         case "elm-ports":
             if (args.Length != 1) throw new ArgumentException("elm-ports");
@@ -531,7 +538,9 @@ int Run(string[] args)
         case "modules": if(args.Length!=1)throw new ArgumentException("modules");Print(VehicleCatalog.Describe());break;
         case "plan": if(args.Length>2)throw new ArgumentException("plan [ID]");if(args.Length==2)Print(Workshop.Get(args[1]));else Print(Workshop.Plans);break;
         case "signal-assess": if(args.Length!=2)throw new ArgumentException("signal-assess FILE");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");Print(SignalMatrix.Analyze(File.ReadAllText(args[1])));break;
-        case "live-review": if(args.Length!=2)throw new ArgumentException("live-review FILE");Print(LiveAnalysis.Analyze(Telemetry.Load(args[1])));break;
+        case "live-review":
+            if(args.Length is not (2 or 4) || args.Length==4&&args[2]!="--engine")throw new ArgumentException("live-review FILE [--engine diesel|benzin]");
+            Print(LiveAnalysis.Analyze(Telemetry.Load(args[1]),args.Length==4?args[3] switch{"diesel"=>EngineKind.Diesel,"benzin"=>EngineKind.Petrol,_=>throw new ArgumentException("--engine diesel|benzin")}:EngineKind.Unknown));break;
         case "visit-report":
         {
             const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--history-lab SZENARIO|--history-store] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";

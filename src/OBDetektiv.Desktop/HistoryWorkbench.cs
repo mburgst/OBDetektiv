@@ -22,6 +22,7 @@ public sealed partial class MainViewModel
             Notify(nameof(CycleTarget));
             Notify();
             RefreshEntries();
+            VehicleHistoryProfileChanged();
         }
     }
     private IReadOnlyList<HistoryItem> _entries=[];

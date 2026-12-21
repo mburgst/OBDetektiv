@@ -31,11 +31,11 @@ public sealed partial class MainViewModel
     {
         try
         {
-            var record = BatteryHistory.FromResult(result, DateTimeOffset.UtcNow, AmbientValue(out _));
+            var record = VehicleHistoryAutoSave ? BatteryHistory.FromResult(result, DateTimeOffset.UtcNow, AmbientValue(out _)) : null;
             var path = BatteryHistoryPath();
             var list = record is null ? BatteryHistory.Load(path) : BatteryHistory.Append(path, record);
             _batteryHistory = BatteryHistory.Analyze(list);
-            BatteryHistoryStatus = (record is null ? "Test nicht im Verlauf abgelegt (zu wenige Werte). " : "Test im lokalen Batterie-Verlauf abgelegt. ") + $"{list.Count} Test(s) gespeichert.";
+            BatteryHistoryStatus = (record is null ? (VehicleHistoryAutoSave ? "Test nicht im Verlauf abgelegt (zu wenige Werte). " : "Automatisches Speichern ist aus. ") : "Test im lokalen Batterie-Verlauf abgelegt. ") + $"{list.Count} Test(s) gespeichert.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { BatteryHistoryStatus = "Batterie-Verlauf nicht verfügbar · " + ex.Message; }
         Notify(nameof(BatteryHistoryFindings));

@@ -7,7 +7,8 @@ Diese Anleitung führt durch den ersten echten Einsatz von OBDetektiv mit dem GD
 1. Im Projektordner `.\validate-offline.ps1` ausführen. Am Ende dürfen nur Zeilen mit „OK“ stehen.
 2. OBDetektiv starten: `src\OBDetektiv.Desktop\bin\Release\net10.0\OBDetektiv.Desktop.exe`.
 3. Unter **Live-Daten** auf **Ohne Auto ausprobieren** klicken. Diagramme und **Automatische Auswertung** müssen erscheinen. Unter **Thermostat-Prüfung** die beiden Beispiele anklicken.
-4. Laptop-Akku laden. Für die Messung mit Motor aus ein Batterieladegerät bereithalten. Beim letzten Mal lagen nur 11,79 V an. OBDetektiv stoppt unter 11,8 V.
+4. Unter **Fahrzeughistorie** → **Profile / Historie laden** ein Profil für den Q5 anlegen (Motor z. B. „2.0 TDI“) und auswählen. Dann werden Lesungen dem Q5 zugeordnet und Diesel-Grenzwerte verwendet.
+5. Laptop-Akku laden. Für die Messung mit Motor aus ein Batterieladegerät bereithalten. Beim letzten Mal lagen nur 11,79 V an. OBDetektiv stoppt unter 11,8 V.
 
 ## Am Auto
 
@@ -21,8 +22,8 @@ Fahrzeug steht gesichert auf ebenem Grund, Handbremse an, Wählhebel in P bzw. L
 | 2 Fehlercodes | Übersicht → **Fehlerspeicher auslesen** | Zündung an, Motor aus | Bestätigte, anstehende und permanente Codes. **ELM-Prüfprotokoll privat speichern …** |
 | 2b Fahrzeugdaten | **Fehlerspeicher → Fahrzeugdaten lesen** (GD101 wählen, Häkchen) | Zündung an, Motor aus | Motorkontrollleuchte, Bereitschaft, Strecke seit dem Löschen, Freeze Frame, Bordprüfungen. Diagnosebericht enthält sie automatisch. Die Lesung landet zusätzlich im lokalen Verlauf; ab dem zweiten Termin zeigt **Verlauf auswerten** Trends. |
 | 2c Batterie | **Live-Daten → Batterie- und Starttest** | Zündung an, Motor aus, dann nach dem Klick starten | Ruhe-, Start- und Ladespannung. Wird lokal im Batterie-Verlauf gespeichert; den Test alle paar Wochen wiederholen. |
-| 3 Spannung mit Motor | **Live-Daten** → 30 Messungen, 2 s | Motor im Leerlauf, warm oder kalt | Auswertung „Bordnetz / Batterie“ (Ladespannung) |
-| 4 Thermostat | **Live-Daten** → **Thermostat-Test einstellen** (180 × 10 s, 30 min), Außentemperatur eintragen | Mindestens 6 h Standzeit, Kaltstart, Leerlauf, Heizung und Gebläse aus | Ergebnis „Thermostat-Prüfung“ mit Warmlaufzeiten. Danach an einem anderen Tag den Fahrtest (25 min). Ablauf und Abhilfe: [Thermostat prüfen](THERMOSTAT.md) |
+| 3 Spannung mit Motor | **Live-Daten** → 30 Messungen, 2 s | Motor im Leerlauf, warm oder kalt | Auswertung „Bordnetz / Batterie“ (Ladespannung) und, mit warmem Motor, „Gemisch“ |
+| 4 Thermostat | **Live-Daten** → **Thermostat-Test einstellen** (180 × 10 s, 30 min), Außentemperatur eintragen | Mindestens 6 h Standzeit, Kaltstart, Leerlauf, Heizung und Gebläse aus | Ergebnis „Thermostat-Prüfung“ mit Warmlaufzeiten. „Erweiterte Werte mitlesen“ angehakt lassen, dann wird auch die Öltemperatur verglichen. Danach an einem anderen Tag den Fahrtest (25 min). Ablauf und Abhilfe: [Thermostat prüfen](THERMOSTAT.md) |
 | 5 Tempomat | Ablauf im [Standprotokoll](Q5-STANDPROTOKOLL.md) | Zündung an | Hebelstellung, Reaktion und Bemerkungen pro Zündzyklus |
 
 Nach jeder Live-Messung unter **Live-Daten** die Aufzeichnung mit **JSON speichern** sichern. Mit **CSV exportieren** kannst du sie zusätzlich weitergeben.

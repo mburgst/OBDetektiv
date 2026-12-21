@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
     }
 
     internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
-        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData);
+        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, ProfileEngine);
 
     private void NotifyVisit() => Notify(nameof(VisitContents));
 }

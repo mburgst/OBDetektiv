@@ -19,6 +19,9 @@ public sealed partial class MainViewModel
     public bool ShowCruiseCard {get=>_preferences.ShowCruise;set{if(value!=ShowCruiseCard)ChangePreferences(_preferences with{ShowCruise=value});}}
     public bool ShowHardwareCard {get=>_preferences.ShowHardware;set{if(value!=ShowHardwareCard)ChangePreferences(_preferences with{ShowHardware=value});}}
     public bool ShowHistoryCard {get=>_preferences.ShowHistory;set{if(value!=ShowHistoryCard)ChangePreferences(_preferences with{ShowHistory=value});}}
+    public bool ExpertMode {get=>_preferences.ExpertMode;set{if(value==ExpertMode)return;ChangePreferences(_preferences with{ExpertMode=value});Notify(nameof(ExpertMode));Notify(nameof(ExpertModeText));if(!value&&ExpertPages.Contains(Page))Page=0;}}
+    public string ExpertModeText=>ExpertMode?L("Expertenansicht: an","Expert view: on"):L("Expertenansicht: aus","Expert view: off");
+    public ICommand ToggleExpertCommand {get;private set;}=null!;
     public ICommand ResetPreferencesCommand {get;private set;}=null!;
     private string L(string de,string en)=>English?en:de;
     public string PreferenceStatus=>_preferenceStatus switch{
@@ -90,7 +93,7 @@ public sealed partial class MainViewModel
         if(previous.ShowHistory!=value.ShowHistory)Notify(nameof(ShowHistoryCard));
         Notify(nameof(PreferenceStatus));
     }
-    private void InitializePreferences(){var result=UiPreferenceStore.Load(UiPreferenceStore.DefaultPath);_preferences=result.Value;_preferenceStatus=result.Status;ApplyTheme();ResetPreferencesCommand=new ActionCommand(_=>ChangePreferences(UiPreferences.Default));}
+    private void InitializePreferences(){var result=UiPreferenceStore.Load(UiPreferenceStore.DefaultPath);_preferences=result.Value;_preferenceStatus=result.Status;ApplyTheme();ResetPreferencesCommand=new ActionCommand(_=>{bool expert=ExpertMode;ChangePreferences(UiPreferences.Default);if(expert)Notify(nameof(ExpertMode));Notify(nameof(ExpertModeText));Notify(nameof(VehicleHistoryAutoSave));});ToggleExpertCommand=new ActionCommand(_=>ExpertMode=!ExpertMode);}
     public void SavePreferences(double width,double height)
     {
         try {

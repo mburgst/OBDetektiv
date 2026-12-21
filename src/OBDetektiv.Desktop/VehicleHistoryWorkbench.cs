@@ -10,12 +10,26 @@ namespace OBDetektiv.Desktop;
 // for clearing between visits, odometer drops, recurring codes and on-board tests drifting to their limit.
 public sealed partial class MainViewModel
 {
-    private bool _historyAutoSave = true;
     private string _historyStatus = "";
     private VehicleHistoryResult? _vehicleHistory;
-    internal Func<VehicleHistoryStore> VehicleHistoryStoreFactory { get; set; } = () => VehicleHistoryStore.Default;
+    internal EngineKind ProfileEngine => VehicleProfileHints.FromText(HistoryVehicle?.Engine + " " + HistoryVehicle?.Model);
+    internal Func<string> VehicleHistoryRoot { get; set; } = () => VehicleHistoryStore.Root;
+    internal VehicleHistoryStore VehicleHistoryStoreFactory() => VehicleHistoryStore.ForProfile(VehicleHistoryRoot(), HistoryVehicle?.Id);
+    public string VehicleHistoryProfileText => HistoryVehicle is { } p
+        ? $"Fahrzeugprofil: {p.Display}. Neue Lesungen werden diesem Profil zugeordnet."
+        : "Kein Fahrzeugprofil gewählt: Lesungen landen im allgemeinen Verlauf. Unten „Profile / Historie laden“ und ein Profil wählen, um Verläufe je Fahrzeug zu trennen.";
 
-    public bool VehicleHistoryAutoSave { get => _historyAutoSave; set { _historyAutoSave = value; Notify(); } }
+    // Called when the vehicle profile changes: the evaluated history belongs to the previous profile.
+    internal void VehicleHistoryProfileChanged()
+    {
+        _vehicleHistory = null;
+        foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText), "LiveFindings", "LiveAnalysisLimits", nameof(VehicleDataFindings) }) Notify(n);
+        VehicleHistoryStatus = VehicleHistoryCountText();
+        if (HistoryVehicle is { } p && VisitVehicle == "Audi Q5 8R") VisitVehicle = $"{p.Label} · {p.Model}".Trim(' ', '·');
+        NotifyVisit();
+    }
+
+    public bool VehicleHistoryAutoSave { get => Preferences.AutoSaveHistory; set { if (value == Preferences.AutoSaveHistory) return; ChangePreferences(Preferences with { AutoSaveHistory = value }); Notify(); } }
     public string VehicleHistoryStatus { get => _historyStatus; set { _historyStatus = value; Notify(); } }
     internal VehicleHistoryResult? VehicleHistoryData => _vehicleHistory;
     public bool HasVehicleHistory => _vehicleHistory != null;
@@ -84,7 +98,7 @@ public sealed partial class MainViewModel
     // Called after every successful reading; simulations never enter the store.
     private void RememberInHistory(VehicleDataSnapshot? data)
     {
-        if (data is null || data.Source != ElmVehicleData.Source || !_historyAutoSave) { VehicleHistoryStatus = VehicleHistoryCountText(); return; }
+        if (data is null || data.Source != ElmVehicleData.Source || !VehicleHistoryAutoSave) { VehicleHistoryStatus = VehicleHistoryCountText(); return; }
         try
         {
             VehicleHistoryStoreFactory().Add(data);

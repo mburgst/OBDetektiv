@@ -35,7 +35,9 @@ public sealed partial class MainViewModel
     }
     public bool CanReadVehicleData => CanConfirmElmLive && _vehicleDataConsent;
     public string VehicleDataStatus { get => _vehicleDataStatus; private set { _vehicleDataStatus = value; Notify(); } }
-    public IReadOnlyList<LiveFinding> VehicleDataFindings => VehicleData is { } d ? VehicleDataAnalysis.Analyze(d) : [];
+    public IReadOnlyList<LiveFinding> VehicleDataFindings => VehicleData is { } d
+        ? (HistoryVehicle is { } p && VehicleProfileHints.ProfileMatch(p.Label, p.Engine + " " + p.Model, d) is { } match ? [match, .. VehicleDataAnalysis.Analyze(d)] : VehicleDataAnalysis.Analyze(d))
+        : [];
     public IReadOnlyList<string> VehicleDataValues => VehicleData is { } d
         ? d.Values.Where(v => v.Key is not ("readiness" or "ff-dtc")).Select(Line).ToArray() : [];
     public string VehicleDataExtra

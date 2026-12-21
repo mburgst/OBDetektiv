@@ -8,7 +8,14 @@ namespace OBDetektiv.Desktop;
 // the selection is consumed, the supervisor decodes the raw answers again, a stop is never shown as zero.
 public sealed partial class MainViewModel
 {
-    private bool _elmLiveConsent, _elmLiveDrive;
+    private bool _elmLiveConsent, _elmLiveDrive, _elmLiveExtended = true;
+    public bool ElmLiveExtended
+    {
+        get => _elmLiveExtended;
+        set { if (!HardwareIdle) return; _elmLiveExtended = value; ElmLiveConsent = false; Notify(); Notify(nameof(ElmLiveDuration)); }
+    }
+    // The extended set needs at least 2 s between samples; at 1 s only the basic values are read.
+    private ElmLivePlan CurrentElmLivePlan => new(_elmLiveSamples, _elmLiveInterval, _elmLiveExtended && _elmLiveInterval >= 2);
     public bool ElmLiveDrive
     {
         get => _elmLiveDrive;
@@ -37,8 +44,10 @@ public sealed partial class MainViewModel
     {
         get
         {
-            var d = new ElmLivePlan(_elmLiveSamples, _elmLiveInterval).Duration;
-            return d.TotalMinutes >= 1 ? $"Dauer etwa {Math.Ceiling(d.TotalMinutes)} min" : $"Dauer etwa {d.TotalSeconds:0} s";
+            var plan = CurrentElmLivePlan;
+            var d = plan.Duration;
+            string text = d.TotalMinutes >= 1 ? $"Dauer etwa {Math.Ceiling(d.TotalMinutes)} min" : $"Dauer etwa {d.TotalSeconds:0} s";
+            return _elmLiveExtended && !plan.Extended ? text + " · bei 1 s nur Grundwerte" : text;
         }
     }
     public bool CanConfirmElmLive => HardwareIdle && !SupplyStopped && !_elmFaultStopped && _elmPort != null && ElmPorts.Contains(_elmPort);
@@ -58,7 +67,7 @@ public sealed partial class MainViewModel
     public ICommand ElmLiveSimulateCommand { get; private set; } = null!;
 
     private static string Names(string[] keys) =>
-        string.Join(", ", keys.Select(k => ObdMode01.Pids.Single(p => p.Key == k).Label));
+        string.Join(", ", keys.Select(k => ObdMode01.Find(k)?.Label ?? k));
 
     private void InitializeElmLive()
     {
@@ -80,6 +89,7 @@ public sealed partial class MainViewModel
         InitializeThermostat();
         InitializeVehicleData();
         InitializeVehicleHistory();
+        InitializeLocalData();
         InitializeBattery();
     }
 
@@ -95,7 +105,7 @@ public sealed partial class MainViewModel
     {
         if (!CanReadElmLive) return;
         var selected = SelectedElmPort!;
-        var plan = new ElmLivePlan(_elmLiveSamples, _elmLiveInterval);
+        var plan = CurrentElmLivePlan;
         bool drive = _elmLiveDrive;
         ResetElmSelection(); // Each live attempt consumes binding and consent.
         NotifyElmLive();
@@ -110,11 +120,11 @@ public sealed partial class MainViewModel
             if (!OperatingSystem.IsWindows() || arch == null)
                 throw new IOException("Windows-Worker fehlt. Bitte das vollständige Windows-Paket verwenden.");
             var path = Path.Combine(WorkerRoot, "probe-" + arch, "OBDetektiv.Cli.exe");
-            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true);
+            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true, requireElmLiveExtended: plan.Extended);
             string[] request = ["_elm-live-worker", selected.Port, "--internal-worker", selected.Binding,
                 plan.Samples.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plan.IntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                drive ? ElmLive.DriveConsent : "--confirm-stationary-stable", "--confirm-mode01"];
+                drive ? ElmLive.DriveConsent : "--confirm-stationary-stable", "--confirm-mode01", .. (plan.Extended ? new[] { "--extended-values" } : [])];
             awaitingClose = true;
             var response = await RunHardwareWorker(path, request, TimeSpan.FromSeconds(ElmLive.WorkerSeconds(plan)));
             HardwareToken.ThrowIfCancellationRequested();

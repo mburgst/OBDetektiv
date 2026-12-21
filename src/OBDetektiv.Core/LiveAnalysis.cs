@@ -22,7 +22,7 @@ public static class LiveAnalysis
 {
     public const double IdleRpmMin = 500, IdleRpmMax = 1200;
 
-    public static LiveAnalysisResult Analyze(TelemetryRecording recording)
+    public static LiveAnalysisResult Analyze(TelemetryRecording recording, EngineKind engine = EngineKind.Unknown)
     {
         Telemetry.Validate(recording);
         var frames = recording.Frames;
@@ -33,8 +33,11 @@ public static class LiveAnalysis
             Voltage(frames),
             Coolant(frames, duration),
             Idle(frames),
-            Manifold(frames)
+            Manifold(frames, engine)
         };
+        // Extended ELM set only: mixture adaptation, oil temperature, EGR.
+        if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
+        if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
         var limits = new List<string>
         {
             "Grenzwerte sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben. Ein auffälliger Wert ist ein Hinweis für die nächste Prüfung, kein Bauteilbefund.",
@@ -54,13 +57,52 @@ public static class LiveAnalysis
         frames.Select(f => Value(f, key)).OfType<double>().ToArray();
     private static string N(double v, string format = "0.0") => v.ToString(format, System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
 
+    private static double? Opt(TelemetryFrame f, string key) => f.Values.FirstOrDefault(v => v.Id == key)?.Value;
+
+    // Total fuel adaptation (short + long term) with a warm engine. Generic heuristic: within ±10 % is normal.
+    private static LiveFinding Mixture(IReadOnlyList<TelemetryFrame> frames)
+    {
+        const string area = "Gemisch (Gemischkorrektur)";
+        var warm = frames.Where(f => Value(f, "coolant") is >= 70 && Value(f, "rpm") is > IdleRpmMin).ToArray();
+        double? Total(TelemetryFrame f, string bank) => Opt(f, "stft" + bank) is { } s && Opt(f, "ltft" + bank) is { } l ? s + l : null;
+        var b1 = warm.Select(f => Total(f, "1")).OfType<double>().OrderBy(x => x).ToArray();
+        var b2 = warm.Select(f => Total(f, "2")).OfType<double>().OrderBy(x => x).ToArray();
+        if (b1.Length < 5)
+            return new(area, FindingLevel.NotAssessable, $"{b1.Length} Werte mit warmem Motor.", "Die Gemischkorrektur ist erst mit warmem Motor (über 70 °C) aussagekräftig.", "Mit warmem Motor im Leerlauf und bei 2500 1/min messen.");
+        double m1 = b1[b1.Length / 2];
+        double? m2 = b2.Length >= 5 ? b2[b2.Length / 2] : null;
+        string obs = $"Summe aus Kurz- und Langzeitkorrektur Bank 1: {N(m1, "+0.0;-0.0;0")} %" + (m2 is { } x ? $", Bank 2: {N(x, "+0.0;-0.0;0")} %" : "") + $" (Median aus {b1.Length} warmen Werten).";
+        double worst = Math.Max(Math.Abs(m1), Math.Abs(m2 ?? 0));
+        double side = Math.Abs(m1) >= Math.Abs(m2 ?? 0) ? m1 : m2!.Value;
+        string meaning = side > 0
+            ? "Das Steuergerät gibt mehr Kraftstoff zu, weil es zu viel Luft sieht oder zu wenig Kraftstoff ankommt: typisch Falschluft (Schläuche, Ansaugtrakt, Kurbelgehäuseentlüftung), Luftmassenmesser oder Kraftstoffdruck."
+            : "Das Steuergerät nimmt Kraftstoff weg: typisch zu hoher Kraftstoffdruck, undichte Einspritzdüsen, Tankentlüftung oder ein falsch messender Sensor.";
+        if (worst > 20) return new(area, FindingLevel.Abnormal, obs, meaning, "Ansaugtrakt auf Falschluft prüfen, Luftmassenmesser und Kraftstoffdruck prüfen lassen.");
+        if (worst > 10) return new(area, FindingLevel.Notice, obs, meaning, "Im Leerlauf und bei 2500 1/min vergleichen: Ist es nur im Leerlauf so, spricht das für Falschluft.");
+        if (m2 is { } y && Math.Abs(m1 - y) > 10)
+            return new(area, FindingLevel.Notice, obs, "Die beiden Zylinderbänke werden unterschiedlich korrigiert. Das deutet auf ein Problem nur einer Seite hin, etwa Falschluft oder eine Lambdasonde.", "Bank mit der größeren Korrektur prüfen lassen.");
+        return new(area, FindingLevel.Normal, obs, "Das Gemisch wird nur wenig nachgeregelt.", "—");
+    }
+
+    private static LiveFinding Oil(IReadOnlyList<TelemetryFrame> frames)
+    {
+        const string area = "Motoröl";
+        var oil = frames.Select(f => Opt(f, "oil")).OfType<double>().ToArray();
+        double max = oil.Max();
+        string obs = $"Öltemperatur {N(oil.Min(), "0")}–{N(max, "0")} °C.";
+        if (max >= 140) return new(area, FindingLevel.Abnormal, obs, "Sehr heißes Öl. Das kann den Motor schädigen.", "Last reduzieren, Ölstand und Kühlung prüfen lassen.");
+        if (max >= 125) return new(area, FindingLevel.Notice, obs, "Hohe Öltemperatur, bei langer Volllast noch möglich.", "Ölstand prüfen; bei normaler Fahrt wiederholen.");
+        return new(area, FindingLevel.Normal, obs, "Öltemperatur unauffällig.", "—");
+    }
+
     private static LiveFinding DataQuality(IReadOnlyList<TelemetryFrame> frames)
     {
-        int total = frames.Count * ObdMode01.Pids.Count;
+        int total = frames.Sum(f => f.Values.Count);
         var missing = frames.SelectMany(f => f.Values).Where(v => v.Value is null).ToArray();
-        var unsupported = ObdMode01.Pids.Where(p => frames.All(f => f.Values.Single(v => v.Id == p.Key).Quality == "unsupported"))
-            .Select(p => p.Label).ToArray();
-        int gaps = missing.Length - unsupported.Length * frames.Count;
+        var keys = frames.SelectMany(f => f.Values.Select(v => v.Id)).Distinct().ToArray();
+        var unsupportedKeys = keys.Where(k => frames.All(f => f.Values.FirstOrDefault(v => v.Id == k) is not { } m || m.Quality == "unsupported")).ToArray();
+        var unsupported = unsupportedKeys.Select(k => ObdMode01.Find(k)?.Label ?? k).ToArray();
+        int gaps = missing.Length - frames.Sum(f => f.Values.Count(v => unsupportedKeys.Contains(v.Id)));
         string obs = $"{frames.Count} Messungen, {total - missing.Length} von {total} Werten vorhanden.";
         if (unsupported.Length > 0) obs += $" Nicht unterstützt: {string.Join(", ", unsupported)}.";
         return gaps > 0
@@ -156,7 +198,7 @@ public static class LiveAnalysis
         return new(area, FindingLevel.Normal, obs, "Ruhiger Leerlauf.", "—");
     }
 
-    private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames)
+    private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames, EngineKind engine)
     {
         const string area = "Saugrohrdruck / Ladedruck";
         var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
@@ -173,8 +215,16 @@ public static class LiveAnalysis
             return new(area, FindingLevel.NotAssessable, "Keine Werte im Leerlauf.", "Ohne Leerlaufwerte keine Einordnung.", "Ladedruck lässt sich nur unter Last bewerten, nicht im Stand.");
         double mean = idle.Average();
         string obs = $"Leerlauf: Mittel {N(mean, "0")} kPa.";
-        return mean is >= 85 and <= 115
-            ? new(area, FindingLevel.Normal, obs, "Beim Diesel liegt der Saugrohrdruck im Leerlauf nahe am Umgebungsluftdruck.", "Der Ladedruck unter Last lässt sich nur bei einer Fahrt prüfen. Das ist bewusst nicht Teil der Standprüfung.")
-            : new(area, FindingLevel.Abnormal, obs, "Im Leerlauf weicht der Druck deutlich vom Umgebungsluftdruck ab.", "Ladedrucksensor, Schläuche und Unterdrucksystem prüfen lassen.");
+        const string load = "Der Ladedruck unter Last lässt sich nur bei einer Fahrt prüfen. Das ist bewusst nicht Teil der Standprüfung.";
+        // Diesel engines run unthrottled (near ambient pressure); petrol engines draw a vacuum at idle (about 20–55 kPa).
+        bool dieselLike = mean is >= 85 and <= 115, petrolLike = mean is >= 20 and <= 55;
+        return (engine, dieselLike, petrolLike) switch
+        {
+            (EngineKind.Diesel, true, _) or (EngineKind.Unknown, true, _) => new(area, FindingLevel.Normal, obs, "Beim Diesel liegt der Saugrohrdruck im Leerlauf nahe am Umgebungsluftdruck.", load),
+            (EngineKind.Petrol, _, true) or (EngineKind.Unknown, _, true) => new(area, FindingLevel.Normal, obs, "Beim Benziner erzeugt die fast geschlossene Drosselklappe im Leerlauf einen Unterdruck; das ist normal.", load),
+            (EngineKind.Diesel, _, true) or (EngineKind.Petrol, true, _) => new(area, FindingLevel.Notice, obs, $"Der Wert passt zu einem anderen Motortyp als im Fahrzeugprofil ({VehicleProfileHints.Name(engine)}).", "Fahrzeugprofil prüfen; wenn es stimmt, Saugrohrdrucksensor prüfen lassen."),
+            _ => new(area, FindingLevel.Abnormal, obs, engine == EngineKind.Petrol ? "Beim Benziner liegt der Leerlauf-Unterdruck üblicherweise bei etwa 20–55 kPa." : "Im Leerlauf weicht der Druck deutlich von den üblichen Werten ab (Diesel nahe Umgebungsdruck, Benziner deutlicher Unterdruck).",
+                engine == EngineKind.Petrol ? "Auf Falschluft prüfen; Saugrohrdrucksensor und Schläuche prüfen lassen." : "Ladedrucksensor, Schläuche und Unterdrucksystem prüfen lassen.")
+        };
     }
 }
