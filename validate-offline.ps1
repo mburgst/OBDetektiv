@@ -6,21 +6,72 @@ $base = [Environment]::GetFolderPath('LocalApplicationData')
 if ([string]::IsNullOrWhiteSpace($base)) { throw 'Local application data directory unavailable.' }
 $logDir = Join-Path (Join-Path $base 'OBDetektiv/offline-validation') ([DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $logDir | Out-Null
+Write-Host ("PowerShell {0} ({1})" -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition)
+# Works in Windows PowerShell 5.1 and PowerShell 7. Native output is captured through
+# System.Diagnostics.Process so that stderr text never becomes a PowerShell error record
+# and every log is written as UTF-8 without BOM in both PowerShell editions.
+$utf8 = New-Object System.Text.UTF8Encoding $false
+$dotnetPath = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Path
+function ConvertTo-NativeArgument([string]$Value) {
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
+    $builder = New-Object System.Text.StringBuilder
+    [void]$builder.Append('"')
+    $slashes = 0
+    foreach ($ch in $Value.ToCharArray()) {
+        if ($ch -eq '\') { $slashes++; continue }
+        if ($ch -eq '"') { [void]$builder.Append('\', 2 * $slashes + 1); [void]$builder.Append('"') }
+        else { if ($slashes -gt 0) { [void]$builder.Append('\', $slashes) }; [void]$builder.Append($ch) }
+        $slashes = 0
+    }
+    if ($slashes -gt 0) { [void]$builder.Append('\', 2 * $slashes) }
+    [void]$builder.Append('"')
+    return $builder.ToString()
+}
+function Read-Utf8File([string]$Path) {
+    return [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path).ProviderPath, $utf8)
+}
+function Write-Utf8File {
+    param([Parameter(Mandatory=$true)][string]$LiteralPath, [Parameter(ValueFromPipeline=$true)][AllowEmptyString()][string[]]$Value)
+    begin { $lines = New-Object System.Collections.Generic.List[string] }
+    process { foreach ($line in $Value) { $lines.Add($line) } }
+    end {
+        $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LiteralPath)
+        [System.IO.File]::WriteAllText($target, ([string]::Join([Environment]::NewLine, $lines) + [Environment]::NewLine), $utf8)
+    }
+}
 function Invoke-OfflineCheck([string]$Name,[string[]]$Arguments,[int]$ExpectedExit=0) {
-    & dotnet @Arguments > (Join-Path $logDir "$Name.stdout.txt") 2> (Join-Path $logDir "$Name.stderr.txt")
-    if ($LASTEXITCODE -ne $ExpectedExit) { throw "$Name returned exit $LASTEXITCODE (expected $ExpectedExit). Private logs: $logDir" }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $dotnetPath
+    $info.Arguments = [string]::Join(' ', @($Arguments | ForEach-Object { ConvertTo-NativeArgument $_ }))
+    $info.WorkingDirectory = $PSScriptRoot
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = $utf8
+    $info.StandardErrorEncoding = $utf8
+    $process = [System.Diagnostics.Process]::Start($info)
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    $stderr = $stderrTask.Result
+    [System.IO.File]::WriteAllText((Join-Path $logDir "$Name.stdout.txt"), $stdout, $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $logDir "$Name.stderr.txt"), $stderr, $utf8)
+    $exit = $process.ExitCode
+    $process.Dispose()
+    if ($exit -ne $ExpectedExit) { throw "$Name returned exit $exit (expected $ExpectedExit). Private logs: $logDir" }
     Write-Host "$Name OK"
 }
 Invoke-OfflineCheck 'sdk' @('--info')
 Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
 Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
 Invoke-OfflineCheck 'checks' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
+Invoke-OfflineCheck 'ui-smoke' @('run','--project','tests/OBDetektiv.UiSmoke','-c','Release','--no-build')
 # Run the freshly built CLI in a separate process per check, without re-evaluating MSBuild each time.
 $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.TargetFramework
 $cli = @(Join-Path $PSScriptRoot "src/OBDetektiv.Cli/bin/Release/$tfm/OBDetektiv.Cli.dll")
 if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI missing after solution build.' }
 Invoke-OfflineCheck 'worker-status' ($cli + @('status'))
-$workerInfo = Get-Content -Raw -LiteralPath (Join-Path $logDir 'worker-status.stdout.txt') | ConvertFrom-Json
+$workerInfo = Read-Utf8File (Join-Path $logDir 'worker-status.stdout.txt') | ConvertFrom-Json
 if ($workerInfo.version -ne ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.Version -or
     $workerInfo.nativeMessageSize -ne 4152 -or $workerInfo.architecture -notin 'x86','x64','arm64' -or
     !$workerInfo.os -or $workerInfo.liveEcu -ne 'experimental-mode01-mode03-and-engine-uds' -or
@@ -29,7 +80,7 @@ if ($workerInfo.version -ne ([xml](Get-Content -Raw -LiteralPath 'Directory.Buil
 }
 foreach ($way in 'j2534','elm') {
     Invoke-OfflineCheck "worker-check-$way" ($cli + @('worker-check',$way))
-    $startup = Get-Content -Raw -LiteralPath (Join-Path $logDir "worker-check-$way.stdout.txt") | ConvertFrom-Json
+    $startup = Read-Utf8File (Join-Path $logDir "worker-check-$way.stdout.txt") | ConvertFrom-Json
     $expectedMode = if ($way -eq 'elm') { 'ELM327' } else { 'J2534' }
     if ($startup.schema -ne 'autodiag.worker-startup.v1' -or $startup.source -ne 'offline-worker-status' -or
         $startup.mode -ne $expectedMode -or $startup.state -ne 'compatible' -or !$startup.compatible -or
@@ -40,29 +91,29 @@ foreach ($way in 'j2534','elm') {
 Invoke-OfflineCheck 'worker-check-reject-extra' ($cli + @('worker-check','elm','extra')) -ExpectedExit 1
 Invoke-OfflineCheck 'adapter-lab' ($cli + @('adapter-lab','suite'))
 Invoke-OfflineCheck 'gra-lab' ($cli + @('gra-lab','suite'))
-$gra = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-lab.stdout.txt') | ConvertFrom-Json
+$gra = Read-Utf8File (Join-Path $logDir 'gra-lab.stdout.txt') | ConvertFrom-Json
 if ($gra.source -ne 'simulation' -or $gra.total -ne 9 -or $gra.passed -ne $gra.total) { throw 'GRA simulation failed.' }
 Invoke-OfflineCheck 'gra-capture' ($cli + @('gra-lab','capture','transfer'))
 Invoke-OfflineCheck 'gra-definitions' ($cli + @('gra-lab','definitions'))
 foreach ($name in 'gra-capture','gra-definitions') {
-    Get-Content -Raw -LiteralPath (Join-Path $logDir "$name.stdout.txt") | Set-Content -Encoding utf8 -LiteralPath (Join-Path $logDir "$name.json")
+    Read-Utf8File (Join-Path $logDir "$name.stdout.txt") | Write-Utf8File -LiteralPath (Join-Path $logDir "$name.json")
 }
 Invoke-OfflineCheck 'gra-review' ($cli + @('gra-review',(Join-Path $logDir 'gra-capture.json'),(Join-Path $logDir 'gra-definitions.json')))
-$review = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-review.stdout.txt') | ConvertFrom-Json
+$review = Read-Utf8File (Join-Path $logDir 'gra-review.stdout.txt') | ConvertFrom-Json
 if ($review.source -ne 'simulation' -or $review.brakeComparison -ne 'agree' -or
     ($review.tracks | Where-Object { $_.signal.step -eq 'set' -and $_.signal.channel -eq '01' }).state -ne 'unchanged') {
     throw 'GRA file review failed.'
 }
 Invoke-OfflineCheck 'gra-cycle-lab' ($cli + @('gra-cycle','suite'))
-$cycles = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-cycle-lab.stdout.txt') | ConvertFrom-Json
+$cycles = Read-Utf8File (Join-Path $logDir 'gra-cycle-lab.stdout.txt') | ConvertFrom-Json
 if ($cycles.source -ne 'simulation' -or $cycles.total -ne 6 -or $cycles.passed -ne $cycles.total) { throw 'Cycle simulations failed.' }
 $cycleA = Join-Path $logDir 'cycle-a.json'
 $cycleB = Join-Path $logDir 'cycle-b.json'
 Invoke-OfflineCheck 'gra-cycle-sample' ($cli + @('gra-cycle','sample','set','A'))
-Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-cycle-sample.stdout.txt') | Set-Content -Encoding utf8 -LiteralPath $cycleA
+Read-Utf8File (Join-Path $logDir 'gra-cycle-sample.stdout.txt') | Write-Utf8File -LiteralPath $cycleA
 Invoke-OfflineCheck 'gra-cycle-pack' ($cli + @('gra-cycle','pack',(Join-Path $logDir 'gra-capture.json'),(Join-Path $logDir 'gra-definitions.json'),'-','B','failed','-',$cycleB))
 Invoke-OfflineCheck 'gra-cycle-compare' ($cli + @('gra-cycle','compare',$cycleA,$cycleB))
-$pair = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-cycle-compare.stdout.txt') | ConvertFrom-Json
+$pair = Read-Utf8File (Join-Path $logDir 'gra-cycle-compare.stdout.txt') | ConvertFrom-Json
 if ($pair.source -ne 'simulation' -or $pair.changed -ne 1 -or $pair.same -ne 11 -or
     $pair.rows[0].step -ne 'set' -or $pair.rows[0].module -ne '01' -or $pair.rows[0].changedPhases[0] -ne 'during' -or
     $null -ne $pair.b.capturedUtc -or $null -ne $pair.b.context.supplyVolts) { throw 'Cycle file comparison failed.' }
@@ -70,40 +121,40 @@ if ($pair.plan.complete -ne 12 -or $pair.plan.planned -ne 12 -or $pair.plan.open
 $cycleHtml = Join-Path $logDir 'cycles.html'
 Invoke-OfflineCheck 'gra-cycle-html' ($cli + @('gra-cycle','html',$cycleA,$cycleB,$cycleHtml))
 Invoke-OfflineCheck 'gra-cycle-no-overwrite' ($cli + @('gra-cycle','html',$cycleA,$cycleB,$cycleHtml)) 1
-if ((Get-Content -Raw -LiteralPath $cycleHtml) -notmatch '01 SET') { throw 'Cycle test sheet failed.' }
+if ((Read-Utf8File $cycleHtml) -notmatch '01 SET') { throw 'Cycle test sheet failed.' }
 $seriesFile = Join-Path $logDir 'supply.json'
 $seriesHtml = Join-Path $logDir 'supply.html'
 Invoke-OfflineCheck 'supply-sample' ($cli + @('supply-review','sample'))
-Get-Content -Raw -LiteralPath (Join-Path $logDir 'supply-sample.stdout.txt') | Set-Content -Encoding utf8 -LiteralPath $seriesFile
+Read-Utf8File (Join-Path $logDir 'supply-sample.stdout.txt') | Write-Utf8File -LiteralPath $seriesFile
 Invoke-OfflineCheck 'supply-review' ($cli + @('supply-review',$seriesFile))
-$series = Get-Content -Raw -LiteralPath (Join-Path $logDir 'supply-review.stdout.txt') | ConvertFrom-Json
+$series = Read-Utf8File (Join-Path $logDir 'supply-review.stdout.txt') | ConvertFrom-Json
 if ($series.source -ne 'simulation' -or $series.firstStop -ne 2 -or $series.gaps -ne 1 -or $series.min -ne 11.79) { throw 'Voltage replay failed.' }
 Invoke-OfflineCheck 'supply-html' ($cli + @('supply-review',$seriesFile,$seriesHtml))
-if ((Get-Content -Raw -LiteralPath $seriesHtml) -notmatch '11,79 V') { throw 'Voltage test sheet failed.' }
+if ((Read-Utf8File $seriesHtml) -notmatch '11,79 V') { throw 'Voltage test sheet failed.' }
 foreach ($slot in 'A','B') {
     Invoke-OfflineCheck "stand-session-$slot" ($cli + @('stand-session','sample',$slot))
-    Get-Content -Raw -LiteralPath (Join-Path $logDir "stand-session-$slot.stdout.txt") | Set-Content -Encoding utf8 -LiteralPath (Join-Path $logDir "session-$slot.json")
+    Read-Utf8File (Join-Path $logDir "stand-session-$slot.stdout.txt") | Write-Utf8File -LiteralPath (Join-Path $logDir "session-$slot.json")
 }
 $logA = Join-Path $logDir 'session-A.json'
 $logB = Join-Path $logDir 'session-B.json'
 Invoke-OfflineCheck 'stand-session-pair' ($cli + @('stand-session','review',$logA,$logB))
-$sessions = Get-Content -Raw -LiteralPath (Join-Path $logDir 'stand-session-pair.stdout.txt') | ConvertFrom-Json
+$sessions = Read-Utf8File (Join-Path $logDir 'stand-session-pair.stdout.txt') | ConvertFrom-Json
 if ($sessions.source -ne 'simulation' -or $sessions.signals.changed -ne 1 -or $sessions.b.reportedCruise -ne 'failed') { throw 'Stand session pair failed.' }
 if ($sessions.signals.plan.contrasts[0].pattern -ne 'failed-only' -or $sessions.signals.plan.contrasts[0].failedSlot -ne 'B' -or $sessions.stopChecks.Count -ne 0) { throw 'SET contrast lost.' }
 Invoke-OfflineCheck 'stand-session-html' ($cli + @('stand-session','html',$logA,$logB,(Join-Path $logDir 'pair.html')))
 $manual = Join-Path $logDir 'manual-session.json'
 Invoke-OfflineCheck 'stand-session-create' ($cli + @('stand-session','create',[guid]::NewGuid().ToString('N'),'Start1','-','on','unknown','open-timeout','-','-','-',$manual))
 Invoke-OfflineCheck 'stand-session-abort' ($cli + @('stand-session','review',$manual))
-$abort = Get-Content -Raw -LiteralPath (Join-Path $logDir 'stand-session-abort.stdout.txt') | ConvertFrom-Json
+$abort = Read-Utf8File (Join-Path $logDir 'stand-session-abort.stdout.txt') | ConvertFrom-Json
 if (!$abort.a.hasStop -or $null -ne $abort.a.supply -or $null -ne $abort.a.ignitionUtc) { throw 'Timeout record lost or missing data fabricated.' }
 if ($abort.stopChecks[0].kind -ne 'open-timeout' -or $abort.stopChecks[0].probes.Count -ne 0) { throw 'Opening timeout not isolated.' }
 Invoke-OfflineCheck 'stand-session-reject-mixed' ($cli + @('stand-session','review',$manual,$logB)) 1
 Invoke-OfflineCheck 'elm-fault-suite' ($cli + @('elm-fault-lab','suite'))
-$ef = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-fault-suite.stdout.txt') | ConvertFrom-Json
+$ef = Read-Utf8File (Join-Path $logDir 'elm-fault-suite.stdout.txt') | ConvertFrom-Json
 if ($ef.source -ne 'simulation' -or $ef.total -lt 31 -or $ef.total -ne $ef.passed -or !$workerInfo.elmMode03) { throw 'ELM Mode 03 lab failed.' }
 Invoke-OfflineCheck 'elm-fault-multi' ($cli + @('elm-fault-lab','run','multi'))
 Invoke-OfflineCheck 'gra-module-faults' ($cli + @('gra-module-faults','examples/gra-module-faults-demo.json'))
-$graFaults = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gra-module-faults.stdout.txt') | ConvertFrom-Json
+$graFaults = Read-Utf8File (Join-Path $logDir 'gra-module-faults.stdout.txt') | ConvertFrom-Json
 if ($graFaults.liveAllowed -ne $false -or $graFaults.modules.Count -ne 2 -or
     $graFaults.modules[0].codes[0] -ne '123456' -or $graFaults.modules[1].outcome -ne 'reported-empty') {
     throw 'Unexpected offline GRA module results.'
@@ -111,19 +162,19 @@ if ($graFaults.liveAllowed -ne $false -or $graFaults.modules.Count -ne 2 -or
 Invoke-OfflineCheck 'gra-module-plan' ($cli + @('gra-module-faults','examples/reference-baseline-demo.json'))
 Invoke-OfflineCheck 'gd101-tp20-plan' ($cli + @('gd101-tp20','plan'))
 Invoke-OfflineCheck 'tp-inspect' ($cli + @('gd101-tp20','inspect','examples/gd101-tp20-observation.json'))
-$observed = Get-Content -Raw -LiteralPath (Join-Path $logDir 'tp-inspect.stdout.txt') | ConvertFrom-Json
+$observed = Read-Utf8File (Join-Path $logDir 'tp-inspect.stdout.txt') | ConvertFrom-Json
 if ($observed.declaredDestination -ne $null -or $observed.observedTarget -ne '59' -or
     $observed.partCandidate -ne 'DEMO0000019' -or $observed.liveAllowed -ne $false) { throw 'Unexpected TP observation.' }
 Invoke-OfflineCheck 'tp-gateway-record' ($cli + @('gd101-tp20','gateway-record','examples/gd101-gateway-record.json'))
 Invoke-OfflineCheck 'tp-gateway-trace' ($cli + @('gd101-tp20','gateway-trace','examples/gd101-gateway-trace.json'))
 Invoke-OfflineCheck 'tp-first' ($cli + @('gd101-tp20','gateway-trace','examples/gd101-gateway-first.json'))
-$firstTrace = Get-Content -Raw -LiteralPath (Join-Path $logDir 'tp-first.stdout.txt') | ConvertFrom-Json
+$firstTrace = Read-Utf8File (Join-Path $logDir 'tp-first.stdout.txt') | ConvertFrom-Json
 if ($firstTrace.state -ne 'identity-first' -or $firstTrace.firstService -ne '1A 9B' -or
     !$firstTrace.timingAvailable -or $firstTrace.services.Count -ne 1 -or $firstTrace.routeConfirmed -ne $false -or
     $firstTrace.liveAllowed -ne $false) { throw 'Unexpected first-service comparison.' }
 foreach ($testCase in 'ok','drop') {
     Invoke-OfflineCheck "tp-supervise-$testCase" ($cli + @('gd101-tp20','supervise',$testCase))
-    $supervised = Get-Content -Raw -LiteralPath (Join-Path $logDir "tp-supervise-$testCase.stdout.txt") | ConvertFrom-Json
+    $supervised = Read-Utf8File (Join-Path $logDir "tp-supervise-$testCase.stdout.txt") | ConvertFrom-Json
     if ($supervised.source -ne 'simulation' -or $supervised.address -ne '19' -or $supervised.liveAllowed -ne $false -or
         $supervised.routeConfirmed -ne $false -or !$supervised.deviceClosed -or
         ($testCase -eq 'ok' -and (!$supervised.complete -or $supervised.identity.service -ne '1A 9B')) -or
@@ -131,55 +182,55 @@ foreach ($testCase in 'ok','drop') {
         throw "Unexpected supervised test $testCase."
     }
 }
-$traceResult = Get-Content -Raw -LiteralPath (Join-Path $logDir 'tp-gateway-trace.stdout.txt') | ConvertFrom-Json
+$traceResult = Read-Utf8File (Join-Path $logDir 'tp-gateway-trace.stdout.txt') | ConvertFrom-Json
 if ($traceResult.liveAllowed -ne $false -or $traceResult.routeConfirmed -ne $false -or !$traceResult.channelClosed -or
     $traceResult.framesChecked -ne 55 -or $traceResult.source -ne 'simulation' -or
     $traceResult.observedTarget -ne '68' -or $traceResult.partCandidate -ne 'DEMO0000019' -or
     ($traceResult.services.bytes -join ',') -ne '152,48,17' -or ($traceResult.pairs.candidateHex -join ',') -ne '52,65,68') {
     throw 'Unexpected offline gateway trace.'
 }
-$gateway = Get-Content -Raw -LiteralPath (Join-Path $logDir 'tp-gateway-record.stdout.txt') | ConvertFrom-Json
+$gateway = Read-Utf8File (Join-Path $logDir 'tp-gateway-record.stdout.txt') | ConvertFrom-Json
 if ($gateway.liveAllowed -ne $false -or ($gateway.pairs.candidateHex -join ',') -ne '52,65,68' -or
     $gateway.state -ne 'pattern-unverified') { throw 'Unexpected gateway comparison.' }
-$tpPlan = Get-Content -Raw -LiteralPath (Join-Path $logDir 'gd101-tp20-plan.stdout.txt') | ConvertFrom-Json
+$tpPlan = Read-Utf8File (Join-Path $logDir 'gd101-tp20-plan.stdout.txt') | ConvertFrom-Json
 if ((($tpPlan | ForEach-Object { $_.address }) -join ',') -ne '19,03,16' -or ($tpPlan | Where-Object { $_.liveAllowed -ne $false -or $_.missing -notcontains 'tp-destination' })) {
     throw 'Unexpected TP 2.0 route claim.'
 }
 foreach ($moduleId in '19','03','16') {
     Invoke-OfflineCheck "tp-abi-$moduleId" ($cli + @('gd101-tp20','abi',$moduleId))
-    $abi = Get-Content -Raw -LiteralPath (Join-Path $logDir "tp-abi-$moduleId.stdout.txt") | ConvertFrom-Json
+    $abi = Read-Utf8File (Join-Path $logDir "tp-abi-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($abi.address -ne $moduleId -or $abi.liveAllowed -ne $false -or !$abi.complete -or !$abi.closed -or
         $abi.source -ne 'simulation' -or $abi.messageSize -ne 4152 -or $abi.sent -ne 6 -or $abi.received -ne 12 -or
         $abi.observation.partCandidate -ne "DEMO00000$moduleId" -or $abi.observation.liveAllowed -ne $false) {
         throw "Unexpected J2534 simulation for $moduleId."
     }
     Invoke-OfflineCheck "gd101-tp20-$moduleId" ($cli + @('gd101-tp20','review',"examples/gd101-tp20-$moduleId.json"))
-    $tp = Get-Content -Raw -LiteralPath (Join-Path $logDir "gd101-tp20-$moduleId.stdout.txt") | ConvertFrom-Json
+    $tp = Read-Utf8File (Join-Path $logDir "gd101-tp20-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($tp.address -ne $moduleId -or $tp.source -ne 'simulation' -or $tp.liveAllowed -ne $false -or
         !$tp.complete -or $tp.framesChecked -ne 11 -or $tp.state -ne 'positive-option-unverified') {
         throw "Unexpected TP 2.0 replay for $moduleId."
     }
     Invoke-OfflineCheck "gd101-id-$moduleId" ($cli + @('gd101-id','review',"examples/gd101-id-$moduleId.json"))
-    $firstId = Get-Content -Raw -LiteralPath (Join-Path $logDir "gd101-id-$moduleId.stdout.txt") | ConvertFrom-Json
+    $firstId = Read-Utf8File (Join-Path $logDir "gd101-id-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($firstId.address -ne $moduleId -or !$firstId.complete -or $firstId.liveAllowed -ne $false -or
         $firstId.observations.Count -ne 2 -or $firstId.source -ne 'simulation' -or
         ($firstId.matchedCommands[-3..-1] -join ',') -ne '22F187,ATRV,22F189') {
         throw "Unexpected first identification for $moduleId."
     }
     Invoke-OfflineCheck "gd101-id-stop-$moduleId" ($cli + @('gd101-id','simulate',$moduleId,'no-route'))
-    $stoppedId = Get-Content -Raw -LiteralPath (Join-Path $logDir "gd101-id-stop-$moduleId.stdout.txt") | ConvertFrom-Json
+    $stoppedId = Read-Utf8File (Join-Path $logDir "gd101-id-stop-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($stoppedId.state -ne 'route-open' -or $stoppedId.matchedCommands.Count -ne 0 -or $stoppedId.complete) {
         throw "First identification continued without a route for $moduleId."
     }
 }
 foreach ($moduleId in '03','16') {
     Invoke-OfflineCheck "gra-virtual-$moduleId" ($cli + @('gra-direct','simulate',$moduleId,'mismatch'))
-    $virtualRead = Get-Content -Raw -LiteralPath (Join-Path $logDir "gra-virtual-$moduleId.stdout.txt") | ConvertFrom-Json
+    $virtualRead = Read-Utf8File (Join-Path $logDir "gra-virtual-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($virtualRead.sentFrames.Count -ne 2 -or $virtualRead.report.outcome -ne 'identity-mismatch') {
         throw "Virtual $moduleId continued after mismatched software."
     }
     Invoke-OfflineCheck "gra-direct-$moduleId" ($cli + @('gra-direct','review',"examples/gra-direct-$moduleId.json"))
-    $direct = Get-Content -Raw -LiteralPath (Join-Path $logDir "gra-direct-$moduleId.stdout.txt") | ConvertFrom-Json
+    $direct = Read-Utf8File (Join-Path $logDir "gra-direct-$moduleId.stdout.txt") | ConvertFrom-Json
     if ($direct.liveAllowed -ne $false -or $direct.address -ne $moduleId -or
         ($direct.steps.request -join ',') -ne '22F187,22F189,1902FF' -or
         ($moduleId -eq '03' -and ($direct.faults.codes -join ',') -ne '123456,654321') -or
@@ -187,10 +238,10 @@ foreach ($moduleId in '03','16') {
         throw "Unexpected offline identity or DTC result for $moduleId."
     }
 }
-$multi = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-fault-multi.stdout.txt') | ConvertFrom-Json
+$multi = Read-Utf8File (Join-Path $logDir 'elm-fault-multi.stdout.txt') | ConvertFrom-Json
 if (($multi.result.report.codes -join ',') -ne 'P0133,P0420,P0100,P0300' -or $multi.result.report.source -ne 'simulation') { throw 'ELM multi-frame codes missing.' }
 Invoke-OfflineCheck 'elm-fault-no-consent' ($cli + @('elm-faults','COM99',('A' * 64),'--confirm-stationary-stable')) 1
-$refused = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-fault-no-consent.stderr.txt') | ConvertFrom-Json
+$refused = Read-Utf8File (Join-Path $logDir 'elm-fault-no-consent.stderr.txt') | ConvertFrom-Json
 if ($refused.type -ne 'ArgumentException' -or $refused.error -notlike '*--confirm-0100-03*') { throw 'Missing ELM Mode 03 consent not rejected.' }
 Invoke-OfflineCheck 'elm-lab' ($cli + @('elm-lab','suite'))
 $elmAnswer = Join-Path $logDir 'elm-answer.json'
@@ -198,7 +249,7 @@ $elmSheet = Join-Path $logDir 'elm-sheet.html'
 Invoke-OfflineCheck 'elm-capture' ($cli + @('elm-lab','capture','low'))
 Copy-Item -LiteralPath (Join-Path $logDir 'elm-capture.stdout.txt') -Destination $elmAnswer
 Invoke-OfflineCheck 'elm-review' ($cli + @('elm-review',$elmAnswer,$elmSheet))
-$elmReview = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-review.stdout.txt') | ConvertFrom-Json
+$elmReview = Read-Utf8File (Join-Path $logDir 'elm-review.stdout.txt') | ConvertFrom-Json
 if ($elmReview.source -ne 'simulation' -or !$elmReview.stop -or $elmReview.voltage -ne 11.79 -or
     $elmReview.phases.Count -ne 4 -or !(Select-String -Quiet -LiteralPath $elmSheet -Pattern '11,79 V') -or
     (Select-String -Quiet -LiteralPath $elmSheet -Pattern '31312E3739560D3E|DEMO')) {
@@ -206,49 +257,49 @@ if ($elmReview.source -ne 'simulation' -or !$elmReview.stop -or $elmReview.volta
 }
 Invoke-OfflineCheck 'elm-review-no-overwrite' ($cli + @('elm-review',$elmAnswer,$elmSheet)) -ExpectedExit 1
 Invoke-OfflineCheck 'elm-review-series' ($cli + @('supply-review',$elmAnswer))
-$elmPoint = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-review-series.stdout.txt') | ConvertFrom-Json
+$elmPoint = Read-Utf8File (Join-Path $logDir 'elm-review-series.stdout.txt') | ConvertFrom-Json
 if ($elmPoint.source -ne 'simulation' -or $elmPoint.firstStop -ne 1 -or $elmPoint.min -ne 11.79) {
     throw "ELM supply projection failed. Private logs: $logDir"
 }
-$altered = Get-Content -Raw -LiteralPath $elmAnswer | ConvertFrom-Json
+$altered = Read-Utf8File $elmAnswer | ConvertFrom-Json
 $altered.voltage = 12.6
-$altered | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logDir 'elm-altered.json') -Encoding utf8
+$altered | ConvertTo-Json -Depth 10 | Write-Utf8File -LiteralPath (Join-Path $logDir 'elm-altered.json')
 Invoke-OfflineCheck 'elm-reject-contradiction' ($cli + @('elm-review',(Join-Path $logDir 'elm-altered.json'))) -ExpectedExit 1
-$elm = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-lab.stdout.txt') | ConvertFrom-Json
+$elm = Read-Utf8File (Join-Path $logDir 'elm-lab.stdout.txt') | ConvertFrom-Json
 $low = $elm.runs | Where-Object scenario -eq 'low'
 if ($elm.source -ne 'simulation' -or $elm.total -ne 11 -or $elm.passed -ne $elm.total -or
     $low.result.voltage -ne 11.79 -or !$low.result.stop -or $low.result.state -ne 'voltage-out-of-range') {
     throw 'ELM327 simulation or low voltage check failed.'
 }
 Invoke-OfflineCheck 'elm-requires-consent' ($cli + @('elm-probe','COM99',('A' * 64))) 1
-$deniedElm = Get-Content -Raw -LiteralPath (Join-Path $logDir 'elm-requires-consent.stderr.txt') | ConvertFrom-Json
+$deniedElm = Read-Utf8File (Join-Path $logDir 'elm-requires-consent.stderr.txt') | ConvertFrom-Json
 if ($deniedElm.type -ne 'ArgumentException' -or $deniedElm.error -notlike '*--confirm-stationary*') {
     throw 'ELM327 consent check failed.'
 }
 Invoke-OfflineCheck 'lifecycle-lab' ($cli + @('lifecycle-lab','suite'))
 Invoke-OfflineCheck 'probe-lab' ($cli + @('probe-lab','suite'))
-$lab = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-lab.stdout.txt') | ConvertFrom-Json
+$lab = Read-Utf8File (Join-Path $logDir 'probe-lab.stdout.txt') | ConvertFrom-Json
 if ($lab.source -ne 'simulation' -or $lab.passed -ne 14 -or $lab.total -ne 14 -or
     ($lab.runs | Where-Object scenario -eq 'no-voltage-export').outcome -ne 'voltage-unavailable') {
     throw "Synthetic probe suite did not produce the expected results. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'stand-lab' ($cli + @('stand-lab','suite'))
 Invoke-OfflineCheck 'motor-preview' ($cli + @('motor-preview','101','62F18744454D4F','62F1885357','-'))
-$motor = Get-Content -Raw -LiteralPath (Join-Path $logDir 'motor-preview.stdout.txt') | ConvertFrom-Json
+$motor = Read-Utf8File (Join-Path $logDir 'motor-preview.stdout.txt') | ConvertFrom-Json
 if ($motor.source -ne 'offline-unverified' -or $motor.identities[0].part.text -ne 'DEMO' -or
     $motor.identities[0].software.text -ne 'SW' -or $null -ne $motor.identities[0].candidate) { throw 'Incorrect identity preview.' }
-$stand = Get-Content -Raw -LiteralPath (Join-Path $logDir 'stand-lab.stdout.txt') | ConvertFrom-Json
+$stand = Read-Utf8File (Join-Path $logDir 'stand-lab.stdout.txt') | ConvertFrom-Json
 $drop = $stand.runs | Where-Object scenario -eq 'voltage-drop'
 if ($stand.source -ne 'simulation' -or $stand.total -ne 5 -or $stand.passed -ne 5 -or
     $drop.supply.min -ne 11.79 -or $null -ne $drop.route -or $null -ne $drop.engine) { throw 'Stand test stop failed.' }
 Invoke-OfflineCheck 'probe-lab-double-failure' ($cli + @('probe-lab','run','version-and-close-fail'))
-$dual = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-lab-double-failure.stdout.txt') | ConvertFrom-Json
+$dual = Read-Utf8File (Join-Path $logDir 'probe-lab-double-failure.stdout.txt') | ConvertFrom-Json
 if ($dual.source -ne 'simulation' -or $dual.outcome -ne 'probe-failed' -or -not $dual.matchesExpectation -or
     $dual.errors.Count -ne 2 -or $dual.phases[-1].stage -ne 'Close' -or $dual.phases[-1].state -ne 'Failed') {
     throw "Synthetic probe lost the version or cleanup failure. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'driver-file-check' ($cli + @('driver-file-check','src/OBDetektiv.J2534/bin/Release/net10.0/OBDetektiv.J2534.dll'))
-$pe = Get-Content -Raw -LiteralPath (Join-Path $logDir 'driver-file-check.stdout.txt') | ConvertFrom-Json
+$pe = Read-Utf8File (Join-Path $logDir 'driver-file-check.stdout.txt') | ConvertFrom-Json
 if ($pe.source -ne 'offline-driver-file' -or -not $pe.isDll -or $pe.api -ne 'unregistered' -or
     $pe.canExports.entries.Count -ne 6 -or $pe.canExports.liveAllowed -ne $false -or
     $pe.canExports.abiVerified -ne $false -or @($pe.canExports.entries | Where-Object state -ne 'missing').Count -ne 0 -or
@@ -259,22 +310,22 @@ if ($pe.source -ne 'offline-driver-file' -or -not $pe.isDll -or $pe.api -ne 'unr
 $fixtureDll = 'src/OBDetektiv.J2534/bin/Release/net10.0/OBDetektiv.J2534.dll'
 $fixtureHash = (Get-FileHash -LiteralPath $fixtureDll).Hash.ToLowerInvariant()
 Invoke-OfflineCheck 'driver-file-check-pinned' ($cli + @('driver-file-check',$fixtureDll,'--sha256',$fixtureHash))
-$verifiedPin = Get-Content -Raw -LiteralPath (Join-Path $logDir 'driver-file-check-pinned.stdout.txt') | ConvertFrom-Json
+$verifiedPin = Read-Utf8File (Join-Path $logDir 'driver-file-check-pinned.stdout.txt') | ConvertFrom-Json
 if (-not $verifiedPin.matchesExpectedSha256 -or $verifiedPin.probeCandidate -or $verifiedPin.registeredLibraryPath) {
     throw "File hash comparison incorrectly prepared a registered probe. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'driver-file-check-changed-hash' ($cli + @('driver-file-check',$fixtureDll,'--sha256',('0' * 64))) -ExpectedExit 1
-$badPin = Get-Content -Raw -LiteralPath (Join-Path $logDir 'driver-file-check-changed-hash.stdout.txt') | ConvertFrom-Json
+$badPin = Read-Utf8File (Join-Path $logDir 'driver-file-check-changed-hash.stdout.txt') | ConvertFrom-Json
 if ($badPin.matchesExpectedSha256 -ne $false -or $badPin.sha256 -ne $verifiedPin.sha256) {
     throw "Mismatched file digest did not return its own finding. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'probe-requires-explicit-confirmation' ($cli + @('probe','offline-test-placeholder')) -ExpectedExit 1
-$deniedProbe = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-requires-explicit-confirmation.stderr.txt') | ConvertFrom-Json
+$deniedProbe = Read-Utf8File (Join-Path $logDir 'probe-requires-explicit-confirmation.stderr.txt') | ConvertFrom-Json
 if ($deniedProbe.type -ne 'ArgumentException' -or $deniedProbe.error -notlike '*--confirm erforderlich*') {
     throw "Unconfirmed probe did not stop at the public argument check. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'probe-rejects-malformed-pin' ($cli + @('probe','offline-test-placeholder','--confirm','--sha256','invalid-fixture-hash')) -ExpectedExit 1
-$invalidPin = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-rejects-malformed-pin.stderr.txt') | ConvertFrom-Json
+$invalidPin = Read-Utf8File (Join-Path $logDir 'probe-rejects-malformed-pin.stderr.txt') | ConvertFrom-Json
 if ($invalidPin.type -ne 'ArgumentException' -or $invalidPin.error -notlike '*64 Hexzeichen*') {
     throw "Malformed fingerprint did not stop at the public argument check. Private logs: $logDir"
 }
@@ -287,7 +338,7 @@ $probeJson = @{
     status='Artificial fixture only'; supplyVoltage=$null; voltageStatus='unsupported'; journalRunId=$probeFixtureId
     assessment=@{ state='within-development-limits'; detail='This supplied assessment must be ignored' }
 }
-$probeJson | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $probeResponse -Encoding utf8
+$probeJson | ConvertTo-Json -Depth 4 | Write-Utf8File -LiteralPath $probeResponse
 $probeStages = 'Process:Enter','Open:Enter','Open:Completed','Version:Enter','Version:Completed','Voltage:Enter','Voltage:Completed','Close:Enter','Close:Completed','Process:Completed'
 function Write-ProbeJournalFixture([string[]]$Stages) {
     foreach ($phase in $Stages) {
@@ -295,10 +346,10 @@ function Write-ProbeJournalFixture([string[]]$Stages) {
         @{schema='autodiag.worker-stage.v1'; utc='2026-01-01T08:30:00Z'; stage=$stage; state=$state} | ConvertTo-Json -Compress
     }
 }
-Write-ProbeJournalFixture $probeStages | Set-Content -LiteralPath $probeJournal -Encoding utf8
-Write-ProbeJournalFixture ($probeStages[0..7] + 'Process:TimedOut') | Set-Content -LiteralPath $interruptedProbeJournal -Encoding utf8
+Write-ProbeJournalFixture $probeStages | Write-Utf8File -LiteralPath $probeJournal
+Write-ProbeJournalFixture ($probeStages[0..7] + 'Process:TimedOut') | Write-Utf8File -LiteralPath $interruptedProbeJournal
 Invoke-OfflineCheck 'probe-evidence-review' ($cli + @('probe-review',$probeResponse,$probeJournal))
-$probeText = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-evidence-review.stdout.txt')
+$probeText = Read-Utf8File (Join-Path $logDir 'probe-evidence-review.stdout.txt')
 $savedProbe = $probeText | ConvertFrom-Json
 if ($savedProbe.source -ne 'offline-unverified' -or $savedProbe.journal.association -ne 'matching-recorded-id' -or
     $savedProbe.journal.state -ne 'probe-phases-returned' -or $savedProbe.result.assessment.state -ne 'voltage-unavailable' -or
@@ -306,16 +357,16 @@ if ($savedProbe.source -ne 'offline-unverified' -or $savedProbe.journal.associat
     throw "Probe evidence did not keep recorded phase return separate from voltage and identifiers. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'probe-evidence-journal-only' ($cli + @('probe-review','--journal',$interruptedProbeJournal))
-$interruptedProbe = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-evidence-journal-only.stdout.txt') | ConvertFrom-Json
+$interruptedProbe = Read-Utf8File (Join-Path $logDir 'probe-evidence-journal-only.stdout.txt') | ConvertFrom-Json
 if ($null -ne $interruptedProbe.result -or $interruptedProbe.journal.state -ne 'incomplete-probe' -or
     $interruptedProbe.journal.timeline.finding -ne 'worker-timeout' -or $null -ne $interruptedProbe.journal.timeline.phases[-1].elapsedMs -or
     $interruptedProbe.journal.review.processStatus -ne 'TimedOut' -or $interruptedProbe.journal.review.unclosedStages[0] -ne 'Close') {
     throw "Probe journal timeout was not distinguished from a recorded close. Private logs: $logDir"
 }
 $failedOpen = Join-Path $logDir 'test-probe-open-failed.jsonl'
-Write-ProbeJournalFixture @('Process:Enter','Open:Enter','Open:Failed','Process:Failed') | Set-Content -LiteralPath $failedOpen -Encoding utf8
+Write-ProbeJournalFixture @('Process:Enter','Open:Enter','Open:Failed','Process:Failed') | Write-Utf8File -LiteralPath $failedOpen
 Invoke-OfflineCheck 'probe-evidence-open-failed' ($cli + @('probe-review','--journal',$failedOpen))
-$failure = Get-Content -Raw -LiteralPath (Join-Path $logDir 'probe-evidence-open-failed.stdout.txt') | ConvertFrom-Json
+$failure = Read-Utf8File (Join-Path $logDir 'probe-evidence-open-failed.stdout.txt') | ConvertFrom-Json
 if ($failure.journal.timeline.finding -ne 'open-failed' -or $null -ne $failure.result -or $failure.nextCheck -match '0x') {
     throw "Failed Open was not distinguished from a worker timeout. Private logs: $logDir"
 }
@@ -337,13 +388,13 @@ $earlyReference = 'examples/reference-baseline-demo.json'
 $lateReference = 'examples/reference-history-demo.json'
 $fixtureContext = 'Synthetic stationary fixture'
 Invoke-OfflineCheck 'history-fixture-profile' ($referenceCli + @('add-vehicle','Offline test fixture','Q5 example','unknown','2010','unknown'))
-$profile = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-fixture-profile.stdout.txt') | ConvertFrom-Json
+$profile = Read-Utf8File (Join-Path $logDir 'history-fixture-profile.stdout.txt') | ConvertFrom-Json
 Invoke-OfflineCheck 'history-import-reference-before' ($referenceCli + @('import-reference',$profile.id,$earlyReference,$fixtureContext,'Before fixture'))
 Invoke-OfflineCheck 'history-import-reference-after' ($referenceCli + @('import-reference',$profile.id,$lateReference,$fixtureContext,'After fixture'))
-$referenceBefore = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-import-reference-before.stdout.txt') | ConvertFrom-Json
-$referenceAfter = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-import-reference-after.stdout.txt') | ConvertFrom-Json
+$referenceBefore = Read-Utf8File (Join-Path $logDir 'history-import-reference-before.stdout.txt') | ConvertFrom-Json
+$referenceAfter = Read-Utf8File (Join-Path $logDir 'history-import-reference-after.stdout.txt') | ConvertFrom-Json
 Invoke-OfflineCheck 'history-module-review' ($referenceCli + @('module-history',$referenceBefore.id,$referenceAfter.id))
-$historyReview = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-module-review.stdout.txt') | ConvertFrom-Json
+$historyReview = Read-Utf8File (Join-Path $logDir 'history-module-review.stdout.txt') | ConvertFrom-Json
 $engineChanges = @($historyReview.modules | Where-Object address -eq '01' | ForEach-Object changes)
 if ($historyReview.vehicleProfileId -ne $profile.id -or $historyReview.source -ne 'simulation' -or
     $historyReview.captureContext -ne $fixtureContext -or $historyReview.captureCount -ne 2 -or
@@ -351,7 +402,7 @@ if ($historyReview.vehicleProfileId -ne $profile.id -or $historyReview.source -n
     throw "Stored module history differs from the synthetic fixture. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'history-reference-plan' ($referenceCli + @('reference-plan',$referenceAfter.id,'cruise'))
-$plan = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-reference-plan.stdout.txt') | ConvertFrom-Json
+$plan = Read-Utf8File (Join-Path $logDir 'history-reference-plan.stdout.txt') | ConvertFrom-Json
 if ($plan.vehicleProfileId -ne $profile.id -or $plan.plan.source -ne 'simulation' -or $plan.plan.items[0].address -ne '19') {
     throw "Stored reference plan differs from the synthetic fixture. Private logs: $logDir"
 }
@@ -365,26 +416,26 @@ $manualPayload = @{
         @{address='16'; reachability='responded'; installation='reported-absent'}
     )
 }
-ConvertTo-Json $manualPayload -Depth 6 | Set-Content -LiteralPath $manualFixture -Encoding utf8
+ConvertTo-Json $manualPayload -Depth 6 | Write-Utf8File -LiteralPath $manualFixture
 $emptyMatrix = Join-Path $logDir 'empty-signal-test.csv'
-Set-Content -LiteralPath $emptyMatrix -Value 'step;channel;before;during;after' -Encoding utf8
+'step;channel;before;during;after' | Write-Utf8File -LiteralPath $emptyMatrix
 $unboundCase = Join-Path $logDir 'unbound-test-dossier.json'
 $boundCase = Join-Path $logDir 'bound-test-dossier.json'
 $refCase = Join-Path $logDir 'test-dossier-with-reference.json'
 Invoke-OfflineCheck 'history-import-manual-reference-fixture' ($referenceCli + @('import-reference',$profile.id,$manualFixture,'-','Manual input test fixture'))
-$manualReference = Get-Content -Raw -LiteralPath (Join-Path $logDir 'history-import-manual-reference-fixture.stdout.txt') | ConvertFrom-Json
+$manualReference = Read-Utf8File (Join-Path $logDir 'history-import-manual-reference-fixture.stdout.txt') | ConvertFrom-Json
 Invoke-OfflineCheck 'dossier-reference-fixture-case' ($cli + @('dossier','cruise',$emptyMatrix,'manual',$unboundCase))
 Invoke-OfflineCheck 'history-bind-reference-fixture-case' ($referenceCli + @('bind-dossier',$profile.id,$unboundCase,$boundCase))
 Invoke-OfflineCheck 'history-attach-reference-fixture' ($referenceCli + @('attach-reference',$boundCase,$manualReference.id,$refCase))
 Invoke-OfflineCheck 'dossier-embedded-reference-review' ($cli + @('dossier','review',$refCase))
-$dossierReview = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-embedded-reference-review.stdout.txt') | ConvertFrom-Json
+$dossierReview = Read-Utf8File (Join-Path $logDir 'dossier-embedded-reference-review.stdout.txt') | ConvertFrom-Json
 if ($dossierReview.referenceEvidence.snapshot.entryId -ne $manualReference.id -or
     $dossierReview.referenceEvidence.snapshot.capture.toolVersion -ne 'TEST-ONLY' -or
     $dossierReview.referenceEvidence.next.address -ne '16' -or $dossierReview.referenceEvidence.next.state -ne 'contradiction') {
     throw "Dossier reference differs from the manual-format test fixture. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-reference-diff' ($cli + @('dossier','diff',$boundCase,$refCase))
-$refDiff = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-reference-diff.stdout.txt') | ConvertFrom-Json
+$refDiff = Read-Utf8File (Join-Path $logDir 'dossier-reference-diff.stdout.txt') | ConvertFrom-Json
 if ($refDiff.referenceChange.kind -ne 'added' -or $refDiff.referenceChange.afterEntryId -ne $manualReference.id) {
     throw "Dossier diff missed the new archival association. Private logs: $logDir"
 }
@@ -397,29 +448,29 @@ $digitalPayload = @{
         @{milliseconds=240; column=$false; engine=$false; marker='after'}
     )
 }
-ConvertTo-Json $digitalPayload -Depth 6 | Set-Content -LiteralPath $manualDigitalFixture -Encoding utf8
+ConvertTo-Json $digitalPayload -Depth 6 | Write-Utf8File -LiteralPath $manualDigitalFixture
 $digitizedCase = Join-Path $logDir 'test-dossier-with-digital.json'
 $updatedCase = Join-Path $logDir 'test-dossier-after-signal-edit.json'
 $safeDraft = Join-Path $logDir 'signal-edit-test.csv'
 $lossyDraft = Join-Path $logDir 'signal-edit-lossy-test.csv'
-Set-Content -LiteralPath $safeDraft -Value @('step;channel;before;during;after','resume;01;0;0;0','resume;16;0;1;0','brake-pedal;01;0;1;0') -Encoding utf8
-Set-Content -LiteralPath $lossyDraft -Value @('step;channel;before;during;after','resume;16;0;1;0') -Encoding utf8
+@('step;channel;before;during;after','resume;01;0;0;0','resume;16;0;1;0','brake-pedal;01;0;1;0') | Write-Utf8File -LiteralPath $safeDraft
+@('step;channel;before;during;after','resume;16;0;1;0') | Write-Utf8File -LiteralPath $lossyDraft
 Invoke-OfflineCheck 'dossier-signal-edit-digital-fixture' ($cli + @('dossier','merge-digital',$refCase,$manualDigitalFixture,$digitizedCase))
 Invoke-OfflineCheck 'dossier-preview-signal-edit' ($cli + @('dossier','preview-signals',$digitizedCase,$safeDraft))
-$edit = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-preview-signal-edit.stdout.txt') | ConvertFrom-Json
+$edit = Read-Utf8File (Join-Path $logDir 'dossier-preview-signal-edit.stdout.txt') | ConvertFrom-Json
 if (-not $edit.hasChanges -or $edit.changes.Count -ne 1 -or $edit.changes[0].step -ne 'brake-pedal' -or
     $edit.retainedDigitalSteps[0] -ne 'resume' -or $edit.replacedDigitalSteps.Count -ne 0) {
     throw "Signal preview differs from the synthetic fixture. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-update-signal-edit' ($cli + @('dossier','update-signals',$digitizedCase,$safeDraft,$updatedCase))
 Invoke-OfflineCheck 'dossier-review-signal-edit' ($cli + @('dossier','review',$updatedCase))
-$updated = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-review-signal-edit.stdout.txt') | ConvertFrom-Json
+$updated = Read-Utf8File (Join-Path $logDir 'dossier-review-signal-edit.stdout.txt') | ConvertFrom-Json
 if ($updated.evidenceRevision -ne $edit.afterRevision -or $updated.digitalEvidence[0].step -ne 'resume' -or
     $updated.referenceEvidence.snapshot.entryId -ne $manualReference.id) {
     throw "Signal edit lost existing provenance. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-reject-lossy-signal-edit' ($cli + @('dossier','preview-signals',$digitizedCase,$lossyDraft)) -ExpectedExit 1
-$rejected = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-reject-lossy-signal-edit.stderr.txt') | ConvertFrom-Json
+$rejected = Read-Utf8File (Join-Path $logDir 'dossier-reject-lossy-signal-edit.stderr.txt') | ConvertFrom-Json
 if ($rejected.type -ne 'InvalidDataException' -or $rejected.error -notlike '*bekannte Phasenwerte entfernen*') {
     throw "Signal preview did not reject the missing known phase as expected. Private logs: $logDir"
 }
@@ -439,9 +490,9 @@ $catalogPayload = @{
         }
     )
 }
-ConvertTo-Json $catalogPayload -Depth 6 | Set-Content -LiteralPath $catalogFile -Encoding utf8
+ConvertTo-Json $catalogPayload -Depth 6 | Write-Utf8File -LiteralPath $catalogFile
 Invoke-OfflineCheck 'dossier-definition-match' ($cli + @('dossier','definition-match',$refCase,$catalogFile))
-$match = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-definition-match.stdout.txt') | ConvertFrom-Json
+$match = Read-Utf8File (Join-Path $logDir 'dossier-definition-match.stdout.txt') | ConvertFrom-Json
 $engineMatch = $match.modules | Where-Object address -eq '01'
 $columnMatch = $match.modules | Where-Object address -eq '16'
 if ($match.source -ne 'offline-unverified' -or $match.evidenceRevision -ne $dossierReview.evidenceRevision -or
@@ -450,26 +501,26 @@ if ($match.source -ne 'offline-unverified' -or $match.evidenceRevision -ne $doss
     throw "Exact catalogue comparison differs from the test fixture. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'acquisition-with-definition-match' ($cli + @('acquisition-plan',$refCase,$catalogFile))
-$acquisition = Get-Content -Raw -LiteralPath (Join-Path $logDir 'acquisition-with-definition-match.stdout.txt') | ConvertFrom-Json
+$acquisition = Read-Utf8File (Join-Path $logDir 'acquisition-with-definition-match.stdout.txt') | ConvertFrom-Json
 if ($acquisition.definitionCheck.catalogSha256 -ne $match.catalogSha256 -or
     ($acquisition.items | Where-Object id -eq 'gra-inhibit').state -ne 'definition-required') {
     throw "Catalogue result incorrectly altered the measurement requirement. Private logs: $logDir"
 }
 $catalogReport = Join-Path $logDir 'test-dossier-with-definition-match.html'
 Invoke-OfflineCheck 'dossier-html-with-definition-match' ($cli + @('dossier','html',$refCase,$catalogReport,$catalogFile))
-$report = Get-Content -Raw -LiteralPath $catalogReport
+$report = Read-Utf8File $catalogReport
 if ($report -notmatch 'test-engine-entry' -or $report -notmatch $match.catalogSha256 -or $report -match '62FFFF') {
     throw "HTML did not preserve the offline catalogue comparison as expected. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-definition-requires-reference' ($cli + @('dossier','definition-match',$boundCase,$catalogFile)) -ExpectedExit 1
-$noRef = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-definition-requires-reference.stderr.txt') | ConvertFrom-Json
+$noRef = Read-Utf8File (Join-Path $logDir 'dossier-definition-requires-reference.stderr.txt') | ConvertFrom-Json
 if ($noRef.type -ne 'InvalidDataException' -or $noRef.error -notlike '*historische Modulreferenz*') {
     throw "Matcher did not report the missing historical reference. Private logs: $logDir"
 }
 $fixtureConditions = 'Offline fixture <before and after> with identical normalization'
 $currentHash = (Get-FileHash -LiteralPath $updatedCase).Hash
 Invoke-OfflineCheck 'dossier-recheck' ($cli + @('dossier','recheck',$digitizedCase,$updatedCase,$fixtureConditions,$fixtureConditions))
-$recheck = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-recheck.stdout.txt') | ConvertFrom-Json
+$recheck = Read-Utf8File (Join-Path $logDir 'dossier-recheck.stdout.txt') | ConvertFrom-Json
 $resume = $recheck.steps | Where-Object step -eq 'resume'
 $engine = $resume.after.channels | Where-Object address -eq '01'
 if ($recheck.schema -ne 'autodiag.cruise-recheck.v1' -or $recheck.afterRevision -ne $updated.evidenceRevision -or
@@ -479,24 +530,24 @@ if ($recheck.schema -ne 'autodiag.cruise-recheck.v1' -or $recheck.afterRevision 
     throw "GRA recheck lost fixture context or phase provenance. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-recheck-missing-conditions' ($cli + @('dossier','recheck',$digitizedCase,$updatedCase))
-$noConditions = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-recheck-missing-conditions.stdout.txt') | ConvertFrom-Json
+$noConditions = Read-Utf8File (Join-Path $logDir 'dossier-recheck-missing-conditions.stdout.txt') | ConvertFrom-Json
 if ($noConditions.setup.conditionsState -ne 'undocumented' -or $noConditions.next.id -ne 'capture-conditions') {
     throw "Missing comparison conditions did not become the next task. Private logs: $logDir"
 }
 $recheckReport = Join-Path $logDir 'test-gra-recheck.html'
 Invoke-OfflineCheck 'dossier-recheck-html' ($cli + @('dossier','recheck-html',$digitizedCase,$updatedCase,$recheckReport,$fixtureConditions,$fixtureConditions))
-$html = Get-Content -Raw -LiteralPath $recheckReport
+$html = Read-Utf8File $recheckReport
 if ($html -notmatch '&lt;before and after&gt;' -or $html -match '<before and after>' -or $html -notmatch 'Sperrgrund') {
     throw "The recheck HTML report lost its conditions or the inhibit task. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-recheck-avoid-overwrite' ($cli + @('dossier','recheck-html',$digitizedCase,$updatedCase,$recheckReport)) -ExpectedExit 1
-if ((Get-Content -Raw -LiteralPath $recheckReport) -ne $html -or (Get-FileHash -LiteralPath $updatedCase).Hash -ne $currentHash) {
+if ((Read-Utf8File $recheckReport) -ne $html -or (Get-FileHash -LiteralPath $updatedCase).Hash -ne $currentHash) {
     throw "The recheck overwrote protected input or output. Private logs: $logDir"
 }
 Invoke-OfflineCheck 'dossier-recheck-reject-profile-mismatch' ($cli + @('dossier','recheck',$unboundCase,$updatedCase)) -ExpectedExit 1
-$wrongPair = Get-Content -Raw -LiteralPath (Join-Path $logDir 'dossier-recheck-reject-profile-mismatch.stderr.txt') | ConvertFrom-Json
+$wrongPair = Read-Utf8File (Join-Path $logDir 'dossier-recheck-reject-profile-mismatch.stderr.txt') | ConvertFrom-Json
 if ($wrongPair.type -ne 'InvalidDataException' -or $wrongPair.error -notlike '*unterschiedliche lokale Fahrzeugzuordnungen*') {
     throw "The recheck did not refuse incompatible profile assignments. Private logs: $logDir"
 }
 Write-Host "Offline checks completed. Private logs: $logDir"
-Write-Host 'No adapter was opened. GUI smoke test and GD101 validation still required. Review logs before sharing.'
+Write-Host 'No adapter was opened. The headless UI smoke test passed; the manual click test (docs/WINDOWS-KLICKTEST.md) and GD101 validation are still required. Review logs before sharing.'

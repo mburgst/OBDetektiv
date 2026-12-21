@@ -30,6 +30,7 @@ jobs:
         run: ./tools/check-nuget.ps1 -NoRestore
       - run: dotnet build OBDetektiv.slnx --configuration Release --no-restore
       - run: dotnet run --project tests/OBDetektiv.Checks --configuration Release --no-build
+      - run: dotnet run --project tests/OBDetektiv.UiSmoke --configuration Release --no-build
       - run: dotnet run --project src/OBDetektiv.Cli --configuration Release --no-build -- status
       - name: Synthetic telemetry lab and correlation
         shell: pwsh

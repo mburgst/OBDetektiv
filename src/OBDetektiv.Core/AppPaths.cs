@@ -12,8 +12,16 @@ public static class AppPaths
     // when they access the same adapter.
     public const string AdapterMutex = "AutoDiag.J2534.Probe.v1";
 
+    // Test runs (UI smoke test) set this to an empty temporary folder so that they never read
+    // or change the real data of the user. Only an absolute path is accepted; no migration runs.
+    public const string DataRootVariable = "OBDETEKTIV_DATA_ROOT";
+
     private static readonly Lazy<string> MigratedRoot = new(() =>
-        PrepareRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+        Environment.GetEnvironmentVariable(DataRootVariable) is { Length: > 0 } overridden && Path.IsPathFullyQualified(overridden)
+            ? overridden
+            : PrepareRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+
+    public static bool IsOverridden => Environment.GetEnvironmentVariable(DataRootVariable) is { Length: > 0 } value && Path.IsPathFullyQualified(value);
 
     // %LocalAppData%\OBDetektiv, with the one-time migration applied.
     public static string Root => MigratedRoot.Value;

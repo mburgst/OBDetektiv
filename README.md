@@ -99,10 +99,11 @@ OBDetektiv besteht aus einer Avalonia-Oberfläche, einer JSON-CLI, einem gemeins
 
 ```powershell
 dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
+dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build
 .\validate-offline.ps1
 ```
 
-Die erste Zeile startet die C#-Regressionstests nach dem Build. Das Skript führt die vollständige Offline-Prüfung mit Build und CLI-Fällen aus. Dafür wird kein Adapter benötigt.
+Die erste Zeile startet die C#-Regressionstests nach dem Build, die zweite den automatischen Oberflächentest ohne Bildschirm. Das Skript führt die vollständige Offline-Prüfung mit Build, Oberflächentest und CLI-Fällen aus und läuft mit Windows PowerShell 5.1 und PowerShell 7. Dafür wird kein Adapter benötigt. Den restlichen Klicktest von Hand beschreibt [Klicktest unter Windows](docs/WINDOWS-KLICKTEST.md).
 
 [Mitmachen](CONTRIBUTING.md) · [Fehler melden](https://github.com/mburgst/OBDetektiv/issues) · [Clean-Room-Grundsätze](docs/CLEAN-ROOM.md) · [Freigabekriterien](docs/RELEASE-GATES.md)
 

@@ -1,0 +1,36 @@
+# Klicktest unter Windows
+
+Der automatische Oberflächentest (`tests/OBDetektiv.UiSmoke`, auch Teil von `validate-offline.ps1`) öffnet das Hauptfenster ohne Bildschirm. Er geht jeden Reiter in einfacher und Expertenansicht, auf Deutsch und Englisch, hell und dunkel durch und startet alle Beispiele ohne Auto. Er meldet Ausnahmen, Bindungsfehler und leere Seiten. Seine Daten landen in einem leeren temporären Ordner (`OBDETEKTIV_DATA_ROOT`), nie in deinen echten Daten.
+
+Was er **nicht** sieht, prüfst du einmal von Hand. Dauer etwa 10 Minuten, **ohne Adapter und ohne Auto**.
+
+## Vorbereitung
+
+1. `.\validate-offline.ps1` muss mit „Offline checks completed“ enden (Windows PowerShell 5.1 oder PowerShell 7).
+2. Programm starten: `dotnet run --project src\OBDetektiv.Desktop -c Release --no-build` oder die gebaute `OBDetektiv.Desktop.exe` unter `src\OBDetektiv.Desktop\bin\Release\net10.0\`.
+3. GD101 **nicht** einstecken.
+
+## Ablauf
+
+| # | Schritt | Erwartung | OK? |
+|---|---|---|---|
+| 1 | Programm starten | Fenster erscheint in unter 5 s, Symbol in Titelleiste und Taskleiste, keine Fehlermeldung | |
+| 2 | Fenster maximieren, dann auf halbe Bildschirmbreite ziehen | Text bricht um, nichts abgeschnitten, Rollbalken erscheint | |
+| 3 | Windows-Skalierung 125 % oder 150 % (falls eingestellt) | Schrift scharf, Knöpfe nicht abgeschnitten | |
+| 4 | Linke Leiste: alle 8 Reiter nacheinander anklicken | Jeder Reiter zeigt Inhalt, keine leere Seite | |
+| 5 | Oben „Expertenansicht: aus“ klicken | Text wechselt auf „an“, 19 Reiter sichtbar | |
+| 6 | Wieder ausschalten | 8 Reiter, Übersicht ist gewählt | |
+| 7 | „Funktionssuche“, z. B. „Thermostat“ eingeben | Treffer führt zum passenden Reiter | |
+| 8 | Live-Daten: „Anschlüsse suchen“ ohne Adapter | Meldung, dass kein Adapter gefunden wurde, kein Absturz | |
+| 9 | Live-Daten: „Ohne Auto ausprobieren“ | Diagramme und Befunde erscheinen, oben „SIMULATION“ | |
+| 10 | Thermostat-Beispiel „hängt offen“ | Befund mit Öl/Kühlmittel-Vergleich und Abhilfe | |
+| 11 | Fehlerspeicher: Nachschlagefeld „P0128“ | Klartext zum Thermostat | |
+| 12 | Berichte: Diagnosebericht erstellen und öffnen | HTML öffnet im Browser, als Simulation markiert | |
+| 13 | Einstellungen: Sprache Englisch | Leiste und Kopfzeile auf Englisch, auch „Expert view“ | |
+| 14 | Einstellungen: Hell/Dunkel umschalten | Alle Texte lesbar, kein weißer Text auf Weiß | |
+| 15 | Einstellungen › Lokale Daten: „Als ZIP exportieren …“ | ZIP entsteht, vorhandene Datei wird nicht überschrieben | |
+| 16 | Programm schließen und neu starten | Sprache, Thema und Ansicht sind gemerkt | |
+
+## Ergebnis melden
+
+Bei einem Fehler genügen Schrittnummer, ein Bildschirmfoto und die Meldung. Bitte keine Fahrgestellnummer und keine privaten Protokolle teilen.

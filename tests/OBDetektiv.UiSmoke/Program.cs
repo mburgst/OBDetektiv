@@ -1,0 +1,170 @@
+// UI smoke test: opens the real main window headless (no screen, no adapter, no hardware),
+// walks every tab in the simple and the expert view, in German and English, in the light and
+// dark theme, and runs the offline example actions. It fails on any exception, on a binding
+// error and on an empty page. Data goes to a fresh temporary folder, never to the user's data.
+// Usage: dotnet run --project tests/OBDetektiv.UiSmoke -c Release [-- --shots DIR]
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Logging;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using OBDetektiv.Core;
+using OBDetektiv.Desktop;
+
+string dataRoot = Path.Combine(Path.GetTempPath(), "obdetektiv-ui-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(dataRoot);
+Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, dataRoot);
+string? shots = args.Length > 1 && args[0] == "--shots" ? args[1] : null;
+if (shots != null) Directory.CreateDirectory(shots);
+
+var failures = new List<string>();
+int passed = 0;
+void Check(bool ok, string name, string detail = "")
+{
+    if (ok) { passed++; Console.WriteLine($"PASS {name}"); }
+    else { failures.Add($"{name} {detail}".Trim()); Console.WriteLine($"FAIL {name} {detail}".TrimEnd()); }
+}
+
+var sink = new BindingErrorSink();
+try
+{
+    using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
+    session.Dispatch(() =>
+    {
+        Logger.Sink = sink;
+        Check(AppPaths.Root == dataRoot, "data-root-isolated", AppPaths.Root);
+        // Self-test: a deliberately broken binding must reach the error sink, otherwise
+        // "no binding errors" at the end would prove nothing.
+        var probe = new Window { DataContext = new object(), Content = new TextBlock { [!TextBlock.TextProperty] = new Avalonia.Data.Binding("DoesNotExist") } };
+        probe.Show(); Pump();
+        Check(sink.Errors.Count > 0, "binding-error-sink-works");
+        probe.Close(); sink.Errors.Clear();
+        var window = new MainWindow { Width = 1366, Height = 900 };
+        window.Show();
+        Pump();
+        var vm = (MainViewModel)window.DataContext!;
+        var tabs = window.GetLogicalDescendants().OfType<TabControl>().First();
+        Check(tabs.ItemCount == MainViewModel.PageCount, "tab-count", $"{tabs.ItemCount} != {MainViewModel.PageCount}");
+
+        vm.ExpertMode = false; Pump();
+        int simpleVisible = VisibleTabs(tabs);
+        Check(simpleVisible == MainViewModel.PageCount - MainViewModel.ExpertPages.Count, "simple-view-tabs", simpleVisible.ToString());
+        WalkTabs("simple-de", window, tabs, vm, expert: false);
+
+        vm.NavigateCommand.Execute(MainViewModel.ExpertPages.First().ToString()); Pump();
+        Check(vm.ExpertMode, "expert-page-switches-view-on");
+        Check(VisibleTabs(tabs) == MainViewModel.PageCount, "expert-view-tabs", VisibleTabs(tabs).ToString());
+        WalkTabs("expert-de", window, tabs, vm, expert: true);
+
+        vm.ToggleExpertCommand.Execute(null); Pump();
+        Check(!vm.ExpertMode && vm.Page == 0, "expert-off-returns-to-overview", $"page {vm.Page}");
+
+        // Offline example actions: they must run without exception and leave text behind.
+        foreach (var (name, command) in new (string, ICommand)[]
+        {
+            ("elm-live-example", vm.ElmLiveSimulateCommand), ("thermostat-ok-example", vm.ThermostatSimulateOkCommand),
+            ("thermostat-open-example", vm.ThermostatSimulateOpenCommand), ("vehicle-data-example", vm.VehicleDataSimulateCommand),
+            ("battery-example", vm.BatterySimulateCommand), ("history-example", vm.VehicleHistorySimulateCommand),
+            ("elm-faults-example", vm.ElmSimulateCommand),
+        })
+        {
+            try { command.Execute(null); Pump(); Check(true, name); }
+            catch (Exception ex) { Check(false, name, ex.GetType().Name + ": " + ex.Message); }
+        }
+        vm.DtcLookup = "P0128"; Pump();
+        WalkTabs("examples-de", window, tabs, vm, expert: false);
+
+        vm.LanguageIndex = 1; vm.ThemeIndex = 1; Pump();
+        Check(vm.NavOverview == "Overview", "language-english", vm.NavOverview);
+        var shownButtons = window.GetLogicalDescendants().OfType<Button>().Select(b => b.Content?.ToString()).ToList();
+        Check(shownButtons.Contains("Expert view: off"), "language-english-header-button");
+        WalkTabs("simple-en-dark", window, tabs, vm, expert: false);
+        vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
+
+        if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
+        window.Close();
+        return 0;
+    }, CancellationToken.None).GetAwaiter().GetResult();
+}
+catch (Exception ex)
+{
+    failures.Add("unhandled " + ex);
+    Console.WriteLine("FAIL unhandled " + ex);
+}
+
+foreach (var error in sink.Errors.Distinct().Take(20)) Console.WriteLine("FAIL binding " + error);
+if (sink.Errors.Count > 0) failures.Add($"{sink.Errors.Count} binding errors");
+else { passed++; Console.WriteLine("PASS no-binding-errors"); }
+
+string[] leftovers = Directory.EnumerateFileSystemEntries(dataRoot, "*", SearchOption.AllDirectories).ToArray();
+Console.WriteLine($"Temporary data folder held {leftovers.Length} entries and is removed now.");
+try { Directory.Delete(dataRoot, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+
+Console.WriteLine(failures.Count == 0 ? $"UI smoke: {passed} PASS" : $"UI smoke: {passed} PASS, {failures.Count} FAIL");
+return failures.Count == 0 ? 0 : 1;
+
+void Pump()
+{
+    for (int i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+}
+
+static void SaveShot(Window window, string path)
+{
+    using var frame = window.CaptureRenderedFrame();
+    if (frame == null) return;
+    using var file = File.Create(path);
+#pragma warning disable CS0618 // The PNG default of the older overload is all a smoke screenshot needs.
+    frame.Save(file);
+#pragma warning restore CS0618
+}
+
+static int VisibleTabs(TabControl tabs) => tabs.Items.OfType<TabItem>().Count(t => t.IsVisible);
+
+void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, bool expert)
+{
+    for (int i = 0; i < MainViewModel.PageCount; i++)
+    {
+        if (!expert && MainViewModel.ExpertPages.Contains(i)) continue;
+        try
+        {
+            vm.Page = i; Pump();
+            var item = (TabItem)tabs.Items[i]!;
+            string header = item.Header?.ToString() ?? "";
+            var texts = window.GetLogicalDescendants().OfType<TextBlock>()
+                .Where(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)).Count();
+            bool ok = tabs.SelectedIndex == i && header.Length > 0 && texts > 5;
+            Check(ok, $"{pass}-tab{i:00}", $"selected {tabs.SelectedIndex}, header '{header}', texts {texts}");
+            if (shots != null) SaveShot(window, Path.Combine(shots, $"{pass}-tab{i:00}.png"));
+        }
+        catch (Exception ex) { Check(false, $"{pass}-tab{i:00}", ex.GetType().Name + ": " + ex.Message); }
+    }
+}
+
+public sealed class SmokeApp : App
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<SmokeApp>()
+        .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+}
+
+internal sealed class BindingErrorSink : ILogSink
+{
+    public List<string> Errors { get; } = [];
+    public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning && area == LogArea.Binding;
+    public void Log(LogEventLevel level, string area, object? source, string messageTemplate) => Add(level, area, messageTemplate, []);
+    public void Log(LogEventLevel level, string area, object? source, string messageTemplate, params object?[] propertyValues) =>
+        Add(level, area, messageTemplate, propertyValues);
+    private void Add(LogEventLevel level, string area, string template, object?[] values)
+    {
+        if (!IsEnabled(level, area)) return;
+        string text = template;
+        foreach (var value in values)
+        {
+            int start = text.IndexOf('{'), end = start < 0 ? -1 : text.IndexOf('}', start);
+            if (end < 0) break;
+            text = text[..start] + value + text[(end + 1)..];
+        }
+        lock (Errors) Errors.Add(text);
+    }
+}
