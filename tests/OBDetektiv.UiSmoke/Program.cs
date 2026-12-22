@@ -87,6 +87,8 @@ try
         vm.ElmLiveDrive = false;
         vm.ThermostatCompareExampleCommand.Execute(null); Pump();
         Check(vm.ThermostatCompareVisible && vm.ThermostatCompareRows.Count == 6 && vm.ThermostatCompareHeadline.StartsWith("Besser"), "thermostat-compare-example", vm.ThermostatCompareHeadline);
+        vm.FaultHistorySimulateCommand.Execute(null); Pump();
+        Check(vm.HasFaultHistory && vm.FaultHistoryRows.Count == 3 && vm.FaultHistoryHeadline.StartsWith("SIMULATION") && vm.PictureItems.Any(i => i.Title.Contains("Verlauf P0128")), "fault-history-example", vm.FaultHistoryHeadline);
         vm.DtcLookup = "P0128"; Pump();
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 

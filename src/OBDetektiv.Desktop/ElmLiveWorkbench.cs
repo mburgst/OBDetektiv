@@ -91,6 +91,7 @@ public sealed partial class MainViewModel
         InitializeThermostat();
         InitializeVehicleData();
         InitializeVehicleHistory();
+        InitializeFaultHistory();
         InitializeLocalData();
         InitializeBattery();
     }

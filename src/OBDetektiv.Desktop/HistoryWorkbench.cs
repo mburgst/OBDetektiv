@@ -23,6 +23,7 @@ public sealed partial class MainViewModel
             Notify();
             RefreshEntries();
             VehicleHistoryProfileChanged();
+            FaultHistoryProfileChanged();
         }
     }
     private IReadOnlyList<HistoryItem> _entries=[];

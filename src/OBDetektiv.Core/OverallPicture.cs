@@ -79,9 +79,14 @@ public static class OverallPicture
             covered.Add("Verlauf");
             foreach (var f in history.Findings) items.Add(From("Verlauf", f));
         }
+        if (input.FaultHistory is { Readings: >= 2 } faultHistory)
+        {
+            covered.Add("Fehlercode-Verlauf");
+            foreach (var f in faultHistory.Findings) items.Add(From("Verlauf", f));
+        }
 
         bool simulated = input.FaultsSimulated || recordingSimulated || input.Data?.Source == ElmVehicleData.SimulationSource ||
-            input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true;
+            input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true || input.FaultHistory?.Simulated == true;
         var ordered = items
             .OrderBy(i => i.Level switch { FindingLevel.Abnormal => 0, FindingLevel.Notice => 1, FindingLevel.Normal => 2, _ => 3 })
             .ThenBy(i => SourceOrder(i.Source)).ToArray();

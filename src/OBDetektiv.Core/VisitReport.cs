@@ -10,7 +10,7 @@ public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<st
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
     IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
-    double? DisplacementLiters = null, bool? Turbo = null);
+    double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null);
 
 public static class VisitReport
 {
@@ -51,7 +51,7 @@ public static class VisitReport
             live = LiveAnalysis.Analyze(rec, input.Engine, input.DisplacementLiters, input.Turbo);
             thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
         }
-        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true;
+        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true || input.FaultHistory?.Simulated == true;
         var dataFindings = input.Data is { } snap ? VehicleDataAnalysis.Analyze(snap) : null;
 
         var h = new StringBuilder();
@@ -160,6 +160,7 @@ public static class VisitReport
         }
 
         if (input.History is { } history) h.Append(VehicleHistory.SectionHtml(history));
+        if (input.FaultHistory is { Readings: >= 2 } faultHistory) h.Append(FaultHistory.SectionHtml(faultHistory));
 
         if (input.Battery is { } bat && bat.Findings.Count > 0)
             h.Append("<section><h2>Batterie- und Starttest</h2><p>").Append(E(bat.Message)).Append("</p>").Append(Findings(bat.Findings)).Append("</section>");

@@ -230,6 +230,32 @@
           </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Fehlercode-Verlauf über mehrere Termine"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jede echte Fehlerspeicher-Lesung wird lokal beim gewählten Fahrzeugprofil abgelegt. Der Vergleich zeigt, welche Codes neu sind, welche bleiben, welche nach dem Löschen wiedergekommen und welche verschwunden sind."/>
+              <WrapPanel>
+                <Button Content="Verlauf auswerten" Command="{Binding FaultHistoryEvaluateCommand}" Margin="0,0,10,6"/>
+                <Button Content="Beispiel ohne Auto: Verlauf über vier Termine" Command="{Binding FaultHistorySimulateCommand}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding FaultHistoryStatus}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Text="{Binding FaultHistoryHeadline}" TextWrapping="Wrap" IsVisible="{Binding HasFaultHistory}"/>
+              <ItemsControl ItemsSource="{Binding FaultHistoryRows}" IsVisible="{Binding HasFaultHistory}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="6,*" Margin="0,4">
+                      <Border Background="{Binding Accent}" CornerRadius="3"/>
+                      <StackPanel Grid.Column="1" Spacing="2" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding Code}" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Marks}" FontFamily="Consolas,Menlo,monospace"/>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Fahrzeugdaten · Motorsteuergerät (Standard-OBD)"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest alles, was das Motorsteuergerät über die Standarddiagnose anbietet: Motorkontrollleuchte und Bereitschaft der Abgasprüfungen, Strecke und Warmläufe seit dem letzten Löschen, alle angebotenen Messwerte, Freeze Frame zum Fehler, Ergebnisse der Bordprüfungen und Software-Kennungen. Nur lesend, im Stand, ohne Fahrgestellnummer. Dauer etwa 1–2 Minuten."/>
               <Grid ColumnDefinitions="Auto,*">

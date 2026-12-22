@@ -40,6 +40,7 @@ OverallPictureChecks.Run(Assert);
 ThermostatComparisonChecks.Run(Assert);
 DtcGuideChecks.Run(Assert);
 FreezeFrameStoryChecks.Run(Assert);
+FaultHistoryChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);

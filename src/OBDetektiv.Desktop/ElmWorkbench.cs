@@ -302,6 +302,7 @@ public sealed partial class MainViewModel
         RealFaultText=result.Message+string.Concat(result.Report.Codes.Select(c=>"\n"+DtcCatalog.Text(c)+" – "+DtcCatalog.Describe(c).Hint))+
             string.Concat((result.Additional??[]).Select(m=>"\n"+ElmFaults.Describe(m)));
         ShowElm(adapter,RealFaultText+" Kein vollständiger Fahrzeugscan.",result);
+        RememberFaults(result,false);
         if(Page==4)Page=3;
     }
 }
