@@ -15,6 +15,8 @@ public sealed partial class MainViewModel
     private IReadOnlyList<TimelineRow> _timeline = [];
     private IReadOnlyList<string> _garageLines = [];
     internal Func<string?, string> ServicePlanPath { get; set; } = ServicePlan.PathFor;
+    private string? _serviceProfile;
+    internal bool ServiceDirty { get; set; }
 
     public IReadOnlyList<ServiceRow> ServiceRows { get => _serviceRows; private set { _serviceRows = value; Notify(); } }
     public string ServiceStatus { get => _serviceStatus; set { _serviceStatus = value; Notify(); } }
@@ -37,8 +39,8 @@ public sealed partial class MainViewModel
     {
         ServiceSaveCommand = new ActionCommand(_ => SaveServicePlan());
         ServiceDoneCommand = new ActionCommand(p => { if (p is ServiceRow r) MarkServiceDone(r); });
-        ServiceAddCommand = new ActionCommand(_ => { ServiceRows = [.. ServiceRows, new ServiceRow(this) { Name = "Neuer Eintrag" }]; RefreshServiceStates(); });
-        ServiceRemoveCommand = new ActionCommand(p => { if (p is ServiceRow r) { ServiceRows = ServiceRows.Where(x => x != r).ToArray(); RefreshServiceStates(); ServiceStatus = "Entfernt. Zum Übernehmen speichern."; } });
+        ServiceAddCommand = new ActionCommand(_ => { ServiceDirty = true; ServiceRows = [.. ServiceRows, new ServiceRow(this) { Name = "Neuer Eintrag" }]; RefreshServiceStates(); });
+        ServiceRemoveCommand = new ActionCommand(p => { if (p is ServiceRow r) { ServiceDirty = true; ServiceRows = ServiceRows.Where(x => x != r).ToArray(); RefreshServiceStates(); ServiceStatus = "Entfernt. Zum Übernehmen speichern."; } });
         TimelineRefreshCommand = new ActionCommand(_ => RefreshGarage());
         RefreshGarage();
     }
@@ -53,14 +55,18 @@ public sealed partial class MainViewModel
         _odometerFromReading = readings.Select(r => VehicleHistory.Row(r).Odometer).LastOrDefault(o => o is not null) is { } od ? (int)Math.Round(od) : null;
         _serviceKm = _odometerFromReading?.ToString(CultureInfo.InvariantCulture) ?? "";
         Notify(nameof(ServiceKm)); Notify(nameof(ServiceKmHint));
-        try
+        // Unsaved edits of the same profile survive a refresh; only a profile change reloads the plan.
+        if (ServiceDirty && _serviceProfile == HistoryVehicle?.Id) { RefreshServiceStates(); ServiceStatus = "Nicht gespeicherte Änderungen. Bitte „Wartungsplan speichern“."; }
+        else try
         {
+            if (ServiceDirty) ServiceStatus = "";
+            ServiceDirty = false; _serviceProfile = HistoryVehicle?.Id;
             ServiceRows = ServicePlan.Load(ServicePlanPath(HistoryVehicle?.Id)).Select(i => ServiceRow.From(this, i)).ToArray();
             ServiceStatus = File.Exists(ServicePlanPath(HistoryVehicle?.Id)) ? "" : "Beispielwerte. Intervalle bitte aus dem Serviceheft übernehmen und speichern.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         { ServiceRows = []; ServiceStatus = "Wartungsplan nicht lesbar · " + ex.Message; }
-        RefreshServiceStates();
+        if (!ServiceDirty) RefreshServiceStates();
 
         var own = new List<TimelineEvent>();
         try
@@ -115,6 +121,7 @@ public sealed partial class MainViewModel
             var items = new List<ServiceItem>();
             foreach (var r in _serviceRows) { if (r.TryItem(out var error) is not { } item) { ServiceStatus = $"Nicht gespeichert · {r.Name}: {error}"; return; } items.Add(item); }
             ServicePlan.Save(ServicePlanPath(HistoryVehicle?.Id), ServicePlan.Validate(items));
+            ServiceDirty = false; _serviceProfile = HistoryVehicle?.Id;
             ServiceStatus = "Wartungsplan gespeichert (lokal" + (HistoryVehicle is { } p ? $", Profil {p.Label}" : "") + ").";
             RefreshServiceStates();
         }
@@ -149,7 +156,7 @@ public sealed class ServiceRow(MainViewModel owner) : System.ComponentModel.INot
     private void Set(ref string field, string value, string name, bool refresh = true)
     {
         if (field == value) return; field = value ?? ""; PropertyChanged?.Invoke(this, new(name));
-        if (refresh) owner.RefreshServiceStates();
+        if (refresh) { owner.ServiceDirty = true; owner.RefreshServiceStates(); }
     }
     public string Name { get => _name; set => Set(ref _name, value, nameof(Name)); }
     public string IntervalKm { get => _intervalKm; set => Set(ref _intervalKm, value, nameof(IntervalKm)); }

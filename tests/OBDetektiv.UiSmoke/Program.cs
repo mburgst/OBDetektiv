@@ -95,7 +95,10 @@ try
         vm.ServiceKm = "120000"; vm.ServiceDoneCommand.Execute(vm.ServiceRows[0]); Pump();
         Check(vm.ServiceRows[0].State == "in Ordnung" && vm.ServiceStatus.StartsWith("Wartungsplan gespeichert") && File.Exists(vm.ServicePlanPathForSmoke()), "service-done-saves", vm.ServiceStatus);
         vm.TimelineRefreshCommand.Execute(null); Pump();
-        Check(vm.ServiceRows[0].LastKm == "120000" || vm.ServiceRows[0].LastKm == "", "service-plan-reload");
+        Check(vm.ServiceRows[0].LastKm == "120000", "service-plan-reload", vm.ServiceRows[0].LastKm);
+        vm.ServiceRows[1].LastDate = "01.03.2026"; vm.TimelineRefreshCommand.Execute(null); Pump();
+        Check(vm.ServiceRows[1].LastDate == "01.03.2026" && vm.ServiceStatus.StartsWith("Nicht gespeicherte"), "service-unsaved-edits-survive-refresh", vm.ServiceStatus);
+        vm.ServiceSaveCommand.Execute(null); Pump();
         vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
         Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");
         vm.ElmLiveDrive = false;
