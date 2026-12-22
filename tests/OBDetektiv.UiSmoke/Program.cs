@@ -80,6 +80,8 @@ try
         }
         catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
         Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
+        vm.ThermostatCompareExampleCommand.Execute(null); Pump();
+        Check(vm.ThermostatCompareVisible && vm.ThermostatCompareRows.Count == 6 && vm.ThermostatCompareHeadline.StartsWith("Besser"), "thermostat-compare-example", vm.ThermostatCompareHeadline);
         vm.DtcLookup = "P0128"; Pump();
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 

@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using Avalonia.Media;
 using OBDetektiv.Core;
 using System.Globalization;
@@ -116,6 +117,39 @@ public sealed partial class MainViewModel
         });
         ThermostatSimulateOkCommand = new ActionCommand(_ => SimulateThermostat("thermostat-ok", [], "Thermostat in Ordnung"));
         ThermostatSimulateOpenCommand = new ActionCommand(_ => SimulateThermostat("thermostat-open-oil", ["P0128"], "Thermostat hängt offen (mit Öltemperatur)"));
+        ThermostatCompareExampleCommand = new ActionCommand(_ =>
+        {
+            var before = ElmLiveLab.Run("thermostat-open").Result.Recording!;
+            var after = ElmLiveLab.Run("thermostat-ok").Result.Recording!;
+            ShowThermostatComparison(before, after);
+        });
+    }
+
+    // Before/after comparison of two thermostat tests (e.g. around a thermostat replacement).
+    public ICommand ThermostatCompareExampleCommand { get; private set; } = null!;
+    private ThermostatComparisonResult? _thermostatCompare;
+    private string _thermostatCompareStatus = "";
+    public string ThermostatCompareHeadline => _thermostatCompare is { } c ? c.ChangeText + " · " + c.Headline : _thermostatCompareStatus;
+    public string ThermostatCompareExplanation => _thermostatCompare?.Explanation ?? "";
+    public IReadOnlyList<ThermostatCompareRow> ThermostatCompareRows => _thermostatCompare?.Rows ?? [];
+    public string ThermostatCompareCaveats => _thermostatCompare is { Caveats.Count: > 0 } c ? string.Join("\n", c.Caveats) : "";
+    public bool ThermostatCompareVisible => _thermostatCompare is not null;
+
+    internal void ShowThermostatComparison(TelemetryRecording before, TelemetryRecording after)
+    {
+        try { _thermostatCompare = ThermostatComparison.Compare(before, after); _thermostatCompareStatus = ""; }
+        catch (InvalidDataException ex) { _thermostatCompare = null; _thermostatCompareStatus = "Vergleich nicht möglich: " + ex.Message; }
+        NotifyThermostatCompare();
+    }
+
+    internal void ShowThermostatCompareError(string message) { _thermostatCompare = null; _thermostatCompareStatus = message; NotifyThermostatCompare(); }
+
+    internal TelemetryRecording? CurrentRecording => _recording;
+
+    private void NotifyThermostatCompare()
+    {
+        foreach (var n in new[] { nameof(ThermostatCompareHeadline), nameof(ThermostatCompareExplanation), nameof(ThermostatCompareRows), nameof(ThermostatCompareCaveats), nameof(ThermostatCompareVisible) })
+            Notify(n);
     }
 
     private void SimulateThermostat(string scenario, IReadOnlyList<string> codes, string title)
@@ -133,5 +167,25 @@ public sealed partial class MainViewModel
                      nameof(ThermostatRemedies), nameof(ThermostatLimits), nameof(ThermostatInputInfo), nameof(ThermostatAccent) })
             Notify(n);
         NotifyVisit();
+    }
+}
+
+public partial class MainWindow
+{
+    private async void CompareThermostat_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (vm.CurrentRecording is not { } current) { vm.ShowThermostatCompareError("Erst die neue Messung aufzeichnen oder laden, dann mit der früheren vergleichen."); return; }
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Frühere Messung (JSON) wählen", AllowMultiple = false,
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Messung (JSON)") { Patterns = ["*.json"] }] });
+            if (files.Count == 0) return;
+            var path = files[0].TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
+            var before = await Task.Run(() => Telemetry.Load(path));
+            vm.ShowThermostatComparison(before, current);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        { vm.ShowThermostatCompareError("Vergleich nicht möglich: " + ex.Message); }
     }
 }

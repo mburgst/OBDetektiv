@@ -74,3 +74,8 @@ OBDetektiv.Cli elm-live-lab run thermostat-open
 ```
 
 `--codes` übergibt gelesene Codes, `--no-codes` bedeutet „gelesen, keine Codes“. Ohne beides gilt der Fehlerspeicher als nicht gelesen.
+
+## Vorher und nachher vergleichen
+
+Nach einem Thermostattausch denselben Test wiederholen (Standtest oder Fahrtest, möglichst ähnliche Außentemperatur) und unter **Live-Daten → Thermostat-Prüfung → Frühere Messung wählen und vergleichen …** die gespeicherte Messung von vorher wählen. OBDetektiv stellt Warmlaufzeiten (40/60/75/80 °C), die Temperatur am Ende und das Ergebnis beider Tests nebeneinander und sagt, ob es besser, gleich oder schlechter ist. Unterschiedliche Bedingungen (Außentemperatur, Stand gegen Fahrt, Reihenfolge) werden genannt. Bleibt das Bild nach dem Tausch gleich, kommen ein Thermostat mit falscher Öffnungstemperatur, Luft im Kühlsystem oder der Temperaturgeber in Frage. CLI: `thermostat-compare VORHER.json NACHHER.json`.
+

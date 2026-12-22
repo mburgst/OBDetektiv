@@ -701,6 +701,30 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Text="{Binding ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Classes="h2" Text="Vorher/Nachher vergleichen" Margin="0,8,0,0"/>
+              <TextBlock TextWrapping="Wrap" Text="Zum Beispiel vor und nach dem Thermostattausch: die aktuelle Messung wird mit einer früher gespeicherten Messung (JSON) verglichen. Am besten beide Male gleich messen (Standtest oder Fahrtest, ähnliche Außentemperatur)."/>
+              <WrapPanel>
+                <Button Content="Frühere Messung wählen und vergleichen …" Click="CompareThermostat_Click" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+                <Button Content="Beispiel: vor und nach dem Tausch" Command="{Binding ThermostatCompareExampleCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding ThermostatCompareHeadline}" FontWeight="Bold" TextWrapping="Wrap"/>
+              <StackPanel Spacing="6" IsVisible="{Binding ThermostatCompareVisible}">
+                <TextBlock Text="{Binding ThermostatCompareExplanation}" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="200,*,*,*" Margin="0,4,0,0">
+                  <TextBlock Text="" /><TextBlock Grid.Column="1" Text="Vorher" FontWeight="SemiBold"/><TextBlock Grid.Column="2" Text="Nachher" FontWeight="SemiBold"/><TextBlock Grid.Column="3" Text="Änderung" FontWeight="SemiBold"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding ThermostatCompareRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="200,*,*,*" Margin="0,2">
+                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Column="2" Text="{Binding After}" TextWrapping="Wrap"/><TextBlock Grid.Column="3" Text="{Binding Change}" TextWrapping="Wrap"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ThermostatCompareCaveats}" TextWrapping="Wrap" Classes="muted"/>
+              </StackPanel>
             </StackPanel>
           </Border>
           <TextBlock Text="Getrennte Y-Skalierung je Messwert. Gemeinsame Zeitachse, keine Interpolation fehlender Werte. Alter relativ zum Ende des angezeigten Fensters." Classes="muted" TextWrapping="Wrap"/>
