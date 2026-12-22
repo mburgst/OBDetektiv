@@ -23,6 +23,9 @@ public sealed class CsvImportDialog : Window
     private readonly Button _accept=new(){Content="Messwerte übernehmen",IsEnabled=false};
     private readonly Button _save=new(){Content="Zuordnung speichern",IsEnabled=false};
     private readonly Button _headers=new(){Content="Spalten anzeigen"};
+    private readonly Button _auto=new(){Content="Automatisch zuordnen"};
+    private readonly TextBlock _autoNotes=new(){TextWrapping=TextWrapping.Wrap};
+    private CsvSuggestion? _suggestion;
     private readonly List<(ObdMode01.Pid Pid,ComboBox Header,ComboBox Unit)> _columns=[];
     private IReadOnlyList<string> _header=[];
     private TelemetryRecording? _validated;
@@ -36,6 +39,8 @@ public sealed class CsvImportDialog : Window
         var body=new StackPanel{Spacing=10,Margin=new Thickness(20)};
         body.Children.Add(new TextBlock{Text="Externe Messwertaufnahme",FontSize=22,FontWeight=FontWeight.SemiBold});
         body.Children.Add(new TextBlock{Text="Spalten und Einheiten bewusst zuordnen. Die Datei bleibt unverändert; die Datenquelle bleibt extern und unbestätigt.",TextWrapping=TextWrapping.Wrap});
+        body.Children.Add(new TextBlock{Text="Messprotokolle anderer Apps werden an den Spaltennamen erkannt und vorgeschlagen. Bitte den Vorschlag ansehen, Einheiten prüfen und erst dann übernehmen.",TextWrapping=TextWrapping.Wrap});
+        body.Children.Add(_auto);body.Children.Add(_autoNotes);
         body.Children.Add(Label("1 · Trennzeichen",_separator));body.Children.Add(_headers);body.Children.Add(_preview);
         body.Children.Add(Label("2 · Dezimaltrennzeichen",_decimal));body.Children.Add(Label("Zeitformat",_format));body.Children.Add(Label("Startzeit mit Offset (nur relative Sekunden)",_start));body.Children.Add(Label("Zeitspalte",_time));
         body.Children.Add(new TextBlock{Text="3 · Messgrößen (nicht benötigte Spalten frei lassen)",FontWeight=FontWeight.SemiBold});body.Children.Add(_mapping);
@@ -44,7 +49,8 @@ public sealed class CsvImportDialog : Window
         var cancel=new Button{Content="Abbrechen"};body.Children.Add(cancel);Content=new ScrollViewer{Content=body};
         _separator.SelectionChanged+=(_,_)=>{_header=[];_mapping.Children.Clear();_columns.Clear();_time.ItemsSource=null;_preview.Text="Trennzeichen geändert. Spalten neu anzeigen.";Invalidate();};
         _decimal.SelectionChanged+=(_,_)=>Invalidate();_format.SelectionChanged+=(_,_)=>Invalidate();_time.SelectionChanged+=(_,_)=>Invalidate();_start.TextChanged+=(_,_)=>Invalidate();
-        _headers.Click+=(_,_)=>LoadHeaders();_validate.Click+=async(_,_)=>await ValidateAll();
+        _headers.Click+=(_,_)=>LoadHeaders();_auto.Click+=(_,_)=>ApplySuggestion();
+        Opened+=(_,_)=>ApplySuggestion();_validate.Click+=async(_,_)=>await ValidateAll();
         _accept.Click+=(_,_)=>{if(!_busy&&_validated is {} r)Close(r);};cancel.Click+=(_,_)=>Close(null);
         _save.Click+=async(_,_)=>await SaveMapping();Closed+=(_,_)=>_closed=true;
     }
@@ -64,7 +70,7 @@ public sealed class CsvImportDialog : Window
             static string Clip(string value)=>value.Length<=60?value:value[..60]+"…";
             _preview.Text=$"{_header.Count} Spalten · erste {preview.Rows.Count} Datenzeilen (max. 8 Spalten sichtbar)\n"+string.Join(" | ",_header.Take(8).Select(Clip))+"\n"+string.Join("\n",preview.Rows.Select(r=>string.Join(" | ",r.Take(8).Select(Clip))));
             _time.ItemsSource=_header;_time.SelectedIndex=-1;
-            foreach(var p in ObdMode01.Pids)
+            foreach(var p in ObdMode01.Pids.Concat(ObdMode01.Extra))
             {
                 // Index 0 is an explicit unused choice; header names need not be unique with the placeholder.
                 var header=new ComboBox{ItemsSource=new[]{"— nicht importieren —"}.Concat(_header).ToArray(),SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
@@ -75,6 +81,30 @@ public sealed class CsvImportDialog : Window
             }
             Invalidate();
         }catch(Exception ex){_header=[];_status.Text="Vorschau fehlgeschlagen: "+ex.Message;_preview.Text="";_validate.IsEnabled=false;}
+    }
+    // Fills the form from the automatic proposal. Nothing is imported; the person still checks and confirms.
+    private void ApplySuggestion()
+    {
+        if(_busy)return;
+        try{_suggestion=CsvAutoMapping.Suggest(_csv);}
+        catch(Exception ex){_suggestion=null;_autoNotes.Text="Keine automatische Zuordnung möglich: "+ex.Message;return;}
+        var sg=_suggestion;
+        _separator.SelectedIndex=sg.Separator switch{";"=>0,","=>1,_=>2};
+        LoadHeaders();if(_header.Count==0)return;
+        _decimal.SelectedIndex=sg.DecimalSeparator switch{"."=>0,","=>1,_=>-1};
+        _format.SelectedIndex=sg.TimeFormat switch{"elapsed-seconds"=>0,"iso-offset"=>1,_=>-1};
+        _time.SelectedIndex=sg.TimeHeader is {} t?_header.ToList().IndexOf(t):-1;
+        foreach(var c in _columns)
+        {
+            var hit=sg.Columns.FirstOrDefault(x=>x.Metric==c.Pid.Key);
+            c.Header.SelectedIndex=hit is null?0:_header.ToList().IndexOf(hit.Header)+1;
+            c.Unit.SelectedItem=hit?.Unit;
+        }
+        _autoNotes.Text=sg.Columns.Count==0?"Keine Spalte erkannt. Bitte selbst zuordnen."
+            :$"Vorschlag: {sg.Columns.Count} Messgrößen erkannt ({string.Join(", ",sg.Columns.Select(c=>c.Label+(c.UnitAssumed?" (Einheit angenommen)":"")))})."+
+             (sg.Unmatched.Count>0?$"\nNicht zugeordnet: {string.Join(", ",sg.Unmatched.Take(12))}{(sg.Unmatched.Count>12?" …":"")}":"")+
+             (sg.Notes.Count>0?"\n"+string.Join("\n",sg.Notes):"");
+        Invalidate();
     }
     private CsvMapping CreateMapping()
     {

@@ -39,7 +39,36 @@ public sealed partial class MainViewModel
     internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
         ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo);
 
-    private void NotifyVisit() => Notify(nameof(VisitContents));
+    private void NotifyVisit()
+    {
+        Notify(nameof(VisitContents));
+        _picture = null;
+        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText) }) Notify(n);
+    }
+
+    // Overall picture for the overview page: everything of this visit in one list, most urgent first.
+    private OverallPictureResult? _picture;
+    private OverallPictureResult Picture
+    {
+        get
+        {
+            if (_picture is { } cached) return cached;
+            try { return _picture = OverallPicture.Build(VisitInput() with { Vehicle = "", Notes = "" }); }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+            { return _picture = new(false, [], [], [], "Gesamtbild nicht verfügbar: " + ex.Message); }
+        }
+    }
+    public string PictureHeadline => Picture.Headline;
+    // Only what needs attention; the unremarkable points are counted below instead of listed.
+    public IReadOnlyList<PictureRow> PictureItems => Picture.Priorities.Take(12)
+        .Select(i => new PictureRow(i.Source + " · " + i.Topic, i.Text, i.NextStep is { Length: > 1 } n ? "Nächster Schritt: " + n : "",
+            Avalonia.Media.SolidColorBrush.Parse(i.Level switch { FindingLevel.Abnormal => "#D9534F", FindingLevel.Notice => "#E0A21A", _ => "#3BB273" }),
+            i.Level switch { FindingLevel.Abnormal => "auffällig", FindingLevel.Notice => "beobachten", _ => "unauffällig" })).ToArray();
+    public bool PictureHasItems => PictureItems.Count > 0;
+    public string PictureEmptyText => PictureHasItems ? "" : Picture.Covered.Count > 0 ? "Nichts, das sofort Aufmerksamkeit braucht." : "Sobald du Fehlerspeicher, Fahrzeugdaten oder Live-Werte liest (oder ein Beispiel ohne Auto lädst), erscheint hier alles in einer Liste, das Dringendste zuerst.";
+    public string PictureCoverage => (Picture.Covered.Count > 0 ? "Geprüft: " + string.Join(", ", Picture.Covered) + $". Unauffällig: {Picture.Items.Count(i => i.Level == FindingLevel.Normal)} Prüfpunkte." : "") +
+        (Picture.Priorities.Count > 12 ? $" Weitere {Picture.Priorities.Count - 12} Punkte im Diagnosebericht." : "") +
+        (Picture.Missing.Count > 0 ? (Picture.Covered.Count > 0 ? "\n" : "") + "Noch offen: " + string.Join("; ", Picture.Missing) + "." : "");
 }
 
 public partial class MainWindow
@@ -64,3 +93,5 @@ public partial class MainWindow
         catch (Exception ex) { vm.VisitStatus = "Nicht gespeichert · " + ex.Message; }
     }
 }
+
+public sealed record PictureRow(string Title, string Text, string Next, Avalonia.Media.IBrush Color, string LevelText);

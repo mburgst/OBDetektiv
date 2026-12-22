@@ -79,6 +79,7 @@ try
             Check(vm.LiveFindings.Any(f => f.Area == "Ladedruck unter Last" && f.Level == OBDetektiv.Core.FindingLevel.Abnormal), "drive-example-boost-finding");
         }
         catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
+        Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
         vm.DtcLookup = "P0128"; Pump();
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 

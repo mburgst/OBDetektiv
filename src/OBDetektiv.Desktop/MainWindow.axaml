@@ -80,6 +80,29 @@
                 </Grid>
               </StackPanel>
             </Border>
+            <Border Classes="panel">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
+                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding PictureHeadline}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !PictureHasItems}"/>
+                <ItemsControl ItemsSource="{Binding PictureItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="6,*" Margin="0,4">
+                        <Border Background="{Binding Color}" CornerRadius="3"/>
+                        <StackPanel Grid.Column="1" Spacing="2" Margin="10,2,0,2">
+                          <TextBlock FontWeight="Bold"><Run Text="{Binding Title}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                          <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Next}" TextWrapping="Wrap" Classes="muted"/>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jeder Punkt stammt aus der jeweiligen Prüfung (Grenzen dort). Keine Bauteildiagnose, sondern die Reihenfolge, in der du nachsehen solltest."/>
+              </StackPanel>
+            </Border>
             <Grid ColumnDefinitions="*,*">
             <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5"><TextBlock Classes="muted" Text="{Binding ShellProfile}"/><TextBlock Classes="h2" Text="Audi Q5 8R"/><TextBlock Text="2.0 TDI · 2010 · quattro"/></StackPanel></Border>
               <Border Grid.Column="1" Classes="panel"><StackPanel Spacing="5"><TextBlock Classes="muted" Text="{Binding ShellProgress}" TextWrapping="Wrap"/><TextBlock Classes="h2" Text="{Binding ProgressText}"/><ProgressBar Minimum="0" Maximum="8" Value="{Binding Progress}" Height="6"/></StackPanel></Border>

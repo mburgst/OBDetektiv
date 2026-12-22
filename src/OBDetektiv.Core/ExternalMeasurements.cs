@@ -34,7 +34,7 @@ public static class ExternalMeasurements
     private static bool HasOffset(string t)=>t.EndsWith('Z')||t.Length>=6&&(t[^6]=='+'||t[^6]=='-')&&t[^3]==':';
     public static void Validate(CsvMapping m)
     {
-        if(m is null||m.Schema!="autodiag.csv-mapping.v1"||m.Separator is not (";" or "," or "\t")||m.DecimalSeparator is not ("." or ",")||m.TimeFormat is not ("iso-offset" or "elapsed-seconds")||string.IsNullOrWhiteSpace(m.TimeHeader)||m.TimeHeader.Length>200||m.Columns is null||m.Columns.Count is <1 or >8||m.TimeFormat=="elapsed-seconds"&&(m.Start is null||m.Start==default(DateTimeOffset)))throw new InvalidDataException("Ungültige CSV-Zuordnung.");
+        if(m is null||m.Schema!="autodiag.csv-mapping.v1"||m.Separator is not (";" or "," or "\t")||m.DecimalSeparator is not ("." or ",")||m.TimeFormat is not ("iso-offset" or "elapsed-seconds")||string.IsNullOrWhiteSpace(m.TimeHeader)||m.TimeHeader.Length>200||m.Columns is null||m.Columns.Count<1||m.Columns.Count>ObdMode01.Pids.Count+ObdMode01.Extra.Count||m.TimeFormat=="elapsed-seconds"&&(m.Start is null||m.Start==default(DateTimeOffset)))throw new InvalidDataException("Ungültige CSV-Zuordnung.");
         var headers=new HashSet<string>(StringComparer.Ordinal){m.TimeHeader};var keys=new HashSet<string>(StringComparer.Ordinal);
         foreach(var c in m.Columns)
         {
@@ -78,8 +78,8 @@ public static class ExternalMeasurements
     }
     public static IReadOnlyList<string> Units(string metric)
     {
-        var p=ObdMode01.Pids.SingleOrDefault(x=>x.Key==metric)??throw new InvalidDataException("Unbekannte Messgröße.");
-        return metric switch {"coolant" or "iat"=>[p.Unit,"°F"],"rpm"=>[p.Unit,"rpm"],"speed"=>[p.Unit,"mph"],"map"=>[p.Unit,"bar-absolute","mbar-absolute"],"voltage"=>[p.Unit,"mV"],"maf"=>[p.Unit,"kg/h"],_=>[p.Unit]};
+        var p=ObdMode01.Find(metric)??throw new InvalidDataException("Unbekannte Messgröße.");
+        return metric switch {"coolant" or "iat" or "oil" or "ambient"=>[p.Unit,"°F"],"baro"=>[p.Unit,"mbar","bar"],"rail"=>[p.Unit,"MPa","kPa"],"rpm"=>[p.Unit,"rpm"],"speed"=>[p.Unit,"mph"],"map"=>[p.Unit,"bar-absolute","mbar-absolute"],"voltage"=>[p.Unit,"mV"],"maf"=>[p.Unit,"kg/h"],_=>[p.Unit]};
     }
     public static DateTimeOffset ExplicitStart(string text)
     {
@@ -92,7 +92,8 @@ public static class ExternalMeasurements
         using var r=new StringReader(csv);var header=Header(r,m.Separator[0]);
         int Find(string name){int i=Array.IndexOf(header,name);return i>=0?i:throw new InvalidDataException("Zugeordnete Spalte fehlt: "+name);}
         var time=Find(m.TimeHeader);var columns=m.Columns.ToDictionary(c=>c.Metric,c=>(Column:c,Index:Find(c.Header)),StringComparer.Ordinal);
-        var pids=ObdMode01.Pids;
+        // The eight base values are always present (missing ones marked); extended values only when mapped.
+        var pids=ObdMode01.Pids.Concat(ObdMode01.Extra.Where(p=>columns.ContainsKey(p.Key))).ToArray();
         var mapped=pids.Select(p=>columns.TryGetValue(p.Key,out var c)?(Index:c.Index,Unit:c.Column.Unit):(Index:-1,Unit:p.Unit)).ToArray();
         var culture=(NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();culture.NumberDecimalSeparator=m.DecimalSeparator;
         double Number(string s){if(!double.TryParse(s,NumberStyles.Float,culture,out var n)||!double.IsFinite(n))throw new InvalidDataException("Ungültige Zahl.");return n;}
@@ -108,7 +109,7 @@ public static class ExternalMeasurements
                 if(m.TimeFormat=="elapsed-seconds") {double seconds=Number(cells[time]);if(seconds<0||seconds>604800)throw new InvalidDataException("Relative Zeit außerhalb 0–604800 Sekunden.");stamp=m.Start!.Value.AddSeconds(seconds);}
                 else stamp=ExplicitStart(cells[time]);
                 if(frames.Count>0&&stamp<frames[^1].CapturedAt)throw new InvalidDataException("Zeitstempel nicht chronologisch.");
-                var values=new Measurement[pids.Count];
+                var values=new Measurement[pids.Length];
                 for(int i=0;i<values.Length;i++)
                 {
                     var p=pids[i];var c=mapped[i];
@@ -125,14 +126,14 @@ public static class ExternalMeasurements
     }
     private static double ConvertUnit(string key,string unit,double n)
     {
-        var p=ObdMode01.Pids.SingleOrDefault(x=>x.Key==key)??throw new InvalidDataException("Unbekannte Messgröße.");
+        var p=ObdMode01.Find(key)??throw new InvalidDataException("Unbekannte Messgröße.");
         return ConvertUnit(p,unit,n);
     }
     private static double ConvertUnit(ObdMode01.Pid p,string unit,double n)
     {
         if(unit==p.Unit)return n;
         var key=p.Key;
-        return (key,unit) switch {("coolant" or "iat","°F")=>(n-32)*5/9,("rpm","rpm")=>n,("speed","mph")=>n*1.609344,("map","bar-absolute")=>n*100,("map","mbar-absolute")=>n/10,("voltage","mV")=>n/1000,("maf","kg/h")=>n/3.6,_=>throw new InvalidDataException("Nicht unterstützte Einheit; keine automatische Umdeutung: "+key+" / "+unit)};
+        return (key,unit) switch {("coolant" or "iat" or "oil" or "ambient","°F")=>(n-32)*5/9,("baro","mbar")=>n/10,("baro","bar")=>n*100,("rail","MPa")=>n*10,("rail","kPa")=>n/100,("rpm","rpm")=>n,("speed","mph")=>n*1.609344,("map","bar-absolute")=>n*100,("map","mbar-absolute")=>n/10,("voltage","mV")=>n/1000,("maf","kg/h")=>n/3.6,_=>throw new InvalidDataException("Nicht unterstützte Einheit; keine automatische Umdeutung: "+key+" / "+unit)};
     }
     // Single-line CSV records, doubled quotes; reject multiline fields and malformed quotes.
     private static string[] Row(string line,char separator)

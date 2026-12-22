@@ -29,6 +29,8 @@ Fahrzeug steht gesichert auf ebenem Grund, Handbremse an, Wählhebel in P bzw. L
 
 Nach jeder Live-Messung unter **Live-Daten** die Aufzeichnung mit **JSON speichern** sichern. Mit **CSV exportieren** kannst du sie zusätzlich weitergeben.
 
+Die **Übersicht** zeigt danach oben das **Gesamtbild**: alles Auffällige dieses Termins, das Dringendste zuerst, und was noch nicht geprüft ist.
+
 Zum Schluss unter **Berichte → Diagnosebericht für diesen Termin** Beobachtungen eintragen (Anzeige im Kombiinstrument, Tempomat, Außentemperatur) und **Diagnosebericht speichern …** wählen. Der Bericht fasst Fehlerspeicher, die zuletzt geladene Live-Messung und die Thermostat-Prüfung zusammen. Nach dem Thermostat-Test also nicht noch eine andere Messung laden, bevor der Bericht gespeichert ist.
 
 ## Wenn etwas nicht klappt

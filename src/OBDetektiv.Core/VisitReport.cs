@@ -96,6 +96,19 @@ public static class VisitReport
         else h.Append(Li("na", "Keine Live-Messung in diesem Bericht."));
         h.Append("</ul></section>");
 
+        // What to do first: the most urgent findings of all parts, each with its next step.
+        var picture = OverallPicture.Build(input);
+        if (picture.Priorities.Count > 0)
+        {
+            h.Append("<section><h2>Was zuerst zu tun ist</h2><ol class=\"priorities\">");
+            foreach (var item in picture.Priorities.Take(6))
+                h.Append("<li class=\"").Append(Css(item.Level)).Append("\"><strong>").Append(E(item.Source + " · " + item.Topic)).Append("</strong><br>")
+                 .Append(E(item.Text)).Append(item.NextStep is { Length: > 1 } next ? "<br><i>Nächster Schritt: " + E(next) + "</i>" : "").Append("</li>");
+            h.Append("</ol>");
+            if (picture.Priorities.Count > 6) h.Append("<p class=\"sub\">").Append(E($"Weitere {picture.Priorities.Count - 6} Punkte in den Abschnitten unten.")).Append("</p>");
+            h.Append("</section>");
+        }
+
         // Fault memory
         h.Append("<section><h2>Fehlerspeicher Motorsteuergerät</h2>");
         if (input.Faults is null) h.Append("<p class=\"muted\">Nicht gelesen.</p>");
@@ -249,7 +262,7 @@ public static class VisitReport
         "table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #e2e7ee;padding:6px 8px}th{background:#f2f5f9}" +
         ".muted{color:#5d6b80}.notes{white-space:pre-wrap;background:#f7f9fb;padding:10px;border-left:3px solid #9fb3c8}" +
         "td.ok,li.ok{color:#1d7a46}td.warn,li.warn{color:#9a6a00}td.bad,li.bad{color:#b33a1a}td.na,li.na{color:#5d6b80}" +
-        "ul.summary li{font-weight:600}.verdict{font-size:18px;font-weight:700}.verdict.ok{color:#1d7a46}.verdict.warn{color:#9a6a00}.verdict.bad{color:#b33a1a}.verdict.na{color:#5d6b80}" +
+        "ul.summary li{font-weight:600}ol.priorities li{margin:6px 0;padding:4px 8px;border-left:4px solid #9aa6b5}ol.priorities li.bad{border-color:#b33a1a}ol.priorities li.warn{border-color:#c79100}.verdict{font-size:18px;font-weight:700}.verdict.ok{color:#1d7a46}.verdict.warn{color:#9a6a00}.verdict.bad{color:#b33a1a}.verdict.na{color:#5d6b80}" +
         "svg{width:100%;height:auto;background:#fbfcfd;border:1px solid #e2e7ee}.grid{stroke:#e2e7ee}.band{fill:#1d7a46;opacity:.10}" +
         ".cool{fill:none;stroke:#c2410c;stroke-width:2}.rpm{fill:none;stroke:#2563eb;stroke-width:1.2;opacity:.6}" +
         "text{font-size:11px;fill:#5d6b80}.axl{text-anchor:end;dominant-baseline:middle}.axr{dominant-baseline:middle}.axe{text-anchor:end}" +

@@ -35,6 +35,8 @@ VehicleHistoryChecks.Run(Assert);
 ReadinessBatteryChecks.Run(Assert);
 ExtendedLiveChecks.Run(Assert);
 AirflowBoostChecks.Run(Assert);
+CsvAutoMappingChecks.Run(Assert);
+OverallPictureChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
