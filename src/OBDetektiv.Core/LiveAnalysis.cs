@@ -42,6 +42,7 @@ public static class LiveAnalysis
         // Extended ELM set only: mixture adaptation, oil temperature, EGR.
         if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
+        if (frames.Count(f => Value(f, "speed") is >= 5) >= 5) findings.Add(Consumption(frames, engine));
         var limits = new List<string>
         {
             "Grenzwerte sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben. Ein auffälliger Wert ist ein Hinweis für die nächste Prüfung, kein Bauteilbefund.",
@@ -62,6 +63,39 @@ public static class LiveAnalysis
     private static string N(double v, string format = "0.0") => v.ToString(format, System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
 
     private static double? Opt(TelemetryFrame f, string key) => f.Values.FirstOrDefault(v => v.Id == key)?.Value;
+
+    // Average consumption while driving, like a trip computer. Measured with PID 5E (engine fuel rate);
+    // for a petrol engine without 5E estimated from the air mass at lambda 1. Diesel runs lean, so the
+    // air mass says nothing about its fuel: without 5E it is not assessed. Information only, no limit.
+    public const double PetrolDensityGramsPerLitre = 745, Stoichiometric = 14.7;
+    private static LiveFinding Consumption(IReadOnlyList<TelemetryFrame> frames, EngineKind engine)
+    {
+        const string area = "Verbrauch (Bordcomputer)";
+        var driving = frames.Where(f => Value(f, "speed") is >= 5).ToArray();
+        var rated = driving.Where(f => Opt(f, "fuel-rate") is not null).ToArray();
+        string kind; double[] rates; double[] speeds;
+        if (rated.Length >= 5)
+        {
+            kind = "gemessen (PID 5E)";
+            rates = rated.Select(f => Opt(f, "fuel-rate")!.Value).ToArray(); speeds = rated.Select(f => Value(f, "speed")!.Value).ToArray();
+        }
+        else if (engine == EngineKind.Petrol && driving.Count(f => Value(f, "maf") is > 0) >= 5)
+        {
+            kind = "geschätzt aus der Luftmasse (Benziner, Lambda 1)";
+            var withMaf = driving.Where(f => Value(f, "maf") is > 0).ToArray();
+            rates = withMaf.Select(f => Value(f, "maf")!.Value * 3600 / (Stoichiometric * PetrolDensityGramsPerLitre)).ToArray();
+            speeds = withMaf.Select(f => Value(f, "speed")!.Value).ToArray();
+        }
+        else
+            return new(area, FindingLevel.NotAssessable, "Kein Kraftstoffverbrauch (PID 5E) mitgelesen.",
+                engine == EngineKind.Petrol ? "Zu wenige Fahrwerte mit Luftmasse." : "Ohne PID 5E lässt sich der Verbrauch nur beim Benziner aus der Luftmasse schätzen. Ein Diesel läuft mit Luftüberschuss; seine Luftmasse sagt nichts über den Kraftstoff. Motorart im Fahrzeugprofil eintragen.",
+                "Fahrt mit erweiterten Werten aufzeichnen; nicht jedes Steuergerät bietet PID 5E an.");
+        double perHundred = rates.Average() / speeds.Average() * 100;
+        var idleRates = frames.Where(f => Value(f, "speed") is 0 && Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Opt(f, "fuel-rate") is not null).Select(f => Opt(f, "fuel-rate")!.Value).ToArray();
+        string idle = idleRates.Length >= 3 ? $" Leerlauf {N(idleRates.Average())} l/h." : "";
+        return new(area, FindingLevel.Normal, $"Etwa {N(perHundred)} l/100 km bei durchschnittlich {N(speeds.Average(), "0")} km/h ({driving.Length} Fahrwerte), {kind}.{idle}",
+            "Nur ein Abschnitt dieser Aufzeichnung, kein Langzeitverbrauch. Hängt stark von Strecke, Steigung und Fahrweise ab.", "—");
+    }
 
     // Total fuel adaptation (short + long term) with a warm engine. Generic heuristic: within ±10 % is normal.
     private static LiveFinding Mixture(IReadOnlyList<TelemetryFrame> frames)

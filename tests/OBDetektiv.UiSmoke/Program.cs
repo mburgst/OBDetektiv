@@ -82,6 +82,15 @@ try
         Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
         vm.ElmFaultsSimulateCommand.Execute(null); Pump();
         Check(vm.HasDtcChecks && vm.DtcChecks.Any(c => c.Id == "drive-full-load") && vm.PictureItems.Any(i => i.Title.Contains("P0100")), "fault-example-dtc-checks");
+        Check(vm.HasFaultResult && vm.FaultCards.Count == 4 && vm.FaultCards[0].Urgency == "Bald in die Werkstatt" && vm.FaultHeadline.StartsWith("SIMULATION") &&
+              vm.WorkshopText() is { } note && note.Contains("P0300") && note.StartsWith("SIMULATION"), "fault-cards-and-workshop-note");
+        Check(vm.LiveFindings.Any(f => f.Area.StartsWith("Verbrauch") && f.Observation.Contains("PID 5E")), "drive-example-consumption");
+        vm.Page = 6; Pump();
+        var jump = window.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Tag as string == "JumpThermostat");
+        var liveScroll = jump is null ? null : Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<ScrollViewer>(jump);
+        double before = liveScroll?.Offset.Y ?? -1;
+        jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
+        Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
         vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
         Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");
         vm.ElmLiveDrive = false;

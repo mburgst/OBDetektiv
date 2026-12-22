@@ -4,6 +4,7 @@
     <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.muted"><Setter Property="Opacity" Value="0.73"/></Style>
+    <Style Selector="Button.jump"><Setter Property="Padding" Value="10,3"/><Setter Property="FontSize" Value="12"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/></Style>
     <Style Selector="Border.panel"><Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="16"/></Style>
     <Style Selector="TabItem"><Setter Property="Width" Value="184"/><Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="13"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
   </Window.Styles>
@@ -205,8 +206,37 @@
             <Button Grid.Column="1" Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"
                     Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
           </Grid>
-          <WrapPanel><Button Content="Beispiel ohne Auto: Fehlerspeicher mit vier Codes" Command="{Binding ElmFaultsSimulateCommand}" IsEnabled="{Binding HardwareIdle}"/></WrapPanel>
-          <TextBlock Text="{Binding RealFaultText}" TextWrapping="Wrap" IsVisible="{Binding HasDtcChecks}"/>
+          <WrapPanel><Button Content="Beispiel ohne Auto: Fehlerspeicher mit vier Codes" Command="{Binding ElmFaultsSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/><Button Classes="jump" Content="Verlauf" Tag="JumpFaultHistory" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Fahrzeugdaten" Tag="JumpVehicleData" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel>
+          <Border Classes="panel" IsVisible="{Binding HasFaultResult}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Gelesene Fehlercodes"/>
+              <TextBlock Text="{Binding FaultHeadline}" TextWrapping="Wrap" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding FaultCards}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="6,*" Margin="0,5">
+                      <Border Background="{Binding Accent}" CornerRadius="3"/>
+                      <StackPanel Grid.Column="1" Spacing="2" Margin="10,0,0,0">
+                        <WrapPanel>
+                          <Border Background="{Binding Accent}" CornerRadius="4" Padding="7,2" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Urgency}" Foreground="White" FontWeight="SemiBold"/>
+                          </Border>
+                          <TextBlock Text="{Binding Title}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Status}" Classes="muted"/>
+                        <TextBlock Text="{Binding Advice}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Classes="muted"/>
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <WrapPanel>
+                <Button Content="Text für die Werkstatt kopieren" Click="CopyWorkshopText_Click" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding WorkshopCopyStatus}" VerticalAlignment="Center" Classes="muted" TextWrapping="Wrap"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
           <Border Classes="panel" IsVisible="{Binding HasDtcChecks}">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Passende Prüfungen zu den gelesenen Codes"/>
@@ -230,7 +260,7 @@
           </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Fehlercode-Verlauf über mehrere Termine"/>
+              <TextBlock Classes="h2" x:Name="JumpFaultHistory" Text="Fehlercode-Verlauf über mehrere Termine"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jede echte Fehlerspeicher-Lesung wird lokal beim gewählten Fahrzeugprofil abgelegt. Der Vergleich zeigt, welche Codes neu sind, welche bleiben, welche nach dem Löschen wiedergekommen und welche verschwunden sind."/>
               <WrapPanel>
                 <Button Content="Verlauf auswerten" Command="{Binding FaultHistoryEvaluateCommand}" Margin="0,0,10,6"/>
@@ -256,7 +286,7 @@
           </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Fahrzeugdaten · Motorsteuergerät (Standard-OBD)"/>
+              <TextBlock Classes="h2" x:Name="JumpVehicleData" Text="Fahrzeugdaten · Motorsteuergerät (Standard-OBD)"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest alles, was das Motorsteuergerät über die Standarddiagnose anbietet: Motorkontrollleuchte und Bereitschaft der Abgasprüfungen, Strecke und Warmläufe seit dem letzten Löschen, alle angebotenen Messwerte, Freeze Frame zum Fehler, Ergebnisse der Bordprüfungen und Software-Kennungen. Nur lesend, im Stand, ohne Fahrgestellnummer. Dauer etwa 1–2 Minuten."/>
               <Grid ColumnDefinitions="Auto,*">
                 <Button Content="Anschlüsse suchen" Command="{Binding ElmLiveDiscoverCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,0"/>
@@ -599,10 +629,10 @@
           <local:SupplyReplayView/>
           <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer></TabItem>
         <TabItem Header="{Binding NavLive}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
-          <TextBlock Classes="h1" Text="Messwertaufzeichnung"/><TextBlock FontWeight="Bold" Text="{Binding TelemetrySource}" TextWrapping="Wrap"/>
+          <TextBlock Classes="h1" Text="Messwertaufzeichnung"/><WrapPanel><Button Classes="jump" Content="Live-Werte messen" Tag="JumpLive" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Batterietest" Tag="JumpBattery" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Diagramme" Tag="JumpCharts" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Auswertung" Tag="JumpAnalysis" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Thermostat" Tag="JumpThermostat" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel><TextBlock FontWeight="Bold" Text="{Binding TelemetrySource}" TextWrapping="Wrap"/>
           <Border Classes="panel">
             <StackPanel Spacing="10">
-              <TextBlock Classes="h2" Text="Live-Werte vom Fahrzeug · GD101 als ELM327"/>
+              <TextBlock Classes="h2" x:Name="JumpLive" Text="Live-Werte vom Fahrzeug · GD101 als ELM327"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Liest Standard-OBD-Werte des Motorsteuergeräts: Motorlast, Kühlmittel, Saugrohrdruck, Drehzahl, Geschwindigkeit, Ansaugluft, Luftmasse und Steuergerätespannung. Nur lesend. Start im Stand, auf Wunsch läuft die Aufzeichnung während der Fahrt weiter. Das Ergebnis erscheint direkt in den Diagrammen darunter."/>
               <TextBlock FontWeight="SemiBold" Text="1   Adapter auswählen"/>
               <Grid ColumnDefinitions="Auto,*">
@@ -620,7 +650,7 @@
                 <TextBlock Text="{Binding ElmLiveDuration}" VerticalAlignment="Center" Classes="muted" Margin="0,0,0,6"/>
               </WrapPanel>
               <CheckBox IsChecked="{Binding ElmLiveExtended,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}">
-                <TextBlock TextWrapping="Wrap" Text="Erweiterte Werte mitlesen: Gemischkorrektur, Öltemperatur, Raildruck, AGR, Luftdruck, Außentemperatur (ab 2 s Abstand). Ermöglicht Gemisch-Check und Öl-Vergleich beim Thermostat-Test."/>
+                <TextBlock TextWrapping="Wrap" Text="Erweiterte Werte mitlesen: Gemischkorrektur, Öltemperatur, Raildruck, AGR, Luftdruck, Außentemperatur, Kraftstoffverbrauch (ab 2 s Abstand). Ermöglicht Gemisch-Check, Verbrauch während der Fahrt und Öl-Vergleich beim Thermostat-Test."/>
               </CheckBox>
               <CheckBox IsChecked="{Binding ElmLiveDrive,Mode=TwoWay}" IsEnabled="{Binding HardwareIdle}">
                 <TextBlock TextWrapping="Wrap" Text="Während der Fahrt weiter aufzeichnen (nur lesend). Start und Auswertung nur im Stand, unterwegs nichts bedienen."/>
@@ -646,7 +676,7 @@
           </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Batterie- und Starttest"/>
+              <TextBlock Classes="h2" x:Name="JumpBattery" Text="Batterie- und Starttest"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Misst 30 Sekunden lang mehrmals pro Sekunde die Spannung an der OBD-Buchse, während du den Motor startest: Ruhespannung, Einbruch beim Anlassen und Ladespannung danach. Nur der Adapter misst, kein Steuergerät wird abgefragt. Adapter oben unter 1 auswählen."/>
               <CheckBox IsChecked="{Binding BatteryConsent,Mode=TwoWay}" IsEnabled="{Binding CanConfirmElmLive}">
                 <TextBlock TextWrapping="Wrap" Text="Fahrzeug steht gesichert, Wählhebel in P bzw. Leerlauf, Zündung an, Motor aus. Ich starte den Motor nach dem Klick innerhalb von 10 Sekunden. Kein anderes Diagnoseprogramm geöffnet."/>
@@ -684,7 +714,7 @@
               </ItemsControl>
             </StackPanel>
           </Border>
-          <Border Classes="panel"><StackPanel Spacing="10"><Expander Header="Demo-Daten ohne Fahrzeug (synthetisch)" IsExpanded="False" HorizontalAlignment="Stretch"><StackPanel Spacing="8"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel></StackPanel></Expander><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>
+          <Border Classes="panel" x:Name="JumpCharts"><StackPanel Spacing="10"><Expander Header="Demo-Daten ohne Fahrzeug (synthetisch)" IsExpanded="False" HorizontalAlignment="Stretch"><StackPanel Spacing="8"><CheckBox IsChecked="{Binding ColdDemo,Mode=TwoWay}" Content="Demo: niedrige Kühlmitteltemperatur"/><TextBlock Text="Zielintervall der nächsten Demo-Aufzeichnung (ms)"/><ComboBox ItemsSource="{Binding DemoIntervals}" SelectedItem="{Binding DemoInterval,Mode=TwoWay}"/><TextBlock Text="{Binding SamplingInfo}" TextWrapping="Wrap" Classes="muted"/><WrapPanel><Button Margin="0,0,8,6" Content="Demo starten" Command="{Binding LiveStartCommand}"/><Button Margin="0,0,8,6" Content="Pause / Stopp" Command="{Binding LiveStopCommand}"/><Button Margin="0,0,8,6" Content="Replay" Command="{Binding LiveReplayCommand}"/></WrapPanel></StackPanel></Expander><TextBlock Text="{Binding TelemetryStatus}" TextWrapping="Wrap"/><TextBlock Text="{Binding FrameCount}" Classes="muted"/>
           <ComboBox ItemsSource="{Binding Metrics}" SelectedIndex="{Binding MetricIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><WrapPanel><Button Margin="0,0,8,6" Content="Kühlmittel / Drehzahl" Command="{Binding CoolingPresetCommand}"/><Button Margin="0,0,8,6" Content="Spannung / Drehzahl" Command="{Binding BatteryPresetCommand}"/><Button Margin="0,0,8,6" Content="Last / Luftmasse" Command="{Binding LoadPresetCommand}"/></WrapPanel>
           <ComboBox ItemsSource="{Binding PlotWindows}" SelectedIndex="{Binding PlotWindowIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"/><TextBlock Text="{Binding PlotTimeSummary}" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding PrimaryPlotSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/><local:TelemetryChart Height="185" Frames="{Binding PlotFrames}" Metric="{Binding MetricKey}"/>
@@ -692,7 +722,7 @@
           <TextBlock Text="{Binding SecondaryPlotSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/><local:TelemetryChart Height="185" Frames="{Binding PlotFrames}" Metric="{Binding SecondaryMetricKey}"/>
           <Border Classes="panel">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Automatische Auswertung"/>
+              <TextBlock Classes="h2" x:Name="JumpAnalysis" Text="Automatische Auswertung"/>
               <ItemsControl ItemsSource="{Binding LiveFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -712,7 +742,7 @@
           </Border>
           <Border Classes="panel" BorderBrush="{Binding ThermostatAccent}" BorderThickness="3,0,0,0">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Thermostat-Prüfung"/>
+              <TextBlock Classes="h2" x:Name="JumpThermostat" Text="Thermostat-Prüfung"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor richtig warm wird und warm bleibt. Auto mindestens 6 Stunden stehen lassen und zuerst den Fehlerspeicher lesen. Standtest: 30 Minuten Leerlauf, Heizung und Gebläse aus. Fahrtest: kalt starten und 25 Minuten fahren, am besten Landstraße oder Autobahn. Er zeigt am deutlichsten, ob der Motor bei Fahrt abkühlt."/>
               <WrapPanel>
                 <Button Content="Standtest einstellen (30 min Leerlauf)" Command="{Binding ThermostatPresetCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>

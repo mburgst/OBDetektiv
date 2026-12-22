@@ -19,3 +19,9 @@ Diese Punkte sind gewollt, aber bewusst noch nicht gebaut, weil eine Voraussetzu
 - **Stand:** Diese Werte werden gelesen und roh angezeigt (Rohbytes im Fahrzeugdaten-Bereich).
 - **Was fehlt:** Eine geprüfte Beschreibung des Byte-Aufbaus (welches Byte welcher Teilwert, welche Skalierung). Die Bedeutung ist in SAE J1979 festgelegt; auch hier liegt keine geprüfte Quelle vor.
 - **Weg:** Spezifikation beschaffen, Decoder schreiben und mit echten Rohwerten vom Q5 vergleichen, zum Beispiel Differenzdruck mit und ohne Last.
+
+## Zähler der Selbsttests (In-Use Performance, Mode 09 PID 08/0B)
+
+- **Stand:** Nicht gelesen.
+- **Was fehlt:** Eine geprüfte Beschreibung, welche Zählerpaare (Zähler und Nenner je Überwachung) in welcher Reihenfolge stehen. OBD Auto Doctor zeigt sie an; als Idee sinnvoll, weil sie zeigen, wie oft eine Überwachung wirklich gelaufen ist.
+- **Weg:** Spezifikation beschaffen, Decoder schreiben, mit echten Rohwerten vom Q5 vergleichen.

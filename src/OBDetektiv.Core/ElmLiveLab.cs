@@ -78,7 +78,7 @@ public static class ElmLiveLab
                 "ATDPN" => "6",
                 "0100" when scenario.Extended => "7E8 06 41 00 1F BB 80 01",
                 "0120" when scenario.Extended => "7E8 06 41 20 20 18 20 01",
-                "0140" when scenario.Extended => "7E8 06 41 40 44 00 00 10",
+                "0140" when scenario.Extended => "7E8 06 41 40 44 00 00 14",
                 "0100" => scenario.Id switch
                 {
                     "no-route" => "NO DATA",
@@ -126,6 +126,7 @@ public static class ElmLiveLab
                     "0110" => scenario.Id switch { "drive-boost-low" => "7E8 04 41 10 14 FA", "airflow-low" => "7E8 04 41 10 13 88", _ => "7E8 04 41 10 2B C0" },
                     "012C" => "7E8 03 41 2C 00",
                     "012D" => "7E8 03 41 2D 80",
+                    "015E" => "7E8 04 41 5E 01 18",   // 14 l/h
                     _ => ""
                 };
                 if (drivenAnswer.Length > 0) return drivenAnswer;
@@ -150,6 +151,7 @@ public static class ElmLiveLab
                 "0133" => "7E8 03 41 33 62",
                 "0146" => $"7E8 03 41 46 {iat + 40:X2}",
                 "015C" => $"7E8 03 41 5C {oil + 40:X2}",
+                "015E" => "7E8 04 41 5E 00 10",       // 0.8 l/h
                 _ => "NO DATA"
             };
         }

@@ -49,16 +49,17 @@ public static class CsvAutoMapping
         ("baro", ["barometric pressure", "luftdruck", "umgebungsdruck", "barometer", "baro"]),
         ("ambient", ["ambient air temperature", "ambient temperature", "außentemperatur", "aussentemperatur", "outside temperature", "ambient"]),
         ("oil", ["engine oil temperature", "oil temperature", "öltemperatur", "oeltemperatur", "motoröl", "motoroel", "oil temp"]),
+        ("fuel-rate", ["engine fuel rate", "fuel rate", "fuel flow rate", "kraftstoffverbrauch", "kraftstoffdurchfluss"]),
     ];
 
     // Words that make a header a different quantity than the OBD value it resembles.
-    private static readonly string[] Excluded = ["gps", "boost", "ladedruck", "turbo", "relative", "relativ", "max", "min", "avg", "average", "durchschnitt", "mittel", "target", "desired", "fan", "lüfter", "ladeluft", "turbine", "soll", "sollwert", "spec"];
+    private static readonly string[] Excluded = ["gps", "boost", "ladedruck", "turbo", "relative", "relativ", "max", "min", "avg", "average", "durchschnitt", "mittel", "target", "desired", "fan", "lüfter", "ladeluft", "turbine", "soll", "sollwert", "spec", "l/100", "100km", "100 km", "mpg", "km/l", "trip"];
 
     private static readonly string[] TimeWords = ["time (s)", "zeit (s)", "elapsed", "seconds", "sekunden", "timestamp", "zeitstempel", "datum/zeit", "date time", "datetime", "time", "zeit"];
 
     private static readonly (string Token, string Unit)[] UnitTokens =
     [
-        ("°c", "°C"), ("° c", "°C"), ("degc", "°C"), ("°f", "°F"), ("degf", "°F"), ("km/h", "km/h"), ("kmh", "km/h"), ("mph", "mph"),
+        ("l/h", "l/h"), ("°c", "°C"), ("° c", "°C"), ("degc", "°C"), ("°f", "°F"), ("degf", "°F"), ("km/h", "km/h"), ("kmh", "km/h"), ("mph", "mph"),
         ("kpa", "kPa"), ("mbar", "mbar"), ("mpa", "MPa"), ("bar", "bar"), ("g/s", "g/s"), ("kg/h", "kg/h"), ("1/min", "1/min"), ("u/min", "1/min"), ("rpm", "rpm"),
         ("mv", "mV"), ("volt", "V"), ("(v)", "V"), ("[v]", "V"), ("%", "%"), ("psi", "psi"), ("v", "V"),
     ];

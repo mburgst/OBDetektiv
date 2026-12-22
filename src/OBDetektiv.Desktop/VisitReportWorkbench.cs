@@ -43,7 +43,7 @@ public sealed partial class MainViewModel
     {
         Notify(nameof(VisitContents));
         _picture = null;
-        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText), nameof(DtcChecks), nameof(HasDtcChecks) }) Notify(n);
+        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText), nameof(DtcChecks), nameof(HasDtcChecks), nameof(HasFaultResult), nameof(FaultCards), nameof(FaultHeadline) }) Notify(n);
     }
 
     // Checks that fit the fault codes read at this visit, with a button that sets the check up.
@@ -104,3 +104,58 @@ public partial class MainWindow
 public sealed record PictureRow(string Title, string Text, string Next, Avalonia.Media.IBrush Color, string LevelText);
 
 public sealed record DtcCheckRow(string Id, string Title, string Why, string Setup);
+
+// Read fault codes as cards with urgency, and a plain-text note for the workshop.
+public sealed partial class MainViewModel
+{
+    private string _workshopCopyStatus = "";
+    private IReadOnlyList<VisitFaultSection>? FaultSections => ElmFaultSnapshot is { Report: not null } f ? VisitReport.FromElm(f) : null;
+    public bool HasFaultResult => FaultSections != null;
+    public IReadOnlyList<FaultCardRow> FaultCards => FaultSections is { } s
+        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint, UrgencyBrush(c.Urgency.Level))).ToArray() : [];
+    public string FaultHeadline => ElmFaultSnapshot is { Report: { } r } f
+        ? (ElmFaultSimulated ? "SIMULATION · erfundene Antwort, nur zum Ausprobieren der Anzeige. " : "") +
+          (r.Codes.Count == 0 && FaultCards.Count == 0 ? "Keine Codes im Motorsteuergerät gespeichert." : $"{FaultCards.Count} Code(s) gelesen, dringendste zuerst.") +
+          (f.CapturedUtc is { } t ? $" Gelesen {t.ToLocalTime():dd.MM.yyyy HH:mm}." : "") + " Nur Motorsteuergerät, kein vollständiger Fahrzeugscan."
+        : "";
+    public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
+    public string? WorkshopText() => FaultSections is { } s ? WorkshopNote.Build(s, ElmFaultSimulated, VehicleData, DateTimeOffset.Now, _visitVehicle) : null;
+
+    private static Avalonia.Media.IBrush UrgencyBrush(UrgencyLevel level) => level switch
+    {
+        UrgencyLevel.Stop => Avalonia.Media.Brushes.Crimson, UrgencyLevel.Soon => Avalonia.Media.Brushes.DarkOrange,
+        UrgencyLevel.Emission => Avalonia.Media.Brushes.Goldenrod, UrgencyLevel.Plan => Avalonia.Media.Brushes.SeaGreen,
+        _ => Avalonia.Media.Brushes.SlateGray
+    };
+}
+
+public sealed record FaultCardRow(string Title, string Status, string Urgency, string Advice, string Hint, Avalonia.Media.IBrush Accent);
+
+public partial class MainWindow
+{
+    private async void CopyWorkshopText_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || vm.WorkshopText() is not { } text) return;
+        try
+        {
+            if (Clipboard is not { } clipboard) { vm.WorkshopCopyStatus = "Zwischenablage nicht verfügbar."; return; }
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
+            vm.WorkshopCopyStatus = "Text in die Zwischenablage kopiert. Vor dem Weitergeben durchlesen.";
+        }
+        catch (Exception ex) { vm.WorkshopCopyStatus = "Nicht kopiert · " + ex.Message; }
+    }
+}
+
+public partial class MainWindow
+{
+    // Jump bar on long pages: scrolls the named section into view.
+    private void Jump_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Control { Tag: string name } || Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Control>(this, name) is not { } target) return;
+        // Put the section at the top of its page, not just somewhere into view.
+        var scroll = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Avalonia.Controls.ScrollViewer>(target);
+        if (scroll?.Content is Avalonia.Visual content && Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(0, 0), content) is { } p)
+            scroll.Offset = new Avalonia.Vector(scroll.Offset.X, Math.Max(0, p.Y - 8));
+        else Avalonia.Controls.ControlExtensions.BringIntoView(target);
+    }
+}

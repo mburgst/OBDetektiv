@@ -19,7 +19,8 @@ public static class ObdMode01
         new(0x06,"stft1","Kurzzeit-Gemischkorrektur Bank 1","%",1), new(0x07,"ltft1","Langzeit-Gemischkorrektur Bank 1","%",1),
         new(0x08,"stft2","Kurzzeit-Gemischkorrektur Bank 2","%",1), new(0x09,"ltft2","Langzeit-Gemischkorrektur Bank 2","%",1),
         new(0x23,"rail","Raildruck","bar",2), new(0x2C,"egr-cmd","AGR Sollwert","%",1), new(0x2D,"egr-error","AGR Abweichung","%",1),
-        new(0x33,"baro","Luftdruck","kPa",1), new(0x46,"ambient","Außentemperatur","°C",1), new(0x5C,"oil","Motoröl","°C",1) });
+        new(0x33,"baro","Luftdruck","kPa",1), new(0x46,"ambient","Außentemperatur","°C",1), new(0x5C,"oil","Motoröl","°C",1),
+        new(0x5E,"fuel-rate","Kraftstoffverbrauch","l/h",2) });
     public static IReadOnlyList<Pid> Live(bool extended) => extended ? Pids.Concat(Extra).ToArray() : Pids;
     public static Pid? Find(string key) => Pids.Concat(Extra).SingleOrDefault(p => p.Key == key);
     public static bool Supports(byte page, ReadOnlySpan<byte> response, byte pid)
@@ -34,7 +35,7 @@ public static class ObdMode01
             return new(pid.Key,pid.Label,pid.Unit,null,"invalid-response",raw);
         int a=response[2], ab=pid.Bytes==2?a*256+response[3]:a;
         double value=pid.Id switch {0x04 or 0x2C=>a*100.0/255,0x05 or 0x0F or 0x46 or 0x5C=>a-40,0x0B or 0x0D or 0x33=>a,0x0C=>ab/4.0,0x10=>ab/100.0,0x42=>ab/1000.0,
-            0x06 or 0x07 or 0x08 or 0x09 or 0x2D=>a*100.0/128-100,0x23=>ab*0.1,_=>throw new NotSupportedException()};
+            0x06 or 0x07 or 0x08 or 0x09 or 0x2D=>a*100.0/128-100,0x23=>ab*0.1,0x5E=>ab/20.0,_=>throw new NotSupportedException()};
         return new(pid.Key,pid.Label,pid.Unit,value,"ok",raw);
     }
     public static Measurement Missing(Pid p,string quality)=>new(p.Key,p.Label,p.Unit,null,quality);

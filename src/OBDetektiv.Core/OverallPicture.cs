@@ -34,7 +34,7 @@ public static class OverallPicture
                 var labels = group.Select(x => x.Label).Distinct().ToArray();
                 bool confirmed = labels.Any(l => l.StartsWith("Bestätigt", StringComparison.Ordinal) || l.StartsWith("Permanent", StringComparison.Ordinal));
                 items.Add(new("Fehlerspeicher", group.Key, confirmed ? FindingLevel.Abnormal : FindingLevel.Notice,
-                    $"{group.Key} {info.Title} ({string.Join(", ", labels)}).", (info.Hint + " " + DtcGuide.CheckText(group.Key)).Trim()));
+                    $"{group.Key} {info.Title} ({string.Join(", ", labels)}). {DtcUrgency.For(group.Key).Label}.", (DtcUrgency.For(group.Key).Advice + " " + info.Hint + " " + DtcGuide.CheckText(group.Key)).Trim()));
             }
         }
         else missing.Add(input.Faults is null ? "Fehlerspeicher nicht gelesen" : "Fehlerspeicher konnte nicht gelesen werden");
@@ -89,7 +89,8 @@ public static class OverallPicture
             input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true || input.FaultHistory?.Simulated == true;
         var ordered = items
             .OrderBy(i => i.Level switch { FindingLevel.Abnormal => 0, FindingLevel.Notice => 1, FindingLevel.Normal => 2, _ => 3 })
-            .ThenBy(i => SourceOrder(i.Source)).ToArray();
+            .ThenBy(i => SourceOrder(i.Source))
+            .ThenBy(i => i.Source == "Fehlerspeicher" ? DtcUrgency.For(i.Topic).Level : UrgencyLevel.Unknown).ToArray();
         int bad = ordered.Count(i => i.Level == FindingLevel.Abnormal), notice = ordered.Count(i => i.Level == FindingLevel.Notice);
         string headline = covered.Count == 0 ? "Noch nichts gelesen oder gemessen."
             : bad > 0 ? $"{bad} auffällige Punkt(e)" + (notice > 0 ? $", {notice} zu beobachten." : ".")

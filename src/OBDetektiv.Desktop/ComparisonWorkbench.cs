@@ -14,7 +14,8 @@ public sealed partial class MainViewModel
     public IReadOnlyList<TelemetryFrame> PlotFrames=>_plotFrames;
     public string PrimaryPlotSummary=>FormatSeries(TelemetryComparison.Describe(PlotFrames,MetricKey));
     public string SecondaryPlotSummary=>FormatSeries(TelemetryComparison.Describe(PlotFrames,SecondaryMetricKey));
-    private static string FormatSeries(SeriesStatistics s)=>s.Available==0?$"Keine Werte · 0/{s.Frames}":$"Min {s.Minimum:F2} · Max {s.Maximum:F2} · Ø {s.Mean:F2} · Letzt {s.Last:F2} {s.Unit} · {s.Available}/{s.Frames} · Alter am Fensterende {s.LastAgeSeconds:F1} s";
+    private static string Num(double? v)=>v is not {} x?"—":x.ToString(Math.Abs(x)>=100?"0":Math.Abs(x)>=10?"0.#":"0.##",System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+    private static string FormatSeries(SeriesStatistics s)=>s.Available==0?$"Keine Werte · 0/{s.Frames}":$"Min {Num(s.Minimum)} · Max {Num(s.Maximum)} · Ø {Num(s.Mean)} · zuletzt {Num(s.Last)} {s.Unit} · {s.Available} von {s.Frames} Werten";
     public string PlotTimeSummary=>PlotFrames.Count==0?"Keine Zeitachse":$"Gemeinsame Zeitachse: {PlotFrames[0].CapturedAt:HH:mm:ss} – {PlotFrames[^1].CapturedAt:HH:mm:ss} ({(PlotFrames[^1].CapturedAt-PlotFrames[0].CapturedAt).TotalSeconds:F1} s)";
     private string _presetPath=DesktopFiles.DefaultPath("OBDetektiv-plot-preset.json");
     private string _presetStatus="Favoriten enthalten ausschließlich Diagrammeinstellungen, keine Fahrzeugdaten.";

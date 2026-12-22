@@ -68,7 +68,7 @@ public static class VisitReport
         else
         {
             var all = AllCodes(input.Faults);
-            h.Append(all.Count > 0 ? Li("bad", $"Fehlerspeicher: {all.Count} Code(s) – {string.Join(", ", all)}.")
+            h.Append(all.Count > 0 ? Li("bad", $"Fehlerspeicher: {all.Count} Code(s) – {string.Join(", ", all.Select(c => $"{c} ({DtcUrgency.For(c).Label})"))}.")
                 : input.Faults.Any(x => x.Read) ? Li("ok", "Fehlerspeicher: keine Standard-OBD-Codes des Motorsteuergeräts.")
                 : Li("na", "Fehlerspeicher konnte nicht gelesen werden."));
         }
