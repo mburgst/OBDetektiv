@@ -95,7 +95,7 @@ public static class FaultCases
     }
     public static string Html(FaultCaseReport r)
     {
-        string E(string? s)=>WebUtility.HtmlEncode(s??"–");
+        string E(string? s)=>WebUtility.HtmlEncode(VinMask.Apply(s??"–"));
         string C(IEnumerable<string> values)=>E(string.Join(", ",values.DefaultIfEmpty("keine")));
         var b=new StringBuilder("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>OBDetektiv · Befundbericht</title><style>body{font:15px system-ui;color:#17283d;max-width:900px;margin:32px auto;padding:0 20px;line-height:1.55}h1,h2{line-height:1.2}h2{border-bottom:1px solid #ccd5df;padding-bottom:7px;margin-top:30px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd;vertical-align:top}aside{background:#edf1f5;padding:12px}section{break-inside:avoid}@media print{body{margin:0;padding:0}aside{background:none;border:1px solid #777}}</style></head><body><h1>OBDetektiv · Werkstattbericht</h1>");
         b.Append("<aside><strong>Quelle: ").Append(E(r.Source)).Append("</strong><br>Offline-Auswertung · nicht unabhängig verifiziert<br>Erfasst: ").Append(E(r.CapturedAt.ToString("O"))).Append("<br>Antwortgeber: ").Append(E(r.Responder)).Append("</aside>");

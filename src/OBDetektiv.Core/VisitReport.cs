@@ -193,7 +193,7 @@ public static class VisitReport
         File.WriteAllText(path, Render(input), new UTF8Encoding(false));
     }
 
-    internal static string E(string s) => WebUtility.HtmlEncode(s);
+    internal static string E(string s) => WebUtility.HtmlEncode(VinMask.Apply(s));
     private static string Li(string cls, string text) => $"<li class=\"{cls}\">{E(text)}</li>";
     private static string List(IEnumerable<string> items, string cls) =>
         "<ul class=\"" + cls + "\">" + string.Concat(items.Select(i => "<li>" + E(i) + "</li>")) + "</ul>";

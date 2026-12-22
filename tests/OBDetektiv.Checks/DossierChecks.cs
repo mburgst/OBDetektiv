@@ -37,3 +37,20 @@ internal static class DossierChecks
         check(refused, "Dossier: overlong vehicle text refused");
     }
 }
+
+internal static class VinMaskChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        const string vin = "WVWZZZ1KZ6W000001"; // neutral test pattern, not a real vehicle
+        check(VinMask.Apply($"Golf {vin} Benziner") == $"Golf {VinMask.Placeholder} Benziner" && VinMask.Apply(vin.ToLowerInvariant()) == VinMask.Placeholder, "VIN: hidden, also lower case");
+        check(VinMask.Apply("12345678901234567") == "12345678901234567" && VinMask.Apply("ABCDEFGHJKLMNPRST") == "ABCDEFGHJKLMNPRST", "VIN: plain number or word kept");
+        check(VinMask.Apply("WVWZZZ1KZ6W0000012") == "WVWZZZ1KZ6W0000012" && VinMask.Apply("WVWZZZ1KZ6O000001") == "WVWZZZ1KZ6O000001", "VIN: 18 characters or letter O kept");
+        check(VinMask.Apply("DEMO-CALID-0001 · 2.0 TDI · 150.000 km") == "DEMO-CALID-0001 · 2.0 TDI · 150.000 km", "VIN: ordinary report text unchanged");
+        var html = VehicleFileReport.Render("Q5 " + vin, DateTimeOffset.Now, [new(new("Zahnriemen " + vin, 120000, null, null, null), ServiceState.Unknown, "offen", null, null)],
+            [new(DateTimeOffset.Now, "Archiv", "Kaufvertrag " + vin, vin, FindingLevel.NotAssessable)], null, null);
+        check(!html.Contains(vin) && html.Contains("Fahrgestellnummer ausgeblendet"), "VIN: vehicle file hides it in profile, maintenance and timeline");
+        var note = WorkshopNote.Build([], false, null, DateTimeOffset.Now, "Auto " + vin);
+        check(!note.Contains(vin), "VIN: workshop note hidden");
+    }
+}

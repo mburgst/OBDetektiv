@@ -52,6 +52,6 @@ public static class WorkshopNote
         }
         s.AppendLine();
         s.AppendLine("Nur Motorsteuergerät, nur lesend. Andere Steuergeräte nicht geprüft. Die Einstufung ist eine grobe Orientierung, keine Reparaturentscheidung.");
-        return s.ToString();
+        return VinMask.Apply(s.ToString());
     }
 }
