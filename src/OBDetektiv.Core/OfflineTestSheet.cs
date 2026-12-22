@@ -7,7 +7,7 @@ namespace OBDetektiv.Core;
 // A self-contained, private print view. Only encoded text enters the document.
 public sealed class OfflineTestSheet
 {
-    private static string Encode(string text)=>WebUtility.HtmlEncode(text);
+    private static string Encode(string text)=>WebUtility.HtmlEncode(VinMask.Apply(text));
     private readonly StringBuilder _body=new();
 
     public OfflineTestSheet(string title,string source)

@@ -52,5 +52,7 @@ internal static class VinMaskChecks
         check(!html.Contains(vin) && html.Contains("Fahrgestellnummer ausgeblendet"), "VIN: vehicle file hides it in profile, maintenance and timeline");
         var note = WorkshopNote.Build([], false, null, DateTimeOffset.Now, "Auto " + vin);
         check(!note.Contains(vin), "VIN: workshop note hidden");
+        var sheet = new OfflineTestSheet("Standprotokoll", "Test"); sheet.Text("Notiz · " + vin);
+        check(!sheet.Finish().Contains(vin), "VIN: stand protocol note hidden");
     }
 }

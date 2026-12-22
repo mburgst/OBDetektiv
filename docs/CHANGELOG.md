@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
-- **Datenschutz:** Fahrgestellnummern, die in eigenen Texten stehen (Profilname, Archivtitel, Wartungseinträge, Notizen), werden in Diagnosebericht, Fahrzeugakte, Fallbericht und Werkstattnotiz durch „[Fahrgestellnummer ausgeblendet]“ ersetzt.
+- **Datenschutz:** Fahrgestellnummern, die in eigenen Texten stehen (Profilname, Archivtitel, Wartungseinträge, Notizen), werden in Diagnosebericht, Fahrzeugakte, Fallbericht, Standprotokoll und Werkstattnotiz durch „[Fahrgestellnummer ausgeblendet]“ ersetzt.
 - **Hinweis beim Eintippen:** Steht im Profilnamen, im Fahrzeugfeld oder in den Notizen des Berichts eine Fahrgestellnummer, erscheint ein Hinweis, dass sie beim Speichern ausgeblendet wird.
 - **Übersicht:** Die Knöpfe der vier Schritte stehen auf gleicher Höhe.
 - **Übersicht:** Jeder der vier Schritte zeigt, was bei diesem Termin schon erledigt ist (✓ mit Uhrzeit, ◐ nur Beispiel, ○ noch offen).
