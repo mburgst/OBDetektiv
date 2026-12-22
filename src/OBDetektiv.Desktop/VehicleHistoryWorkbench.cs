@@ -111,6 +111,7 @@ public sealed partial class MainViewModel
             VehicleHistoryStoreFactory().Add(data);
             EvaluateVehicleHistory();
             VehicleHistoryStatus = "Lesung im Verlauf abgelegt. " + VehicleHistoryStatus;
+            RefreshGarage();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { VehicleHistoryStatus = "Nicht im Verlauf abgelegt · " + ex.Message; }
     }

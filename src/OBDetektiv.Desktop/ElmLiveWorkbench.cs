@@ -92,6 +92,7 @@ public sealed partial class MainViewModel
         InitializeVehicleData();
         InitializeVehicleHistory();
         InitializeFaultHistory();
+        InitializeGarage();
         InitializeLocalData();
         InitializeBattery();
     }

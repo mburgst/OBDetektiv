@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Vergleich mit OBDeleven (Lese-Seite), übernommen nur als Idee:**
+  - „Mein Fahrzeug“ auf der Übersicht statt der Demo-Karten: gewähltes Profil, letzte Fahrzeugdaten mit Kilometerstand, letzter Fehlerspeicher, letzter Batterietest, fällige Wartung.
+  - Wartungsplan je Fahrzeug mit Erinnerungen (überfällig, bald fällig, in Ordnung) nach Kilometern und Monaten; Kilometerstand aus der letzten Lesung (PID A6) oder von Hand; „Heute erledigt“. Intervalle sind Beispielwerte, keine Herstellerangaben.
+  - Chronik je Fahrzeug: Fahrzeugdaten, Fehlerspeicher (mit neu/nicht mehr gespeichert), Batterietests, Wartungsnotizen und Archiv in einer Liste, neueste zuerst.
+  - Nicht übernommen: Scan aller Steuergeräte (erst nach Nachweis am Q5), Fahrgestellnummer-Abfrage, Codierung, Anpassungen, One-Click-Apps, Fehler löschen.
+- **Bedienung:** Profilfelder beschriftet, Sprungleiste auf der Fahrzeughistorie.
 - **Vergleich mit anderen Programmen (Car Scanner, OBD Auto Doctor, Carly), übernommen nur als Idee:**
   - Dringlichkeit je Fehlercode: „Sofort anhalten“, „Bald in die Werkstatt“, „AU-relevant“, „Kann warten“; Herstellercodes „unbekannt“, nie geraten. Im Fehlerspeicher als farbige Karten, dringendste zuerst; auch im Gesamtbild und Bericht.
   - „Text für die Werkstatt kopieren“: Codes mit Status und Dringlichkeit, Freeze Frame in Worten und passende Messungen als Klartext, ohne Fahrgestellnummer.

@@ -72,6 +72,7 @@ public sealed partial class MainViewModel
             FaultHistoryStoreFactory().Add(reading);
             EvaluateFaultHistory();
             FaultHistoryStatus = "Lesung im Fehlercode-Verlauf abgelegt. " + FaultHistoryStatus;
+            RefreshGarage();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { FaultHistoryStatus = "Nicht im Verlauf abgelegt · " + ex.Message; }
     }

@@ -24,6 +24,7 @@ public sealed partial class MainViewModel
             RefreshEntries();
             VehicleHistoryProfileChanged();
             FaultHistoryProfileChanged();
+            RefreshGarage();
         }
     }
     private IReadOnlyList<HistoryItem> _entries=[];

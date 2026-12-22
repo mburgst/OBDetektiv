@@ -105,8 +105,18 @@
               </StackPanel>
             </Border>
             <Grid ColumnDefinitions="*,*">
-            <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5"><TextBlock Classes="muted" Text="{Binding ShellProfile}"/><TextBlock Classes="h2" Text="Audi Q5 8R"/><TextBlock Text="2.0 TDI · 2010 · quattro"/></StackPanel></Border>
-              <Border Grid.Column="1" Classes="panel"><StackPanel Spacing="5"><TextBlock Classes="muted" Text="{Binding ShellProgress}" TextWrapping="Wrap"/><TextBlock Classes="h2" Text="{Binding ProgressText}"/><ProgressBar Minimum="0" Maximum="8" Value="{Binding Progress}" Height="6"/></StackPanel></Border>
+              <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5">
+                <TextBlock Classes="muted" Text="Mein Fahrzeug"/>
+                <TextBlock Classes="h2" Text="{Binding GarageTitle}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding GarageSubtitle}" TextWrapping="Wrap" Classes="muted"/>
+                <ItemsControl ItemsSource="{Binding GarageLines}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <Button Content="Fahrzeug und Chronik" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,4,0,0"/>
+              </StackPanel></Border>
+              <Border Grid.Column="1" Classes="panel"><StackPanel Spacing="5">
+                <TextBlock Classes="muted" Text="Wartung"/>
+                <ItemsControl ItemsSource="{Binding GarageServiceLines}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <Button Content="Wartungsplan" Tag="JumpService" Click="OpenService_Click" Margin="0,4,0,0"/>
+              </StackPanel></Border>
             </Grid>
 <Border Classes="panel" IsVisible="{Binding ShowCruiseCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavCruise}" /><TextBlock Text="{Binding ShellCruiseHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellDemoAction}" Command="{Binding NavigateCommand}" CommandParameter="2" Margin="0,0,8,6"/><Button Content="{Binding NavDigital}" Command="{Binding NavigateCommand}" CommandParameter="13" Margin="0,0,8,6"/><Button Content="{Binding NavAdaptive}" Command="{Binding NavigateCommand}" CommandParameter="11" Margin="0,0,8,6"/><Button Content="{Binding NavDossier}" Command="{Binding NavigateCommand}" CommandParameter="17" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
 <Border Classes="panel" IsVisible="{Binding ShowHardwareCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHardware}" /><TextBlock Text="{Binding ShellHardwareHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellHardwareAction}" Command="{Binding NavigateCommand}" CommandParameter="4" Margin="0,0,8,6"/><Button Content="{Binding NavModules}" Command="{Binding NavigateCommand}" CommandParameter="1" Margin="0,0,8,6"/><Button Content="{Binding NavProtocols}" Command="{Binding NavigateCommand}" CommandParameter="12" Margin="0,0,8,6"/><Button Content="{Binding NavVirtualLab}" Command="{Binding NavigateCommand}" CommandParameter="18" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
@@ -884,7 +894,7 @@
         <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Lokale Messwertdefinitionen und UDS-Traces"/><TextBlock Text="Dateien nur offline validieren. ECU-Fingerprint, Herkunft und Skalierung sind Pflicht; keine OEM-Adresse wird für Live-Anfragen freigegeben." TextWrapping="Wrap"/><TextBox Text="{Binding DefinitionPath,Mode=TwoWay}" PlaceholderText="Definitions-JSON"/><WrapPanel><Button Content="Definitionskatalog prüfen" Command="{Binding DefinitionInspectCommand}" Margin="0,0,8,6"/><Button Content="ECU-Profile anzeigen" Command="{Binding DefinitionProfilesCommand}"/></WrapPanel><TextBox Text="{Binding TracePath,Mode=TwoWay}" PlaceholderText="UDS-Trace-JSON"/><Button Content="Trace auswerten" Command="{Binding TraceInspectCommand}"/><TextBox Text="{Binding OfflineResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"/></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
         <TabItem Header="{Binding NavHistory}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Fahrzeughistorie"/>
-          <TextBlock Text="Alles zu einem Fahrzeug an einem Ort: Verlauf der Fahrzeugdaten über mehrere Besuche, Fahrzeugprofile, archivierte Messungen und Wartungen. Alles bleibt lokal auf diesem PC." TextWrapping="Wrap"/>
+          <TextBlock Text="Alles zu einem Fahrzeug an einem Ort: Verlauf der Fahrzeugdaten über mehrere Besuche, Fahrzeugprofile, archivierte Messungen und Wartungen. Alles bleibt lokal auf diesem PC." TextWrapping="Wrap"/><WrapPanel><Button Classes="jump" Content="Wartungsplan" Tag="JumpService" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Chronik" Tag="JumpTimeline" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Fahrzeugprofile" Tag="JumpProfiles" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel>
           <TextBlock Text="{Binding HistoryDatabasePath}" Classes="muted" TextWrapping="Wrap"/>
           <Border Classes="panel">
             <StackPanel Spacing="8">
@@ -923,11 +933,67 @@
               </Expander>
             </StackPanel>
           </Border>
-          <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Fahrzeugprofile"/>
+          <Border Classes="panel"><StackPanel Spacing="8">
+            <TextBlock Classes="h2" x:Name="JumpService" Text="Wartungsplan"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Erinnerungen für dieses Fahrzeug, lokal gespeichert. Die Intervalle sind Beispielwerte: bitte aus dem Serviceheft übernehmen. „Heute erledigt“ setzt Datum und Kilometerstand und speichert."/>
+            <Grid ColumnDefinitions="Auto,160,*"><TextBlock Text="Kilometerstand jetzt" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBox Grid.Column="1" Text="{Binding ServiceKm,Mode=TwoWay}" PlaceholderText="km"/><TextBlock Grid.Column="2" Text="{Binding ServiceKmHint}" TextWrapping="Wrap" Classes="muted" Margin="10,0,0,0" VerticalAlignment="Center"/></Grid>
+            <Grid ColumnDefinitions="2*,*,*,*,*" Margin="16,4,0,0">
+              <TextBlock Text="Was" Classes="muted"/><TextBlock Grid.Column="1" Text="alle … km" Classes="muted"/><TextBlock Grid.Column="2" Text="alle … Monate" Classes="muted"/><TextBlock Grid.Column="3" Text="zuletzt am" Classes="muted"/><TextBlock Grid.Column="4" Text="bei km" Classes="muted"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ServiceRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="6,*" Margin="0,4">
+                    <Border Background="{Binding Accent}" CornerRadius="3"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="4">
+                      <Grid ColumnDefinitions="2*,*,*,*,*">
+                        <TextBox Text="{Binding Name,Mode=TwoWay}" Margin="0,0,6,0"/>
+                        <TextBox Grid.Column="1" Text="{Binding IntervalKm,Mode=TwoWay}" Margin="0,0,6,0"/>
+                        <TextBox Grid.Column="2" Text="{Binding IntervalMonths,Mode=TwoWay}" Margin="0,0,6,0"/>
+                        <TextBox Grid.Column="3" Text="{Binding LastDate,Mode=TwoWay}" PlaceholderText="TT.MM.JJJJ" Margin="0,0,6,0"/>
+                        <TextBox Grid.Column="4" Text="{Binding LastKm,Mode=TwoWay}"/>
+                      </Grid>
+                      <WrapPanel>
+                        <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"><Run Text="{Binding State}"/><Run Text=" · "/><Run Text="{Binding Text}"/></TextBlock>
+                        <Button Classes="jump" Content="Heute erledigt" Command="{Binding $parent[Window].DataContext.ServiceDoneCommand}" CommandParameter="{Binding}" Margin="0,0,6,0"/>
+                        <Button Classes="jump" Content="Entfernen" Command="{Binding $parent[Window].DataContext.ServiceRemoveCommand}" CommandParameter="{Binding}"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel><Button Content="Wartungsplan speichern" Command="{Binding ServiceSaveCommand}" Margin="0,0,8,6"/><Button Content="Eintrag hinzufügen" Command="{Binding ServiceAddCommand}" Margin="0,0,8,6"/></WrapPanel>
+            <TextBlock Text="{Binding ServiceStatus}" TextWrapping="Wrap" Classes="muted"/>
+          </StackPanel></Border>
+          <Border Classes="panel"><StackPanel Spacing="8">
+            <TextBlock Classes="h2" x:Name="JumpTimeline" Text="Chronik dieses Fahrzeugs"/>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Alles, was zu diesem Profil gespeichert ist, neueste zuerst: Fahrzeugdaten, Fehlerspeicher, Batterietests, Wartungsnotizen und archivierte Sitzungen."/>
+            <Button Content="Chronik aktualisieren" Command="{Binding TimelineRefreshCommand}" HorizontalAlignment="Left"/>
+            <TextBlock Text="Noch nichts gespeichert. Jede echte Lesung erscheint hier automatisch." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
+            <ItemsControl ItemsSource="{Binding TimelineRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="6,140,*" Margin="0,4">
+                    <Border Background="{Binding Accent}" CornerRadius="3"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0"><TextBlock Text="{Binding When}"/><TextBlock Text="{Binding Kind}" Classes="muted"/></StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel></Border>
+          <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" x:Name="JumpProfiles" Text="Fahrzeugprofile"/>
             <Button Content="Profile / Historie laden" Command="{Binding HistoryRefreshCommand}"/>
             <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><StackPanel Spacing="2"><TextBlock Text="{Binding Display}"/><TextBlock Classes="muted" Text="{Binding Id}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-            <TextBox Text="{Binding VehicleLabel,Mode=TwoWay}" PlaceholderText="Profilname"/><TextBox Text="{Binding VehicleModel,Mode=TwoWay}" PlaceholderText="Modell"/>
-            <TextBox Text="{Binding VehicleEngine,Mode=TwoWay}" PlaceholderText="Motor"/><TextBox Text="{Binding VehicleYear,Mode=TwoWay}" PlaceholderText="Modelljahr"/><TextBox Text="{Binding VehicleTransmission,Mode=TwoWay}" PlaceholderText="Getriebe"/>
+            <TextBlock Classes="muted" Text="Neues Profil: Name, Modell, Motor mit Hubraum (z. B. 2.0 TDI), Modelljahr, Getriebe" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+              <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Column="1" Text="{Binding VehicleLabel,Mode=TwoWay}" PlaceholderText="Profilname" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="1" Text="Modell" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="1" Grid.Column="1" Text="{Binding VehicleModel,Mode=TwoWay}" PlaceholderText="Modell" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="2" Text="Motor" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="2" Grid.Column="1" Text="{Binding VehicleEngine,Mode=TwoWay}" PlaceholderText="z. B. 2.0 TDI 170 PS" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="3" Text="Modelljahr" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding VehicleYear,Mode=TwoWay}" PlaceholderText="Modelljahr" Margin="0,0,0,6"/>
+              <TextBlock Grid.Row="4" Text="Getriebe" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding VehicleTransmission,Mode=TwoWay}" PlaceholderText="Getriebe" Margin="0,0,0,6"/>
+            </Grid>
             <Button Content="Neues Profil anlegen" Command="{Binding HistoryAddVehicleCommand}"/>
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Sitzung oder Wartung erfassen"/>

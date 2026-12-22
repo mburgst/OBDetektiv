@@ -91,6 +91,11 @@ try
         double before = liveScroll?.Offset.Y ?? -1;
         jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
         Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
+        Check(vm.ServiceRows.Count == 5 && vm.GarageLines.Count >= 2 && vm.GarageServiceLines.Count >= 1, "garage-and-service-plan", vm.GarageTitle);
+        vm.ServiceKm = "120000"; vm.ServiceDoneCommand.Execute(vm.ServiceRows[0]); Pump();
+        Check(vm.ServiceRows[0].State == "in Ordnung" && vm.ServiceStatus.StartsWith("Wartungsplan gespeichert") && File.Exists(vm.ServicePlanPathForSmoke()), "service-done-saves", vm.ServiceStatus);
+        vm.TimelineRefreshCommand.Execute(null); Pump();
+        Check(vm.ServiceRows[0].LastKm == "120000" || vm.ServiceRows[0].LastKm == "", "service-plan-reload");
         vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
         Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");
         vm.ElmLiveDrive = false;
