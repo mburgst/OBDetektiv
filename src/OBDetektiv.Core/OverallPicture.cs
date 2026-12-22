@@ -34,7 +34,7 @@ public static class OverallPicture
                 var labels = group.Select(x => x.Label).Distinct().ToArray();
                 bool confirmed = labels.Any(l => l.StartsWith("Bestätigt", StringComparison.Ordinal) || l.StartsWith("Permanent", StringComparison.Ordinal));
                 items.Add(new("Fehlerspeicher", group.Key, confirmed ? FindingLevel.Abnormal : FindingLevel.Notice,
-                    $"{group.Key} {info.Title} ({string.Join(", ", labels)}).", info.Hint));
+                    $"{group.Key} {info.Title} ({string.Join(", ", labels)}).", (info.Hint + " " + DtcGuide.CheckText(group.Key)).Trim()));
             }
         }
         else missing.Add(input.Faults is null ? "Fehlerspeicher nicht gelesen" : "Fehlerspeicher konnte nicht gelesen werden");

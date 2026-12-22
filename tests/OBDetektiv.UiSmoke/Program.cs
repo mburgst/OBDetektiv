@@ -80,6 +80,11 @@ try
         }
         catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
         Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
+        vm.ElmFaultsSimulateCommand.Execute(null); Pump();
+        Check(vm.HasDtcChecks && vm.DtcChecks.Any(c => c.Id == "drive-full-load") && vm.PictureItems.Any(i => i.Title.Contains("P0100")), "fault-example-dtc-checks");
+        vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
+        Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");
+        vm.ElmLiveDrive = false;
         vm.ThermostatCompareExampleCommand.Execute(null); Pump();
         Check(vm.ThermostatCompareVisible && vm.ThermostatCompareRows.Count == 6 && vm.ThermostatCompareHeadline.StartsWith("Besser"), "thermostat-compare-example", vm.ThermostatCompareHeadline);
         vm.DtcLookup = "P0128"; Pump();

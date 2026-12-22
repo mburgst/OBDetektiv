@@ -134,6 +134,7 @@ public sealed partial class MainViewModel
         ElmDiscoverCommand = new ActionCommand(async _ => await RunElm(false));
         ElmReadCommand = new ActionCommand(async _ => await RunElm(true));
         ElmFaultCommand = new ActionCommand(async _=>await RunElm(true,true));
+        ElmFaultsSimulateCommand = new ActionCommand(_ => ShowElmFaultExample());
         ElmSimulateCommand = new ActionCommand(_ =>
         {
             if (!ElmMode || !HardwareIdle) return;
@@ -260,8 +261,23 @@ public sealed partial class MainViewModel
         finally { EndHardware(); }
     }
 
+    // True while the shown fault result is the offline example, so that report and overview label it.
+    internal bool ElmFaultSimulated { get; private set; }
+    public ICommand ElmFaultsSimulateCommand { get; private set; } = null!;
+
+    private void ShowElmFaultExample()
+    {
+        if (!HardwareIdle) return;
+        var result = ElmFaultLab.Run("multi").Result;
+        ElmFaultSimulated = true;
+        RealFaultText = "SIMULATION · erfundene Antwort mit vier gespeicherten Codes, nur zum Ausprobieren der Anzeige." +
+            string.Concat(result.Report!.Codes.Select(c => "\n" + DtcCatalog.Text(c) + " – " + DtcCatalog.Describe(c).Hint));
+        ShowElm(result.Trace.Adapter, RealFaultText, result);
+    }
+
     private void ShowElmFaults(ElmPort selected,ElmFaultResult result)
     {
+        ElmFaultSimulated = false;
         var adapter=result.Trace.Adapter;
         ShowSupply(_supply.Append(selected,adapter));
         if(result.SecondVoltage is {} volts)

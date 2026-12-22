@@ -117,12 +117,37 @@ public sealed partial class MainViewModel
         });
         ThermostatSimulateOkCommand = new ActionCommand(_ => SimulateThermostat("thermostat-ok", [], "Thermostat in Ordnung"));
         ThermostatSimulateOpenCommand = new ActionCommand(_ => SimulateThermostat("thermostat-open-oil", ["P0128"], "Thermostat hängt offen (mit Öltemperatur)"));
+        ApplyDtcCheckCommand = new ActionCommand(p => ApplyDtcCheck(p as string));
         ThermostatCompareExampleCommand = new ActionCommand(_ =>
         {
             var before = ElmLiveLab.Run("thermostat-open").Result.Recording!;
             var after = ElmLiveLab.Run("thermostat-ok").Result.Recording!;
             ShowThermostatComparison(before, after);
         });
+    }
+
+    public ICommand ApplyDtcCheckCommand { get; private set; } = null!;
+
+    // Sets up the check that fits a fault code and opens its page. Nothing is started: the person
+    // still selects the adapter, confirms the conditions and starts the measurement.
+    internal void ApplyDtcCheck(string? id)
+    {
+        if (!HardwareIdle || id is null) return;
+        switch (id)
+        {
+            case "thermostat-stand": ThermostatPresetCommand.Execute(null); Page = 6; break;
+            case "drive-full-load":
+                ElmLiveDrive = true; ElmLiveExtended = true; ElmLiveSamples = 60; ElmLiveInterval = 2;
+                ElmLiveStatus = "Volllastfahrt eingestellt: 60 Messungen alle 2 s mit erweiterten Werten, Aufzeichnung während der Fahrt. Motor warm. Im Stand Adapter wählen, bestätigen und starten, dann losfahren und einmal zügig im 3. oder 4. Gang beschleunigen, wo das sicher und erlaubt ist. Unterwegs nichts bedienen.";
+                Page = 6; break;
+            case "idle-extended":
+                ElmLiveDrive = false; ElmLiveExtended = true; ElmLiveSamples = 30; ElmLiveInterval = 2;
+                ElmLiveStatus = "Leerlauf mit erweiterten Werten eingestellt: 30 Messungen alle 2 s. Motor warm, Leerlauf, Verbraucher aus.";
+                Page = 6; break;
+            case "battery": Page = 6; break;
+            case "cruise": Page = 2; break;
+            case "vehicle-data": Page = 3; break;
+        }
     }
 
     // Before/after comparison of two thermostat tests (e.g. around a thermostat replacement).

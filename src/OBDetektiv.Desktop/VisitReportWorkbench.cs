@@ -37,14 +37,21 @@ public sealed partial class MainViewModel
     }
 
     internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
-        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, false, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo);
+        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, ElmFaultSimulated, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo);
 
     private void NotifyVisit()
     {
         Notify(nameof(VisitContents));
         _picture = null;
-        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText) }) Notify(n);
+        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText), nameof(DtcChecks), nameof(HasDtcChecks) }) Notify(n);
     }
+
+    // Checks that fit the fault codes read at this visit, with a button that sets the check up.
+    public IReadOnlyList<DtcCheckRow> DtcChecks => ElmFaultSnapshot is { } f
+        ? DtcGuide.ForCodes(VisitReport.AllCodes(VisitReport.FromElm(f))).Select(x => new DtcCheckRow(x.Check.Id, x.Check.Title,
+            "Zu " + string.Join(", ", x.Codes) + ": " + x.Check.Why, "Vorbereitung: " + x.Check.Setup)).ToArray()
+        : [];
+    public bool HasDtcChecks => DtcChecks.Count > 0;
 
     // Overall picture for the overview page: everything of this visit in one list, most urgent first.
     private OverallPictureResult? _picture;
@@ -95,3 +102,5 @@ public partial class MainWindow
 }
 
 public sealed record PictureRow(string Title, string Text, string Next, Avalonia.Media.IBrush Color, string LevelText);
+
+public sealed record DtcCheckRow(string Id, string Title, string Why, string Setup);

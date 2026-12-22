@@ -205,6 +205,29 @@
             <Button Grid.Column="1" Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"
                     Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
           </Grid>
+          <WrapPanel><Button Content="Beispiel ohne Auto: Fehlerspeicher mit vier Codes" Command="{Binding ElmFaultsSimulateCommand}" IsEnabled="{Binding HardwareIdle}"/></WrapPanel>
+          <TextBlock Text="{Binding RealFaultText}" TextWrapping="Wrap" IsVisible="{Binding HasDtcChecks}"/>
+          <Border Classes="panel" IsVisible="{Binding HasDtcChecks}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Passende Prüfungen zu den gelesenen Codes"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Welche Messung in OBDetektiv hilft, den Fehler einzugrenzen. „Einstellen“ bereitet die Messung nur vor; gestartet wird erst nach deiner Bestätigung."/>
+              <ItemsControl ItemsSource="{Binding DtcChecks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Title}" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Why}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Setup}" TextWrapping="Wrap" Classes="muted"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Content="Einstellen" VerticalAlignment="Top" Margin="10,0,0,0"
+                              Command="{Binding $parent[Window].DataContext.ApplyDtcCheckCommand}" CommandParameter="{Binding Id}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Fahrzeugdaten · Motorsteuergerät (Standard-OBD)"/>
