@@ -102,9 +102,11 @@ public static class VehicleDataAnalysis
     {
         var parts = s.FreezeFrame.Where(v => v.Value is not null).Select(v => $"{v.Label} {N(v.Value!.Value, v.Unit is "1/min" or "km/h" ? "0" : "0.#")} {v.Unit}".TrimEnd());
         string desc = $" ({DtcCatalog.Describe(dtc).Title})";
+        var story = s.FreezeFrame.Count > 0 ? FreezeFrameStory.Read(s) : null;
         return new("Freeze Frame", FindingLevel.Notice, $"{dtc}{desc}: " + (s.FreezeFrame.Count > 0 ? string.Join(", ", parts) + "." : "keine Umgebungswerte gelesen."),
-            "So sah es im Motor aus, als der Fehler gespeichert wurde. Das hilft einzugrenzen, unter welchen Bedingungen er auftritt.",
-            "Bedingungen beim nächsten Test nachstellen, zum Beispiel gleiche Geschwindigkeit oder Temperatur.");
+            story is { } r ? (r.Situation + (r.Notes.Count > 0 ? " " + string.Join(" ", r.Notes) : "")).Trim()
+                : "So sah es im Motor aus, als der Fehler gespeichert wurde. Das hilft einzugrenzen, unter welchen Bedingungen er auftritt.",
+            story?.Reproduce ?? "Bedingungen beim nächsten Test nachstellen, zum Beispiel gleiche Geschwindigkeit oder Temperatur.");
     }
 
     private static LiveFinding? Trims(VehicleDataSnapshot s)
