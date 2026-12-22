@@ -103,6 +103,11 @@ try
         Check(vm.StepReportState.StartsWith("✓ gespeichert"), "overview-report-step-done", vm.StepReportState);
         var dossier = vm.VehicleFileHtml(DateTimeOffset.Now);
         Check(dossier.Contains("<h1>Fahrzeugakte</h1>") && dossier.Contains("Wartung") && dossier.Contains("Chronik"), "vehicle-file-html", dossier.Length.ToString());
+        string oldLabel = vm.VehicleLabel, oldNotes = vm.VisitNotes;
+        vm.VehicleLabel = "Q5 WVWZZZ1KZ6W000001"; vm.VisitNotes = "Kaufvertrag WVWZZZ1KZ6W000001";
+        Check(vm.ProfileVinHint.Length > 0 && vm.VisitVinHint.Length > 0, "vin-hint-shown", vm.ProfileVinHint);
+        vm.VehicleLabel = oldLabel; vm.VisitNotes = oldNotes;
+        Check(vm.ProfileVinHint.Length == 0 && vm.VisitVinHint.Length == 0, "vin-hint-cleared", vm.VisitVinHint);
         vm.ServiceSaveCommand.Execute(null); Pump();
         vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
         Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");

@@ -10,8 +10,10 @@ public sealed partial class MainViewModel
 {
     private string _visitVehicle = "Audi Q5 8R", _visitNotes = "", _visitStatus = "";
 
-    public string VisitVehicle { get => _visitVehicle; set { _visitVehicle = (value ?? "").Length > VisitReport.MaxVehicle ? value![..VisitReport.MaxVehicle] : value ?? ""; Notify(); } }
-    public string VisitNotes { get => _visitNotes; set { _visitNotes = value ?? ""; Notify(); Notify(nameof(VisitContents)); } }
+    public string VisitVehicle { get => _visitVehicle; set { _visitVehicle = (value ?? "").Length > VisitReport.MaxVehicle ? value![..VisitReport.MaxVehicle] : value ?? ""; Notify(); Notify(nameof(VisitVinHint)); } }
+    public string VisitNotes { get => _visitNotes; set { _visitNotes = value ?? ""; Notify(); Notify(nameof(VisitContents)); Notify(nameof(VisitVinHint)); } }
+    public const string VinHintText = "Hier steht wohl eine Fahrgestellnummer. Sie wird in Berichten und in der Fahrzeugakte als „[Fahrgestellnummer ausgeblendet]“ ersetzt.";
+    public string VisitVinHint => VinMask.Contains(_visitVehicle) || VinMask.Contains(_visitNotes) ? VinHintText : "";
     public string VisitStatus { get => _visitStatus; set { _visitStatus = value; Notify(); } }
 
     public string VisitContents

@@ -57,31 +57,31 @@
                 <TextBlock Classes="h2" Foreground="White" Text="Diagnose in vier Schritten"/>
                 <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 per USB anschließen, Fahrzeug im Stand, Zündung an. Jeder Schritt fragt vor dem Zugriff auf das Fahrzeug einzeln nach deiner Bestätigung."/>
                 <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
-                  <Border Grid.Column="0" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
-                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepAdapterState}"/>
-                    <Button Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </StackPanel></Border>
-                  <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
-                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepFaultsState}"/>
-                    <Button Content="Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  <Border Grid.Column="0" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepAdapterState}"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </DockPanel></Border>
+                  <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepFaultsState}"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
-                  </StackPanel></Border>
-                  <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
-                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepLiveState}"/>
-                    <Button Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </StackPanel></Border>
-                  <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
-                    <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
-                    <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
-                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepReportState}"/>
-                    <Button Content="Diagnosebericht" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </StackPanel></Border>
+                  </DockPanel></Border>
+                  <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepLiveState}"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </DockPanel></Border>
+                  <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepReportState}"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Diagnosebericht" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </DockPanel></Border>
                 </Grid>
               </StackPanel>
             </Border>
@@ -634,6 +634,7 @@
               <TextBlock Text="Notizen und Beobachtungen"/>
               <TextBox Text="{Binding VisitNotes,Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" MaxLength="8000"
                        PlaceholderText="z. B. Temperaturanzeige fällt auf der Autobahn unter 90; Tempomat lässt sich nicht einschalten; Außentemperatur 4 °C"/>
+              <TextBlock Text="{Binding VisitVinHint}" TextWrapping="Wrap" Foreground="#E0A030" IsVisible="{Binding VisitVinHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
               <Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
               <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
@@ -999,6 +1000,7 @@
               <TextBlock Grid.Row="3" Text="Modelljahr" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="3" Grid.Column="1" Text="{Binding VehicleYear,Mode=TwoWay}" PlaceholderText="Modelljahr" Margin="0,0,0,6"/>
               <TextBlock Grid.Row="4" Text="Getriebe" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding VehicleTransmission,Mode=TwoWay}" PlaceholderText="Getriebe" Margin="0,0,0,6"/>
             </Grid>
+            <TextBlock Text="{Binding ProfileVinHint}" TextWrapping="Wrap" Foreground="#E0A030" IsVisible="{Binding ProfileVinHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <Button Content="Neues Profil anlegen" Command="{Binding HistoryAddVehicleCommand}"/>
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Sitzung oder Wartung erfassen"/>

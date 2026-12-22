@@ -3,6 +3,8 @@
 ## Unveröffentlicht nach v0.9.26
 
 - **Datenschutz:** Fahrgestellnummern, die in eigenen Texten stehen (Profilname, Archivtitel, Wartungseinträge, Notizen), werden in Diagnosebericht, Fahrzeugakte, Fallbericht und Werkstattnotiz durch „[Fahrgestellnummer ausgeblendet]“ ersetzt.
+- **Hinweis beim Eintippen:** Steht im Profilnamen, im Fahrzeugfeld oder in den Notizen des Berichts eine Fahrgestellnummer, erscheint ein Hinweis, dass sie beim Speichern ausgeblendet wird.
+- **Übersicht:** Die Knöpfe der vier Schritte stehen auf gleicher Höhe.
 - **Übersicht:** Jeder der vier Schritte zeigt, was bei diesem Termin schon erledigt ist (✓ mit Uhrzeit, ◐ nur Beispiel, ○ noch offen).
 - **Fahrzeugakte als HTML:** Wartungsstand, Chronik, Fehlerspeicher-Verlauf und Fahrzeugdaten-Verlauf eines Profils in einer Datei zum Aufheben oder Weitergeben (Fahrzeughistorie → „Fahrzeugakte speichern“). Ohne Fahrgestellnummer.
 - **Kilometerstand-Plausibilität:** Fahrzeugdaten prüfen, ob die Strecke seit dem Löschen oder mit Motorleuchte größer ist als der Kilometerstand des Motorsteuergeräts (PID A6). Ohne A6 wird der Abgleich mit dem Tacho genannt.
