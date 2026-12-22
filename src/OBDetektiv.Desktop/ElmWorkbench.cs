@@ -149,6 +149,7 @@ public sealed partial class MainViewModel
     {
         ElmFaultSnapshot=fault;
         Notify(nameof(CanSaveElmFaults));
+        Avalonia.Threading.Dispatcher.UIThread.Post(NotifySteps);
         NotifyThermostat();
         _elmResult = reading;
         _elmStatus = message;

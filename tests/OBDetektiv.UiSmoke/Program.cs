@@ -98,6 +98,11 @@ try
         Check(vm.ServiceRows[0].LastKm == "120000", "service-plan-reload", vm.ServiceRows[0].LastKm);
         vm.ServiceRows[1].LastDate = "01.03.2026"; vm.TimelineRefreshCommand.Execute(null); Pump();
         Check(vm.ServiceRows[1].LastDate == "01.03.2026" && vm.ServiceStatus.StartsWith("Nicht gespeicherte"), "service-unsaved-edits-survive-refresh", vm.ServiceStatus);
+        Check(vm.StepFaultsState.StartsWith("✓") && vm.StepReportState.StartsWith("○"), "overview-step-states", vm.StepAdapterState + " | " + vm.StepFaultsState + " | " + vm.StepLiveState);
+        vm.MarkVisitSaved();
+        Check(vm.StepReportState.StartsWith("✓ gespeichert"), "overview-report-step-done", vm.StepReportState);
+        var dossier = vm.VehicleFileHtml(DateTimeOffset.Now);
+        Check(dossier.Contains("<h1>Fahrzeugakte</h1>") && dossier.Contains("Wartung") && dossier.Contains("Chronik"), "vehicle-file-html", dossier.Length.ToString());
         vm.ServiceSaveCommand.Execute(null); Pump();
         vm.ApplyDtcCheckCommand.Execute("drive-full-load"); Pump();
         Check(vm.Page == 6 && vm.ElmLiveDrive && vm.ElmLiveExtended && vm.ElmLiveSamples == 60, "dtc-check-sets-up-drive", $"page {vm.Page}");

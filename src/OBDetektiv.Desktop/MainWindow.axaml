@@ -60,22 +60,26 @@
                   <Border Grid.Column="0" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
                     <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
                     <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
+                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepAdapterState}"/>
                     <Button Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                   <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
                     <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
                     <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
+                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepFaultsState}"/>
                     <Button Content="Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
                   </StackPanel></Border>
                   <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
                     <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
                     <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
+                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepLiveState}"/>
                     <Button Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                   <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><StackPanel Spacing="6">
                     <TextBlock Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
                     <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
+                    <TextBlock Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepReportState}"/>
                     <Button Content="Diagnosebericht" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </StackPanel></Border>
                 </Grid>
@@ -969,7 +973,8 @@
           <Border Classes="panel"><StackPanel Spacing="8">
             <TextBlock Classes="h2" x:Name="JumpTimeline" Text="Chronik dieses Fahrzeugs"/>
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Alles, was zu diesem Profil gespeichert ist, neueste zuerst: Fahrzeugdaten, Fehlerspeicher, Batterietests, Wartungsnotizen und archivierte Sitzungen."/>
-            <Button Content="Chronik aktualisieren" Command="{Binding TimelineRefreshCommand}" HorizontalAlignment="Left"/>
+            <WrapPanel><Button Content="Chronik aktualisieren" Command="{Binding TimelineRefreshCommand}" Margin="0,0,8,6"/><Button Classes="primary" Content="Fahrzeugakte speichern (HTML)" Click="SaveVehicleFile_Click" Margin="0,0,8,6"/></WrapPanel>
+            <TextBlock Text="{Binding VehicleDossierStatus}" TextWrapping="Wrap" IsVisible="{Binding VehicleDossierStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="Noch nichts gespeichert. Jede echte Lesung erscheint hier automatisch." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
             <ItemsControl ItemsSource="{Binding TimelineRows}">
               <ItemsControl.ItemTemplate>

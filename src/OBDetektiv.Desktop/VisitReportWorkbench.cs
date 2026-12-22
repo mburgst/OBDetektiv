@@ -43,6 +43,7 @@ public sealed partial class MainViewModel
     {
         Notify(nameof(VisitContents));
         _picture = null;
+        NotifySteps();
         foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText), nameof(DtcChecks), nameof(HasDtcChecks), nameof(HasFaultResult), nameof(FaultCards), nameof(FaultHeadline) }) Notify(n);
     }
 
@@ -95,6 +96,7 @@ public partial class MainWindow
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
             await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            vm.MarkVisitSaved();
             vm.VisitStatus = "Gespeichert: " + path + ". Mit Doppelklick im Browser öffnen; zum Drucken oder als PDF über das Druckmenü des Browsers.";
         }
         catch (Exception ex) { vm.VisitStatus = "Nicht gespeichert · " + ex.Message; }

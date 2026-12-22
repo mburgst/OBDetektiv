@@ -23,6 +23,7 @@ public static class VehicleDataAnalysis
     public static IReadOnlyList<LiveFinding> Analyze(VehicleDataSnapshot s)
     {
         var list = new List<LiveFinding> { Mil(s), Readiness(s), SinceCleared(s), Tests(s) };
+        if (Mileage(s) is { } mileage) list.Add(mileage);
         if (s.FreezeFrameDtc is { } dtc) list.Add(FreezeFrame(s, dtc));
         if (Trims(s) is { } t) list.Add(t);
         if (Egr(s) is { } e) list.Add(e);
@@ -77,6 +78,27 @@ public static class VehicleDataAnalysis
             ? new(area, FindingLevel.Notice, obs, "Der Fehlerspeicher wurde vor kurzem gelöscht oder die Batterie war abgeklemmt. Bei einem Gebrauchtwagen ist das ein Grund nachzufragen, weil damit auch Hinweise auf frühere Fehler verschwinden.",
                 "Fragen, warum gelöscht wurde. Nach einigen hundert Kilometern erneut lesen.")
             : new(area, FindingLevel.Normal, obs, "Kein Hinweis auf kürzlich gelöschte Fehler.", "—");
+    }
+
+    // Mileage plausibility within one reading: the distance counters since clearing and with the warning
+    // lamp can never exceed the total mileage. Without PID A6 only the comparison with the odometer is left.
+    private static LiveFinding? Mileage(VehicleDataSnapshot s)
+    {
+        const string area = "Kilometerstand";
+        double? odo = V(s, "odometer"), clear = V(s, "clear-distance"), mil = V(s, "mil-distance");
+        if (odo is null && clear is null && mil is null) return null;
+        if (odo is not { } o)
+            return new(area, FindingLevel.NotAssessable, "Das Steuergerät meldet keinen Kilometerstand (PID A6)." + (clear is { } c ? $" Strecke seit dem Löschen {N(c, "#,0")} km." : ""),
+                "Ohne Kilometerstand ist nur ein Abgleich mit dem Tacho möglich.", clear is { } c2 && c2 < 65535 ? $"Tacho ablesen: Er muss mindestens {N(c2, "#,0")} km zeigen, sonst passt etwas nicht." : "Tacho ablesen und notieren.");
+        var bad = new List<string>();
+        if (clear is { } cd && cd < 65535 && cd > o + 1) bad.Add($"Strecke seit dem Löschen {N(cd, "#,0")} km");
+        if (mil is { } md && md < 65535 && md > o + 1) bad.Add($"Strecke mit Motorleuchte {N(md, "#,0")} km");
+        return bad.Count > 0
+            ? new(area, FindingLevel.Abnormal, $"Kilometerstand {N(o, "#,0")} km, aber {string.Join(" und ", bad)}.",
+                "Die Zähler passen nicht zusammen. Mögliche Ursachen: Motorsteuergerät getauscht, Kilometerstand verändert oder ein Lesefehler.",
+                "Mit Tacho und Serviceheft vergleichen; bei einem Gebrauchtwagen nachfragen.")
+            : new(area, FindingLevel.Normal, $"Kilometerstand {N(o, "#,0")} km laut Motorsteuergerät" + (clear is { } c3 ? $", {N(c3, "#,0")} km seit dem Löschen" : "") + ".",
+                "Die Zähler im Motorsteuergerät passen zusammen. Mit dem Tacho vergleichen: Große Abweichungen sind ein Grund nachzufragen.", "—");
     }
 
     private static LiveFinding Tests(VehicleDataSnapshot s)

@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Übersicht:** Jeder der vier Schritte zeigt, was bei diesem Termin schon erledigt ist (✓ mit Uhrzeit, ◐ nur Beispiel, ○ noch offen).
+- **Fahrzeugakte als HTML:** Wartungsstand, Chronik, Fehlerspeicher-Verlauf und Fahrzeugdaten-Verlauf eines Profils in einer Datei zum Aufheben oder Weitergeben (Fahrzeughistorie → „Fahrzeugakte speichern“). Ohne Fahrgestellnummer.
+- **Kilometerstand-Plausibilität:** Fahrzeugdaten prüfen, ob die Strecke seit dem Löschen oder mit Motorleuchte größer ist als der Kilometerstand des Motorsteuergeräts (PID A6). Ohne A6 wird der Abgleich mit dem Tacho genannt.
 - **Vergleich mit OBDeleven (Lese-Seite), übernommen nur als Idee:**
   - „Mein Fahrzeug“ auf der Übersicht statt der Demo-Karten: gewähltes Profil, letzte Fahrzeugdaten mit Kilometerstand, letzter Fehlerspeicher, letzter Batterietest, fällige Wartung.
   - Wartungsplan je Fahrzeug mit Erinnerungen (überfällig, bald fällig, in Ordnung) nach Kilometern und Monaten; Kilometerstand aus der letzten Lesung (PID A6) oder von Hand; „Heute erledigt“. Intervalle sind Beispielwerte, keine Herstellerangaben.

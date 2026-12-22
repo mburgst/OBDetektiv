@@ -43,6 +43,7 @@ FreezeFrameStoryChecks.Run(Assert);
 FaultHistoryChecks.Run(Assert);
 UrgencyConsumptionChecks.Run(Assert);
 GarageChecks.Run(Assert);
+DossierChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);

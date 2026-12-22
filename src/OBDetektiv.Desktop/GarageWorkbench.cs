@@ -1,3 +1,5 @@
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using OBDetektiv.Core;
 using System.Globalization;
 using System.Windows.Input;
@@ -76,7 +78,8 @@ public sealed partial class MainViewModel
                     own.Add(new(e.CapturedAt, e.Kind == "maintenance" ? "Wartung" : "Archiv", e.Title, e.MileageKm is { } km ? $"{km.ToString("#,0", GarageDe)} km" : e.Kind, FindingLevel.NotAssessable));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Data.Common.DbException) { }
-        TimelineRows = VehicleTimeline.Build(readings, faults, battery, own).Select(e => new TimelineRow(VehicleTimeline.DateText(e.When), e.Kind, e.Title, e.Detail, GarageBrush(e.Level))).ToArray();
+        _timelineEvents = VehicleTimeline.Build(readings, faults, battery, own);
+        TimelineRows = _timelineEvents.Select(e => new TimelineRow(VehicleTimeline.DateText(e.When), e.Kind, e.Title, e.Detail, GarageBrush(e.Level))).ToArray();
 
         var lines = new List<string>();
         if (readings.LastOrDefault() is { CapturedUtc: { } t } last)
@@ -101,6 +104,14 @@ public sealed partial class MainViewModel
         foreach (var r in _serviceRows) r.Update(r.TryItem(out _) is { } item ? ServicePlan.Due(item, CurrentKm(), today) : null);
         Notify(nameof(GarageServiceLines));
     }
+
+    private IReadOnlyList<TimelineEvent> _timelineEvents = [];
+    private static string Clip(string s) => s.Length > VisitReport.MaxVehicle ? s[..VisitReport.MaxVehicle] : s;
+    private string _fileStatus = "";
+    public string VehicleDossierStatus { get => _fileStatus; set { _fileStatus = value; Notify(); } }
+    // The vehicle file of the selected profile as one HTML page.
+    public string VehicleFileHtml(DateTimeOffset createdLocal) => VehicleFileReport.Render(Clip(HistoryVehicle?.Display ?? ""), createdLocal,
+        _serviceRows.Select(r => r.Due).OfType<ServiceDue>().ToArray(), _timelineEvents, VehicleHistoryData, FaultHistoryData);
 
     public IReadOnlyList<string> GarageServiceLines
     {
@@ -214,4 +225,59 @@ public partial class MainWindow
 public sealed partial class MainViewModel
 {
     public string ServicePlanPathForSmoke() => ServicePlanPath(HistoryVehicle?.Id);
+}
+
+// Done-state of the four overview steps for this visit.
+public partial class MainWindow
+{
+    private async void SaveVehicleFile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        try
+        {
+            var html = vm.VehicleFileHtml(DateTimeOffset.Now);
+            var file = await StorageProvider.SaveFilePickerAsync(new()
+            {
+                Title = "Fahrzeugakte speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugakte-{DateTime.Now:yyyy-MM-dd}.html",
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Akte") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+            });
+            if (file == null) return;
+            var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            vm.VehicleDossierStatus = "Gespeichert: " + path + ". Enthält keine Fahrgestellnummer; vor dem Weitergeben trotzdem prüfen.";
+        }
+        catch (Exception ex) { vm.VehicleDossierStatus = "Nicht gespeichert · " + ex.Message; }
+    }
+}
+
+public sealed partial class MainViewModel
+{
+    private DateTimeOffset? _visitSaved;
+    private static string Clock(DateTimeOffset? t) => t is { } x ? " um " + x.ToLocalTime().ToString("HH:mm", GarageDe) : "";
+    public string StepAdapterState => ElmSnapshot is { } r
+        ? (r.Source == ElmLive.SimulationSource || r.Source.Contains("simulation", StringComparison.OrdinalIgnoreCase) ? "◐ nur Beispiel" : r.Opened ? "✓ geprüft" : "✗ nicht erreicht")
+        : "○ noch offen";
+    public string StepFaultsState
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (ElmFaultSnapshot is { Report: not null } f) parts.Add(ElmFaultSimulated ? "Fehlerspeicher (Beispiel)" : "Fehlerspeicher" + Clock(f.CapturedUtc));
+            if (VehicleData is { } d) parts.Add(d.Source == ElmVehicleData.SimulationSource ? "Fahrzeugdaten (Beispiel)" : "Fahrzeugdaten" + Clock(d.CapturedUtc));
+            return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
+        }
+    }
+    public string StepLiveState
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (_recording is { } rec) parts.Add(rec.Source is "simulation" or ElmLive.SimulationSource ? "Messung (Beispiel)" : $"Messung, {rec.Frames.Count} Werte");
+            if (Battery is { } b) parts.Add(b.Source == ElmBatteryTest.SimulationSource ? "Batterietest (Beispiel)" : "Batterietest");
+            return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
+        }
+    }
+    public string StepReportState => _visitSaved is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
+    public void MarkVisitSaved() { _visitSaved = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
+    internal void NotifySteps() { foreach (var n in new[] { nameof(StepAdapterState), nameof(StepFaultsState), nameof(StepLiveState), nameof(StepReportState) }) Notify(n); }
 }
