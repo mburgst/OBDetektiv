@@ -172,7 +172,7 @@ public static class VisitReport
             double minutes = la.DurationSeconds / 60;
             h.Append("<section><h2>Live-Messung</h2><p>").Append(E($"{la.Frames} Messungen über {minutes.ToString("0.0", De)} min · Quelle: {SourceText(recording.Source)}"));
             if (input.AmbientC is { } amb) h.Append(E($" · Außentemperatur {amb.ToString("0", De)} °C"));
-            h.Append("</p>").Append(Chart(recording)).Append(Findings(la.Findings)).Append(List(la.Limits, "muted")).Append("</section>");
+            h.Append("</p>").Append(Chart(recording)).Append(DriveChart(recording)).Append(Findings(la.Findings)).Append(List(la.Limits, "muted")).Append("</section>");
 
             h.Append("<section><h2>Thermostat-Prüfung</h2><p class=\"verdict ").Append(Css(th.Verdict)).Append("\">").Append(E(th.Headline)).Append("</p><p>").Append(E(th.Explanation)).Append("</p>");
             if (th.Milestones.Count > 0) h.Append("<p><strong>Warmlauf:</strong> ").Append(E(th.MilestoneText)).Append("</p>");
@@ -245,6 +245,49 @@ public static class VisitReport
     }
 
     // Coolant (left axis) and engine speed (right axis) over time; gaps stay gaps.
+    // For drives: coolant on a zoomed scale next to the speed, so a drop at motorway speed (heat lost
+    // through the radiator) stands out. Empty when the recording has no driving part.
+    public static string DriveChart(TelemetryRecording r)
+    {
+        static double? V(TelemetryFrame f, string k) => f.Values.FirstOrDefault(x => x.Id == k)?.Value;
+        var speeds = r.Frames.Select(f => V(f, "speed")).OfType<double>().ToArray();
+        var cool = r.Frames.Select(f => V(f, "coolant")).OfType<double>().ToArray();
+        if (r.Frames.Count < 2 || speeds.Count(v => v >= 5) < 5 || cool.Length < 2) return "";
+        double cMin = Math.Floor((cool.Min() - 5) / 10) * 10, cMax = Math.Ceiling((cool.Max() + 5) / 10) * 10;
+        if (cMax - cMin < 30) { double mid = (cMax + cMin) / 2; cMin = Math.Floor((mid - 15) / 10) * 10; cMax = cMin + 30; }
+        double top = Math.Max(60, speeds.Max()), sStep = top <= 80 ? 20 : top <= 160 ? 40 : 50, sMax = Math.Ceiling(top / sStep) * sStep;
+        const int W = 820, H = 220, L = 46, R = 52, T = 14, B = 30;
+        var t0 = r.Frames[0].CapturedAt;
+        double span = Math.Max(1.0 / 60, (r.Frames[^1].CapturedAt - t0).TotalMinutes);
+        string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        string Y(double frac) => F(T + (1 - frac) * (H - T - B));
+        string Path(string key, double min, double max)
+        {
+            var sb = new StringBuilder(); bool pen = false;
+            foreach (var f in r.Frames)
+            {
+                if (V(f, key) is not double d) { pen = false; continue; }
+                double x = L + (f.CapturedAt - t0).TotalMinutes / span * (W - L - R);
+                sb.Append(pen ? " L" : " M").Append(F(x)).Append(' ').Append(Y((Math.Clamp(d, min, max) - min) / (max - min)));
+                pen = true;
+            }
+            return sb.ToString();
+        }
+        var s = new StringBuilder($"<h3>Kühlmittel und Geschwindigkeit</h3><svg viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Kühlmittel und Geschwindigkeit über die Zeit\">");
+        for (double c = cMin; c <= cMax + 0.1; c += 10)
+            s.Append($"<line x1=\"{L}\" x2=\"{W - R}\" y1=\"{Y((c - cMin) / (cMax - cMin))}\" y2=\"{Y((c - cMin) / (cMax - cMin))}\" class=\"grid\"/><text x=\"{L - 6}\" y=\"{Y((c - cMin) / (cMax - cMin))}\" class=\"axl\">{c.ToString("0", De)} °C</text>");
+        for (double v = 0; v <= sMax + 0.1; v += sStep)
+            s.Append($"<text x=\"{W - R + 6}\" y=\"{Y(v / sMax)}\" class=\"axr\">{v.ToString("0", De)}</text>");
+        double bandLo = Math.Max(cMin, 80), bandHi = Math.Min(cMax, 90);
+        if (bandHi > bandLo)
+            s.Append($"<rect x=\"{L}\" y=\"{Y((bandHi - cMin) / (cMax - cMin))}\" width=\"{W - L - R}\" height=\"{F((bandHi - bandLo) / (cMax - cMin) * (H - T - B))}\" class=\"band\"/>");
+        s.Append($"<path d=\"{Path("speed", 0, sMax)}\" class=\"spd\"/><path d=\"{Path("coolant", cMin, cMax)}\" class=\"cool\"/>");
+        string end = span < 1 ? (span * 60).ToString("0", De) + " s" : span.ToString("0", De) + " min";
+        s.Append($"<text x=\"{L}\" y=\"{H - 8}\" class=\"axb\">0</text><text x=\"{W - R}\" y=\"{H - 8}\" class=\"axe\">{end}</text>");
+        s.Append("</svg><p class=\"legend\"><span class=\"k cool\"></span>Kühlmittel °C (links, vergrößert) <span class=\"k spd\"></span>Geschwindigkeit km/h (rechts) <span class=\"k band\"></span>80–90 °C</p>");
+        return s.ToString();
+    }
+
     private static string Chart(TelemetryRecording r)
     {
         const int W = 820, H = 240, L = 46, R = 52, T = 14, B = 30;
@@ -286,7 +329,7 @@ public static class VisitReport
         "td.ok,li.ok{color:#1d7a46}td.warn,li.warn{color:#9a6a00}td.bad,li.bad{color:#b33a1a}td.na,li.na{color:#5d6b80}" +
         "ul.summary li{font-weight:600}ol.priorities li{margin:6px 0;padding:4px 8px;border-left:4px solid #9aa6b5}ol.priorities li.bad{border-color:#b33a1a}ol.priorities li.warn{border-color:#c79100}.verdict{font-size:18px;font-weight:700}.verdict.ok{color:#1d7a46}.verdict.warn{color:#9a6a00}.verdict.bad{color:#b33a1a}.verdict.na{color:#5d6b80}" +
         "svg{width:100%;height:auto;background:#fbfcfd;border:1px solid #e2e7ee}.grid{stroke:#e2e7ee}.band{fill:#1d7a46;opacity:.10}" +
-        ".cool{fill:none;stroke:#c2410c;stroke-width:2}.rpm{fill:none;stroke:#2563eb;stroke-width:1.2;opacity:.6}" +
+        ".cool{fill:none;stroke:#c2410c;stroke-width:2}.rpm{fill:none;stroke:#2563eb;stroke-width:1.2;opacity:.6}.spd{fill:none;stroke:#7c3aed;stroke-width:1.2;opacity:.7}.k.spd{background:#7c3aed}" +
         "text{font-size:11px;fill:#5d6b80}.axl{text-anchor:end;dominant-baseline:middle}.axr{dominant-baseline:middle}.axe{text-anchor:end}" +
         ".legend{font-size:13px;color:#5d6b80}.k{display:inline-block;width:14px;height:3px;margin:0 4px 3px 12px;vertical-align:middle}.k.cool{background:#c2410c}.k.rpm{background:#2563eb}.k.band{background:#1d7a4633;height:8px}" +
         "footer{margin-top:36px;color:#5d6b80;font-size:13px;border-top:1px solid #e2e7ee;padding-top:10px}@media print{body{margin:0}section{break-inside:avoid-page}}";

@@ -158,3 +158,29 @@ internal static class VisitSummaryChecks
         check(empty.Contains("Nicht gemacht: ") && !empty.Contains("Zuerst:") && !empty.Contains("SIMULATION"), "Summary: nothing done is named, not called fine");
     }
 }
+
+internal static class DriveChartChecks
+{
+    internal static TelemetryRecording Drive()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        var frames = new List<TelemetryFrame>();
+        for (int s = 0; s <= 1200; s += 10)
+        {
+            double speed = s < 300 ? 50 : s < 900 ? 130 : 30;
+            double cool = s < 300 ? Math.Min(90, 40 + s / 5.0) : s < 900 ? 90 - Math.Min(18, (s - 300) / 20.0) : 72 + (s - 900) / 30.0;
+            frames.Add(new(t0.AddSeconds(s), [new("speed", "v", "km/h", speed, "ok"), new("coolant", "c", "°C", cool, "ok"), new("rpm", "n", "1/min", 2000, "ok")]));
+        }
+        return new("autodiag.telemetry.v1", "simulation", "Test", frames);
+    }
+
+    internal static void Run(Action<bool, string> check)
+    {
+        var svg = VisitReport.DriveChart(Drive());
+        check(svg.Contains("Kühlmittel und Geschwindigkeit") && svg.Contains("class=\"spd\"") && svg.Contains("40 °C") && svg.Contains("100 °C") && svg.Contains(">160<") && svg.Contains(">40<"), "Drive chart: zoomed coolant scale and speed axis");
+        var stand = Drive() with { Frames = Drive().Frames.Select(f => f with { Values = f.Values.Select(v => v.Id == "speed" ? v with { Value = 0 } : v).ToArray() }).ToArray() };
+        check(VisitReport.DriveChart(stand) == "", "Drive chart: none for standstill recordings");
+        var gap = Drive() with { Frames = Drive().Frames.Select(f => f with { Values = f.Values.Select(v => v.Id == "coolant" && f.CapturedAt.Second == 0 && f.CapturedAt.Minute == 5 ? v with { Value = null, Quality = "no-response" } : v).ToArray() }).ToArray() };
+        check(System.Text.RegularExpressions.Regex.Matches(VisitReport.DriveChart(gap), " M").Count >= 2, "Drive chart: missing value breaks the line, never drawn as 0");
+    }
+}
