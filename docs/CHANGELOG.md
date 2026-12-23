@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Diagnosebericht mit Wartung:** Überfällige und bald fällige Punkte aus dem Wartungsplan stehen im Bericht; ohne Einträge entfällt der Abschnitt.
+- **Fehlercode-Karten mit Verlauf:** Ist ein Code schon bei früheren Lesungen aufgetaucht, sagt die Karte, ob er neu ist, bleibt, wiedergekommen ist oder sich verfestigt hat.
 - **Datenschutz:** Fahrgestellnummern, die in eigenen Texten stehen (Profilname, Archivtitel, Wartungseinträge, Notizen), werden in Diagnosebericht, Fahrzeugakte, Fallbericht, Standprotokoll und Werkstattnotiz durch „[Fahrgestellnummer ausgeblendet]“ ersetzt.
 - **Hinweis beim Eintippen:** Steht im Profilnamen, im Fahrzeugfeld oder in den Notizen des Berichts eine Fahrgestellnummer, erscheint ein Hinweis, dass sie beim Speichern ausgeblendet wird.
 - **Übersicht:** Die Knöpfe der vier Schritte stehen auf gleicher Höhe.

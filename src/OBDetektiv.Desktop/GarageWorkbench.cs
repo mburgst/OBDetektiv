@@ -106,12 +106,13 @@ public sealed partial class MainViewModel
     }
 
     private IReadOnlyList<TimelineEvent> _timelineEvents = [];
+    internal IReadOnlyList<ServiceDue> ServiceDues() => _serviceRows.Select(r => r.Due).OfType<ServiceDue>().ToArray();
     private static string Clip(string s) => s.Length > VisitReport.MaxVehicle ? s[..VisitReport.MaxVehicle] : s;
     private string _fileStatus = "";
     public string VehicleDossierStatus { get => _fileStatus; set { _fileStatus = value; Notify(); } }
     // The vehicle file of the selected profile as one HTML page.
     public string VehicleFileHtml(DateTimeOffset createdLocal) => VehicleFileReport.Render(Clip(HistoryVehicle?.Display ?? ""), createdLocal,
-        _serviceRows.Select(r => r.Due).OfType<ServiceDue>().ToArray(), _timelineEvents, VehicleHistoryData, FaultHistoryData);
+        ServiceDues(), _timelineEvents, VehicleHistoryData, FaultHistoryData);
 
     public IReadOnlyList<string> GarageServiceLines
     {

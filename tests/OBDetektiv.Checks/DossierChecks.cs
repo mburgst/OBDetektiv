@@ -56,3 +56,21 @@ internal static class VinMaskChecks
         check(!sheet.Finish().Contains(vin), "VIN: stand protocol note hidden");
     }
 }
+
+internal static class Round18Checks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var today = new DateOnly(2026, 12, 23);
+        var due = ServicePlan.Evaluate([new("Ölwechsel", 15000, 12, new(2025, 1, 1), 100000), new("HU", null, 24, null, null)], 120000, today);
+        var html = VisitReport.Render(new(DateTimeOffset.Now, "Testauto", "", null, false, null, null, Service: due));
+        check(html.Contains("<h2>Wartung</h2>") && html.Contains("lwechsel") && html.Contains("class=\"bad\""), "Report: overdue maintenance listed");
+        var fine = ServicePlan.Evaluate([new("Ölwechsel", 15000, 12, new(2026, 10, 1), 118000)], 120000, today);
+        check(VisitReport.Render(new(DateTimeOffset.Now, "", "", null, false, null, null, Service: fine)).Contains("Nichts überfällig"), "Report: nothing due says so");
+        check(!VisitReport.Render(new(DateTimeOffset.Now, "", "", null, false, null, null, Service: ServicePlan.Evaluate(ServicePlan.Examples, null, today))).Contains("<h2>Wartung</h2>"), "Report: no section without entries");
+
+        var fh = FaultHistory.Analyze(FaultHistoryLab.Series());
+        var any = fh.Codes.First(c => c.Trend is not (FaultTrend.Gone or FaultTrend.Once));
+        check(FaultHistory.CardText(fh, any.Code).StartsWith("Verlauf: ") && FaultHistory.CardText(null, any.Code) == "" && FaultHistory.CardText(fh, "P9999") == "", "Fault card: history line only with a trend");
+    }
+}

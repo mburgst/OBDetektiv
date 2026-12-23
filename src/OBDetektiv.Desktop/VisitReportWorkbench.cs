@@ -39,7 +39,7 @@ public sealed partial class MainViewModel
     }
 
     internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
-        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, ElmFaultSimulated, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo, FaultHistoryData);
+        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, ElmFaultSimulated, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo, FaultHistoryData, ServiceDues());
 
     private void NotifyVisit()
     {
@@ -116,7 +116,7 @@ public sealed partial class MainViewModel
     private IReadOnlyList<VisitFaultSection>? FaultSections => ElmFaultSnapshot is { Report: not null } f ? VisitReport.FromElm(f) : null;
     public bool HasFaultResult => FaultSections != null;
     public IReadOnlyList<FaultCardRow> FaultCards => FaultSections is { } s
-        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint, UrgencyBrush(c.Urgency.Level))).ToArray() : [];
+        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint, UrgencyBrush(c.Urgency.Level), FaultHistory.CardText(FaultHistoryData, c.Code))).ToArray() : [];
     public string FaultHeadline => ElmFaultSnapshot is { Report: { } r } f
         ? (ElmFaultSimulated ? "SIMULATION · erfundene Antwort, nur zum Ausprobieren der Anzeige. " : "") +
           (r.Codes.Count == 0 && FaultCards.Count == 0 ? "Keine Codes im Motorsteuergerät gespeichert." : $"{FaultCards.Count} Code(s) gelesen, dringendste zuerst.") +
@@ -133,7 +133,10 @@ public sealed partial class MainViewModel
     };
 }
 
-public sealed record FaultCardRow(string Title, string Status, string Urgency, string Advice, string Hint, Avalonia.Media.IBrush Accent);
+public sealed record FaultCardRow(string Title, string Status, string Urgency, string Advice, string Hint, Avalonia.Media.IBrush Accent, string History = "")
+{
+    public bool HasHistory => History.Length > 0;
+}
 
 public partial class MainWindow
 {

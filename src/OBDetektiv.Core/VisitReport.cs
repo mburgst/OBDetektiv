@@ -10,7 +10,7 @@ public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<st
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
     IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
-    double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null);
+    double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null, IReadOnlyList<ServiceDue>? Service = null);
 
 public static class VisitReport
 {
@@ -162,6 +162,8 @@ public static class VisitReport
         if (input.History is { } history) h.Append(VehicleHistory.SectionHtml(history));
         if (input.FaultHistory is { Readings: >= 2 } faultHistory) h.Append(FaultHistory.SectionHtml(faultHistory));
 
+        if (input.Service is { Count: > 0 } service && ServiceSection(service) is { Length: > 0 } svc) h.Append(svc);
+
         if (input.Battery is { } bat && bat.Findings.Count > 0)
             h.Append("<section><h2>Batterie- und Starttest</h2><p>").Append(E(bat.Message)).Append("</p>").Append(Findings(bat.Findings)).Append("</section>");
 
@@ -191,6 +193,25 @@ public static class VisitReport
     {
         if (!Path.GetExtension(path).Equals(".html", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("HTML-Dateiendung erforderlich.");
         File.WriteAllText(path, Render(input), new UTF8Encoding(false));
+    }
+
+    // Maintenance as entered by the owner: only what is overdue or due soon, so the report stays short.
+    internal static string ServiceSection(IReadOnlyList<ServiceDue> service)
+    {
+        var due = service.Where(d => d.State is ServiceState.Overdue or ServiceState.Soon).ToArray();
+        int known = service.Count(d => d.State != ServiceState.Unknown);
+        if (due.Length == 0 && known == 0) return "";
+        var h = new StringBuilder("<section><h2>Wartung</h2>");
+        if (due.Length == 0) h.Append("<p>Nichts überfällig oder bald fällig (").Append(known).Append(" von ").Append(service.Count).Append(" Einträgen bewertet).</p>");
+        else
+        {
+            h.Append("<ul>");
+            foreach (var d in due)
+                h.Append("<li class=\"").Append(d.State == ServiceState.Overdue ? "bad" : "warn").Append("\">").Append(E(d.Item.Name + ": " + ServicePlan.Label(d.State) + ", " + d.Text)).Append("</li>");
+            h.Append("</ul>");
+        }
+        h.Append("<p class=\"muted\">Nach den Intervallen im Wartungsplan von OBDetektiv; das sind Einträge des Halters, keine Herstellerangaben.</p></section>");
+        return h.ToString();
     }
 
     internal static string E(string s) => WebUtility.HtmlEncode(VinMask.Apply(s));

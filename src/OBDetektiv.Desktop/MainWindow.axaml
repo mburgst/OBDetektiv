@@ -239,6 +239,7 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding Status}" Classes="muted"/>
                         <TextBlock Text="{Binding Advice}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding History}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding HasHistory}"/>
                         <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Classes="muted"/>
                       </StackPanel>
                     </Grid>

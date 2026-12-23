@@ -140,6 +140,10 @@ public static class FaultHistory
 
     public static string Legend => "B bestätigt · A anstehend · P permanent · – nicht gespeichert · ? nicht lesbar";
 
+    // One line for a fault card: how this code behaved across the saved readings of the vehicle.
+    public static string CardText(FaultHistoryResult? r, string code) =>
+        r is { Readings: >= 2 } && r.Codes.FirstOrDefault(c => c.Code == code) is { Trend: not (FaultTrend.Gone or FaultTrend.Once) } h ? "Verlauf: " + h.Text : "";
+
     public static string SectionHtml(FaultHistoryResult r)
     {
         static string E(string s) => WebUtility.HtmlEncode(s);
