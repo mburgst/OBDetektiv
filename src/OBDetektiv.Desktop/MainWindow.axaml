@@ -4,10 +4,21 @@
     <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.muted"><Setter Property="Opacity" Value="0.73"/></Style>
+    <Style Selector="Button.stepbtn"><Setter Property="Background" Value="#34506F"/><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.stepbtn:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#41618A"/><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.stepbtn:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#2A3F57"/><Setter Property="Foreground" Value="#9FB3C8"/></Style>
     <Style Selector="Button.jump"><Setter Property="Padding" Value="10,3"/><Setter Property="FontSize" Value="12"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/></Style>
     <Style Selector="Border.panel"><Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="16"/></Style>
     <Style Selector="TabItem"><Setter Property="Width" Value="184"/><Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="13"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
   </Window.Styles>
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="TabItemHeaderForegroundUnselected" Color="#3D4B5C"/></ResourceDictionary>
+        <ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="TabItemHeaderForegroundUnselected" Color="#B8C7D9"/></ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
   <Grid RowDefinitions="Auto,*,Auto">
     <ThemeVariantScope Grid.Row="0" RequestedThemeVariant="Dark">
     <Border Background="#17283D" Padding="22,15">
@@ -61,7 +72,7 @@
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepAdapterState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Adapter prüfen" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Adapter prüfen" Classes="stepbtn" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </DockPanel></Border>
                   <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
@@ -74,13 +85,13 @@
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepLiveState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Live-Messung" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Live-Messung" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </DockPanel></Border>
                   <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepReportState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Diagnosebericht" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Diagnosebericht" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                   </DockPanel></Border>
                 </Grid>
               </StackPanel>

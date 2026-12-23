@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Helles Design korrigiert:** Die Knöpfe der vier Schritte auf der Übersicht waren im hellen Design kaum lesbar (dunkle Schrift auf dunklem Grund); jetzt in beiden Designs weiße Schrift auf eigenem Grund, auch beim Überfahren. Die Seitennavigation links hat in beiden Designs mehr Kontrast.
 - **Kurzbericht zum Kopieren:** Auf der Berichtsseite kopiert „Kurzbericht kopieren“ das Wichtigste des Termins als Text: was zuerst zu tun ist (mit nächstem Schritt), die Fahrt, was unauffällig war, fällige Wartung, was nicht geprüft wurde, und deine Notizen. Fahrgestellnummern werden ausgeblendet.
 - **Mehr Fehlercodes mit Klartext:** 17 neue allgemeine Codes, vor allem rund ums Kühlsystem (P0217 Überhitzung, P2181 Kühlsystem, P0597–P0599 Thermostat-Heizung, P0526 Lüfter) und Diesel (Partikelfilter P2003, P244A/P244B, Abgastemperatur P2032/P2033/P2080/P2081, Glühkerzen P0382, AGR P0409, Wasser im Kraftstoff P2264, Zylinder 1 P0263). Partikelfilter-Codes mit Buchstaben (P244A …) bekommen jetzt auch Dringlichkeit und passende Prüfung.
 - **Fehlercode nach Stichwort suchen:** Im Feld „Fehlercode nachschlagen“ geht jetzt auch ein Wort, etwa „Thermostat“ oder „Lambda Bank 2“. Groß-/Kleinschreibung und ä/ae sind egal; gezeigt werden nur Codes mit eigenem Text.
