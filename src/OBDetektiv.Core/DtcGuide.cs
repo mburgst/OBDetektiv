@@ -33,7 +33,7 @@ public static class DtcGuide
 
     private static readonly (Regex Pattern, DtcCheck[] Checks)[] Rules =
     [
-        (new("^P(0125|0126|0128|2181|011[5-9]|0217)$"), [Thermostat, VehicleData]),
+        (new("^P(0125|0126|0128|2181|011[5-9]|0217|059[7-9]|0526)$"), [Thermostat, VehicleData]),
         (new("^P(0299|0234|0235|0236|0237|0238|2563|0045|0046|0047|0048|0049)$"), [FullLoad, VehicleData]),
         (new("^P(010[0-4]|0068|0069|0106|0107|0108|0112|0113)$"), [FullLoad, IdleExtended]),
         (new("^P(0171|0172|0174|0175|2187|2188|2189|2190)$"), [IdleExtended, FullLoad]),
@@ -42,7 +42,7 @@ public static class DtcGuide
         (new("^P(056[0-3]|062[0-5]|0560|2503|2504)$"), [Battery]),
         (new("^P(0571|0504|056[4-9]|057[0-9]|0580)$"), [Cruise]),
         (new("^P(030[0-8]|0316)$"), [IdleExtended, VehicleData]),
-        (new("^P(042[0-9]|043[0-9]|013[0-9]|014[0-1]|015[0-9]|016[0-1]|2002|2003|244[0-9]|245[0-9]|246[0-9])$"), [VehicleData]),
+        (new("^P(042[0-9]|043[0-9]|013[0-9]|014[0-1]|015[0-9]|016[0-1]|2002|2003|244[0-9A-F]|245[0-9]|246[0-9])$"), [VehicleData]),
     ];
 
     public static DtcGuideEntry For(string code)

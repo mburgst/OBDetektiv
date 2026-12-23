@@ -709,3 +709,4 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 19 (23.12.2026): `TripSummary` (Strecke integriert aus PID 0D, Lücken > 30 s übersprungen, Verbrauch nur bei ≥ 80 % 5E-Abdeckung) als Befund „Fahrtübersicht“ in `LiveAnalysis`. 2.226 PASS.
 - Runde 20 (23.12.2026): `LiveTiles` (Kacheln „Aktuelle Werte“ über den Diagrammen). Ab jetzt Push direkt aus der Cloud (Markus 23.12.: alles sofort nach GitHub). 2.230 PASS, UiSmoke 79.
 - Runde 21 (23.12.2026): `DtcCatalog.Search`/`LooksLikeCode`, Stichwortsuche im Nachschlagefeld. 2.235 PASS, UiSmoke 80.
+- Runde 22 (23.12.2026): DtcCatalog 265 Codes (+17: Kühlsystem, Diesel), DtcGuide/DtcUrgency für P059x, P0526 und 244A–F. 2.239 PASS.

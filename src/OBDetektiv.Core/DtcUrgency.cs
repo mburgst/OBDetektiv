@@ -19,11 +19,11 @@ public static class DtcUrgency
             "Aussetzer können den Katalysator beschädigen. Blinkt die Motorleuchte, sofort Last wegnehmen und langsam weiterfahren."),
         (new("^P(0234|0299|2563|004[5-9]|0087|0088|0089|0093|019[0-4]|0251|0253|2291|020[1-8]|2463)$"), UrgencyLevel.Soon,
             "Kann Notlauf oder Folgeschäden auslösen. Bald prüfen lassen, bis dahin keine hohe Last."),
-        (new("^P(010[0-4]|0068|0069|010[6-8]|011[2-3]|011[5-9]|0171|0172|0174|0175|218[7-9]|2190|056[2-3]|062[0-5]|048[0-5])$"), UrgencyLevel.Soon,
+        (new("^P(010[0-4]|0068|0069|010[6-8]|011[2-3]|011[5-9]|0526|0171|0172|0174|0175|218[7-9]|2190|056[2-3]|062[0-5]|048[0-5])$"), UrgencyLevel.Soon,
             "Kein akuter Schaden zu erwarten, aber Motorlauf, Kühlung oder Laden sind betroffen. In den nächsten Tagen prüfen lassen."),
-        (new("^P(04[2-3][0-9]|013[0-9]|014[0-1]|015[0-9]|016[0-1]|2002|2003|040[0-9]|2413|244[0-9]|245[0-9])$"), UrgencyLevel.Emission,
+        (new("^P(04[2-3][0-9]|013[0-9]|014[0-1]|015[0-9]|016[0-1]|2002|2003|040[0-9]|2413|244[0-9A-F]|245[0-9])$"), UrgencyLevel.Emission,
             "Abgasrelevant: Die Abgasuntersuchung (AU) ist so nicht zu bestehen. Fahren ist meist möglich; vor dem nächsten HU/AU-Termin klären."),
-        (new("^P(0125|0126|0128|2181|044[0-9]|045[0-7]|003[0-8]|005[0-8]|0560|0561|2503|2504|0504|056[4-9]|057[0-9]|0580)$"), UrgencyLevel.Plan,
+        (new("^P(0125|0126|0128|2181|059[7-9]|044[0-9]|045[0-7]|003[0-8]|005[0-8]|0560|0561|2503|2504|0504|056[4-9]|057[0-9]|0580)$"), UrgencyLevel.Plan,
             "Kein akutes Risiko. Bei Gelegenheit klären; Verbrauch, Heizung oder Komfort können leiden."),
     ];
 

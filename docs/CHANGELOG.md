@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Mehr Fehlercodes mit Klartext:** 17 neue allgemeine Codes, vor allem rund ums Kühlsystem (P0217 Überhitzung, P2181 Kühlsystem, P0597–P0599 Thermostat-Heizung, P0526 Lüfter) und Diesel (Partikelfilter P2003, P244A/P244B, Abgastemperatur P2032/P2033/P2080/P2081, Glühkerzen P0382, AGR P0409, Wasser im Kraftstoff P2264, Zylinder 1 P0263). Partikelfilter-Codes mit Buchstaben (P244A …) bekommen jetzt auch Dringlichkeit und passende Prüfung.
 - **Fehlercode nach Stichwort suchen:** Im Feld „Fehlercode nachschlagen“ geht jetzt auch ein Wort, etwa „Thermostat“ oder „Lambda Bank 2“. Groß-/Kleinschreibung und ä/ae sind egal; gezeigt werden nur Codes mit eigenem Text.
 - **Aktuelle Werte als Kacheln:** Über den Diagrammen zeigt die Live-Seite jeden Messwert als große Kachel (Kühlmittel, Geschwindigkeit, Drehzahl und Spannung zuerst), deutsch formatiert, farbig markiert bei Kühlmittel und Spannung. Fehlende Werte stehen als „—“ mit Grund da.
 - **Fahrtübersicht wie ein Bordcomputer:** Bei Aufzeichnungen während der Fahrt stehen Strecke, Fahr- und Standzeit, Schnitt- und Höchstgeschwindigkeit, Anteil Stadt/Landstraße/Autobahn, Kühlmittel nach dem Warmlaufen und mit PID 5E der verbrauchte Kraftstoff. Lücken in der Aufzeichnung werden nicht geschätzt, sondern genannt.

@@ -129,3 +129,14 @@ internal static class DtcSearchChecks
         check(DtcCatalog.LooksLikeCode("p0128") && DtcCatalog.LooksLikeCode("P01") && !DtcCatalog.LooksLikeCode("Thermostat") && !DtcCatalog.LooksLikeCode("Batterie"), "DTC search: code shape told apart from words");
     }
 }
+
+internal static class CoolingCodeChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        check(DtcCatalog.Search("Thermostat").Select(h => h.Code).Intersect(["P0128", "P0597", "P0598", "P0599", "P2181"]).Count() == 5, "Cooling codes: thermostat search finds all five");
+        check(DtcUrgency.For("P0217").Level == UrgencyLevel.Stop && DtcUrgency.For("P0526").Level == UrgencyLevel.Soon && DtcUrgency.For("P0597").Level == UrgencyLevel.Plan, "Cooling codes: urgency");
+        check(DtcGuide.For("P0598").Checks.Any(c => c.Id == "thermostat-stand") && DtcGuide.For("P244B").Checks.Any(c => c.Id == "vehicle-data"), "Cooling codes: fitting checks");
+        check(!DtcCatalog.Describe("P2181").Title.StartsWith("Allgemeiner") && !DtcCatalog.Describe("P244A").Title.StartsWith("Allgemeiner") && DtcCatalog.Count >= 265, "Cooling codes: own texts present");
+    }
+}
