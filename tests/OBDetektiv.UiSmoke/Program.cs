@@ -92,6 +92,7 @@ try
         jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
         Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
         Check(vm.HasLiveTiles == (vm.VisibleFrames.Count > 0) && vm.LiveTileRows.Count == vm.LatestValues.Count, "live-tiles", vm.LiveTileRows.Count.ToString());
+        vm.DtcLookup = "Thermostat"; Check(vm.DtcLookupResult.Contains("P0128"), "dtc-word-search", vm.DtcLookupResult); vm.DtcLookup = "";
         Check(vm.ServiceRows.Count == 5 && vm.GarageLines.Count >= 2 && vm.GarageServiceLines.Count >= 1, "garage-and-service-plan", vm.GarageTitle);
         vm.ServiceKm = "120000"; vm.ServiceDoneCommand.Execute(vm.ServiceRows[0]); Pump();
         Check(vm.ServiceRows[0].State == "in Ordnung" && vm.ServiceStatus.StartsWith("Wartungsplan gespeichert") && File.Exists(vm.ServicePlanPathForSmoke()), "service-done-saves", vm.ServiceStatus);

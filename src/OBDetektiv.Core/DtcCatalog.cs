@@ -279,5 +279,20 @@ public static class DtcCatalog
             generic ? "Noch kein Text in OBDetektiv. Bedeutung in der Norm SAE J2012 nachschlagen." : "Bedeutung nur mit Herstellerunterlagen eindeutig. Keine Vermutung.");
     }
 
+    public static bool LooksLikeCode(string input) =>
+        System.Text.RegularExpressions.Regex.IsMatch((input ?? "").Trim().ToUpperInvariant(), "^[PCBU][0-9A-F]{0,4}$");
+
+    // Search the catalog by words ("Thermostat", "Lambda Bank 2"). Every word must appear in the title or
+    // the hint; case and umlaut spelling (ä or ae) do not matter. Only own texts, nothing guessed.
+    public static IReadOnlyList<DtcInfo> Search(string text, int max = 15)
+    {
+        static string Fold(string s) => s.ToLowerInvariant().Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("ß", "ss");
+        var words = Fold(text ?? "").Split([' ', ',', ';', '-'], StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 2).ToArray();
+        if (words.Length == 0 || words.Sum(w => w.Length) < 3) return [];
+        return Known.Where(k => { var hay = Fold(k.Value.Title + " " + k.Value.Hint); return words.All(hay.Contains); })
+            .OrderBy(k => words.All(Fold(k.Value.Title).Contains) ? 0 : 1).ThenBy(k => k.Key, StringComparer.Ordinal)
+            .Take(max).Select(k => new DtcInfo(k.Key, k.Value.Title, k.Value.Hint)).ToArray();
+    }
+
     public static string Text(string code) { var d = Describe(code); return $"{code} · {d.Title}"; }
 }

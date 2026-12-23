@@ -366,7 +366,7 @@
           <Border Classes="panel">
             <StackPanel Spacing="6">
               <TextBlock Classes="h2" Text="Fehlercode nachschlagen"/>
-              <TextBox Text="{Binding DtcLookup,Mode=TwoWay}" PlaceholderText="z. B. P0128" MaxLength="12" Width="200" HorizontalAlignment="Left"/>
+              <TextBox Text="{Binding DtcLookup,Mode=TwoWay}" PlaceholderText="Code oder Stichwort, z. B. P0128 oder Thermostat" MaxLength="40" Width="360" HorizontalAlignment="Left"/>
               <TextBlock Text="{Binding DtcLookupResult}" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>

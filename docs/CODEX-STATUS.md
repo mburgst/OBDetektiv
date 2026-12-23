@@ -708,3 +708,4 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 18 (23.12.2026): `VisitReportInput.Service` + `VisitReport.ServiceSection` (nur überfällig/bald fällig), `FaultHistory.CardText` als Verlaufszeile auf den Fehlercode-Karten. Standprotokoll-Korrektur 8ee4efc (VinMask in `OfflineTestSheet`). 2.218 PASS.
 - Runde 19 (23.12.2026): `TripSummary` (Strecke integriert aus PID 0D, Lücken > 30 s übersprungen, Verbrauch nur bei ≥ 80 % 5E-Abdeckung) als Befund „Fahrtübersicht“ in `LiveAnalysis`. 2.226 PASS.
 - Runde 20 (23.12.2026): `LiveTiles` (Kacheln „Aktuelle Werte“ über den Diagrammen). Ab jetzt Push direkt aus der Cloud (Markus 23.12.: alles sofort nach GitHub). 2.230 PASS, UiSmoke 79.
+- Runde 21 (23.12.2026): `DtcCatalog.Search`/`LooksLikeCode`, Stichwortsuche im Nachschlagefeld. 2.235 PASS, UiSmoke 80.

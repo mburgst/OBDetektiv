@@ -116,3 +116,16 @@ internal static class LiveTileChecks
         check(LiveTiles.From(null).Count == 0 && LiveTiles.StateText("no-response") == "keine Antwort", "Tiles: empty and state texts");
     }
 }
+
+internal static class DtcSearchChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var thermo = DtcCatalog.Search("Thermostat");
+        check(thermo.Count >= 1 && thermo[0].Code == "P0128", "DTC search: Thermostat finds P0128 first");
+        check(DtcCatalog.Search("kuehlmittel thermostat").Any(h => h.Code == "P0128") && DtcCatalog.Search("KÜHLMITTEL").Count >= 2, "DTC search: case and umlaut spelling ignored");
+        check(DtcCatalog.Search("xyzunbekannt").Count == 0 && DtcCatalog.Search("a").Count == 0 && DtcCatalog.Search("").Count == 0, "DTC search: nothing guessed, short input ignored");
+        check(DtcCatalog.Search("e", 500).Count == 0 && DtcCatalog.Search("Sonde", 3).Count <= 3, "DTC search: limit respected");
+        check(DtcCatalog.LooksLikeCode("p0128") && DtcCatalog.LooksLikeCode("P01") && !DtcCatalog.LooksLikeCode("Thermostat") && !DtcCatalog.LooksLikeCode("Batterie"), "DTC search: code shape told apart from words");
+    }
+}

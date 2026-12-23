@@ -48,6 +48,7 @@ VinMaskChecks.Run(Assert);
 Round18Checks.Run(Assert);
 TripChecks.Run(Assert);
 LiveTileChecks.Run(Assert);
+DtcSearchChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);

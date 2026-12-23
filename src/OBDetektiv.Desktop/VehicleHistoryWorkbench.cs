@@ -56,7 +56,15 @@ public sealed partial class MainViewModel
     private string _dtcLookup = "";
     public string DtcLookup { get => _dtcLookup; set { _dtcLookup = value ?? ""; Notify(); Notify(nameof(DtcLookupResult)); } }
     public string DtcLookupResult => _dtcLookup.Trim().Length == 0 ? $"{DtcCatalog.Count} allgemeine Codes mit eigenem Text. Herstellercodes werden nur eingeordnet, nicht geraten."
+        : !DtcCatalog.LooksLikeCode(_dtcLookup) ? SearchText(_dtcLookup)
         : DtcCatalog.Lookup(_dtcLookup) is var d ? $"{d.Code} · {d.Title}\n{d.Hint}" + (DtcGuide.CheckText(d.Code) is { Length: > 0 } g ? "\n" + g : "") : "";
+
+    private static string SearchText(string text)
+    {
+        var hits = DtcCatalog.Search(text);
+        return hits.Count == 0 ? "Kein Code mit diesen Wörtern im Katalog. Anderes Wort versuchen oder den Code eingeben."
+            : $"{hits.Count}{(hits.Count == 15 ? " oder mehr" : "")} Treffer:\n" + string.Join("\n", hits.Select(h => $"{h.Code} · {h.Title}"));
+    }
 
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
