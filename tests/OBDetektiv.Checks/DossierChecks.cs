@@ -101,3 +101,18 @@ internal static class TripChecks
         check(finding.Area == "Fahrtübersicht" && finding.Observation.Contains("Autobahn 60 %") && finding.Observation.Contains("l/100 km"), "Trip: plain-language finding");
     }
 }
+
+internal static class LiveTileChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var frame = new TelemetryFrame(DateTimeOffset.Now, [
+            new("rpm", "Drehzahl", "1/min", 812.5, "ok"), new("voltage", "Spannung", "V", 11.2, "ok"),
+            new("coolant", "Kühlmittel", "°C", 88.4, "ok"), new("oil", "Motoröl", "°C", null, "unsupported"), new("maf", "Luftmasse", "g/s", 4.25, "ok")]);
+        var t = LiveTiles.From(frame);
+        check(t[0].Id == "coolant" && t[0].Value == "88" && t.Single(x => x.Id == "voltage").Value == "11,20" && t.Single(x => x.Id == "maf").Value == "4,3", "Tiles: order and German formatting");
+        check(t.Single(x => x.Id == "oil") is { Value: "—", State: "nicht unterstützt", Level: FindingLevel.NotAssessable }, "Tiles: missing value stays missing, never 0");
+        check(t.Single(x => x.Id == "voltage").Level == FindingLevel.Abnormal && t[0].Level == FindingLevel.Normal, "Tiles: generic ranges for coolant and voltage");
+        check(LiveTiles.From(null).Count == 0 && LiveTiles.StateText("no-response") == "keine Antwort", "Tiles: empty and state texts");
+    }
+}

@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Aktuelle Werte als Kacheln:** Über den Diagrammen zeigt die Live-Seite jeden Messwert als große Kachel (Kühlmittel, Geschwindigkeit, Drehzahl und Spannung zuerst), deutsch formatiert, farbig markiert bei Kühlmittel und Spannung. Fehlende Werte stehen als „—“ mit Grund da.
 - **Fahrtübersicht wie ein Bordcomputer:** Bei Aufzeichnungen während der Fahrt stehen Strecke, Fahr- und Standzeit, Schnitt- und Höchstgeschwindigkeit, Anteil Stadt/Landstraße/Autobahn, Kühlmittel nach dem Warmlaufen und mit PID 5E der verbrauchte Kraftstoff. Lücken in der Aufzeichnung werden nicht geschätzt, sondern genannt.
 - **Diagnosebericht mit Wartung:** Überfällige und bald fällige Punkte aus dem Wartungsplan stehen im Bericht; ohne Einträge entfällt der Abschnitt.
 - **Fehlercode-Karten mit Verlauf:** Ist ein Code schon bei früheren Lesungen aufgetaucht, sagt die Karte, ob er neu ist, bleibt, wiedergekommen ist oder sich verfestigt hat.

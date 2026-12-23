@@ -18,6 +18,8 @@ public sealed partial class MainViewModel
     private IReadOnlyList<TelemetryFrame> _visibleFrames=[];
     public IReadOnlyList<TelemetryFrame> VisibleFrames=>_visibleFrames;
     public IReadOnlyList<Measurement> LatestValues=>VisibleFrames.LastOrDefault()?.Values??[];
+    public IReadOnlyList<LiveTileRow> LiveTileRows=>LiveTiles.From(VisibleFrames.LastOrDefault()).Select(t=>new LiveTileRow(t.Label,t.Value,t.Unit,t.State,FaultLevelBrush(t.Level))).ToArray();
+    public bool HasLiveTiles=>VisibleFrames.Count>0;
     public IReadOnlyList<ObdMode01.Pid> Metrics=>ObdMode01.Pids;
     private int _metricIndex=1;public int MetricIndex{get=>_metricIndex;set{if(value<0||value>=Metrics.Count)return;_metricIndex=value;Notify();Notify(nameof(MetricKey));Notify(nameof(MetricSummary));RefreshComparison();}}
     public string MetricKey=>Metrics[MetricIndex].Key;
@@ -72,7 +74,7 @@ public sealed partial class MainViewModel
     private void FileAction(Func<string> action){try{TelemetryStatus=action();}catch(Exception ex){TelemetryStatus="Fehler: "+ex.Message;}}
     public IReadOnlyList<LiveFinding> LiveFindings{get{if(_recording is null)return [];try{var e=LiveEngine(_recording);return LiveAnalysis.Analyze(_recording,e.Kind,e.Litres,e.Turbo).Findings;}catch(InvalidDataException){return [];}}}
     public string LiveAnalysisLimits=>_recording is null?"Noch keine Messung geladen.":string.Join("\n",LiveAnalysis.Analyze(_recording,LiveEngine(_recording).Kind).Limits);
-    private void UpdateTelemetry(){Notify(nameof(LiveFindings));NotifyThermostat();Notify(nameof(LiveAnalysisLimits));_visibleFrames=_recording is null?[]:_replaying?_recording.Frames.Take(_replayIndex).ToArray():_recording.Frames;ReviewText="Aufzeichnung geändert; bitte neu auswerten.";foreach(var n in new[]{nameof(TelemetrySource),nameof(VisibleFrames),nameof(LatestValues),nameof(MetricSummary),nameof(FrameCount),nameof(SamplingInfo)})Notify(n);RefreshComparison();}
+    private void UpdateTelemetry(){Notify(nameof(LiveFindings));NotifyThermostat();Notify(nameof(LiveAnalysisLimits));_visibleFrames=_recording is null?[]:_replaying?_recording.Frames.Take(_replayIndex).ToArray():_recording.Frames;ReviewText="Aufzeichnung geändert; bitte neu auswerten.";foreach(var n in new[]{nameof(TelemetrySource),nameof(VisibleFrames),nameof(LatestValues),nameof(LiveTileRows),nameof(HasLiveTiles),nameof(MetricSummary),nameof(FrameCount),nameof(SamplingInfo)})Notify(n);RefreshComparison();}
     private async Task RunProbe(){
         if(!HardwareIdle)return;
         if(!CanStartProbe||SelectedDriver is not {} driver||_probePreparation is not {} prepared)
@@ -101,4 +103,9 @@ public sealed partial class MainViewModel
             ProbeStatus=$"Adapterantwort · keine ECU-Diagnose\n{assessment.Detail}\nFirmware: {p.Firmware}\nDLL: {p.DllVersion} · API: {p.ApiVersion}\nOBD-Versorgung: {(p.SupplyVoltage is double v?v.ToString("0.00#",CultureInfo.CurrentCulture)+" V": "nicht verfügbar")} ({p.VoltageStatus})";
         }catch(Exception ex){HandleHardwareFailure(ex);ProbeStatus="Hardwareprobe fehlgeschlagen: "+ex.Message;}finally{EndHardware();}
     }
+}
+
+public sealed record LiveTileRow(string Label, string Value, string Unit, string State, Avalonia.Media.IBrush Accent)
+{
+    public bool HasState => State.Length > 0;
 }

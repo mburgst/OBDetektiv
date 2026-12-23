@@ -23,7 +23,7 @@ public sealed partial class MainViewModel
     public ICommand FaultHistoryEvaluateCommand { get; private set; } = null!;
     public ICommand FaultHistorySimulateCommand { get; private set; } = null!;
 
-    private static Avalonia.Media.IBrush FaultLevelBrush(FindingLevel level) => level switch
+    internal static Avalonia.Media.IBrush FaultLevelBrush(FindingLevel level) => level switch
     {
         FindingLevel.Abnormal => Avalonia.Media.Brushes.DarkOrange, FindingLevel.Notice => Avalonia.Media.Brushes.Goldenrod,
         FindingLevel.Normal => Avalonia.Media.Brushes.SeaGreen, _ => Avalonia.Media.Brushes.SlateGray
