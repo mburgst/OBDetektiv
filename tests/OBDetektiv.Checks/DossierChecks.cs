@@ -74,3 +74,30 @@ internal static class Round18Checks
         check(FaultHistory.CardText(fh, any.Code).StartsWith("Verlauf: ") && FaultHistory.CardText(null, any.Code) == "" && FaultHistory.CardText(fh, "P9999") == "", "Fault card: history line only with a trend");
     }
 }
+
+internal static class TripChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var t0 = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        TelemetryFrame F(int s, double speed, double? fuel, double coolant) => new(t0.AddSeconds(s),
+            new List<Measurement> { new("speed", "v", "km/h", speed, "ok"), new("coolant", "c", "°C", coolant, "ok") }
+                .Concat(fuel is { } x ? [new Measurement("fuel-rate", "f", "l/h", x, "ok")] : []).ToArray());
+        var frames = new List<TelemetryFrame>();
+        for (int s = 0; s <= 600; s++) frames.Add(F(s, s < 200 ? 50 : s < 500 ? 120 : 0, 6, Math.Min(90, 60 + s / 5.0)));
+        var t = TripSummary.Build(frames)!;
+        check(Math.Abs(t.DistanceKm - (50 * 200 + 120 * 300) / 3600.0) < 0.3 && Math.Abs(t.MovingMinutes - 500 / 60.0) < 0.1 && Math.Abs(t.IdleMinutes - 100 / 60.0) < 0.1,
+            "Trip: distance, moving and idle time");
+        check(Math.Abs(t.CityShare - 0.4) < 0.01 && Math.Abs(t.MotorwayShare - 0.6) < 0.01 && t.MaxKmh == 120, "Trip: town and motorway shares");
+        check(t.FuelLitres is { } l && Math.Abs(l - 1.0) < 0.01 && t.LitresPer100 is { } p && Math.Abs(p - 1.0 / t.DistanceKm * 100) < 0.2, "Trip: fuel litres and l/100 km");
+        check(t.CoolantMinWarm == 80 && t.CoolantMax == 90, "Trip: coolant after warm-up");
+        var noFuel = TripSummary.Build(frames.Select((f, i) => i < 100 ? f : F(i, i < 200 ? 50 : i < 500 ? 120 : 0, null, 85)).ToList())!;
+        check(noFuel.FuelLitres is null && noFuel.LitresPer100 is null, "Trip: partial fuel data is not summed");
+        var gap = frames.Take(300).Concat(frames.Skip(400).Select(f => f)).ToList();
+        var tg = TripSummary.Build(gap)!;
+        check(tg.Gaps == 1 && tg.DistanceKm < t.DistanceKm && TripSummary.Finding(gap)!.Meaning.Contains("Lücke"), "Trip: gaps skipped and named");
+        check(TripSummary.Build(frames.Select(f => F((int)(f.CapturedAt - t0).TotalSeconds, 0, null, 70)).ToList()) is null, "Trip: standstill recording has no trip");
+        var finding = TripSummary.Finding(frames)!;
+        check(finding.Area == "Fahrtübersicht" && finding.Observation.Contains("Autobahn 60 %") && finding.Observation.Contains("l/100 km"), "Trip: plain-language finding");
+    }
+}

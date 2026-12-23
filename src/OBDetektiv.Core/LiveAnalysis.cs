@@ -43,6 +43,7 @@ public static class LiveAnalysis
         if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
         if (frames.Count(f => Value(f, "speed") is >= 5) >= 5) findings.Add(Consumption(frames, engine));
+        if (TripSummary.Finding(frames) is { } trip) findings.Insert(1, trip);
         var limits = new List<string>
         {
             "Grenzwerte sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben. Ein auffälliger Wert ist ein Hinweis für die nächste Prüfung, kein Bauteilbefund.",

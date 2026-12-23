@@ -46,6 +46,7 @@ GarageChecks.Run(Assert);
 DossierChecks.Run(Assert);
 VinMaskChecks.Run(Assert);
 Round18Checks.Run(Assert);
+TripChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
