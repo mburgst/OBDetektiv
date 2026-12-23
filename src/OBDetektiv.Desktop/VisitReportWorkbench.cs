@@ -140,6 +140,17 @@ public sealed record FaultCardRow(string Title, string Status, string Urgency, s
 
 public partial class MainWindow
 {
+    private async void CopyVisitSummary_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || Clipboard is not { } clipboard) return;
+        try
+        {
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, VisitSummary.Text(vm.VisitInput()));
+            vm.VisitStatus = "Kurzbericht in die Zwischenablage kopiert. In Nachricht oder E-Mail einfügen; vorher kurz durchlesen.";
+        }
+        catch (Exception ex) { vm.VisitStatus = "Nicht kopiert · " + ex.Message; }
+    }
+
     private async void CopyWorkshopText_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel vm || vm.WorkshopText() is not { } text) return;

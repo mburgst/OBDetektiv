@@ -637,7 +637,7 @@
                        PlaceholderText="z. B. Temperaturanzeige fällt auf der Autobahn unter 90; Tempomat lässt sich nicht einschalten; Außentemperatur 4 °C"/>
               <TextBlock Text="{Binding VisitVinHint}" TextWrapping="Wrap" Foreground="#E0A030" IsVisible="{Binding VisitVinHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
-              <Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
+              <WrapPanel><Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,8,6"/><Button Content="Kurzbericht kopieren" Click="CopyVisitSummary_Click" Padding="14,9" Margin="0,0,8,6" ToolTip.Tip="Das Wichtigste dieses Termins als Text für Nachricht oder E-Mail"/></WrapPanel>
               <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>

@@ -50,6 +50,7 @@ TripChecks.Run(Assert);
 LiveTileChecks.Run(Assert);
 DtcSearchChecks.Run(Assert);
 CoolingCodeChecks.Run(Assert);
+VisitSummaryChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);

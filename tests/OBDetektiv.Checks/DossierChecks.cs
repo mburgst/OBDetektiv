@@ -140,3 +140,21 @@ internal static class CoolingCodeChecks
         check(!DtcCatalog.Describe("P2181").Title.StartsWith("Allgemeiner") && !DtcCatalog.Describe("P244A").Title.StartsWith("Allgemeiner") && DtcCatalog.Count >= 265, "Cooling codes: own texts present");
     }
 }
+
+internal static class VisitSummaryChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var drive = ElmLiveLab.Run("drive-boost-low").Result.Recording!;
+        var faults = VisitReport.FromElm(ElmFaultLab.Run("multi").Result);
+        var due = ServicePlan.Evaluate([new("Ölwechsel", 15000, 12, new(2025, 1, 1), 100000)], 120000, new DateOnly(2026, 12, 23));
+        var input = new VisitReportInput(new DateTimeOffset(2026, 12, 23, 19, 0, 0, TimeSpan.FromHours(1)), "Q5 WVWZZZ1KZ6W000001", "Anzeige fällt auf der Autobahn", faults, true, drive, 4,
+            Engine: EngineKind.Diesel, DisplacementLiters: 2.0, Turbo: true, Service: due);
+        var text = VisitSummary.Text(input);
+        check(text.StartsWith("OBDetektiv – Kurzbericht vom 23.12.2026 19:00") && text.Contains("SIMULATION") && !text.Contains("WVWZZZ1KZ6W000001"), "Summary: header, simulation, VIN hidden");
+        check(text.Contains("Zuerst:") && text.Contains("1. ") && text.Contains("P0300") && text.Contains("Nächster Schritt:"), "Summary: priorities numbered with next step");
+        check(text.Contains("Fahrt: ") && text.Contains("lwechsel: überfällig") && text.Contains("Notizen: Anzeige fällt"), "Summary: trip, maintenance and notes");
+        var empty = VisitSummary.Text(new VisitReportInput(DateTimeOffset.Now, "", "", null, false, null, null));
+        check(empty.Contains("Nicht gemacht: ") && !empty.Contains("Zuerst:") && !empty.Contains("SIMULATION"), "Summary: nothing done is named, not called fine");
+    }
+}
