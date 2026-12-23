@@ -44,6 +44,7 @@ public static class LiveAnalysis
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
         if (frames.Count(f => Value(f, "speed") is >= 5) >= 5) findings.Add(Consumption(frames, engine));
         if (TripSummary.Finding(frames) is { } trip) findings.Insert(1, trip);
+        if (KeyOn(frames) is { } keyOn) findings.Add(keyOn);
         var limits = new List<string>
         {
             "Grenzwerte sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben. Ein auffälliger Wert ist ein Hinweis für die nächste Prüfung, kein Bauteilbefund.",
@@ -96,6 +97,49 @@ public static class LiveAnalysis
         string idle = idleRates.Length >= 3 ? $" Leerlauf {N(idleRates.Average())} l/h." : "";
         return new(area, FindingLevel.Normal, $"Etwa {N(perHundred)} l/100 km bei durchschnittlich {N(speeds.Average(), "0")} km/h ({driving.Length} Fahrwerte), {kind}.{idle}",
             "Nur ein Abschnitt dieser Aufzeichnung, kein Langzeitverbrauch. Hängt stark von Strecke, Steigung und Fahrweise ab.", "—");
+    }
+
+    // Ignition on, engine off: nothing moves air or heat, so related sensors must agree. Intake pressure
+    // equals barometric pressure; after a long rest coolant, intake air, outside air and oil are close.
+    // Generic plausibility, no limit from a manufacturer. Only when the recording has frames with rpm 0.
+    public const double KeyOnPressureNoticeKpa = 5, KeyOnPressureAbnormalKpa = 10, KeyOnColdMaxC = 40, KeyOnSpreadNoticeC = 10;
+    private static LiveFinding? KeyOn(IReadOnlyList<TelemetryFrame> frames)
+    {
+        const string area = "Sensorabgleich (Zündung an, Motor aus)";
+        var off = frames.Where(f => Value(f, "rpm") is 0 && Value(f, "speed") is null or 0).ToArray();
+        if (off.Length == 0) return null;
+        var obs = new List<string>(); var bad = new List<string>(); var notice = new List<string>();
+        double? map = off.Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var m && double.IsFinite(m) ? m : null;
+        double? baro = off.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b : null;
+        if (map is { } mp && baro is { } bp)
+        {
+            double d = Math.Abs(mp - bp);
+            obs.Add($"Saugrohrdruck {N(mp, "0")} kPa, Luftdruck {N(bp, "0")} kPa");
+            if (d > KeyOnPressureAbnormalKpa) bad.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab; bei stehendem Motor müssen beide gleich sein. Das spricht für einen falsch messenden Drucksensor oder eine verstopfte Leitung zum Sensor");
+            else if (d > KeyOnPressureNoticeKpa) notice.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab");
+        }
+        else if (map is { } mp2) obs.Add($"Saugrohrdruck {N(mp2, "0")} kPa (kein Luftdruck zum Vergleich, PID 33 fehlt)");
+        var first = off[0];
+        var temps = new (string Label, double? V)[] { ("Kühlmittel", Value(first, "coolant")), ("Ansaugluft", Value(first, "iat")), ("außen", Opt(first, "ambient")), ("Öl", Opt(first, "oil")) }
+            .Where(t => t.V is not null).Select(t => (t.Label, V: t.V!.Value)).ToArray();
+        bool tempsJudged = false;
+        if (temps.Length >= 2)
+        {
+            obs.Add(string.Join(", ", temps.Select(t => $"{t.Label} {N(t.V, "0")} °C")));
+            if (temps[0].Label == "Kühlmittel" && temps[0].V <= KeyOnColdMaxC)
+            {
+                tempsJudged = true;
+                double spread = temps.Max(t => t.V) - temps.Min(t => t.V);
+                if (spread > KeyOnSpreadNoticeC) notice.Add($"Die Temperaturen liegen {N(spread, "0")} °C auseinander. Nach einer Nacht Standzeit sollten sie nah beieinander sein; Sonne auf dem Motorraum oder kurze Standzeit erklären das auch, ein falsch messender Geber ist möglich");
+            }
+        }
+        if (obs.Count == 0) return null;
+        string observation = string.Join(". ", obs) + ".";
+        if (bad.Count > 0) return new(area, FindingLevel.Abnormal, observation, string.Join(". ", bad.Concat(notice)) + ".", "Sensor und Leitung prüfen lassen; den Abgleich nach einer Nacht Standzeit wiederholen.");
+        if (notice.Count > 0) return new(area, FindingLevel.Notice, observation, string.Join(". ", notice) + ".", "Nach mindestens 6 Stunden Standzeit mit Zündung an wiederholen, bevor der Motor startet.");
+        string meaning = baro is not null && map is not null ? "Druck- und Temperaturgeber passen bei stehendem Motor zueinander." : "Die vorhandenen Werte passen zueinander.";
+        if (!tempsJudged && temps.Length >= 2) meaning += " Die Temperaturen sind nur bei kaltem Motor vergleichbar.";
+        return new(area, FindingLevel.Normal, observation, meaning, "—");
     }
 
     // Total fuel adaptation (short + long term) with a warm engine. Generic heuristic: within ±10 % is normal.

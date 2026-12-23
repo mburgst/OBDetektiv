@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Sensorabgleich bei Zündung an:** Enthält eine Aufzeichnung Messungen mit stehendem Motor, prüft die Auswertung, ob Saugrohrdruck und Luftdruck gleich sind und ob Kühlmittel, Ansaugluft, Außen- und Öltemperatur nach langer Standzeit zusammenpassen. Tipp: Aufzeichnung mit Zündung an starten, kurz warten, dann den Motor anlassen.
 - **Diagnosebericht: Kurve Kühlmittel und Geschwindigkeit:** Bei Aufzeichnungen während der Fahrt zeigt der Bericht zusätzlich eine Kurve mit vergrößerter Kühlmittelskala neben der Geschwindigkeit. So sieht man sofort, ob die Temperatur bei schneller Fahrt fällt (typisch für ein offen hängendes Thermostat). Fehlende Werte unterbrechen die Linie, sie werden nicht als 0 gezeichnet.
 - **Helles Design korrigiert:** Die Knöpfe der vier Schritte auf der Übersicht waren im hellen Design kaum lesbar (dunkle Schrift auf dunklem Grund); jetzt in beiden Designs weiße Schrift auf eigenem Grund, auch beim Überfahren. Die Seitennavigation links hat in beiden Designs mehr Kontrast.
 - **Kurzbericht zum Kopieren:** Auf der Berichtsseite kopiert „Kurzbericht kopieren“ das Wichtigste des Termins als Text: was zuerst zu tun ist (mit nächstem Schritt), die Fahrt, was unauffällig war, fällige Wartung, was nicht geprüft wurde, und deine Notizen. Fahrgestellnummern werden ausgeblendet.

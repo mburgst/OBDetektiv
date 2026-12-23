@@ -184,3 +184,31 @@ internal static class DriveChartChecks
         check(System.Text.RegularExpressions.Regex.Matches(VisitReport.DriveChart(gap), " M").Count >= 2, "Drive chart: missing value breaks the line, never drawn as 0");
     }
 }
+
+internal static class KeyOnChecks
+{
+    static TelemetryRecording Rec(params Dictionary<string, double?>[] frames)
+    {
+        var t0 = new DateTimeOffset(2026, 12, 24, 7, 0, 0, TimeSpan.Zero);
+        return new("autodiag.telemetry.v1", ElmLive.SimulationSource, "Test", frames.Select((d, i) => new TelemetryFrame(t0.AddSeconds(2 * i),
+            ObdMode01.Live(true).Select(p => d.TryGetValue(p.Key, out var v) ? new Measurement(p.Key, p.Label, p.Unit, v, v is null ? "unsupported" : "ok")
+                : new Measurement(p.Key, p.Label, p.Unit, null, "unsupported")).ToArray())).ToArray());
+    }
+    static LiveFinding? K(TelemetryRecording r) => LiveAnalysis.Analyze(r).Findings.SingleOrDefault(f => f.Area.StartsWith("Sensorabgleich"));
+
+    internal static void Run(Action<bool, string> check)
+    {
+        var ok = new Dictionary<string, double?> { ["rpm"] = 0, ["speed"] = 0, ["map"] = 98, ["baro"] = 97, ["coolant"] = 6, ["iat"] = 5, ["ambient"] = 4, ["oil"] = 6 };
+        check(K(Rec(ok, ok)) is { Level: FindingLevel.Normal }, "Key on: matching sensors are normal");
+        var map = new Dictionary<string, double?>(ok) { ["map"] = 115 };
+        check(K(Rec(map, map)) is { Level: FindingLevel.Abnormal } f && f.Meaning.Contains("18 kPa"), "Key on: intake pressure far from barometric is abnormal");
+        var warmSun = new Dictionary<string, double?>(ok) { ["iat"] = 25 };
+        check(K(Rec(warmSun)) is { Level: FindingLevel.Notice }, "Key on: temperature spread after rest is a notice");
+        var warm = new Dictionary<string, double?>(ok) { ["coolant"] = 85, ["iat"] = 30 };
+        check(K(Rec(warm)) is { Level: FindingLevel.Normal } w && w.Meaning.Contains("kaltem Motor"), "Key on: warm engine temperatures not compared");
+        var running = new Dictionary<string, double?>(ok) { ["rpm"] = 800, ["map"] = 35 };
+        check(K(Rec(running, running)) is null, "Key on: no finding without engine-off frames");
+        var noBaro = new Dictionary<string, double?>(ok) { ["baro"] = null };
+        check(K(Rec(noBaro)) is { } nb && nb.Observation.Contains("PID 33 fehlt"), "Key on: missing barometric pressure is named");
+    }
+}

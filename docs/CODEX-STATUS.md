@@ -713,3 +713,4 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 23 (23.12.2026): `VisitSummary.Text` (Kurzbericht aus OverallPicture), Knopf „Kurzbericht kopieren“. 2.243 PASS.
 - Runde 24 (23.12.2026): Hell-/Dunkel-Prüfung per Screenshot: Stil `Button.stepbtn` für die Schrittkarten, `TabItemHeaderForegroundUnselected` je Design. 2.243 PASS, UiSmoke 80.
 - Runde 25 (23.12.2026): Funktionsliste als Claude Doc (ohne Auto / nach Q5-Test / schreibend nur gelistet). `VisitReport.DriveChart` (Kühlmittel gezoomt + Geschwindigkeit). 2.246 PASS.
+- Runde 26 (23.12.2026): `LiveAnalysis.KeyOn` (MAP gegen Baro ±5/10 kPa, Temperaturspreizung ≤ 10 °C bei Kühlmittel ≤ 40 °C). 2.252 PASS.

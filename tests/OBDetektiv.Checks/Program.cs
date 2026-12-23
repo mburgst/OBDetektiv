@@ -52,6 +52,7 @@ DtcSearchChecks.Run(Assert);
 CoolingCodeChecks.Run(Assert);
 VisitSummaryChecks.Run(Assert);
 DriveChartChecks.Run(Assert);
+KeyOnChecks.Run(Assert);
 LocalDataChecks.Run(Assert);
 ProfileChecks.Run(Assert);
 GraModuleFaultChecks.Run(Assert);
