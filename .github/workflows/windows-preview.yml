@@ -98,7 +98,11 @@ jobs:
           Get-ChildItem Env:DOTNET_ROOT* | Remove-Item
           $folder = Join-Path $env:RUNNER_TEMP 'preview'
           Expand-Archive $env:ZIP $folder
-          ./tools/test-preview-desktop.ps1 -PreviewFolder $folder -RuntimeX64 "$env:INPUTS\runtime-x64"
+          # Runner images usually bring .NET 10 for both architectures. Then test that regular installation.
+          $installed = Test-Path "${env:ProgramFiles(x86)}\dotnet\shared\Microsoft.NETCore.App\10.*"
+          Write-Output "x86 runtime 10 installed: $installed"
+          if ($installed) { ./tools/test-preview-desktop.ps1 -PreviewFolder $folder -Installed }
+          else { ./tools/test-preview-desktop.ps1 -PreviewFolder $folder -RuntimeX64 "$env:INPUTS\runtime-x64" }
       - name: Summary
         run: |
           "**$(Split-Path $env:ZIP -Leaf)** passed all package checks.`n`nSHA-256 ``$env:SHA```n`nCommit $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY

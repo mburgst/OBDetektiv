@@ -85,8 +85,9 @@ try {
         if ($process -and $process.MainWindowHandle -and $process.MainWindowTitle -like 'OBDetektiv*') { break }
     } while ([DateTime]::UtcNow -lt $until)
     if (!$process -or !$process.MainWindowHandle) { throw "Desktop startup failed ($launcherCode)" }
-    if ($launcherCode -ne 0 -or (Get-Content $log -Raw) -notlike $expected) {
-        throw 'Unexpected launcher status.'
+    $status = Get-Content $log -Raw
+    if ($launcherCode -ne 0 -or $status -notlike $expected) {
+        throw "Unexpected launcher status $launcherCode, expected $expected, got:`n$status"
     }
     $core = @($process.Modules | Where-Object ModuleName -eq 'coreclr.dll')
     $shared = (Resolve-Path (Join-Path $RuntimeX64 'shared\Microsoft.NETCore.App')).Path
