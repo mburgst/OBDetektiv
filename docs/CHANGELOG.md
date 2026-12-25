@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **GitHub-Auftritt:** README auf Deutsch und Englisch mit Funktionsübersicht und neuen Bildschirmfotos. Die Anleitungen zum Tempomatbeispiel führen jetzt auch in der einfachen Ansicht zum Ziel. SECURITY und CONTRIBUTING an das öffentliche Repository angepasst.
+- **Windows-Vorschau über GitHub Actions:** Ein [Workflow](WINDOWS-PREVIEW.md#mit-github-actions-bauen) baut und prüft das ZIP. Einen Release-Entwurf legt er nur nach ausdrücklicher Auswahl an.
 - **Sensorabgleich bei Zündung an:** Enthält eine Aufzeichnung Messungen mit stehendem Motor, prüft die Auswertung, ob Saugrohrdruck und Luftdruck gleich sind und ob Kühlmittel, Ansaugluft, Außen- und Öltemperatur nach langer Standzeit zusammenpassen. Tipp: Aufzeichnung mit Zündung an starten, kurz warten, dann den Motor anlassen.
 - **Diagnosebericht: Kurve Kühlmittel und Geschwindigkeit:** Bei Aufzeichnungen während der Fahrt zeigt der Bericht zusätzlich eine Kurve mit vergrößerter Kühlmittelskala neben der Geschwindigkeit. So sieht man sofort, ob die Temperatur bei schneller Fahrt fällt (typisch für ein offen hängendes Thermostat). Fehlende Werte unterbrechen die Linie, sie werden nicht als 0 gezeichnet.
 - **Helles Design korrigiert:** Die Knöpfe der vier Schritte auf der Übersicht waren im hellen Design kaum lesbar (dunkle Schrift auf dunklem Grund); jetzt in beiden Designs weiße Schrift auf eigenem Grund, auch beim Überfahren. Die Seitennavigation links hat in beiden Designs mehr Kontrast.
