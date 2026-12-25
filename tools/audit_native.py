@@ -64,11 +64,16 @@ def hosts(z, folder):
     print("Three app hosts match template sections except resources and expected DLL name")
 
 
+def pdb_guid(info):
+    # LLVM 18 prints the raw signature bytes, LLVM 21 prints the GUID itself.
+    (raw, guid), = re.findall(r"PDBGUID:\s*(?:\(([A-Fa-f0-9 ]+)\)|\{([A-Fa-f0-9-]+)})", info)
+    return uuid.UUID(bytes_le=bytes.fromhex(raw)) if raw else uuid.UUID(guid)
+
+
 def pdb_identity(dll, symbols, expected):
     info = llvm("llvm-readobj", "--coff-debug-directory", dll)
-    signature, = re.findall(r"PDBGUID:\s*\(([A-Fa-f0-9 ]+)\)", info)
     age, = re.findall(r"PDBAge:\s*(\d+)", info)
-    dll_id = uuid.UUID(bytes_le=bytes.fromhex(signature))
+    dll_id = pdb_guid(info)
     pdb_id = uuid.UUID(re.search(r"GUID:\s*\{([^}]+)}", symbols)[1])
     pdb_age = int(re.search(r"\bAge:\s*(\d+)", symbols)[1])
     require(dll_id == pdb_id == uuid.UUID(expected["guid"]) and

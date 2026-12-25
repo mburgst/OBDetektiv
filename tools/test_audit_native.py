@@ -25,15 +25,20 @@ class NativeEvidence(unittest.TestCase):
 
     @patch("audit_native.llvm")
     def test_debug_record_identity(self, read):
-        read.return_value = "PDBGUID: (01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10)\nPDBAge: 1"
         expected = {"guid": "04030201-0605-0807-090A-0B0C0D0E0F10", "age": 1}
         record = "GUID: {" + expected["guid"] + "}\nAge: 1"
-        pdb_identity("fixture", record, expected)
-        for mismatch in (record.replace("Age: 1", "Age: 2"), record.replace("04030201", "04030202")):
+        # The same identity as printed by LLVM 18 and by LLVM 21.
+        for printed in ("(01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10)", "{" + expected["guid"] + "}"):
+            read.return_value = "PDBGUID: " + printed + "\nPDBAge: 1"
+            pdb_identity("fixture", record, expected)
+            for mismatch in (record.replace("Age: 1", "Age: 2"), record.replace("04030201", "04030202")):
+                with self.assertRaises(ValueError):
+                    pdb_identity("fixture", mismatch, expected)
             with self.assertRaises(ValueError):
-                pdb_identity("fixture", mismatch, expected)
+                pdb_identity("fixture", record, dict(expected, age=2))
+        read.return_value = "PDBAge: 1"
         with self.assertRaises(ValueError):
-            pdb_identity("fixture", record, dict(expected, age=2))
+            pdb_identity("fixture", record, expected)
 
 
 if __name__ == "__main__":

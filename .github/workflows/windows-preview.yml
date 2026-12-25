@@ -22,7 +22,7 @@ on:
       - Directory.Packages.props
       - docs/preview/**
       - tools/*preview*
-      - tools/audit_native.py
+      - tools/*audit_native.py
 concurrency:
   group: windows-preview-${{ github.ref }}
 permissions:
@@ -79,6 +79,8 @@ jobs:
         run: |
           python -B tools/audit_preview.py $env:ZIP $env:SHA
           if ($LASTEXITCODE) { throw 'Package audit failed' }
+          python -B tools/test_audit_native.py
+          if ($LASTEXITCODE) { throw 'Native audit self-test failed' }
           python -B tools/audit_native.py $env:ZIP $env:SHA --host-packages $env:INPUTS
           if ($LASTEXITCODE) { throw 'Native audit failed' }
           ./tools/review-preview-packages.ps1 -Archive $env:ZIP -ExpectedSha256 $env:SHA
