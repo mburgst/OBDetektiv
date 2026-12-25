@@ -1,0 +1,111 @@
+# Builds the Windows preview ZIP and runs the package checks from docs/WINDOWS-PREVIEW.md.
+# The ZIP is never kept as a workflow artifact, because artifacts of a public repository can be
+# downloaded by anyone. Only a manual run with "create_draft" stores it, in a draft release that
+# stays invisible to visitors until the owner publishes it.
+name: Windows preview package
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview number (0.9.27-preview.N)
+        required: true
+        default: '7'
+      create_draft:
+        description: Create a draft release (not public until published by hand)
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/windows-preview.yml
+      - build-windows-preview.ps1
+      - Directory.Build.props
+      - Directory.Packages.props
+      - docs/preview/**
+      - tools/*preview*
+      - tools/audit_native.py
+concurrency:
+  group: windows-preview-${{ github.ref }}
+permissions:
+  contents: write # draft release on manual runs only; pull requests from forks get a read-only token
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PREVIEW: ${{ inputs.preview || '999' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # A separate folder keeps newer preinstalled SDKs out. The reviewed app hosts belong to 10.0.116.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.116'
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet-sdk
+      - name: Fetch reviewed inputs
+        run: |
+          $in = Join-Path $env:RUNNER_TEMP 'inputs'
+          New-Item -ItemType Directory $in | Out-Null
+          Invoke-WebRequest https://www.apache.org/licenses/LICENSE-2.0.txt -OutFile "$in/Apache-2.0.txt"
+          $evidence = Get-Content docs/preview/runtime-evidence.json -Raw | ConvertFrom-Json
+          foreach ($arch in 'x64', 'x86') {
+            $id = "microsoft.netcore.app.host.win-$arch"
+            Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$id/10.0.16/$id.10.0.16.nupkg" -OutFile "$in/host-$arch.nupkg"
+            $runtime = $evidence.archives."win-$arch"
+            Invoke-WebRequest $runtime.url -OutFile "$in/runtime-$arch.zip"
+            if ((Get-FileHash "$in/runtime-$arch.zip" -Algorithm SHA512).Hash -ne $runtime.sha512) { throw "Unexpected runtime $arch" }
+            Expand-Archive "$in/runtime-$arch.zip" "$in/runtime-$arch"
+          }
+          "INPUTS=$in" >> $env:GITHUB_ENV
+      - name: Build and pack
+        run: |
+          dotnet --version
+          ./build-windows-preview.ps1 -Preview $env:PREVIEW | Tee-Object -Variable log
+          $work = ($log | Select-String '^Staging (.+)$').Matches[0].Groups[1].Value
+          python -B tools/pack_preview.py $work "$env:INPUTS/Apache-2.0.txt" --host-packages $env:INPUTS
+          if ($LASTEXITCODE) { throw 'Packing failed' }
+          $zip = @(Get-ChildItem artifacts/OBDetektiv-*-win-x64/*.zip)
+          if ($zip.Count -ne 1) { throw 'Expected exactly one ZIP' }
+          "ZIP=$($zip[0].FullName)" >> $env:GITHUB_ENV
+          "SHA=$((Get-FileHash $zip[0]).Hash.ToLowerInvariant())" >> $env:GITHUB_ENV
+      - name: Check package, native files and signatures
+        run: |
+          python -B tools/audit_preview.py $env:ZIP $env:SHA
+          if ($LASTEXITCODE) { throw 'Package audit failed' }
+          python -B tools/audit_native.py $env:ZIP $env:SHA --host-packages $env:INPUTS
+          if ($LASTEXITCODE) { throw 'Native audit failed' }
+          ./tools/review-preview-packages.ps1 -Archive $env:ZIP -ExpectedSha256 $env:SHA
+      - name: Run both helper programs offline
+        run: |
+          $env:DOTNET_ROOT_X64 = "$env:INPUTS\runtime-x64"
+          $env:DOTNET_ROOT_X86 = "$env:INPUTS\runtime-x86"
+          python -B tools/check_preview.py $env:ZIP $env:SHA --run-workers
+          if ($LASTEXITCODE) { throw 'Worker check failed' }
+          python -B tools/check_preview_privacy.py $env:ZIP $env:SHA
+          if ($LASTEXITCODE) { throw 'Privacy check failed' }
+      - name: Start the desktop and run the simulated example
+        shell: powershell
+        run: |
+          Get-ChildItem Env:DOTNET_ROOT* | Remove-Item
+          $folder = Join-Path $env:RUNNER_TEMP 'preview'
+          Expand-Archive $env:ZIP $folder
+          ./tools/test-preview-desktop.ps1 -PreviewFolder $folder -RuntimeX64 "$env:INPUTS\runtime-x64"
+      - name: Summary
+        run: |
+          "**$(Split-Path $env:ZIP -Leaf)** passed all package checks.`n`nSHA-256 ``$env:SHA```n`nCommit $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+      - name: Create draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.create_draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Split-Path $env:ZIP -Leaf) -replace '^OBDetektiv-(.+)-win-x64\.zip$', '$1'
+          $notes = Join-Path (Split-Path $env:ZIP) 'release-draft.md'
+          gh release create "v$version" $env:ZIP "$env:ZIP.sha256" --draft --prerelease --target $env:GITHUB_SHA --title "OBDetektiv $version" --notes-file $notes
+          if ($LASTEXITCODE) { throw 'Draft release failed' }

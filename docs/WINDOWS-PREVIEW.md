@@ -1,8 +1,8 @@
 # Windows-Vorschau lokal vorbereiten
 
-Der Kandidat **0.9.27-preview.6** richtet sich an Interessierte, die den Signalvergleich auf Windows 11 x64 offline ausprobieren möchten. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
+Der Kandidat **0.9.27-preview.7** richtet sich an Interessierte, die OBDetektiv auf Windows 11 x64 offline ausprobieren möchten. Er ist der erste unter dem neuen Namen. Preview 6 hieß noch AutoDiag und enthält die Funktionen seit dem 20.12.2026 nicht. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
 
-**Nur für lokale Tests.** Das bevorzugte ZIP ist frameworkabhängig. Es enthält drei Startprogramme sowie die benötigten Bibliotheken von OBDetektiv, Avalonia, SQLite und weiteren Abhängigkeiten. Die .NET-Laufzeiten bleiben außerhalb des ZIPs. [Prüfbericht und offene Punkte](WINDOWS-PREVIEW-6-REVIEW.md) und [Vergleich mit der vorherigen Variante](WINDOWS-RUNTIME-REVIEW.md).
+**Nur für lokale Tests.** Das bevorzugte ZIP ist frameworkabhängig. Es enthält drei Startprogramme sowie die benötigten Bibliotheken von OBDetektiv, Avalonia, SQLite und weiteren Abhängigkeiten. Die .NET-Laufzeiten bleiben außerhalb des ZIPs. [Prüfbericht zu Preview 6 mit offenen Punkten](WINDOWS-PREVIEW-6-REVIEW.md) und [Vergleich mit der vorherigen Variante](WINDOWS-RUNTIME-REVIEW.md).
 
 ## Für den ersten Start
 
@@ -17,6 +17,12 @@ Den jeweils aktuellen 10.0.x-Patch der [.NET Runtime für Windows](https://dotne
 
 Für eine reine Prüfung in der Konsole `.\OBDetektiv-Start.cmd --check` ausführen. Code 0 bedeutet beide Architekturen verfügbar, 1 bedeutet nur x64 verfügbar und 2 bedeutet x64 oder Programmdateien fehlen bzw. starten nicht. Fehlschläge können auch durch falsche Suchpfade oder unvollständiges Entpacken entstehen. Die Prüfung bestätigt weder einen installierten Treiber noch eine Verbindung zum Fahrzeug.
 
+## Mit GitHub Actions bauen
+
+Der Workflow [Windows preview package](../.github/workflows/windows-preview.yml) baut das ZIP auf einem frischen Windows-Rechner von GitHub und führt die unten beschriebenen Prüfungen aus. Dazu gehören beide Hilfsprogramme, die Datenschutztests und der Start der Oberfläche mit dem simulierten SET-Beispiel. In Pull Requests, die das Paket betreffen, läuft er als Probe mit der Nummer 999. Das ZIP wird dabei nicht gespeichert, weil Workflow-Artefakte eines öffentlichen Repositorys für alle abrufbar wären.
+
+Für einen Release unter **Actions → Windows preview package → Run workflow** die Vorschaunummer eintragen und **Create a draft release** wählen. Der Entwurf mit ZIP, Prüfsumme und Beschreibung ist für Besucher unsichtbar. Erst **Publish release** auf der Release-Seite veröffentlicht ihn und legt den Tag an. Beide Schritte brauchen die Freigabe des Eigentümers.
+
 ## Für die Paketpflege
 
 Windows 11 x64, PowerShell 7, Git, .NET 10 SDK und Python ab 3.11 verwenden. Die Paketpflege benötigt die zum Build gehörenden NuGet-Pakete und den unveränderten [Apache-2.0-Lizenztext](https://www.apache.org/licenses/LICENSE-2.0.txt) für SQLitePCLRaw. Ein frischer Checkout des geprüften Stands vermeidet lokale Build-Einflüsse. Die folgenden Schritte einzeln ausführen und bei jedem Fehler anhalten.
@@ -27,7 +33,7 @@ Für OBDetektiv gelten die neuesten stabilen, gelisteten NuGet-Versionen einschl
 dotnet --info
 pwsh -NoProfile -File .\validate-offline.ps1
 dotnet package list --project OBDetektiv.slnx --vulnerable --include-transitive --no-restore
-pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 6
+pwsh -NoProfile -File .\build-windows-preview.ps1 -Preview 7
 ```
 
 Den ausgegebenen Staging-Pfad als `$work` einsetzen. Das [Herkunftsverzeichnis](preview/sources.json) muss exakt zum NuGet-Paketstand passen. Bei Änderungen zuerst Signaturen prüfen, Paketquellen und Revisionsangaben aus den Originalarchiven abgleichen, die betroffenen Lizenztexte unter `docs/preview/upstream/` bytegenau prüfen und das Verzeichnis nach fachlicher Prüfung aktualisieren. Die Originaldateien sind durch eigene Git-Attribute vor Zeilenende-Konvertierung geschützt. Der Apache-Lizenztext wird durch seinen fest hinterlegten SHA-256-Wert geprüft. Ein bereits vorhandener Kandidatenordner wird nicht überschrieben.
@@ -52,7 +58,7 @@ Die [Paketregeln](../tools/preview_framework.py) leiten das Inventar aus dem gep
 Nur für den eigenen geprüften Build den SHA-256-Wert aus der Bauausgabe verwenden und die Hilfsprogramme starten. Ohne `--run-workers` prüft das Skript ausschließlich Dateien. Der zusätzliche Lauf entpackt das ZIP in einen temporären Ordner und prüft beide Prozessorarchitekturen mit Status, simuliertem SET-Vergleich und einer eigenen SQLite-Testdatenbank.
 
 ```powershell
-$name = 'OBDetektiv-0.9.27-preview.6-win-x64'
+$name = 'OBDetektiv-0.9.27-preview.7-win-x64'
 $zip = ".\artifacts\$name\$name.zip"
 $expected = Read-Host 'SHA-256 aus der geprüften Bauausgabe'
 py -3 tools/check_preview.py $zip $expected --run-workers
@@ -79,8 +85,8 @@ Der [Prüfbericht zu 0.9.27-preview.1](WINDOWS-PREVIEW-REVIEW.md) gilt nur für 
 
 ## Übergabe für GitHub
 
-- Geplanter Tag `v0.9.27-preview.6`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
-- Der lokale Ordner `artifacts/OBDetektiv-0.9.27-preview.6-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
+- Geplanter Tag `v0.9.27-preview.7`, Kennzeichnung **Pre-release**. Keine Markierung als stabile oder neueste Version.
+- Der lokale Ordner `artifacts/OBDetektiv-0.9.27-preview.7-win-x64/` enthält ZIP, `.zip.sha256`, `release-draft.md` als Beschreibung und `unpacked/` zur Prüfung. Nur ZIP und Prüfsummendatei als Assets vorsehen. Der [Entwurf](preview/github.md) erhält beim Paketbau Dateiname, Größe und Prüfsumme.
 - Die Zuordnung von Commit, Binärdateien und geplantem Tag vor Freigabe prüfen. Bei einem neuen Build Prüfsumme, Text und Tests erneuern. Keine privaten Prüfprotokolle, Staging-Ordner oder [Entwicklungspakete](LOCAL-PACKAGE.md) verteilen.
 - Der Komponentenabgleich erfasst auch native Dateien, kann aber eingebettete Bibliotheken und deren Lizenzpflichten nicht vollständig beurteilen. Alle [Release-Gates](RELEASE-GATES.md) separat prüfen. Prüfsummen ersetzen keine Codesignatur.
-- Weder Paketbau noch Prüfung erzeugen Tags, Uploads oder GitHub-Entwürfe. Dafür ist eine ausdrückliche Freigabe des Eigentümers erforderlich.
+- Die Skripte für Paketbau und Prüfung erzeugen keine Tags, Uploads oder GitHub-Entwürfe. Nur der von Hand gestartete Workflow mit gewählter Option legt einen Entwurf an. Dafür und für die Veröffentlichung ist eine ausdrückliche Freigabe des Eigentümers erforderlich.

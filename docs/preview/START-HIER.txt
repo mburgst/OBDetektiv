@@ -14,9 +14,12 @@ Erster Start ohne Fahrzeug
    https://dotnet.microsoft.com/download/dotnet/10.0
    Ein SDK ist nicht erforderlich. OBDetektiv installiert nichts.
    Für spätere Direktstarts kannst du OBDetektiv.Desktop.exe öffnen.
-3. Klicke links auf „Signalvergleich“. Wähle „SET fällt im Motor aus“
-   und klicke auf „Vergleich simulieren“. Dafür brauchst du keinen Adapter.
-4. Vergleiche beide Zündzyklen. In B sieht die Lenksäule den Tastendruck,
+3. Klicke links auf „Fehlerspeicher“ und dann auf „Beispiel ohne Auto“.
+   Du siehst vier simulierte Codes mit Dringlichkeit und nächster Prüfung.
+4. Klicke links auf „Tempomat“ und auf „Signalmonitor und Zündzyklen“.
+   Wähle „SET fällt im Motor aus“ und klicke auf „Vergleich simulieren“.
+   Für beide Beispiele brauchst du keinen Adapter.
+5. Vergleiche beide Zündzyklen. In B sieht die Lenksäule den Tastendruck,
    der Motor jedoch nicht. Eine von zwölf Spuren weicht ab. Das ist ein
    simuliertes Beispiel und kein Nachweis für ein defektes Bauteil.
 
@@ -41,9 +44,11 @@ https://dotnet.microsoft.com/download/dotnet/10.0
 Only 32-bit J2534 drivers need the additional x86 runtime. If x86
 is unavailable, press any key to continue to the desktop.
 No SDK is required. No runtime is bundled or installed automatically.
-No adapter or driver is needed for the example. In the German interface,
-open “Signalvergleich”, choose “SET fällt im Motor aus” and click
-“Vergleich simulieren”. One of twelve simulated traces differs.
+No adapter or driver is needed for the examples. In the German interface,
+open “Fehlerspeicher” and click “Beispiel ohne Auto” for four simulated
+trouble codes. Then open “Tempomat”, click “Signalmonitor und Zündzyklen”,
+choose “SET fällt im Motor aus” and click “Vergleich simulieren”.
+One of twelve simulated traces differs.
 This example cannot establish a component failure.
 
 Vehicle access is experimental. Direct Q5 cruise and brake signal

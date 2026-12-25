@@ -1,6 +1,6 @@
 # Release gates (not passed yet)
 
-[Windows 0.9.27-preview.6](WINDOWS-PREVIEW-6-REVIEW.md) is the preferred local candidate. Repeat the checks whenever the package changes.
+0.9.27-preview.7 is the next candidate and the first one under the name OBDetektiv. The [preview workflow](WINDOWS-PREVIEW.md#mit-github-actions-bauen) repeats the package checks for every build. [Preview 6](WINDOWS-PREVIEW-6-REVIEW.md) is the last manually reviewed package.
 
 - [ ] Build/test on supported operating systems; manually verify GUI startup and workflows, including backup and restore, cancellation, simulation labels.
 - [ ] Validate installed GD101 DLL and adapter ABI, real standard OBD evidence, documented OEM route and exact GRA signals. Explicitly document supported vs unsupported scope.

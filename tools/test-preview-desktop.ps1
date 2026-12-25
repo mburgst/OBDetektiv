@@ -96,8 +96,11 @@ try {
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     # Allow Avalonia to finish the initial layout and view transitions before interaction.
     Start-Sleep -Seconds 4
-    $tab = Wait-PreviewElement 'Signalvergleich'
+    # Same path as START-HIER.txt. The simple view hides the signal comparison page itself.
+    $tab = Wait-PreviewElement 'Tempomat'
     $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 3
+    Invoke-PreviewButton ('Signalmonitor und Z'+[char]0xFC+'ndzyklen')
     Start-Sleep -Seconds 3
     Invoke-PreviewButton 'Vergleich simulieren'
     Start-Sleep -Seconds 4

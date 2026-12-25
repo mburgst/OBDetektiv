@@ -4,7 +4,7 @@ Für den Zusammenhang mit der Schalterstellung vor dem Start und der Versorgung 
 
 ## In einer Minute ausprobieren
 
-Öffne **Signalvergleich** oder suche mit **Strg+K** nach **Signalmonitor**. Wähle **SET fällt im Motor aus** und klicke **Vergleich simulieren**. Für diese Übung brauchst du weder Adapter noch Fahrzeug.
+Öffne **Tempomat → Signalmonitor und Zündzyklen** oder suche mit **Strg+K** nach **Signalmonitor**. Wähle **SET fällt im Motor aus** und klicke **Vergleich simulieren**. Für diese Übung brauchst du weder Adapter noch Fahrzeug.
 
 | Spur im Beispiel | A vor / bei / nach SET | B vor / bei / nach SET |
 | --- | --- | --- |

@@ -6,12 +6,12 @@
 
 | Komponente | Aufgabe | Relevanz für AutoDiag |
 |---|---|---|
-| System.Text.Json | Eigene JSON-Dateien, Sitzungen, Berichte und CLI | Wird bereits verwendet, zum Beispiel in [Diagnostics.cs](../src/AutoDiag.Core/Diagnostics.cs) und [ElmEvidence.cs](../src/AutoDiag.Core/ElmEvidence.cs). Keine direkte RapidJSON-Abhängigkeit im C#-Code. |
+| System.Text.Json | Eigene JSON-Dateien, Sitzungen, Berichte und CLI | Wird bereits verwendet, zum Beispiel in [Diagnostics.cs](../src/OBDetektiv.Core/Diagnostics.cs) und [ElmEvidence.cs](../src/OBDetektiv.Core/ElmEvidence.cs). Keine direkte RapidJSON-Abhängigkeit im C#-Code. |
 | RapidJSON | Nativer .NET-Host, unter anderem Startkonfiguration und Abhängigkeitslisten | Die Dateien für `hostfxr.dll` und `hostpolicy.dll` enthalten Prüfsummen der eingebauten Header. Das geschieht auf einer anderen Ebene als die Verarbeitung der Diagnosedaten in C#. Ein Austausch des C#-Serialisierers würde den Host nicht ändern. |
 | MsQuic | [QUIC-Transport, etwa für HTTP/3](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/quic/quic-overview) | Microsoft liefert die Bibliothek in der Windows-Laufzeit mit. Kein Aufruf von QUIC oder HTTP/3 in der geprüften AutoDiag-Anwendung. Das Vorhandensein der DLL belegt keine Netzwerkverbindung. |
 | zlib-ng und zlib | Datenkompression in der .NET-Laufzeit und separat im Grafikpaket | `System.IO.Compression.Native.dll` enthält zlib-ng. SkiaSharp hat eine eigene zlib 1.4, unter anderem relevant für [PNG-Kompression](https://www.w3.org/TR/png-3/). Kein direkter zlib-Aufruf im eigenen C#-Code. ZIP-Erstellung bei der Paketpflege läuft separat über Python. |
 
-Beim GD101 nutzt [ELM327](../src/AutoDiag.Cli/ElmWindows.cs) den seriellen Port über System.IO.Ports. Der [J2534-Weg](../src/AutoDiag.J2534/Drivers.cs) benötigt die passende native Herstellerbibliothek im richtigen Prozess. Keiner dieser Diagnosewege verlangt QUIC oder RapidJSON als Adapterprotokoll. Weitere native Komponenten der Anwendung bleiben relevant, etwa SQLite, Grafik und Textdarstellung. Die Prüfung umfasst keine Herstellerinterna.
+Beim GD101 nutzt [ELM327](../src/OBDetektiv.Cli/ElmWindows.cs) den seriellen Port über System.IO.Ports. Der [J2534-Weg](../src/OBDetektiv.J2534/Drivers.cs) benötigt die passende native Herstellerbibliothek im richtigen Prozess. Keiner dieser Diagnosewege verlangt QUIC oder RapidJSON als Adapterprotokoll. Weitere native Komponenten der Anwendung bleiben relevant, etwa SQLite, Grafik und Textdarstellung. Die Prüfung umfasst keine Herstellerinterna.
 
 ## Welche Bedingungen gelten für die Weitergabe?
 
@@ -57,7 +57,7 @@ Lokaler Versuch aus dem archivierten Buildstand `ee9fdfdc44fcd22b4e72c03082434d7
 | Kopien von coreclr und DiaSymReader im Programmordner | 6 | 0 |
 | Mitgelieferte hostfxr, hostpolicy, MsQuic und .NET-Kompressionsbibliothek | ja | nein |
 
-Die separate Runtime wird weiterhin benötigt. Das [Desktop-Programm bevorzugt für ELM327 den x64-Helfer](../src/AutoDiag.Desktop/WorkerStartupWorkbench.cs). Ein 32-Bit-J2534-Treiber erfordert den passenden x86-Helfer. Für diesen Versuch standen beide Laufzeiten im Gast separat bereit.
+Die separate Runtime wird weiterhin benötigt. Das [Desktop-Programm bevorzugt für ELM327 den x64-Helfer](../src/OBDetektiv.Desktop/WorkerStartupWorkbench.cs). Ein 32-Bit-J2534-Treiber erfordert den passenden x86-Helfer. Für diesen Versuch standen beide Laufzeiten im Gast separat bereit.
 
 Frische Windows-Sandbox ohne Netzwerk, ohne vorinstalliertes .NET 10 in den geprüften Standardverzeichnissen. Beide offiziellen Runtime-ZIPs und das reine Testarchiv nach SHA-512-Abgleich getrennt entpackt. Laufzeitordner nur über `DOTNET_ROOT_X64` und `DOTNET_ROOT_X86` für die Prüfprozesse zugeordnet. Die Gastprüfung bestätigte Vorbereitung (100), CLI-Status, simulierten SET-Vergleich und temporäre SQLite-Profile für beide Architekturen (200) sowie Avalonia-Signalvergleich mit einer abweichenden und elf gleichen Spuren und regulärem Schließen (300). Die UI lud coreclr aus dem separaten x64-Ordner. Am Messpunkt nach dem Vergleich war msquic.dll nicht in der Modulliste des UI-Prozesses. Das ist eine Momentaufnahme. Kein Test sämtlicher Ausführungspfade, kein Netzwerkmonitoring, keine reale Adapterkommunikation.
 
