@@ -30,7 +30,7 @@ public sealed partial class MainViewModel
     internal void VehicleHistoryProfileChanged()
     {
         _vehicleHistory = null;
-        foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText), "LiveFindings", "LiveAnalysisLimits", nameof(VehicleDataFindings) }) Notify(n);
+        foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText) }) Notify(n);
         VehicleHistoryStatus = VehicleHistoryCountText();
         NotifyVisit();
     }

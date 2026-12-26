@@ -44,50 +44,30 @@ public sealed partial class MainViewModel
     {
         var engine = LiveEngine(_recording);
         return new(DateTimeOffset.Now, ActiveVisit.Vehicle.Trim(), ActiveVisit.Notes,
-            FaultSections, VisitSimulated,
+            ActiveVisit.Faults?.Sections, ActiveVisit.Faults?.Simulated == true,
             _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, engine.Kind, engine.Litres, engine.Turbo,
             FaultHistoryData, ServiceDues(), RecordingImported, ActiveVisit.Context, ActiveVisit.ScenarioCodes);
     }
 
+    private VisitAnalysisViewModel? _analysis;
+    private VisitReportViewModel? _report;
+    public VisitAnalysisViewModel Analysis => _analysis ??= new(VisitInput(), HistoryVehicle);
+    public VisitReportViewModel Report => _report ??= new(VisitInput(), Analysis);
+
     private void NotifyVisit()
     {
+        var input = VisitInput();
+        _report = null;
+        if (_analysis == null || !_analysis.Matches(input, HistoryVehicle))
+        {
+            _analysis = new(input, HistoryVehicle);
+            Notify(nameof(Analysis));
+        }
+        Notify(nameof(Report));
         Notify(nameof(VisitHeading));
         Notify(nameof(VisitContents));
-        _picture = null;
         NotifySteps();
-        foreach (var n in new[] { nameof(PictureHeadline), nameof(PictureItems), nameof(PictureCoverage), nameof(PictureHasItems), nameof(PictureEmptyText), nameof(DtcChecks), nameof(HasDtcChecks), nameof(HasFaultResult), nameof(FaultCards), nameof(FaultHeadline) }) Notify(n);
     }
-
-    // Checks that fit the fault codes read at this visit, with a button that sets the check up.
-    public IReadOnlyList<DtcCheckRow> DtcChecks => ActiveVisit.Faults is { } f
-        ? DtcGuide.ForCodes(VisitReport.AllCodes(f.Sections)).Select(x => new DtcCheckRow(x.Check.Id, x.Check.Title,
-            "Zu " + string.Join(", ", x.Codes) + ": " + x.Check.Why, "Vorbereitung: " + x.Check.Setup)).ToArray()
-        : [];
-    public bool HasDtcChecks => DtcChecks.Count > 0;
-
-    // Overall picture for the overview page: everything of this visit in one list, most urgent first.
-    private OverallPictureResult? _picture;
-    private OverallPictureResult Picture
-    {
-        get
-        {
-            if (_picture is { } cached) return cached;
-            try { return _picture = OverallPicture.Build(VisitInput() with { Vehicle = "", Notes = "" }); }
-            catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
-            { return _picture = new(false, [], [], [], "Gesamtbild nicht verfügbar: " + ex.Message); }
-        }
-    }
-    public string PictureHeadline => Picture.Headline;
-    // Only what needs attention; the unremarkable points are counted below instead of listed.
-    public IReadOnlyList<PictureRow> PictureItems => Picture.Priorities.Take(12)
-        .Select(i => new PictureRow(i.Source + " · " + i.Topic, i.Text, i.NextStep is { Length: > 1 } n ? "Nächster Schritt: " + n : "",
-            Avalonia.Media.SolidColorBrush.Parse(i.Level switch { FindingLevel.Abnormal => "#D9534F", FindingLevel.Notice => "#E0A21A", _ => "#3BB273" }),
-            i.Level switch { FindingLevel.Abnormal => "auffällig", FindingLevel.Notice => "beobachten", _ => "unauffällig" })).ToArray();
-    public bool PictureHasItems => PictureItems.Count > 0;
-    public string PictureEmptyText => PictureHasItems ? "" : Picture.Covered.Count > 0 ? "Nichts, das sofort Aufmerksamkeit braucht." : "Sobald du Fehlerspeicher, Fahrzeugdaten oder Live-Werte liest (oder ein Beispiel ohne Auto lädst), erscheint hier alles in einer Liste, das Dringendste zuerst.";
-    public string PictureCoverage => (Picture.Covered.Count > 0 ? "Geprüft: " + string.Join(", ", Picture.Covered) + $". Unauffällig: {Picture.Items.Count(i => i.Level == FindingLevel.Normal)} Prüfpunkte." : "") +
-        (Picture.Priorities.Count > 12 ? $" Weitere {Picture.Priorities.Count - 12} Punkte im Diagnosebericht." : "") +
-        (Picture.Missing.Count > 0 ? (Picture.Covered.Count > 0 ? "\n" : "") + "Noch offen: " + string.Join("; ", Picture.Missing) + "." : "");
 }
 
 public partial class MainWindow
@@ -98,7 +78,7 @@ public partial class MainWindow
         try
         {
             var input = vm.VisitInput();
-            var html = VisitReport.Render(input);
+            var html = VisitReport.Render(input, vm.Analysis.Result);
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Diagnosebericht speichern", SuggestedFileName = $"OBDetektiv-Bericht-{DateTime.Now:yyyy-MM-dd}.html",
@@ -143,8 +123,8 @@ public sealed partial class MainViewModel
         }
     }
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
-    public string? WorkshopText() => FaultSections is { } s
-        ? WorkshopNote.Build(s, VisitSimulated, VehicleData, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
+    public string? WorkshopText() => ActiveVisit.Faults?.Sections is { } s
+        ? WorkshopNote.Build(s, ActiveVisit.Faults?.Simulated == true, VehicleData, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
 
     private static Avalonia.Media.IBrush UrgencyBrush(UrgencyLevel level) => level switch
     {
@@ -166,7 +146,7 @@ public partial class MainWindow
         if (DataContext is not MainViewModel vm || Clipboard is not { } clipboard) return;
         try
         {
-            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, VisitSummary.Text(vm.VisitInput()));
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, VisitSummary.Text(vm.VisitInput(), vm.Report.Picture));
             vm.VisitStatus = "Kurzbericht in die Zwischenablage kopiert. In Nachricht oder E-Mail einfügen; vorher kurz durchlesen.";
         }
         catch (Exception ex) { vm.VisitStatus = "Nicht kopiert · " + ex.Message; }

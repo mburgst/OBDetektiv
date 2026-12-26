@@ -1,0 +1,64 @@
+using Avalonia.Media;
+using OBDetektiv.Core;
+using OBDetektiv.History;
+
+namespace OBDetektiv.Desktop;
+
+public sealed class VisitAnalysisViewModel
+{
+    private readonly VisitReportInput _evidence;
+    private readonly VehicleProfile? _profile;
+    internal VisitAnalysis Result { get; }
+    private ThermostatResult? Thermostat => Result.Thermostat;
+    private readonly (FindingLevel Level, string Text) _verdict;
+
+    internal VisitAnalysisViewModel(VisitReportInput input, VehicleProfile? profile)
+    {
+        _evidence = input;
+        _profile = profile;
+        Result = VisitAnalysis.Evaluate(input);
+        if (Result.VehicleData is { } findings && input.Data is { } data)
+        {
+            _verdict = VehicleDataAnalysis.VerdictFrom(findings);
+            VehicleDataFindings = profile != null && data.Source != ElmVehicleData.SimulationSource &&
+                VehicleProfileHints.ProfileMatch(profile.Label, profile.Engine + " " + profile.Model, data) is { } match
+                ? [match, .. findings] : findings;
+        }
+    }
+
+    // Acquisitions replace immutable snapshots. A text edit, repaint or replay tick is not new evidence.
+    internal bool Matches(VisitReportInput input, VehicleProfile? profile) =>
+        _profile == profile && _evidence.Context?.Id == input.Context?.Id &&
+        ReferenceEquals(_evidence.Recording, input.Recording) && ReferenceEquals(_evidence.Data, input.Data) &&
+        ReferenceEquals(_evidence.Faults, input.Faults) && ReferenceEquals(_evidence.ScenarioCodes, input.ScenarioCodes) &&
+        ReferenceEquals(_evidence.History, input.History) && ReferenceEquals(_evidence.FaultHistory, input.FaultHistory) &&
+        ReferenceEquals(_evidence.Battery, input.Battery) && _evidence.AmbientC == input.AmbientC &&
+        _evidence.RecordingImported == input.RecordingImported && _evidence.FaultsSimulated == input.FaultsSimulated &&
+        _evidence.Engine == input.Engine && _evidence.DisplacementLiters == input.DisplacementLiters && _evidence.Turbo == input.Turbo;
+
+    public IReadOnlyList<LiveFinding> LiveFindings => Result.Live?.Findings ?? [];
+    public string LiveAnalysisLimits => Result.Live is { } live ? string.Join("\n", live.Limits) : "Noch keine Messung geladen.";
+    public IReadOnlyList<LiveFinding> VehicleDataFindings { get; } = [];
+    public string VehicleDataVerdict => _verdict.Text ?? "";
+    public IBrush VehicleDataAccent => _verdict.Level switch
+    {
+        FindingLevel.Abnormal => Brushes.DarkOrange, FindingLevel.Notice => Brushes.Goldenrod,
+        FindingLevel.Normal => Brushes.SeaGreen, _ => Brushes.SlateGray
+    };
+
+    public string ThermostatHeadline => Thermostat?.Headline ?? "Noch keine Messung";
+    public string ThermostatExplanation => Thermostat is { } t ? t.Explanation
+        : "Thermostat-Test einstellen, kalt starten und im Leerlauf messen. Die Bewertung erscheint hier automatisch.";
+    public string ThermostatMilestones => Thermostat is { Milestones.Count: > 0 } t ? "Warmlauf: " + t.MilestoneText : "";
+    public IReadOnlyList<LiveFinding> ThermostatFindings => Thermostat?.Findings ?? [];
+    public IReadOnlyList<string> ThermostatRemedies => Thermostat?.Remedies ?? ThermostatAnalysis.Remedies(ThermostatVerdict.NotAssessable);
+    public string ThermostatLimits => Thermostat is { } t ? string.Join("\n", t.Limits) : "";
+    public IBrush ThermostatAccent => Thermostat?.Verdict switch
+    {
+        ThermostatVerdict.NoFinding => Brushes.SeaGreen,
+        ThermostatVerdict.Borderline => Brushes.Goldenrod,
+        ThermostatVerdict.StuckOpenSuspected or ThermostatVerdict.SensorSuspected => Brushes.DarkOrange,
+        ThermostatVerdict.Overheating => Brushes.Firebrick,
+        _ => Brushes.SlateGray
+    };
+}

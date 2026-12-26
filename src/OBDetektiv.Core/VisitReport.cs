@@ -53,10 +53,11 @@ public static class VisitReport
         return codes.Count == 0 && faults.Any(f => !f.Read) ? null : codes;
     }
 
-    public static string Render(VisitReportInput input)
+    public static string Render(VisitReportInput input) => Render(input, VisitAnalysis.Evaluate(input));
+
+    internal static string Render(VisitReportInput input, VisitAnalysis analysis)
     {
         if (input.Vehicle.Length > MaxVehicle || input.Notes.Length > MaxNotes) throw new ArgumentException("Fahrzeugtext oder Notizen zu lang.");
-        var analysis = VisitAnalysis.Evaluate(input);
         var (simulated, live, thermo, dataFindings) = analysis;
         var dataVerdict = dataFindings is null
             ? (Level: FindingLevel.NotAssessable, Text: "")

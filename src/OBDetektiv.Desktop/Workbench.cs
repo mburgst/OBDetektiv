@@ -76,9 +76,7 @@ public sealed partial class MainViewModel
         UpdateTelemetry();
     }
     private void FileAction(Func<string> action){try{TelemetryStatus=action();}catch(Exception ex){TelemetryStatus="Fehler: "+ex.Message;}}
-    public IReadOnlyList<LiveFinding> LiveFindings{get{if(_recording is null)return [];try{var e=LiveEngine(_recording);return LiveAnalysis.Analyze(_recording,e.Kind,e.Litres,e.Turbo).Findings;}catch(InvalidDataException){return [];}}}
-    public string LiveAnalysisLimits=>_recording is null?"Noch keine Messung geladen.":string.Join("\n",LiveAnalysis.Analyze(_recording,LiveEngine(_recording).Kind).Limits);
-    private void UpdateTelemetry(){Notify(nameof(LiveFindings));NotifyThermostat();Notify(nameof(LiveAnalysisLimits));_visibleFrames=_recording is null?[]:_replaying?_recording.Frames.Take(_replayIndex).ToArray():_recording.Frames;ReviewText="Aufzeichnung geändert; bitte neu auswerten.";foreach(var n in new[]{nameof(TelemetrySource),nameof(VisibleFrames),nameof(LatestValues),nameof(LiveTileRows),nameof(HasLiveTiles),nameof(MetricSummary),nameof(FrameCount),nameof(SamplingInfo)})Notify(n);RefreshComparison();}
+    private void UpdateTelemetry(){NotifyThermostat();_visibleFrames=_recording is null?[]:_replaying?_recording.Frames.Take(_replayIndex).ToArray():_recording.Frames;ReviewText="Aufzeichnung geändert; bitte neu auswerten.";foreach(var n in new[]{nameof(TelemetrySource),nameof(VisibleFrames),nameof(LatestValues),nameof(LiveTileRows),nameof(HasLiveTiles),nameof(MetricSummary),nameof(FrameCount),nameof(SamplingInfo)})Notify(n);RefreshComparison();}
     private async Task RunProbe(){
         if(!HardwareIdle)return;
         if(!CanStartProbe||SelectedDriver is not {} driver||_probePreparation is not {} prepared)

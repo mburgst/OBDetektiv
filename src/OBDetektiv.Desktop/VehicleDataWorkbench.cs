@@ -21,11 +21,6 @@ public sealed partial class MainViewModel
     public string VehicleFileStatus { get => _vehicleFileStatus; set { _vehicleFileStatus = value; Notify(); } }
     public bool HasVehicleData => VehicleData != null;
     public string ReadinessGuideText => VehicleData is { } g ? ReadinessGuide.Build(g).Text + "\n\n" + string.Join("\n", ReadinessGuide.Limits) : "";
-    public string VehicleDataVerdict => VehicleData is { } d ? VehicleDataAnalysis.UsedCarVerdict(d).Text : "";
-    public Avalonia.Media.IBrush VehicleDataAccent => VehicleData is { } d ? VehicleDataAnalysis.UsedCarVerdict(d).Level switch
-    {
-        FindingLevel.Abnormal => Avalonia.Media.Brushes.DarkOrange, FindingLevel.Notice => Avalonia.Media.Brushes.Goldenrod, _ => Avalonia.Media.Brushes.SeaGreen
-    } : Avalonia.Media.Brushes.SlateGray;
     public ICommand VehicleDataCommand { get; private set; } = null!;
     public ICommand VehicleDataSimulateCommand { get; private set; } = null!;
     public bool VehicleDataConsent
@@ -35,9 +30,6 @@ public sealed partial class MainViewModel
     }
     public bool CanReadVehicleData => CanConfirmElmLive && _vehicleDataConsent;
     public string VehicleDataStatus { get => _vehicleDataStatus; private set { _vehicleDataStatus = value; Notify(); } }
-    public IReadOnlyList<LiveFinding> VehicleDataFindings => VehicleData is { } d
-        ? (HistoryVehicle is { } p && VehicleProfileHints.ProfileMatch(p.Label, p.Engine + " " + p.Model, d) is { } match ? [match, .. VehicleDataAnalysis.Analyze(d)] : VehicleDataAnalysis.Analyze(d))
-        : [];
     public IReadOnlyList<string> VehicleDataValues => VehicleData is { } d
         ? d.Values.Where(v => v.Key is not ("readiness" or "ff-dtc")).Select(Line).ToArray() : [];
     public string VehicleDataExtra
@@ -126,7 +118,7 @@ public sealed partial class MainViewModel
 
     private void NotifyVehicleData()
     {
-        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(VehicleDataVerdict), nameof(VehicleDataAccent), nameof(ReadinessGuideText) }) Notify(n);
+        foreach (var n in new[] { nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(ReadinessGuideText) }) Notify(n);
     }
 }
 

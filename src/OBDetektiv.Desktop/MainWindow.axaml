@@ -100,9 +100,9 @@
               <StackPanel Spacing="8">
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
-                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding PictureHeadline}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !PictureHasItems}"/>
-                <ItemsControl ItemsSource="{Binding PictureItems}">
+                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Report.PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !Report.PictureHasItems}"/>
+                <ItemsControl ItemsSource="{Binding Report.PictureItems}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <Grid ColumnDefinitions="6,*" Margin="0,4">
@@ -116,7 +116,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
+                <TextBlock Text="{Binding Report.PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jeder Punkt stammt aus der jeweiligen Prüfung (Grenzen dort). Keine Bauteildiagnose, sondern die Reihenfolge, in der du nachsehen solltest."/>
               </StackPanel>
             </Border>
@@ -233,11 +233,11 @@
                     Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
           </Grid>
           <WrapPanel><Button Content="Beispiel ohne Auto: Fehlerspeicher mit vier Codes" Command="{Binding ElmFaultsSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/><Button Classes="jump" Content="Verlauf" Tag="JumpFaultHistory" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Fahrzeugdaten" Tag="JumpVehicleData" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel>
-          <Border Classes="panel" IsVisible="{Binding HasFaultResult}">
+          <Border Classes="panel" IsVisible="{Binding Report.HasFaultResult}">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Gelesene Fehlercodes"/>
-              <TextBlock Text="{Binding FaultHeadline}" TextWrapping="Wrap" Classes="muted"/>
-              <ItemsControl ItemsSource="{Binding FaultCards}">
+              <TextBlock Text="{Binding Report.FaultHeadline}" TextWrapping="Wrap" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding Report.FaultCards}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Grid ColumnDefinitions="6,*" Margin="0,5">
@@ -264,11 +264,11 @@
               </WrapPanel>
             </StackPanel>
           </Border>
-          <Border Classes="panel" IsVisible="{Binding HasDtcChecks}">
+          <Border Classes="panel" IsVisible="{Binding Report.HasDtcChecks}">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Passende Prüfungen zu den gelesenen Codes"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Welche Messung in OBDetektiv hilft, den Fehler einzugrenzen. „Einstellen“ bereitet die Messung nur vor; gestartet wird erst nach deiner Bestätigung."/>
-              <ItemsControl ItemsSource="{Binding DtcChecks}">
+              <ItemsControl ItemsSource="{Binding Report.DtcChecks}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -330,8 +330,8 @@
                 <Button Content="Ohne Auto ausprobieren" Command="{Binding VehicleDataSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
               <TextBlock Text="{Binding VehicleDataStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-              <TextBlock Text="{Binding VehicleDataVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding VehicleDataAccent}"/>
-              <ItemsControl ItemsSource="{Binding VehicleDataFindings}">
+              <TextBlock Text="{Binding Analysis.VehicleDataVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding Analysis.VehicleDataAccent}"/>
+              <ItemsControl ItemsSource="{Binding Analysis.VehicleDataFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -760,7 +760,7 @@
           <Border Classes="panel">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" x:Name="JumpAnalysis" Text="Automatische Auswertung"/>
-              <ItemsControl ItemsSource="{Binding LiveFindings}">
+              <ItemsControl ItemsSource="{Binding Analysis.LiveFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -774,10 +774,10 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Text="{Binding Analysis.LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>
-          <Border Classes="panel" BorderBrush="{Binding ThermostatAccent}" BorderThickness="3,0,0,0">
+          <Border Classes="panel" BorderBrush="{Binding Analysis.ThermostatAccent}" BorderThickness="3,0,0,0">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" x:Name="JumpThermostat" Text="Thermostat-Prüfung"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor richtig warm wird und warm bleibt. Auto mindestens 6 Stunden stehen lassen und zuerst den Fehlerspeicher lesen. Standtest: 30 Minuten Leerlauf, Heizung und Gebläse aus. Fahrtest: kalt starten und 25 Minuten fahren, am besten Landstraße oder Autobahn. Er zeigt am deutlichsten, ob der Motor bei Fahrt abkühlt."/>
@@ -792,11 +792,11 @@
                 <Button Content="Beispiel: Thermostat in Ordnung" Command="{Binding ThermostatSimulateOkCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
                 <Button Content="Beispiel: Thermostat hängt offen" Command="{Binding ThermostatSimulateOpenCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
-              <TextBlock Text="{Binding ThermostatHeadline}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Foreground="{Binding ThermostatAccent}"/>
-              <TextBlock Text="{Binding ThermostatExplanation}" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding ThermostatMilestones}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding Analysis.ThermostatHeadline}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Foreground="{Binding Analysis.ThermostatAccent}"/>
+              <TextBlock Text="{Binding Analysis.ThermostatExplanation}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Analysis.ThermostatMilestones}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding ThermostatInputInfo}" TextWrapping="Wrap" Classes="muted"/>
-              <ItemsControl ItemsSource="{Binding ThermostatFindings}">
+              <ItemsControl ItemsSource="{Binding Analysis.ThermostatFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -811,12 +811,12 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock FontWeight="Bold" Text="Was jetzt zu tun ist"/>
-              <ItemsControl ItemsSource="{Binding ThermostatRemedies}">
+              <ItemsControl ItemsSource="{Binding Analysis.ThermostatRemedies}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate><TextBlock TextWrapping="Wrap" Margin="0,2"><Run Text="•  "/><Run Text="{Binding}"/></TextBlock></DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Text="{Binding Analysis.ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
               <TextBlock Classes="h2" Text="Vorher/Nachher vergleichen" Margin="0,8,0,0"/>
               <TextBlock TextWrapping="Wrap" Text="Zum Beispiel vor und nach dem Thermostattausch: die aktuelle Messung wird mit einer früher gespeicherten Messung (JSON) verglichen. Am besten beide Male gleich messen (Standtest oder Fahrtest, ähnliche Außentemperatur)."/>
               <WrapPanel>

@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
         }
         if (_recording is { } recording && ActiveVisit.Faults is { } fault)
         {
-            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, FaultSections, fault.Simulated);
+            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, fault.Sections, fault.Simulated);
             if (codes is null)
             {
                 info = "Fehlerspeicher nicht einbezogen. Die Zuordnung fehlt oder die Lesung ist unvollständig.";
@@ -63,23 +63,6 @@ public sealed partial class MainViewModel
         return null;
     }
 
-    private ThermostatResult? Thermostat
-    {
-        get
-        {
-            if (_recording is null) return null;
-            try { return ThermostatAnalysis.Analyze(_recording, new(AmbientValue(out _), ThermostatCodes(out _))); }
-            catch (InvalidDataException) { return null; }
-        }
-    }
-
-    public string ThermostatHeadline => Thermostat?.Headline ?? "Noch keine Messung";
-    public string ThermostatExplanation => Thermostat is { } t ? t.Explanation
-        : "Thermostat-Test einstellen, kalt starten und im Leerlauf messen. Die Bewertung erscheint hier automatisch.";
-    public string ThermostatMilestones => Thermostat is { Milestones.Count: > 0 } t ? "Warmlauf: " + t.MilestoneText : "";
-    public IReadOnlyList<LiveFinding> ThermostatFindings => Thermostat?.Findings ?? [];
-    public IReadOnlyList<string> ThermostatRemedies => Thermostat?.Remedies ?? ThermostatAnalysis.Remedies(ThermostatVerdict.NotAssessable);
-    public string ThermostatLimits => Thermostat is { } t ? string.Join("\n", t.Limits) : "";
     public string ThermostatInputInfo
     {
         get
@@ -89,14 +72,6 @@ public sealed partial class MainViewModel
             return error is null ? codes : error + "\n" + codes;
         }
     }
-    public IBrush ThermostatAccent => Thermostat?.Verdict switch
-    {
-        ThermostatVerdict.NoFinding => Brushes.SeaGreen,
-        ThermostatVerdict.Borderline => Brushes.Goldenrod,
-        ThermostatVerdict.StuckOpenSuspected or ThermostatVerdict.SensorSuspected => Brushes.DarkOrange,
-        ThermostatVerdict.Overheating => Brushes.Firebrick,
-        _ => Brushes.SlateGray
-    };
 
     private void InitializeThermostat()
     {
@@ -191,9 +166,7 @@ public sealed partial class MainViewModel
 
     private void NotifyThermostat()
     {
-        foreach (var n in new[] { nameof(ThermostatHeadline), nameof(ThermostatExplanation), nameof(ThermostatMilestones), nameof(ThermostatFindings),
-                     nameof(ThermostatRemedies), nameof(ThermostatLimits), nameof(ThermostatInputInfo), nameof(ThermostatAccent) })
-            Notify(n);
+        Notify(nameof(ThermostatInputInfo));
         NotifyVisit();
     }
 }

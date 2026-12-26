@@ -96,7 +96,7 @@ public sealed partial class MainViewModel
 
     private void SetFaultHistory(FaultHistoryResult? r)
     {
-        _faultHistory = r; Notify(nameof(FaultCards));
+        _faultHistory = r;
         foreach (var n in new[] { nameof(HasFaultHistory), nameof(FaultHistoryRows), nameof(FaultHistoryHeadline) }) Notify(n);
         NotifyVisit();
     }

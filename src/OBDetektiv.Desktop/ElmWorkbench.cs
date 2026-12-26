@@ -145,13 +145,18 @@ public sealed partial class MainViewModel
         });
     }
 
+    internal void RecordVisitFaults(ElmFaultResult? attempt)
+    {
+        ActiveVisit.RecordFaults(attempt);
+        NotifyThermostat();
+    }
+
     private void ShowElm(ElmReading? reading, string message,ElmFaultResult? fault=null)
     {
-        if (fault != null) ActiveVisit.RecordFaults(fault);
+        if (fault != null) RecordVisitFaults(fault);
         ElmFaultSnapshot=fault;
         Notify(nameof(CanSaveElmFaults));
         Avalonia.Threading.Dispatcher.UIThread.Post(NotifySteps);
-        NotifyThermostat();
         _elmResult = reading;
         _elmStatus = message;
         Notify(nameof(ElmIdentity));
@@ -258,7 +263,7 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             if(awaitingClose)LockHardware();
-            if (faults) { _elmFaultStopped = true; ActiveVisit.RecordFaults(null); }
+            if (faults) { _elmFaultStopped = true; RecordVisitFaults(null); }
             HandleHardwareFailure(ex);
             ShowElm(null, HardwareOperationInfo);
         }
