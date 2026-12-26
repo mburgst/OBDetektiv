@@ -73,7 +73,7 @@ public static class OfflineDiagnosticPackages
         for(int i=0;i<frame.Values.Count;i++)if(frame.Values[i].Id==id)return frame.Values[i];
         throw new InvalidDataException("Messgröße fehlt im validierten Rahmen.");
     }
-    private static bool Matches(double n,EventCondition c)=>c.Operator switch {"lt"=>n<c.Threshold,"lte"=>n<=c.Threshold,"gt"=>n>c.Threshold,"gte"=>n>=c.Threshold,_=>false};
+    internal static bool Matches(double n,EventCondition c)=>c.Operator switch {"lt"=>n<c.Threshold,"lte"=>n<=c.Threshold,"gt"=>n>c.Threshold,"gte"=>n>=c.Threshold,_=>false};
     public static OfflineEventReview Review(OfflineDiagnosticPackage package,TelemetryRecording recording)
     {
         Validate(package);MeasurementWorkbench.ValidateRecording(recording);

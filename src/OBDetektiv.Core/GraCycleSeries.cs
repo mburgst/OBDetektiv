@@ -58,8 +58,7 @@ public sealed record GraCycleSeries(string Schema, string Source, string? Profil
                 if (GraFollowUp.OutsideSupplyRange(ctx.SupplyVolts)) { stopped++; continue; }
                 var review = reviews[i];
                 var track = review.Tracks.FirstOrDefault(t => t.Signal.Channel == module && t.Signal.Step == step);
-                if (track is null || track.Points.Any(p => !p.Active.HasValue)) { incomplete++; continue; }
-                if (ctx.ReportedCruise == "unknown") { unknown++; continue; }
+                if (track is null) { incomplete++; continue; }
                 var identity = review.Identities.Single(x => x.Module == module);
                 if (GraCycles.Incompatible(baseline?.Identity ?? identity, identity, baseline?.Track ?? track, track) is { } reason)
                 {
@@ -67,6 +66,8 @@ public sealed record GraCycleSeries(string Schema, string Source, string? Profil
                     reasons.Add(reason);
                     continue;
                 }
+                if (track.Points.Any(p => !p.Active.HasValue)) { incomplete++; continue; }
+                if (ctx.ReportedCruise == "unknown") { unknown++; continue; }
                 baseline ??= (identity, track);
                 bool atypical = track.State != "expected";
                 if (ctx.ReportedCruise == "working") { working++; if (atypical) workingOdd++; }

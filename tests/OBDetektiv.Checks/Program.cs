@@ -884,6 +884,9 @@ TelemetryRecording UnderLoad(TelemetryRecording input, double load) => input wit
     }).ToArray()
 };
 var loadBefore = UnderLoad(repairBefore, 85);
+var stoppedAfter = EventRecording(EventFrame(10,85,0), EventFrame(11,85,0), EventFrame(12,85,0));
+Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(stoppedAfter, 85)).Rules.Single().Finding == "insufficient-conditions",
+    "Stationary follow-up does not cover an event that required movement");
 Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 25)).Rules.Single().Finding == "insufficient-conditions", "No comparable load is not repair verification");
 Assert(RepairComparison.Compare(eventPackage, loadBefore, repairAfter).Rules.Single().Finding == "insufficient-conditions", "Unknown load keeps recheck open");
 Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 82)).Rules.Single().Interpretation.Contains("Unter diesen Bedingungen"), "Comparable load supports limited nonrecurrence only");

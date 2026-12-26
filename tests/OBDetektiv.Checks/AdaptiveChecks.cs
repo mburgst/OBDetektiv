@@ -67,6 +67,8 @@ internal static class AdaptiveChecks
         check(pair.Working == new CycleCount(1, 0) && pair.Failed == new CycleCount(1, 1) &&
             series.Working == pair.Working && series.Failed == pair.Failed &&
             series is { Incomplete: 1, Unknown: 1, Stopped: 1 }, "Cycle series preserves complete pairs when adding gaps and stops");
+        var mismatch = Motor(a, GraCycleLab.Example("software", "B"));
+        check(mismatch.Blocked == 1 && mismatch.Failed.Complete == 0, "Incompatible software is not an incomplete functional cycle");
         bool duplicate = false;
         try { Motor(a, a); } catch (InvalidDataException) { duplicate = true; }
         check(duplicate, "Cycle series refuses duplicated evidence");

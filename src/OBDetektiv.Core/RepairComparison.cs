@@ -8,7 +8,7 @@ public sealed record RepairRuleComparison(string RuleId,string Title,EventExposu
     public ConditionCoverage[] Conditions { get; init; } = [];
     public string Interpretation => Finding switch
     {
-        "not-observed-later" when Conditions.Length > 0 => "Unter diesen Bedingungen nicht erneut beobachtet. Kein Reparaturnachweis.",
+        "not-observed-later" when Conditions.Any(c => c.Conditions.Length > 0) => "Unter diesen Bedingungen nicht erneut beobachtet. Kein Reparaturnachweis.",
         "not-observed-later" => "In der Folgeaufnahme nicht beobachtet. Lastvergleich offen.",
         "insufficient-conditions" => "Vergleichbare Last fehlt oder ist unklar. Nachprüfung offen.",
         _ => Finding

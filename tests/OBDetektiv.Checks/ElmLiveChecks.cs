@@ -36,11 +36,15 @@ internal static class ElmLiveChecks
         check(last.Values.Single(v=>v.Id=="coolant").Value==88 && last.Values.Single(v=>v.Id=="rpm").Value==800 &&
             last.Values.Single(v=>v.Id=="voltage").Value==14.14 && last.Values.All(v=>v.Quality=="ok"),
             "Mode 01 values decoded per SAE J1979 formulas");
+        check(last.Values.All(v => v.ReceivedUtc == warm.Samples[^1].Single(e =>
+            e.Command == "01" + ObdMode01.Find(v.Id)!.Id.ToString("X2")).ReceivedUtc), "Individual PID response times survive decoding");
         var noVolt=Review(Fixture("no-voltage-pid")).Recording!.Frames[0].Values.Single(v=>v.Id=="voltage");
         check(noVolt is {Value:null,Quality:"unsupported"},"Unsupported PID stays null and labelled, never zero");
         var drop=Review(Fixture("drop-out"));
         check(drop is {State:"no-data",CompleteSamples:2} && drop.Message.Contains("Messung 3"),
             "Drop-out keeps complete frames and names the stop point");
+        check(Telemetry.Parse(ReportJson.Serialize(drop.Recording!)).Stop is { Reason: "no-data", Metric.Length: > 0 },
+            "Stop reason survives telemetry roundtrip without inventing a missing frame");
         check(Review(Fixture("close")) is {State:"close-failed",Recording:null},"Unconfirmed close discards the recording");
         var cold=Review(Fixture("cold-start")).Recording!;
         check(cold.Frames[0].Values.Single(v=>v.Id=="coolant").Value==15 && cold.Frames[^1].Values.Single(v=>v.Id=="coolant").Value==24,

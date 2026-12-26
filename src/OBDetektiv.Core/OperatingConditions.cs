@@ -27,9 +27,13 @@ public sealed record ConditionCoverage(string State, ConditionBand[] Conditions,
 public static class OperatingConditions
 {
     internal static ConditionCoverage Assess(IReadOnlyList<TelemetryFrame> frames, ConditionBand[] bands,
-        double earliest, int minimumFrames, double minimumSpan, double maxGap, string note)
+        double earliest, int minimumFrames, double minimumSpan, double maxGap, string note,
+        EventCondition[]? context = null)
     {
-        if (bands.Length == 0) return new("unknown", [], 0, 0, 0, 0, note);
+        context ??= [];
+        if (bands.Length == 0 && context.Length == 0) return new("unknown", [], 0, 0, 0, 0, note);
+        var required = bands.Select(b => b.Key).Concat(context.Select(c => c.Metric)).Distinct().ToArray();
+        if (context.Length > 0) note += " · " + string.Join(", ", context.Select(c => $"{c.Metric} {c.Operator} {c.Threshold} {c.Unit}"));
         int matching = 0, unknown = 0, longest = 0, run = 0;
         double span = 0;
         bool covered = false;
@@ -37,13 +41,18 @@ public static class OperatingConditions
         foreach (var frame in frames)
         {
             if ((frame.CapturedAt - frames[0].CapturedAt).TotalSeconds < earliest) continue;
-            if (bands.Any(b => ObservationCoverage.Value(frame, b.Key) is null))
+            if (required.Any(key => ObservationCoverage.Value(frame, key) is null))
             {
                 unknown++;
                 run = 0;
                 continue;
             }
-            if (!bands.All(b => b.Includes(frame))) { run = 0; continue; }
+            if (!bands.All(b => b.Includes(frame)) ||
+                !context.All(c => OfflineDiagnosticPackages.Matches(ObservationCoverage.Value(frame, c.Metric)!.Value, c)))
+            {
+                run = 0;
+                continue;
+            }
             matching++;
             if (run == 0 || (frame.CapturedAt - previous).TotalSeconds > maxGap || frame.CapturedAt <= previous)
             {
@@ -64,19 +73,25 @@ public static class OperatingConditions
     {
         var rule = review.Definition;
         var results = new List<ConditionCoverage>();
+        // For a rule such as low coolant temperature while moving, the later samples must also be moving.
+        var context = rule.Conditions.Where(c => c.Metric is "rpm" or "speed" or "load").ToArray();
+        if (context.Length == rule.Conditions.Count) context = [];
+        if (review.EventCount > 0 && context.Length > 0)
+            results.Add(Assess(after.Frames, [], rule.EarliestSeconds, rule.MinimumFrames, rule.MinimumSpanSeconds,
+                rule.MaximumGapSeconds, "Betriebsbedingungen der Regel", context));
         foreach (var e in events.Where(e => e.RuleId == rule.Id))
         {
             var window = before.Frames.Skip(e.FirstFrame).Take(e.MatchingFrames).ToArray();
             var loads = window.Select(f => ObservationCoverage.Value(f, "load")).OfType<double>().ToArray();
             // The measured fault variable must never be its own opportunity criterion.
-            if (loads.Length == window.Length && (rule.Conditions.Any(c => c.Metric != "load")))
+            if (loads.Length == window.Length && rule.Conditions.Any(c => c.Metric != "load"))
             {
                 // Check each occupied ten-point band rather than filling gaps between unrelated events.
-                foreach (var bucket in loads.Select(n => Math.Floor(n / 10) * 10).Distinct())
+                foreach (var bucket in loads.Select(n => Math.Min(90, Math.Floor(n / 10) * 10)).Distinct())
                 {
                     var band = new ConditionBand("load", bucket, Math.Min(bucket + 10, 100), "%");
                     results.Add(Assess(after.Frames, [band], rule.EarliestSeconds, rule.MinimumFrames,
-                        rule.MinimumSpanSeconds, rule.MaximumGapSeconds, $"Ereignis ab Rahmen {e.FirstFrame}"));
+                        rule.MinimumSpanSeconds, rule.MaximumGapSeconds, $"Ereignis ab Rahmen {e.FirstFrame}", context));
                 }
                 continue;
             }

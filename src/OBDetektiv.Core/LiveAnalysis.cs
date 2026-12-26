@@ -59,6 +59,8 @@ public static class LiveAnalysis
             limits.Insert(0, "Importierte Messwerte · Herkunft und Fahrzeug nicht geprüft.");
         else
             limits.Insert(0, "Fahrzeugmessung · Fahrzeugidentität nicht automatisch geprüft. Bedingungen (Außentemperatur, Heizung, Verbraucher) mit dokumentieren.");
+        if (recording.Stop is { } stop)
+            limits.Add($"Aufnahme nach {frames.Count} vollständigen Rahmen gestoppt · {stop.Metric} · {stop.Reason}.");
         return new(recording.Source, frames.Count, duration, findings, limits);
     }
 

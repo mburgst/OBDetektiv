@@ -291,6 +291,7 @@ public static class ElmLive
 
         var frames = new List<TelemetryFrame>();
         string state = "ok", message = "";
+        RecordingStop? stop = null;
         for (int s = 0; s < trace.Samples.Length; s++)
         {
             var row = trace.Samples[s];
@@ -310,6 +311,9 @@ public static class ElmLive
             {
                 if (s != trace.Samples.Length - 1) throw new InvalidDataException("Antworten nach Stopp.");
                 state = last.State == "ok" ? "incomplete" : last.State;
+                // Keep the failure reason without constructing a partial frame or a missing measurement time.
+                int failed = last.State == "ok" ? row.Length : row.Length - 1;
+                stop = new(supported[failed].Key, state);
                 message = $"Stopp bei Messung {s + 1} ({row[^1].Command}) · {last.Message}";
                 break;
             }
@@ -322,7 +326,7 @@ public static class ElmLive
         }
         if (state == "ok" && frames.Count != trace.Plan.Samples) throw new InvalidDataException("Messreihe vorzeitig beendet.");
         TelemetryRecording? recording = frames.Count == 0 ? null : new("autodiag.telemetry.v1",
-            simulation ? SimulationSource : Source, "Nicht verifiziertes Fahrzeug (ELM327, Antwortgeber 7E8)", frames.ToArray());
+            simulation ? SimulationSource : Source, "Nicht verifiziertes Fahrzeug (ELM327, Antwortgeber 7E8)", frames.ToArray()) { Stop = stop };
         if (recording != null) Telemetry.Validate(recording);
         if (state == "ok")
             message = $"{frames.Count} Messungen mit {supported.Count} Werten von 7E8 aufgezeichnet.";

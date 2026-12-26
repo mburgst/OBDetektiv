@@ -9,7 +9,12 @@ public record Measurement(string Id, string Label, string Unit, double? Value, s
     public DateTimeOffset? ReceivedUtc { get; init; }
 }
 public record TelemetryFrame(DateTimeOffset CapturedAt, IReadOnlyList<Measurement> Values);
-public record TelemetryRecording(string Schema, string Source, string Vehicle, IReadOnlyList<TelemetryFrame> Frames);
+public sealed record RecordingStop(string Metric, string Reason);
+public record TelemetryRecording(string Schema, string Source, string Vehicle, IReadOnlyList<TelemetryFrame> Frames)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RecordingStop? Stop { get; init; }
+}
 public static class ObdMode01
 {
     public record Pid(byte Id, string Key, string Label, string Unit, int Bytes);
@@ -116,6 +121,10 @@ public static class Telemetry
             r.Frames is null || r.Frames.Count is < 1 or > MaxFrames)
             throw new InvalidDataException("Unbekannte oder ungültige Aufzeichnung.");
 
+        if (r.Stop is { } stop && (r.Source is not (ElmLive.Source or ElmLive.SimulationSource) ||
+            ObdMode01.Find(stop.Metric) == null || stop.Reason is not ("interrupted" or "deadline" or "timeout" or
+                "incomplete" or "invalid" or "unsupported" or "no-data" or "missing" or "pending" or "rejected")))
+            throw new InvalidDataException("Ungültiger Abbruchgrund der Messung.");
         bool extended = r.Source is ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source;
         int maxValues = ObdMode01.Live(extended).Count;
         var seen = new HashSet<string>(maxValues, StringComparer.Ordinal);
@@ -152,6 +161,24 @@ public static class Telemetry
         _ => value is { Quality: "ok", Value: not null } or
             { Quality: "unsupported" or "no-response" or "invalid-response", Value: null }
     };
+    public static void SaveNew(TelemetryRecording recording, string path)
+    {
+        Validate(recording);
+        DiagnosticDossier.SaveNewText(path, ReportJson.Serialize(recording));
+    }
+
+    public static void ExportCsv(TelemetryRecording recording, string path)
+    {
+        Validate(recording);
+        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(file, new UTF8Encoding(true));
+        writer.WriteLine("source;timestamp;id;unit;value;quality;receivedUtc");
+        foreach (var frame in recording.Frames)
+            foreach (var value in frame.Values)
+                writer.WriteLine(string.Join(';', recording.Source, frame.CapturedAt.ToString("O"), value.Id, value.Unit,
+                    value.Value?.ToString(CultureInfo.InvariantCulture) ?? "", value.Quality, value.ReceivedUtc?.ToString("O") ?? ""));
+    }
+
     public static void Save(TelemetryRecording r,string path){Validate(r);File.WriteAllText(path,ReportJson.Serialize(r));}
     public static void Csv(TelemetryRecording r,string path)
     {

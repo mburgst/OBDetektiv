@@ -41,6 +41,10 @@ internal static class VehicleCompareChecks
         var fail = ElmDataLab.Run("mode06-fail").Result.Data!;
         var ok = ElmDataLab.Run("diesel").Result.Data!;
         check(VehicleDataFile.Compare(fail, ok).Single(f => f.Area == "Bordprüfungen").Observation.StartsWith("Wieder innerhalb"), "Fixed on-board test confirmed");
+        check(!VehicleDataFile.Compare(fail, ok).Any(f => f.Meaning.Contains("bestätigt die Reparatur")), "Do not infer repair from passing self-test");
+        check(VehicleDataFile.Compare(fail, fail).Single(f => f.Area == "Bordprüfungen").Level == FindingLevel.Abnormal, "Persistent failing self-test remains abnormal");
+        check(VehicleDataFile.Compare(fail, ok with { Source = ElmVehicleData.Source }).Single().Level == FindingLevel.NotAssessable, "Do not compare simulation and experimental data");
+        check(VehicleDataFile.Compare(fail, ok with { CalibrationIds = ["different"] }).Single().Area == "Software", "Calibration change prevents cross-software judgement");
         check(VehicleDataFile.Compare(ok, fail).Single(f => f.Area == "Bordprüfungen").Level == FindingLevel.Abnormal, "New failed test flagged");
         bool rejected = false; try { VehicleDataFile.Parse("{\"schema\":\"x\",\"data\":null}"); } catch (InvalidDataException) { rejected = true; }
         check(rejected, "Foreign file rejected");
