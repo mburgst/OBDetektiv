@@ -22,6 +22,8 @@ def run(work):
         if refuse:
             if result.returncode != 1 or result.stdout or not json.loads(result.stderr).get("error"):
                 raise ValueError(f"Expected structured refusal for {args[0]}")
+            if isinstance(refuse, str) and json.loads(result.stderr).get("type") != refuse:
+                raise ValueError(f"Expected {refuse} from {args[:2]}: {result.stderr[:180]!r}")
             return
         if result.returncode or result.stderr:
             raise ValueError(f"CLI failure {args[:2]}: {result.stderr[:300]!r}")
@@ -197,6 +199,44 @@ def run(work):
     invoke("battery-history", "a", "b", refuse=True)
     invoke("elm-live", "--extended", refuse=True)
 
+    # A bad command shape must be refused before opening an input file. No driver, port or worker.
+    for command in (
+        "session-review module-history recorder-plan electrical-plan guided-signals journal-review workflow-review "
+        "workflow-validate repeat-signals investigation csv-preview hypotheses fault-case-review fault-case-html "
+        "package-review repair-compare event-review workspace-review measurement-review digital-review standard-obd-review "
+        "reference-plan reference-review reference-compare inventory-review route-review kwp-offline tp20-offline freeze-offline "
+        "definition-profiles definitions signal-decode uds-trace telemetry-compare uds-demo uds-offline signal-assess "
+        "telemetry-review uds-dtc-decode uds-identity-decode dtc-info dtc-decode workshop-html route-decode replay assess report "
+        "supply-review next-check freeze-story freeze-coverage thermostat-compare quality"
+    ).split():
+        invoke(command, refuse="ArgumentException")
+    for command in ("fault-case-demo", "digital-demo", "inventory-template", "modules", "support-info", "plan", "bench"):
+        invoke(command, "unexpected", "extra", refuse="ArgumentException")
+    invoke("module-history", *(["missing.json"] * 33), refuse="ArgumentException")
+    invoke("csv-preview", matrix, "automatic", refuse="ArgumentException")
+    for ext, flag, delimiter in [("csv", "comma", ","), ("tsv", "tab", "\t")]:
+        name = "columns." + ext
+        (work / name).write_text("t" + delimiter + "n\n1" + delimiter + "42\n", encoding="utf-8")
+        preview = invoke("csv-preview", name, flag)
+        require(preview["headers"] == ["t", "n"] and preview["rows"] == [["1", "42"]])
+    for command in (
+        "demo diff recheck recheck-html review cruise preview-signals update-signals telemetry attach-faults "
+        "attach-events attach-workflow remove-workflow remove-reference definition-match archive-signals signal-archive "
+        "merge-digital note html"
+    ).split():
+        invoke("dossier", command, *(["missing"] * 8), refuse="ArgumentException")
+    require(invoke("agent")["mode"] == "offline-only")
+    for sub in ("cruise", "cruise-demo", "telemetry", "other"):
+        invoke("agent", sub, refuse="ArgumentException")
+    require(invoke("agent", "cruise-demo", "cruise.json") is not None)
+    for context in ([], ["unknown"]):
+        require(invoke("agent", "telemetry", "coolant", "drive.json", *context) is not None)
+    (work / "oversize.csv").write_bytes(b"x" * 64001)
+    invoke("agent", "cruise", "oversize.csv", refuse="InvalidDataException")
+    invoke("signal-assess", "oversize.csv", refuse="InvalidDataException")
+    invoke("workshop-html", "oversize.csv", "oversize.html", refuse="InvalidDataException")
+    require(not (work / "oversize.html").exists())
+
     def history(*args, db="test.db", refuse=False):
         return invoke("history", "--db", db, *args, refuse=refuse)
 
@@ -215,6 +255,20 @@ def run(work):
     require(not (work / "copy.db").exists())
     history("restore", "backup.db", "copy.db", "--confirm")
     history("restore", "backup.db", "copy.db", "--confirm", refuse=True)
+    require("synthetic-only" in history("show", note, db="copy.db")["payload"])
+    # A failed deletion, bad date or malformed import leaves the existing database unchanged.
+    require(history("visits", "-") == [] and history("visits", profile) == [])
+    for args in (["restore", "backup.db", "extra.db", "no"], ["delete", note, "no"],
+                 ["delete-vehicle", profile, "no"], ["delete-visit", "-", note, "1", "no"],
+                 ["import"], ["import-reference"], ["maintenance"], ["compare"], ["bind-dossier"],
+                 ["attach-reference"], ["show", note, "--captured", "2026-01-01"], ["import", "--captured"],
+                 ["reference-plan"], ["module-history"], ["unknown"]):
+        history(*args, refuse=True)
+    invoke("history", "--db", refuse="ArgumentException")
+    require(not (work / "extra.db").exists() and len(history("list", profile)) == 1)
+    require(history("delete", note, "--confirm")["deleted"])
+    require(history("list", profile) == [])
+    require(history("delete-vehicle", profile, "--confirm")["deleted"] and not history("vehicles"))
     require("synthetic-only" in history("show", note, db="copy.db")["payload"])
     print(f"Passed {count} CLI process checks including expected refusals.")
 
