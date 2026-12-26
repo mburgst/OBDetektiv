@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
         return null;
     }
 
-    // Codes only from a real fault read, and only for a real or imported recording; simulations carry their own.
+    // A built-in thermostat scenario carries its own codes. Independent examples and imports stay separate.
     private IReadOnlyList<string>? ThermostatCodes(out string info)
     {
         if (_recording is { } r && ReferenceEquals(r, _thermostatSimFor))
@@ -50,12 +50,16 @@ public sealed partial class MainViewModel
             info = "Fehlerspeicher: bei Demo-Daten nicht einbezogen.";
             return null;
         }
-        if (ElmFaultSnapshot is { Report: { } report } fault)
+        if (_recording is { } recording && ElmFaultSnapshot is { Report: not null } fault)
         {
-            var codes = report.Codes.Concat((fault.Additional ?? []).Where(m => m.Report != null).SelectMany(m => m.Report!.Codes))
-                .Distinct(StringComparer.Ordinal).ToArray();
+            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, FaultSections, ElmFaultSimulated);
+            if (codes is null)
+            {
+                info = "Fehlerspeicher nicht einbezogen. Die Zuordnung fehlt oder die Lesung ist unvollständig.";
+                return null;
+            }
             string when = fault.CapturedUtc is { } t ? $" vom {t.ToLocalTime():dd.MM.yyyy HH:mm}" : "";
-            info = $"Fehlerspeicher{when} einbezogen: " + (codes.Length > 0 ? string.Join(", ", codes) : "keine Codes") + ".";
+            info = $"Fehlerspeicher{when} einbezogen: " + (codes.Count > 0 ? string.Join(", ", codes) : "keine Codes") + ".";
             return codes;
         }
         info = "Fehlerspeicher noch nicht gelesen. Für eine vollständige Bewertung zuerst auf der Übersicht „Fehlerspeicher auslesen“.";
@@ -122,7 +126,11 @@ public sealed partial class MainViewModel
         {
             var before = ElmLiveLab.Run("thermostat-open").Result.Recording!;
             var after = ElmLiveLab.Run("thermostat-ok").Result.Recording!;
-            ShowThermostatComparison(before, after);
+            // Both synthetic fixtures use the same fixed clock. The second sample visit is the next day.
+            ShowThermostatComparison(before, after with
+            {
+                Frames = after.Frames.Select(f => f with { CapturedAt = f.CapturedAt.AddDays(1) }).ToArray()
+            });
         });
     }
 

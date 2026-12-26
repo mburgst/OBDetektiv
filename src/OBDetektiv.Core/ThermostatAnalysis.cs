@@ -21,7 +21,7 @@ public sealed record ThermostatResult(string Source, ThermostatVerdict Verdict, 
     IReadOnlyList<ThermostatMilestone> Milestones, IReadOnlyList<LiveFinding> Findings, IReadOnlyList<string> Remedies,
     IReadOnlyList<string> Limits)
 {
-    public string VerdictText => ThermostatAnalysis.VerdictText(Verdict);
+    public string VerdictText => Headline;
     public string MilestoneText => string.Join(" · ", Milestones.Select(m => m.Text));
 }
 
@@ -84,7 +84,8 @@ public static class ThermostatAnalysis
         if (OilFinding(frames, points) is { } oil) findings.Insert(2, oil);
 
         var verdict = Decide(sensor, warmup, regulation, heat, codeHints);
-        var (headline, explanation) = Headline(verdict, points, milestones);
+        var measured = codeHints.Count == 0 ? verdict : Decide(sensor, warmup, regulation, heat, []);
+        var (headline, explanation) = Headline(verdict, measured, points.Length, codes);
         bool drove = points.Any(p => p.Speed is > 10);
         return new(recording.Source, verdict, headline, explanation, milestones, findings, Remedies(verdict), Limits(recording.Source, drove));
     }
@@ -175,7 +176,7 @@ public static class ThermostatAnalysis
             (milestones.Length > 0 ? string.Join(", ", milestones.Select(m => m.Text)) + "." : "");
         if (milestones.FirstOrDefault(m => m.TargetC == WarmC) is { Minutes: { } m80 })
             return new(area, FindingLevel.Normal, obs,
-                $"Betriebstemperatur nach {N(m80)} min im Leerlauf erreicht. Das Thermostat hält das Kühlmittel im kleinen Kreislauf, bis der Motor warm ist.",
+                $"Die Messung erreicht {WarmC:0} °C nach {N(m80)} min.",
                 "—");
         if (span < MinWarmupMinutes)
             return new(area, FindingLevel.NotAssessable, obs, $"Für eine Aussage braucht es mindestens {MinWarmupMinutes:0} min Leerlauf ab Kaltstart.",
@@ -185,7 +186,7 @@ public static class ThermostatAnalysis
         if (rate < PlateauRatePerMin && max < 75)
             return new(area, FindingLevel.Abnormal, obs + rateText,
                 $"Die Temperatur bleibt bei etwa {N(max, "0")} °C stehen, deutlich unter der Betriebstemperatur. Das ist das typische Bild eines Thermostats, das zu früh öffnet oder offen hängt: Das Kühlmittel fließt schon kalt durch den großen Kühler.",
-                "Kühlmittelstand prüfen. Dann den Schlauchtest aus der Anleitung machen und das Thermostat prüfen lassen.");
+                "Kühlmittelstand bei kaltem Motor prüfen. Temperaturverlauf in der Werkstatt gegenprüfen lassen.");
         if (rate < PlateauRatePerMin)
             return new(area, FindingLevel.Notice, obs + rateText,
                 $"Die Temperatur bleibt knapp unter der Betriebstemperatur bei etwa {N(max, "0")} °C. Ein Diesel kann im Leerlauf bei Kälte so langsam warm werden, ein früh öffnendes Thermostat ist aber möglich.",
@@ -270,12 +271,12 @@ public static class ThermostatAnalysis
         if (codes is null)
             return new(area, FindingLevel.NotAssessable, "Fehlerspeicher wurde für diese Auswertung nicht gelesen.",
                 "Das Motorsteuergerät überwacht das Thermostat selbst und speichert bei Bedarf P0128.",
-                "Vor dem Test unter „Fehlerspeicher auslesen“ die Codes lesen. Sie fließen dann automatisch ein.");
+                "Im Bericht prüfen, welche Fehlercodelisten der Messung zugeordnet sind.");
         var relevant = codes.Distinct(StringComparer.Ordinal).Where(Codes.ContainsKey).ToArray();
         if (relevant.Length == 0)
             return new(area, FindingLevel.Normal,
-                codes.Count == 0 ? "Keine Fehlercodes gespeichert." : $"{codes.Count} Code(s), keiner davon betrifft Kühlung oder Temperaturgeber.",
-                "Kein P0128. Das Steuergerät setzt diesen Code erst nach mehreren Fahrten mit zu kaltem Motor, ein frühes Stadium ist also trotzdem möglich.", "—");
+                codes.Count == 0 ? "In den vorliegenden Listen kein Code." : $"Unter {codes.Count} Code(s) kein Treffer für diese Prüfung.",
+                "Ein fehlender Code schließt eine Störung nicht aus.", "—");
         foreach (var c in relevant) hints.Add(Codes[c].Hint);
         var level = relevant.Any(c => Codes[c].Level == FindingLevel.Abnormal) ? FindingLevel.Abnormal : FindingLevel.Notice;
         return new(area, level, string.Join("; ", relevant.Select(c => $"{c} {Codes[c].Text}")) + ".",
@@ -297,8 +298,21 @@ public static class ThermostatAnalysis
         return ThermostatVerdict.NotAssessable;
     }
 
-    private static (string, string) Headline(ThermostatVerdict verdict, Point[] points, ThermostatMilestone[] milestones)
+    private static (string, string) Headline(ThermostatVerdict verdict, ThermostatVerdict measured, int pointCount, LiveFinding codes)
     {
+        if (measured != verdict)
+        {
+            string current = measured switch
+            {
+                ThermostatVerdict.NoFinding => "Die aktuelle Temperaturkurve ist unauffällig. Sie bestätigt den Verdacht in diesem Zeitraum nicht.",
+                ThermostatVerdict.NotAssessable => "Die aktuelle Messung reicht für eine Gegenprüfung nicht aus.",
+                _ => $"Die aktuelle Messung ergibt einen anderen Befund ({VerdictText(measured)})."
+            };
+            string title = verdict == ThermostatVerdict.Overheating
+                ? "Überhitzung im Fehlerspeicher gemeldet"
+                : "Hinweis aus dem Fehlerspeicher · " + VerdictText(verdict);
+            return (title, $"{codes.Observation} {current} Erfassungszeit und Betriebsbedingungen des Codes mit der Messung abgleichen.");
+        }
         string text = VerdictText(verdict);
         string why = verdict switch
         {
@@ -307,7 +321,7 @@ public static class ThermostatAnalysis
             ThermostatVerdict.StuckOpenSuspected => "Der Motor erreicht oder hält die Betriebstemperatur nicht. Das ist der häufigste Thermostatfehler und passt zu einer Temperaturanzeige, die nicht konstant auf 90 steht.",
             ThermostatVerdict.SensorSuspected => "Der Temperaturwert selbst ist nicht plausibel. Vor einem Thermostattausch erst Geber und Leitung prüfen.",
             ThermostatVerdict.Overheating => "Die Temperatur steigt über den sicheren Bereich. Das ist dringender als ein zu kalter Motor.",
-            _ => points.Length == 0 ? "Keine Kühlmittelwerte." : "Die Messung reicht für eine Aussage nicht aus (kein Kaltstart, zu kurz oder Motor aus)."
+            _ => pointCount == 0 ? "Keine Kühlmittelwerte." : "Die Messung reicht für eine Aussage nicht aus (kein Kaltstart, zu kurz oder Motor aus)."
         };
         return (text, why);
     }
@@ -317,16 +331,12 @@ public static class ThermostatAnalysis
         ThermostatVerdict.StuckOpenSuspected =>
         [
             "Kühlmittelstand bei kaltem Motor prüfen (zwischen MIN und MAX). Zu wenig Kühlmittel kann ein ähnliches Bild erzeugen und muss zuerst behoben werden.",
-            "Schlauchtest beim Kaltstart (Motor im Leerlauf, Hände weg von Lüfter und Riemen): Der dicke Schlauch zum Kühler bleibt kalt, solange das Thermostat geschlossen ist. Wird er schon bei 50–60 °C Kühlmitteltemperatur warm, öffnet das Thermostat zu früh.",
-            "Thermostat mit neuer Dichtung tauschen lassen. Das Teil passend zur Fahrgestellnummer bestellen, da es je nach Motor verschiedene Ausführungen gibt (beim Q5 2.0 TDI sitzt es in einem eigenen Gehäuse am Motor).",
-            "Kühlmittel nach Herstellervorgabe einfüllen (Norm steht auf dem Ausgleichsbehälter bzw. in der Betriebsanleitung) und das System nach Vorgabe entlüften.",
-            "Nach der Reparatur den Thermostat-Test mit OBDetektiv wiederholen und beide JSON-Dateien vergleichen. Die Warmlaufzeit bis 80 °C sollte deutlich kürzer sein."
+            "Temperaturgeber und Kühlkreislauf in der Werkstatt prüfen lassen. Ein berührungsloser Schlauchtest nach Herstellervorgabe kann beim Abgleich mit dem Messwert helfen.",
+            "Vor einem Teiletausch den Verdacht unabhängig bestätigen lassen. Für einen späteren Vergleich Starttemperatur, Außentemperatur und Heizungsbetrieb dokumentieren."
         ],
         ThermostatVerdict.SensorSuspected =>
         [
-            "Stecker am Kühlmitteltemperaturgeber abziehen (Motor aus und kalt), auf Korrosion, verbogene Kontakte und Feuchtigkeit prüfen, wieder fest aufstecken.",
-            "Geber und Leitung in der Werkstatt prüfen lassen (Widerstand bei bekannter Temperatur, Leitungsdurchgang).",
-            "Geber ersetzen, wenn er unplausibel bleibt. Er ist deutlich günstiger als ein Thermostat und wird oft zuerst getauscht.",
+            "Temperaturgeber, Steckverbindung und Leitung in der Werkstatt nach Herstellervorgabe prüfen lassen.",
             "Danach den Thermostat-Test wiederholen, denn erst mit plausiblem Geber lässt sich das Thermostat beurteilen."
         ],
         ThermostatVerdict.Overheating =>

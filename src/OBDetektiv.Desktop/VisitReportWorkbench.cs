@@ -38,8 +38,16 @@ public sealed partial class MainViewModel
         }
     }
 
-    internal VisitReportInput VisitInput() => new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
-        ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, ElmFaultSimulated, _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, LiveEngine(_recording).Kind, LiveEngine(_recording).Litres, LiveEngine(_recording).Turbo, FaultHistoryData, ServiceDues());
+    private bool RecordingImported => _recording is not null && !ReferenceEquals(_recording, _elmLiveResult?.Recording);
+
+    internal VisitReportInput VisitInput()
+    {
+        var engine = LiveEngine(_recording);
+        return new(DateTimeOffset.Now, _visitVehicle.Trim(), _visitNotes,
+            ElmFaultSnapshot is { } f ? VisitReport.FromElm(f) : null, ElmFaultSnapshot != null && ElmFaultSimulated,
+            _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, engine.Kind, engine.Litres, engine.Turbo,
+            FaultHistoryData, ServiceDues(), RecordingImported);
+    }
 
     private void NotifyVisit()
     {
@@ -116,12 +124,21 @@ public sealed partial class MainViewModel
     private IReadOnlyList<VisitFaultSection>? FaultSections => ElmFaultSnapshot is { Report: not null } f ? VisitReport.FromElm(f) : null;
     public bool HasFaultResult => FaultSections != null;
     public IReadOnlyList<FaultCardRow> FaultCards => FaultSections is { } s
-        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint, UrgencyBrush(c.Urgency.Level), FaultHistory.CardText(FaultHistoryData, c.Code))).ToArray() : [];
-    public string FaultHeadline => ElmFaultSnapshot is { Report: { } r } f
-        ? (ElmFaultSimulated ? "SIMULATION · erfundene Antwort, nur zum Ausprobieren der Anzeige. " : "") +
-          (r.Codes.Count == 0 && FaultCards.Count == 0 ? "Keine Codes im Motorsteuergerät gespeichert." : $"{FaultCards.Count} Code(s) gelesen, dringendste zuerst.") +
-          (f.CapturedUtc is { } t ? $" Gelesen {t.ToLocalTime():dd.MM.yyyy HH:mm}." : "") + " Nur Motorsteuergerät, kein vollständiger Fahrzeugscan."
-        : "";
+        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint,
+            UrgencyBrush(c.Urgency.Level), FaultHistoryData?.Simulated == ElmFaultSimulated ? FaultHistory.CardText(FaultHistoryData, c.Code) : "")).ToArray() : [];
+    public string FaultHeadline
+    {
+        get
+        {
+            if (FaultSections is not { } sections) return "";
+            int count = VisitReport.AllCodes(sections).Count;
+            return (ElmFaultSimulated ? "SIMULATION · erfundene Antwort, nur zum Ausprobieren der Anzeige. " : "") +
+                (count == 0 ? "In den gelesenen Listen kein Code." : $"{count} Code(s) gelesen, dringendste zuerst.") +
+                (sections.Any(s => !s.Read) ? " Fehlerspeicher unvollständig." : "") +
+                (ElmFaultSnapshot?.CapturedUtc is { } t ? $" Gelesen {t.ToLocalTime():dd.MM.yyyy HH:mm}." : "") +
+                " Nur Motorsteuergerät, kein vollständiger Fahrzeugscan.";
+        }
+    }
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
     public string? WorkshopText() => FaultSections is { } s ? WorkshopNote.Build(s, ElmFaultSimulated, VehicleData, DateTimeOffset.Now, _visitVehicle) : null;
 

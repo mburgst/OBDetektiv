@@ -10,7 +10,8 @@ public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<st
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
     IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
-    double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null, IReadOnlyList<ServiceDue>? Service = null);
+    double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null, IReadOnlyList<ServiceDue>? Service = null,
+    bool RecordingImported = false);
 
 public static class VisitReport
 {
@@ -25,12 +26,14 @@ public static class VisitReport
                 ? new("Bestätigt (Mode 03)", true, r.Codes, r.Codes.Count == 0 ? "Keine bestätigten Codes." : "")
                 : new("Bestätigt (Mode 03)", false, [], fault.Message)
         };
-        foreach (var m in fault.Additional ?? [])
+        if (fault.Report is null) return list;
+        foreach (var kind in new[] { "pending", "permanent" })
         {
-            string label = m.Kind switch { "pending" => "Anstehend (Mode 07)", "permanent" => "Permanent (Mode 0A)", _ => m.Command };
-            list.Add(m.Report is { } mr
+            var m = fault.Additional?.FirstOrDefault(m => m.Kind == kind);
+            string label = kind == "pending" ? "Anstehend (Mode 07)" : "Permanent (Mode 0A)";
+            list.Add(m?.Report is { } mr
                 ? new(label, true, mr.Codes, mr.Codes.Count == 0 ? "Keine Codes." : "")
-                : new(label, false, [], ElmFaults.Describe(m)));
+                : new(label, false, [], m is null ? "Keine Abfrage dokumentiert." : ElmFaults.Describe(m)));
         }
         return list;
     }
@@ -39,20 +42,25 @@ public static class VisitReport
         [new("Übergebene Codes (nicht von OBDetektiv gelesen)", true, codes, codes.Count == 0 ? "Keine Codes." : "")];
 
     public static IReadOnlyList<string> AllCodes(IReadOnlyList<VisitFaultSection>? faults) =>
-        faults is null || !faults.Any(f => f.Read) ? [] : faults.SelectMany(f => f.Codes).Distinct(StringComparer.Ordinal).ToArray();
+        faults is null ? [] : faults.Where(f => f.Read).SelectMany(f => f.Codes).Distinct(StringComparer.Ordinal).ToArray();
+
+    // Independent demos and external imports have no link to the current ELM fault read.
+    public static IReadOnlyList<string>? CodesForRecording(TelemetryRecording recording,
+        IReadOnlyList<VisitFaultSection>? faults, bool simulated)
+    {
+        if (simulated || recording.Source != ElmLive.Source || faults is null || !faults.Any(f => f.Read)) return null;
+        var codes = AllCodes(faults);
+        return codes.Count == 0 && faults.Any(f => !f.Read) ? null : codes;
+    }
 
     public static string Render(VisitReportInput input)
     {
         if (input.Vehicle.Length > MaxVehicle || input.Notes.Length > MaxNotes) throw new ArgumentException("Fahrzeugtext oder Notizen zu lang.");
-        IReadOnlyList<string>? codes = input.Faults is { } f && f.Any(x => x.Read) ? AllCodes(f) : null;
-        LiveAnalysisResult? live = null; ThermostatResult? thermo = null;
-        if (input.Recording is { } rec)
-        {
-            live = LiveAnalysis.Analyze(rec, input.Engine, input.DisplacementLiters, input.Turbo);
-            thermo = ThermostatAnalysis.Analyze(rec, new(input.AmbientC, input.FaultsSimulated == (rec.Source is "simulation" or ElmLive.SimulationSource) ? codes : null));
-        }
-        bool simulated = input.FaultsSimulated || input.Recording?.Source is "simulation" or ElmLive.SimulationSource || input.Data?.Source == ElmVehicleData.SimulationSource || input.Battery?.Source == ElmBatteryTest.SimulationSource || input.History?.Rows.Any(r => r.Simulated) == true || input.FaultHistory?.Simulated == true;
-        var dataFindings = input.Data is { } snap ? VehicleDataAnalysis.Analyze(snap) : null;
+        var analysis = VisitAnalysis.Evaluate(input);
+        var (simulated, live, thermo, dataFindings) = analysis;
+        var dataVerdict = dataFindings is null
+            ? (Level: FindingLevel.NotAssessable, Text: "")
+            : VehicleDataAnalysis.VerdictFrom(dataFindings);
 
         var h = new StringBuilder();
         h.Append("<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">");
@@ -69,7 +77,8 @@ public static class VisitReport
         {
             var all = AllCodes(input.Faults);
             h.Append(all.Count > 0 ? Li("bad", $"Fehlerspeicher: {all.Count} Code(s) – {string.Join(", ", all.Select(c => $"{c} ({DtcUrgency.For(c).Label})"))}.")
-                : input.Faults.Any(x => x.Read) ? Li("ok", "Fehlerspeicher: keine Standard-OBD-Codes des Motorsteuergeräts.")
+                : input.Faults.All(x => x.Read) && input.Faults.Count > 0 ? Li("ok", "In den vorliegenden Fehlercodelisten sind keine Codes enthalten.")
+                : input.Faults.Any(x => x.Read) ? Li("na", "Fehlerspeicher unvollständig. In den gelesenen Listen kein Code.")
                 : Li("na", "Fehlerspeicher konnte nicht gelesen werden."));
         }
         if (dataFindings is { } df)
@@ -78,6 +87,7 @@ public static class VisitReport
             var notice = df.Where(x => x.Level == FindingLevel.Notice).Select(x => x.Area).ToArray();
             h.Append(bad.Length > 0 ? Li("bad", "Fahrzeugdaten auffällig: " + string.Join(", ", bad) + ".")
                 : notice.Length > 0 ? Li("warn", "Fahrzeugdaten zu beobachten: " + string.Join(", ", notice) + ".")
+                : dataVerdict.Level == FindingLevel.NotAssessable ? Li("na", "Fahrzeugdaten nicht bewertbar.")
                 : Li("ok", "Fahrzeugdaten ohne Auffälligkeit."));
         }
         if (input.History is { } hist) { var hs = VehicleHistory.Summary(hist); h.Append(Li(Css(hs.Level), hs.Text)); }
@@ -97,15 +107,15 @@ public static class VisitReport
         h.Append("</ul></section>");
 
         // What to do first: the most urgent findings of all parts, each with its next step.
-        var picture = OverallPicture.Build(input);
-        if (picture.Priorities.Count > 0)
+        var priorities = OverallPicture.Build(input, analysis).Priorities;
+        if (priorities.Count > 0)
         {
             h.Append("<section><h2>Was zuerst zu tun ist</h2><ol class=\"priorities\">");
-            foreach (var item in picture.Priorities.Take(6))
+            foreach (var item in priorities.Take(6))
                 h.Append("<li class=\"").Append(Css(item.Level)).Append("\"><strong>").Append(E(item.Source + " · " + item.Topic)).Append("</strong><br>")
                  .Append(E(item.Text)).Append(item.NextStep is { Length: > 1 } next ? "<br><i>Nächster Schritt: " + E(next) + "</i>" : "").Append("</li>");
             h.Append("</ol>");
-            if (picture.Priorities.Count > 6) h.Append("<p class=\"sub\">").Append(E($"Weitere {picture.Priorities.Count - 6} Punkte in den Abschnitten unten.")).Append("</p>");
+            if (priorities.Count > 6) h.Append("<p class=\"sub\">").Append(E($"Weitere {priorities.Count - 6} Punkte in den Abschnitten unten.")).Append("</p>");
             h.Append("</section>");
         }
 
@@ -129,8 +139,7 @@ public static class VisitReport
 
         if (input.Data is { } data && dataFindings is { } dfs)
         {
-            var verdict = VehicleDataAnalysis.UsedCarVerdict(data);
-            h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2><p class=\"verdict ").Append(Css(verdict.Level)).Append("\">").Append(E(verdict.Text)).Append("</p>").Append(Findings(dfs));
+            h.Append("<section><h2>Fahrzeugdaten Motorsteuergerät</h2><p class=\"verdict ").Append(Css(dataVerdict.Level)).Append("\">").Append(E(dataVerdict.Text)).Append("</p>").Append(Findings(dfs));
             var guide = ReadinessGuide.Build(data);
             h.Append("<h3>Selbsttests und Vorcheck Abgasuntersuchung</h3><p class=\"").Append(Css(guide.Level)).Append("\">").Append(E(guide.Headline)).Append("</p>");
             if (guide.Open.Count > 0)

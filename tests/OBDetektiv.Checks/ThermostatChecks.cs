@@ -93,6 +93,10 @@ internal static class ThermostatChecks
         check(L(A(ok), "Fehlerspeicher") == FindingLevel.NotAssessable, "Unread fault memory is not assessable, not empty");
         var p0128 = A(ok, null, ["P0128"]);
         check(p0128.Verdict == ThermostatVerdict.StuckOpenSuspected && L(p0128, "Fehlerspeicher") == FindingLevel.Abnormal, "P0128 raises open-thermostat suspicion even with a good warm-up");
+        check(p0128.Headline.Contains("Fehlerspeicher") && p0128.Explanation.Contains("P0128") &&
+              p0128.Explanation.Contains("Temperaturkurve ist unauffällig") && !p0128.Remedies.Any(r => r.Contains("tauschen lassen")),
+            "Thermostat reports counterevidence and calls for verification before replacement");
+        check(A(ok, null, ["P0217"]).Headline.Contains("Fehlerspeicher"), "A stored overheating code is distinct from a measured overheat");
         check(A(ok, null, ["P0117"]).Verdict == ThermostatVerdict.SensorSuspected, "Sensor code points to the sensor");
         check(L(A(ok, null, ["P0300"]), "Fehlerspeicher") == FindingLevel.Normal, "Unrelated codes are not counted");
 

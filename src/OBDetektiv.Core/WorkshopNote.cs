@@ -26,11 +26,11 @@ public static class WorkshopNote
     {
         var s = new StringBuilder();
         if (simulated) s.AppendLine("SIMULATION – erfundene Werte, kein echtes Fahrzeug.");
-        s.AppendLine($"Fehlerspeicher Motorsteuergerät (Standard-OBD), gelesen mit OBDetektiv am {createdLocal.ToString("dd.MM.yyyy HH:mm", De)}");
+        s.AppendLine($"Fehlerspeicher Motorsteuergerät (Standard-OBD), Bericht erstellt am {createdLocal.ToString("dd.MM.yyyy HH:mm", De)}");
         if (vehicle.Trim().Length > 0) s.AppendLine("Fahrzeug: " + vehicle.Trim());
         foreach (var f in faults.Where(f => !f.Read)) s.AppendLine($"{f.Label}: nicht gelesen ({f.Note}).");
         var cards = Cards(faults);
-        if (cards.Count == 0) s.AppendLine(faults.Any(f => f.Read) ? "Keine Codes gespeichert." : "Kein Fehlerspeicher gelesen.");
+        if (cards.Count == 0) s.AppendLine(faults.Any(f => f.Read) ? "In den gelesenen Listen kein Code." : "Kein Fehlerspeicher gelesen.");
         foreach (var c in cards)
         {
             s.AppendLine();
@@ -38,7 +38,9 @@ public static class WorkshopNote
             s.AppendLine($"  Dringlichkeit: {c.Urgency.Label}. {c.Urgency.Advice}");
             if (c.Hint.Length > 0) s.AppendLine("  Hinweis: " + c.Hint);
         }
-        if (data is { FreezeFrameDtc: not null } && FreezeFrameStory.Read(data) is { } story)
+        if (data is { FreezeFrameDtc: not null } &&
+            data.Source == (simulated ? ElmVehicleData.SimulationSource : ElmVehicleData.Source) &&
+            FreezeFrameStory.Read(data) is { } story)
         {
             s.AppendLine();
             s.AppendLine("Freeze Frame: " + FreezeFrameStory.Text(story));
