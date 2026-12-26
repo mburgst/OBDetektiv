@@ -1824,3 +1824,5 @@ Console.WriteLine("Dossier signal editing checks passed.");
     Reject(()=>DossierDefinitionMatching.Review(matchedDossier,matchCatalog with{Signals=[engine,engine]}),"Catalogue matches use the existing strict definition validation");
 }
 Console.WriteLine("Dossier definition matching checks passed.");
+
+OfflineBoundaryChecks.Run(Assert, Reject);

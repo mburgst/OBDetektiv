@@ -229,6 +229,9 @@ try
         vm.AttentionOnly = true; Pump();
         Check(vm.MonitorRows.Length == 1, "readme-set-only-difference");
         if (shots != null) SaveShot(window, Path.Combine(shots, "demo-4.png"));
+        Check(window.StorageProvider is PickerProxy, "isolated-file-dialogs");
+        OfflineWorkflows.Run(dataRoot, (ok, name, detail) => Check(ok, name, detail));
+        OfflineWorkflows.FileDialogs(window, dataRoot, Check);
         window.Close();
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
@@ -289,8 +292,10 @@ void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, boo
 
 public sealed class SmokeApp : App
 {
+    internal static TestPicker Picker { get; } = new();
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<SmokeApp>()
-        .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .With<Avalonia.Controls.Platform.IStorageProviderFactory>(Picker);
 }
 
 internal sealed class BindingErrorSink : ILogSink

@@ -108,7 +108,9 @@ public sealed partial class MainViewModel
     public string ElmVoltage => (ElmFaultSnapshot?.SecondVoltage??_elmResult?.Voltage) is decimal v ? v.ToString("0.00#", German) + " V" : "—";
     public string ElmStatus => _elmStatus;
     public string ElmSource => ElmFaultSnapshot is {} fault
-        ? $"ELM327 · FEHLERSPEICHER · experimentell · {fault.Trace.Adapter.Port} · {fault.Stage}"
+        ? fault.Trace.Adapter.Source == "simulation"
+            ? $"SIMULATION · ELM327 · FEHLERSPEICHER · {fault.Stage}"
+            : $"ELM327 · FEHLERSPEICHER · experimentell · {fault.Trace.Adapter.Port} · {fault.Stage}"
         : _elmResult switch
     {
         null => "KEINE MESSUNG",

@@ -33,7 +33,7 @@ public sealed partial class MainViewModel
     private IReadOnlyList<HistoryItem> _entries=[];
     public IReadOnlyList<HistoryItem> HistoryEntries {get=>_entries;private set{_entries=value;Notify();}}
     private HistoryItem? _entry,_after;
-    public HistoryItem? HistoryEntry {get=>_entry;set{if(_entry==value)return;_entry=value;Notify();Notify(nameof(HistoryReferenceSelected));Notify(nameof(HistoryTelemetrySelected));HistoryResult="Auswahl geändert. Sitzung erneut auswerten.";}}
+    public HistoryItem? HistoryEntry {get=>_entry;set{if(_entry==value)return;ConfirmHistoryDelete=false;_entry=value;Notify();Notify(nameof(HistoryReferenceSelected));Notify(nameof(HistoryTelemetrySelected));HistoryResult="Auswahl geändert. Sitzung erneut auswerten.";}}
     public HistoryItem? HistoryAfter {get=>_after;set{if(_after==value)return;_after=value;Notify();HistoryResult="Auswahl geändert. Sitzungen erneut vergleichen.";}}
     private string _vehicleLabel="Mein Q5";
     public string VehicleLabel {get=>_vehicleLabel;set{_vehicleLabel=value??"";Notify();Notify(nameof(ProfileVinHint));}}

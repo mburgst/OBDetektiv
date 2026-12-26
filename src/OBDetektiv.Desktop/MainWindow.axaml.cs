@@ -225,9 +225,10 @@ public partial class MainWindow:Window
         if(DataContext is not MainViewModel vm)return;
         try {
             var report=vm.ExportMeasurement();
-            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Private Analyse speichern",SuggestedFileName="OBDetektiv-measurement-review.json",DefaultExtension="json",FileTypeChoices=[InventoryJson],ShowOverwritePrompt=true});
+            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Private Analyse speichern (neue Datei)",SuggestedFileName="OBDetektiv-measurement-review.json",DefaultExtension="json",FileTypeChoices=[InventoryJson],ShowOverwritePrompt=true});
             if(file is null)return;
-            using var stream=await file.OpenWriteAsync();if(stream.CanSeek){stream.Position=0;stream.SetLength(0);}using var writer=new StreamWriter(stream);await writer.WriteAsync(ReportJson.Serialize(report));await writer.FlushAsync();
+            var path=file.TryGetLocalPath()??throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await Task.Run(()=>DiagnosticDossier.SaveNewText(path,ReportJson.Serialize(report)));
             vm.MeasurementFileStatus("Analyse lokal gespeichert. Zeitstempel und Notizen vor Weitergabe prüfen.");
         }catch(Exception ex){vm.MeasurementFileStatus("Export fehlgeschlagen: "+ex.Message);}
     }
@@ -246,10 +247,10 @@ public partial class MainWindow:Window
         if(DataContext is not MainViewModel vm)return;
         try{
             var report=vm.ExportFaultCase();
-            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Privaten Werkstattbericht speichern",SuggestedFileName="OBDetektiv-Befund.html",DefaultExtension="html",FileTypeChoices=[new FilePickerFileType("HTML-Bericht"){Patterns=["*.html"]}],ShowOverwritePrompt=true});
+            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Privaten Werkstattbericht speichern (neue Datei)",SuggestedFileName="OBDetektiv-Befund.html",DefaultExtension="html",FileTypeChoices=[new FilePickerFileType("HTML-Bericht"){Patterns=["*.html"]}],ShowOverwritePrompt=true});
             if(file is null)return;
-            // Picker can create an empty file. Explicit save dialog authorizes replacing its selected contents.
-            using var stream=await file.OpenWriteAsync();if(stream.CanSeek){stream.Position=0;stream.SetLength(0);}using var writer=new StreamWriter(stream);await writer.WriteAsync(FaultCases.Html(report));await writer.FlushAsync();
+            var path=file.TryGetLocalPath()??throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await Task.Run(()=>DiagnosticDossier.SaveNewText(path,FaultCases.Html(report)));
             vm.FaultCaseFileStatus("HTML lokal gespeichert. Vor Weitergabe prüfen.");
         }catch(Exception ex){vm.FaultCaseFileStatus("Export fehlgeschlagen: "+ex.Message);}
     }
