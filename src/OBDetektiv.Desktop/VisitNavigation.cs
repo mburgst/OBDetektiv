@@ -12,14 +12,21 @@ public sealed partial class MainViewModel
         get => _visits.Current;
         set
         {
-            if (_refreshingVisits || value is null || value == ActiveVisit || value.ProfileId != HistoryVehicle?.Id || HardwareBusy) return;
+            if (_refreshingVisits || value is null || value == ActiveVisit || value.ProfileId != HistoryVehicle?.Id ||
+                HardwareBusy || !VisitChoices.Contains(value)) return;
             OpenVisit(value);
         }
     }
 
     public string VisitHeading => (HistoryVehicle?.Label ?? "Nicht zugeordnet") + " · " + ActiveVisit.Context.Summary;
-    public ICommand NewVisitCommand => new ActionCommand(_ => { if (!HardwareBusy) OpenVisit(create: true); });
-    public ICommand ClearProfileCommand => new ActionCommand(_ => { if (!HardwareBusy) HistoryVehicle = null; });
+    public ICommand NewVisitCommand { get; private set; } = null!;
+    public ICommand ClearProfileCommand { get; private set; } = null!;
+
+    private void InitializeVisitCommands()
+    {
+        NewVisitCommand = new ActionCommand(_ => { if (!HardwareBusy) OpenVisit(create: true); });
+        ClearProfileCommand = new ActionCommand(_ => { if (!HardwareBusy) HistoryVehicle = null; });
+    }
 
     private void PrepareVisit(VisitOrigin origin)
     {

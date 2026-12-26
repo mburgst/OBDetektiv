@@ -203,7 +203,7 @@ public static class VisitReport
     public static void Save(string path, VisitReportInput input)
     {
         if (!Path.GetExtension(path).Equals(".html", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("HTML-Dateiendung erforderlich.");
-        File.WriteAllText(path, Render(input), new UTF8Encoding(false));
+        OfflineEvidenceFiles.SaveHtml(path, Render(input));
     }
 
     // Maintenance as entered by the owner: only what is overdue or due soon, so the report stays short.

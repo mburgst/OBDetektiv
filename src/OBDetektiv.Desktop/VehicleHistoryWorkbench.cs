@@ -148,11 +148,11 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Fahrzeugverlauf speichern", SuggestedFileName = $"OBDetektiv-Verlauf-{DateTime.Now:yyyy-MM-dd}.html",
-                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = false
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            await File.WriteAllTextAsync(path, VehicleHistory.RenderHtml(h, vm.VisitVehicle.Trim(), DateTimeOffset.Now), new System.Text.UTF8Encoding(false));
+            OfflineEvidenceFiles.SaveHtml(path, VehicleHistory.RenderHtml(h, vm.VisitVehicle.Trim(), DateTimeOffset.Now));
             vm.VehicleHistoryStatus = "Gespeichert: " + path;
         }
         catch (Exception ex) { vm.VehicleHistoryStatus = "Nicht gespeichert · " + ex.Message; }

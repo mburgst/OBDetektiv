@@ -70,6 +70,36 @@ Invoke-OfflineCheck 'ui-smoke' @('run','--project','tests/OBDetektiv.UiSmoke','-
 $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.TargetFramework
 $cli = @(Join-Path $PSScriptRoot "src/OBDetektiv.Cli/bin/Release/$tfm/OBDetektiv.Cli.dll")
 if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI missing after solution build.' }
+# Public offline commands only. Keep the fixtures inside the private validation directory.
+Invoke-OfflineCheck 'help-visit' ($cli + @('help','visit-report'))
+if ((Read-Utf8File (Join-Path $logDir 'help-visit.stdout.txt')) -notmatch 'visit-report NEW.html') {
+    throw 'Missing visit-report help.'
+}
+Invoke-OfflineCheck 'next-set' ($cli + @('next-check','demo','set'))
+Invoke-OfflineCheck 'next-gap' ($cli + @('next-check','demo','gap'))
+$setReview = Read-Utf8File (Join-Path $logDir 'next-set.stdout.txt') | ConvertFrom-Json
+$gapReview = Read-Utf8File (Join-Path $logDir 'next-gap.stdout.txt') | ConvertFrom-Json
+if ($setReview.alternatives.Count -ne 2 -or $setReview.quality.pairs -ne 6 -or
+    $gapReview.alternatives.Count -ne 0 -or $gapReview.quality.pairs -ne 5) {
+    throw 'Next investigation lost evidence or evaluated a missing phase.'
+}
+$driveFixture = Join-Path $logDir 'visit-drive.json'
+$referenceFixture = Join-Path $logDir 'my-reference.json'
+$reportFixture = Join-Path $logDir 'private-visit.html'
+Invoke-OfflineCheck 'drive-sample' ($cli + @('telemetry','--demo','--seconds','6','--out',$driveFixture))
+Invoke-OfflineCheck 'drive-no-overwrite' ($cli + @('telemetry','--demo','--out',$driveFixture)) 1
+Invoke-OfflineCheck 'drive-quality' ($cli + @('quality','key-on',$driveFixture))
+Invoke-OfflineCheck 'mark-reference' ($cli + @('reference-drive','mark','-',$driveFixture,'offline example','stable synthetic data',$referenceFixture))
+Invoke-OfflineCheck 'reject-self-reference' ($cli + @('reference-drive','compare','-',$referenceFixture,$driveFixture)) 1
+Invoke-OfflineCheck 'visit-html' ($cli + @('visit-report',$reportFixture,'--live',$driveFixture,'--fault-lab','multi'))
+$reportText = Read-Utf8File $reportFixture
+if ($reportText -notmatch 'SIMULATION' -or $reportText -notmatch 'P0300' -or $reportText -match 'ATSH7E0|ATCRA7E8|receivedUtc') {
+    throw 'Visit HTML lacks the simulation label, loses fault codes or exposes transport data.'
+}
+Invoke-OfflineCheck 'visit-no-overwrite' ($cli + @('visit-report',$reportFixture,'--no-codes')) 1
+Invoke-OfflineCheck 'visit-no-duplicate' ($cli + @('visit-report',(Join-Path $logDir 'duplicate.html'),'--vehicle','A','--vehicle','B')) 1
+Invoke-OfflineCheck 'thermostat-invalid-codes' ($cli + @('thermostat-review',$driveFixture,'--codes',',')) 1
+if ($reportText -ne (Read-Utf8File $reportFixture)) { throw 'Existing HTML changed.' }
 Invoke-OfflineCheck 'worker-status' ($cli + @('status'))
 $workerInfo = Read-Utf8File (Join-Path $logDir 'worker-status.stdout.txt') | ConvertFrom-Json
 if ($workerInfo.version -ne ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.Version -or
@@ -112,6 +142,8 @@ $cycleB = Join-Path $logDir 'cycle-b.json'
 Invoke-OfflineCheck 'gra-cycle-sample' ($cli + @('gra-cycle','sample','set','A'))
 Read-Utf8File (Join-Path $logDir 'gra-cycle-sample.stdout.txt') | Write-Utf8File -LiteralPath $cycleA
 Invoke-OfflineCheck 'gra-cycle-pack' ($cli + @('gra-cycle','pack',(Join-Path $logDir 'gra-capture.json'),(Join-Path $logDir 'gra-definitions.json'),'-','B','failed','-',$cycleB))
+Invoke-OfflineCheck 'gra-cycle-series' ($cli + @('gra-cycle','series',$cycleA,$cycleB))
+Invoke-OfflineCheck 'gra-cycle-duplicate' ($cli + @('gra-cycle','series',$cycleA,$cycleA)) 1
 Invoke-OfflineCheck 'gra-cycle-compare' ($cli + @('gra-cycle','compare',$cycleA,$cycleB))
 $pair = Read-Utf8File (Join-Path $logDir 'gra-cycle-compare.stdout.txt') | ConvertFrom-Json
 if ($pair.source -ne 'simulation' -or $pair.changed -ne 1 -or $pair.same -ne 11 -or

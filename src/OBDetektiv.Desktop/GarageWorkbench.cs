@@ -240,11 +240,11 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Fahrzeugakte speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugakte-{DateTime.Now:yyyy-MM-dd}.html",
-                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Akte") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Akte") { Patterns = ["*.html"] }], ShowOverwritePrompt = false
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            OfflineEvidenceFiles.SaveHtml(path, html);
             vm.VehicleDossierStatus = "Gespeichert: " + path + ". Enthält keine Fahrgestellnummer; vor dem Weitergeben trotzdem prüfen.";
         }
         catch (Exception ex) { vm.VehicleDossierStatus = "Nicht gespeichert · " + ex.Message; }

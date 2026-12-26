@@ -98,7 +98,11 @@
             </Border>
             <Border Classes="panel">
               <StackPanel Spacing="8">
-                <TextBlock Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Command="{Binding NavigateCommand}" CommandParameter="8" Content="Tempomat prüfen …"/>
+                  <TextBlock VerticalAlignment="Center" Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
+                  <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !HasNextReview}" Text="Für eine gezielte Prüfung eine Diagnoseakte oder zwei Zündzyklen auswerten. Im Signalmonitor gibt es ein SET-Beispiel."/>
+                </DockPanel>
                 <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>

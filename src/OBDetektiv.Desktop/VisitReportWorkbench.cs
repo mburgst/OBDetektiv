@@ -4,14 +4,39 @@ using OBDetektiv.Core;
 
 namespace OBDetektiv.Desktop;
 
-// Per-visit HTML report from what this session holds: the last real ELM fault read, the current live
-// recording with its thermostat check, and the user's notes.
+// Assemble the selected visit without consulting transient adapter or export permissions.
 public sealed partial class MainViewModel
 {
     private string _visitStatus = "";
 
-    public string VisitVehicle { get => ActiveVisit.Vehicle; set { ActiveVisit.Vehicle = (value ?? "").Length > VisitReport.MaxVehicle ? value![..VisitReport.MaxVehicle] : value ?? ""; EditVisit(); Notify(); Notify(nameof(VisitVinHint)); } }
-    public string VisitNotes { get => ActiveVisit.Notes; set { ActiveVisit.Notes = value ?? ""; EditVisit(); Notify(); Notify(nameof(VisitContents)); Notify(nameof(VisitVinHint)); } }
+    public string VisitVehicle
+    {
+        get => ActiveVisit.Vehicle;
+        set
+        {
+            value ??= "";
+            if (value.Length > VisitReport.MaxVehicle) value = value[..VisitReport.MaxVehicle];
+            if (value == ActiveVisit.Vehicle) return;
+            ActiveVisit.Vehicle = value;
+            EditVisit();
+            Notify();
+            Notify(nameof(VisitVinHint));
+        }
+    }
+
+    public string VisitNotes
+    {
+        get => ActiveVisit.Notes;
+        set
+        {
+            if (ActiveVisit.Notes == (value ?? "")) return;
+            ActiveVisit.Notes = value ?? "";
+            EditVisit();
+            Notify();
+            Notify(nameof(VisitContents));
+            Notify(nameof(VisitVinHint));
+        }
+    }
     public const string VinHintText = "Hier steht wohl eine Fahrgestellnummer. Sie wird in Berichten und in der Fahrzeugakte als „[Fahrgestellnummer ausgeblendet]“ ersetzt.";
     public string VisitVinHint => VinMask.Contains(ActiveVisit.Vehicle) || VinMask.Contains(ActiveVisit.Notes) ? VinHintText : "";
     public string VisitStatus { get => _visitStatus; set { _visitStatus = value; Notify(); } }
@@ -83,11 +108,11 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Diagnosebericht speichern", SuggestedFileName = $"OBDetektiv-Bericht-{DateTime.Now:yyyy-MM-dd}.html",
-                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = false
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            OfflineEvidenceFiles.SaveHtml(path, html);
             if (input.Context?.Id != vm.ActiveVisit.Id) return;
             vm.MarkVisitSaved();
             vm.VisitStatus = "Gespeichert: " + path + ". Mit Doppelklick im Browser öffnen; zum Drucken oder als PDF über das Druckmenü des Browsers.";

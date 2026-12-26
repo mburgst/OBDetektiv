@@ -33,7 +33,7 @@ static void WriteStatus()
 
 int Run(string[] args)
 {
-    if(args.Length==0 || args[0] is "help" or "--help") {Console.WriteLine("OBDetektiv "+AppVersion.Value+" | elm-review FILE.json [NEW.html] | elm-lab capture SCENARIO | worker-check j2534|elm | session-review CASE | module-history FILE FILE [FILE ...] | trigger-review FILE METRIC below|above THRESHOLD HYSTERESIS BEFORE_S AFTER_S GAP_S | recorder-plan coolant|battery | electrical-plan CASE | acquisition-plan CASE [CATALOG] | guided-signals CASE | journal-review FILE | probe-review RESULT [JOURNAL] | probe-review --journal JOURNAL | stand-session sample A/B|review A.json [B.json]|html A.json [B.json] NEW.html|create PROFILE ID UTC LEVER FUNCTION STOP NOTE SUPPLY GRA NEW.json | supply-review sample|FILE.json [NEW.html] | gra-cycle list|suite|html A.json B.json NEW.html|demo SCENARIO|sample SCENARIO A/B|pack CAPTURE CATALOG PROFILE ID REPORT VOLTS NEW_FILE|compare A.json B.json | motor-preview ID PART SOFTWARE VERSION [DEFINITIONS.json] | stand-lab list|run SCENARIO|suite | gra-review CAPTURE.json [DEFINITIONS.json] | gra-lab list|run SCENARIO|capture SCENARIO|definitions|suite | elm-lab list|run SCENARIO|suite | elm-fault-lab suite|run SCENARIO | elm-faults COMn BINDING --confirm-stationary-stable --confirm-0100-03 | elm-ports | elm-probe COMn BINDING --confirm-stationary | probe-lab list | probe-lab run SCENARIO | probe-lab suite | lifecycle-lab suite | adapter-lab list | adapter-lab run SCENARIO | adapter-lab suite | telemetry-lab list | telemetry-lab recording SCENARIO | telemetry-lab dossier SCENARIO | correlation-review FILE GAP_S METRIC METRIC [METRIC ...] | vehicle-lab list | vehicle-lab run SCENARIO [CHECK ...] | vehicle-lab dossier SCENARIO [CHECK ...] | lab list | lab run OP SCENARIO | lab suite | hypotheses FILE | investigation FILE | workflow-review PACKAGE CASE | workflow-validate PACKAGE | repeat-signals BEFORE AFTER | csv-preview CSV SEP | csv-suggest CSV [--start ISO] | thermostat-compare BEFORE AFTER | dtc-guide CODE [CODE ...] | freeze-story VEHICLE_DATA_JSON | bench [iterations] | dossier help | fault-case-demo | fault-case-review FILE | fault-case-html FILE NEW_HTML | csv-import CSV MAPPING NEW_JSON | package-review PACKAGE | repair-compare PACKAGE BEFORE AFTER | event-review PACKAGE TELEMETRY | workspace-review FILE | series-review FILE GAP_S CONSTANT_S METRIC [METRIC ...] | measurement-review FILE SELECTION_JSON | digital-review FILE | digital-demo | standard-obd-review READINESS MODE03 MODE07 MODE0A | gd101-tp20 plan | gateway-trace FILE | gateway-record FILE | inspect FILE | abi 19|03|16 [SCENARIO] | long-sample 19|03|16 | sample 19|03|16 | simulate 19|03|16 | review FILE | gd101-id simulate 19|03|16 [SCENARIO] | gd101-id sample 19|03|16 | gd101-id review FILE | gra-direct sample 03|16 | gra-direct review FILE | gra-direct simulate 03|16 identity|faults|mismatch|supply|silent|negative | gra-module-faults demo|FILE | reference-plan FILE TOPIC | reference-template TOOL | reference-review FILE | reference-compare REFERENCE CANDIDATE | inventory-review FILE | inventory-template | route-review FILE | kwp-offline SERVICE ID_HEX HEX | tp20-offline FILE | freeze-offline PID_HEX FRAME_HEX HEX | support-info | driver-check DRIVER | driver-file-check FILE [--sha256 HASH] | obd-route DRIVER --confirm-stationary --sha256 HASH --dll-path PATH | route-decode HEX | agent help | history help | definition-profiles FILE [MODULE PART VERSION PROTOCOL] | definitions FILE | signal-decode FILE ID MODULE PART VERSION PROTOCOL HEX | uds-trace FILE | telemetry-compare FILE PRIMARY SECONDARY [--window SECONDS] | modules | uds-demo OP SCENARIO | uds-offline OP HEX | engine-uds DRIVER OP --confirm-stationary --confirm-engine-route --sha256 HASH --dll-path PATH | plan [ID] | signal-assess FILE | telemetry-review FILE | dtc-decode HEX | uds-dtc-decode HEX | uds-identity-decode HEX | workshop-html FILE OUTPUT | status | drivers | probe DRIVER --confirm [--sha256 HASH [--dll-path PATH]] | scan --demo | faults --demo [--scenario NAME] | cruise --demo [--scenario NAME] [--step ID] [--out FILE] | report FILE | assess FILE | telemetry --demo [--seconds N] [--cold] [--out FILE] | replay FILE [--csv FILE] | obd-faults <driver-id> --confirm-stationary --sha256 HASH --dll-path PATH | obd-snapshot <driver-id> --confirm-stationary --sha256 HASH --dll-path PATH [--out FILE]\nScenarios: healthy, resumeFault, brakeStuck, noData. JSON output; errors on stderr. No ECU configuration writes. Experimental standard OBD snapshot only.");return 0;}
+    if (args.Length == 0 || args[0] is "help" or "--help") { CommandHelp.Show(args); return 0; }
     void Print(object value)=>Console.WriteLine(ReportJson.Serialize(value));
     string? Option(string name) {var i=Array.IndexOf(args,name);return i<0?null:i+1<args.Length&&!args[i+1].StartsWith("--")?args[i+1]:throw new ArgumentException("Wert fehlt: "+name);}
     void RequireDemo(){if(!args.Contains("--demo")) throw new ArgumentException("Dieser Befehl unterstützt nur Simulation. --demo explizit angeben.");}
@@ -57,7 +57,7 @@ int Run(string[] args)
             Print(ElmFaults.ParseWorker(result.Output,new(id,probeOptions![0])));
             return;
         }
-        if(output is not null){var r=System.Text.Json.JsonSerializer.Deserialize<TelemetryRecording>(result.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Ausgabe.");Telemetry.Save(r,output);}
+        if(output is not null){var r=System.Text.Json.JsonSerializer.Deserialize<TelemetryRecording>(result.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Ausgabe.");Telemetry.SaveNew(r,output);}
         Console.WriteLine(result.Output.Trim());
     }
     (string? Hash,string? Path) ProbeOptions(string confirmation)
@@ -299,7 +299,7 @@ int Run(string[] args)
             if(useStore){var loaded=VehicleHistoryStore.Default.LoadAll();readings=loaded.Readings;skipped=loaded.Skipped;}
             else readings=histFiles.Select(VehicleDataFile.Load).ToArray();
             var history=VehicleHistory.Analyze(readings);
-            if(histHtml!=null){if(!Path.GetExtension(histHtml).Equals(".html",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("HTML-Dateiendung erforderlich.");File.WriteAllText(histHtml,VehicleHistory.RenderHtml(history,histVehicle,DateTimeOffset.Now),new System.Text.UTF8Encoding(false));}
+            if(histHtml!=null){if(!Path.GetExtension(histHtml).Equals(".html",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("HTML-Dateiendung erforderlich.");OfflineEvidenceFiles.SaveHtml(histHtml, VehicleHistory.RenderHtml(history, histVehicle, DateTimeOffset.Now));}
             Print(new{summary=VehicleHistory.Summary(history),skipped,history,html=histHtml});
             break;
         }
@@ -581,32 +581,9 @@ int Run(string[] args)
             Print(LiveAnalysis.Analyze(Telemetry.Load(args[1]),liveKind,VehicleProfileHints.DisplacementLiters(motor),VehicleProfileHints.TurboExpected(motor,liveKind)));break;
         }
         case "visit-report":
-        {
-            const string usage="visit-report OUTPUT.html [--live MESSUNG.json] [--codes P0128,...|--no-codes|--fault-lab SZENARIO] [--data-lab SZENARIO] [--history-lab SZENARIO|--history-store] [--ambient GRAD] [--vehicle TEXT] [--notes DATEI.txt]";
-            if(args.Length<2)throw new ArgumentException(usage);
-            TelemetryRecording? visitRec=null;IReadOnlyList<VisitFaultSection>? visitFaults=null;bool faultSim=false;double? visitAmbient=null;string visitVehicle="",visitNotes="";VehicleDataSnapshot? visitData=null;VehicleHistoryResult? visitHistory=null;
-            for(int i=2;i<args.Length;i++)
-            {
-                string opt=args[i];if(i+1>=args.Length&&opt is not ("--no-codes" or "--history-store"))throw new ArgumentException(usage);
-                switch(opt)
-                {
-                    case "--live" when visitRec==null: visitRec=Telemetry.Load(args[++i]);break;
-                    case "--codes" when visitFaults==null: visitFaults=VisitReport.FromCodes(args[++i].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(c=>System.Text.RegularExpressions.Regex.IsMatch(c,"^[PCBU][0-9A-F]{4}$")?c:throw new ArgumentException("Ungültiger Fehlercode: "+c)).ToArray());break;
-                    case "--no-codes" when visitFaults==null: visitFaults=VisitReport.FromCodes([]);break;
-                    case "--fault-lab" when visitFaults==null: visitFaults=VisitReport.FromElm(ElmFaultLab.Run(args[++i]).Result);faultSim=true;break;
-                    case "--ambient" when visitAmbient==null: visitAmbient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);break;
-                    case "--data-lab" when visitData==null: visitData=ElmDataLab.Run(args[++i]).Result.Data;break;
-                    case "--history-lab" when visitHistory==null: visitHistory=VehicleHistory.Analyze(VehicleHistoryLab.Series(args[++i]));break;
-                    case "--history-store" when visitHistory==null: visitHistory=VehicleHistory.Analyze(VehicleHistoryStore.Default.LoadAll().Readings);break;
-                    case "--vehicle": visitVehicle=args[++i];break;
-                    case "--notes": var notesFile=new FileInfo(args[++i]);if(notesFile.Length>VisitReport.MaxNotes*4)throw new InvalidDataException("Notizdatei zu groß.");visitNotes=File.ReadAllText(notesFile.FullName);break;
-                    default: throw new ArgumentException(usage);
-                }
-            }
-            VisitReport.Save(args[1],new(DateTimeOffset.Now,visitVehicle,visitNotes,visitFaults,faultSim,visitRec,visitAmbient,visitData,null,visitHistory));
-            Print(new{path=args[1],faults=visitFaults!=null,live=visitRec!=null,simulated=faultSim||visitRec?.Source is "simulation" or ElmLive.SimulationSource});
+        case "thermostat-review":
+            Print(ReportCommands.Run(args));
             break;
-        }
         case "freeze-story":
             if(args.Length!=2)throw new ArgumentException("freeze-story VEHICLE_DATA_JSON");
             Print(FreezeFrameStory.Read(VehicleDataFile.Load(args[1]))?? throw new InvalidOperationException("Kein Freeze Frame in der Datei."));break;
@@ -616,17 +593,6 @@ int Run(string[] args)
         case "thermostat-compare":
             if(args.Length!=3)throw new ArgumentException("thermostat-compare BEFORE.json AFTER.json");
             Print(ThermostatComparison.Compare(Telemetry.Load(args[1]),Telemetry.Load(args[2])));break;
-        case "thermostat-review":
-            if(args.Length<2)throw new ArgumentException("thermostat-review FILE [--ambient GRAD] [--codes P0128,...|--no-codes]");
-            double? ambient=null;IReadOnlyList<string>? thermoCodes=null;
-            for(int i=2;i<args.Length;i++)
-            {
-                if(args[i]=="--ambient"&&i+1<args.Length&&ambient==null)ambient=double.Parse(args[++i],System.Globalization.CultureInfo.InvariantCulture);
-                else if(args[i]=="--codes"&&i+1<args.Length&&thermoCodes==null)thermoCodes=args[++i].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(c=>System.Text.RegularExpressions.Regex.IsMatch(c,"^[PCBU][0-9A-F]{4}$")?c:throw new ArgumentException("Ungültiger Fehlercode: "+c)).ToArray();
-                else if(args[i]=="--no-codes"&&thermoCodes==null)thermoCodes=[];
-                else throw new ArgumentException("thermostat-review FILE [--ambient GRAD] [--codes P0128,...|--no-codes]");
-            }
-            Print(ThermostatAnalysis.Analyze(Telemetry.Load(args[1]),new(ambient,thermoCodes)));break;
         case "telemetry-review": if(args.Length!=2)throw new ArgumentException("telemetry-review FILE");Print(RecordingReview.Analyze(Telemetry.Load(args[1])));break;
         case "uds-dtc-decode": if(args.Length!=2)throw new ArgumentException("uds-dtc-decode HEX");Print(UdsEvidence.Dtcs(args[1]));break;
         case "uds-identity-decode": if(args.Length!=2)throw new ArgumentException("uds-identity-decode HEX");Print(UdsEvidence.Identity(args[1]));break;
@@ -667,9 +633,9 @@ int Run(string[] args)
         case "_obd-worker": Print(StandardObd.ReadSnapshot(EcuWorkerBinding(3)));break;
         case "scan": RequireDemo();Print(new {source=Demo.Source,vehicle=Demo.Vehicle,modules=Demo.Modules});break;
         case "faults": RequireDemo();Print(new {source=Demo.Source,scenario=GetScenario(),faults=Demo.Faults(GetScenario())});break;
-        case "cruise": RequireDemo();var session=new CruiseSession(GetScenario());var step=Option("--step");if(step is not null) session.Capture(step);else foreach(var s in CruiseSession.Steps) session.Capture(s.Id);var report=session.Report();var path=Option("--out");if(path is not null) ReportJson.Save(report,path);Print(report);break;
-        case "telemetry": RequireDemo();var recording=Telemetry.MakeDemo(int.Parse(Option("--seconds")??"120"),args.Contains("--cold"));var outPath=Option("--out");if(outPath is not null)Telemetry.Save(recording,outPath);Print(recording);break;
-        case "replay": if(args.Length<2)throw new ArgumentException("replay FILE [--csv FILE]");var replay=Telemetry.Load(args[1]);var csv=Option("--csv");if(csv is not null)Telemetry.Csv(replay,csv);Print(replay);break;
+        case "cruise": RequireDemo();var session=new CruiseSession(GetScenario());var step=Option("--step");if(step is not null) session.Capture(step);else foreach(var s in CruiseSession.Steps) session.Capture(s.Id);var report=session.Report();var path=Option("--out");if(path is not null) DiagnosticDossier.SaveNewText(path, ReportJson.Serialize(report));Print(report);break;
+        case "telemetry": RequireDemo();var recording=Telemetry.MakeDemo(int.Parse(Option("--seconds")??"120"),args.Contains("--cold"));var outPath=Option("--out");if(outPath is not null)Telemetry.SaveNew(recording,outPath);Print(recording);break;
+        case "replay": if(args.Length<2)throw new ArgumentException("replay FILE [--csv FILE]");var replay=Telemetry.Load(args[1]);var csv=Option("--csv");if(csv is not null)Telemetry.ExportCsv(replay,csv);Print(replay);break;
         case "assess": if(args.Length!=2)throw new ArgumentException("assess FILE");Print(CruiseAnalysis.Evaluate(ReportJson.Load(args[1])));break;
         case "report": if(args.Length!=2) throw new ArgumentException("report FILE");Print(ReportJson.Load(args[1]));break;
         default: throw new ArgumentException("Unbekannter Befehl: "+args[0]);

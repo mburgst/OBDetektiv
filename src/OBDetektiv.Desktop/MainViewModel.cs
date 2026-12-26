@@ -42,12 +42,13 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
     public ICommand NavigateCommand{get;} public ICommand ThemeCommand{get;} public ICommand ResetCommand{get;} public ICommand NextCommand{get;} public ICommand AllCommand{get;} public ICommand DriversCommand{get;} public ICommand SaveCommand{get;} public ICommand LoadCommand{get;} public ICommand RefreshReportCommand{get;}
     public MainViewModel()
     {
+        InitializeVisitCommands();
         NavigateCommand=new ActionCommand(p=>{if(int.TryParse(p?.ToString(),out var i))Page=i;});
         ThemeCommand=new ActionCommand(_=>ThemeIndex=Application.Current?.ActualThemeVariant==ThemeVariant.Dark?1:0);
         ResetCommand=new ActionCommand(_=>Reset());NextCommand=new ActionCommand(_=>{if(Progress<CruiseSession.Steps.Count)_session.Capture(CruiseSession.Steps[Progress].Id);Update();});
         AllCommand=new ActionCommand(_=>{foreach(var step in CruiseSession.Steps)_session.Capture(step.Id);Update();});
         DriversCommand=new ActionCommand(_=>{if(HardwareBusy)return;try{DriverList=Drivers.Discover();SelectedDriver=null;ConfirmHardware=false;DriverStatus=!OperatingSystem.IsWindows()?"Treibererkennung nur unter Windows.":$"{DriverList.Count} registrierte J2534-Einträge (nicht zwingend angeschlossen).";}catch(Exception ex){DriverList=[];SelectedDriver=null;DriverStatus=ex.Message;}});
-        SaveCommand=new ActionCommand(_=>{try{ReportJson.Save(_session.Report(),DesktopFiles.PrepareExport(ReportPath));RefreshReport();ReportStatus="Demo-Bericht gespeichert: "+ReportPath;}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
+        SaveCommand=new ActionCommand(_=>{try{DiagnosticDossier.SaveNewText(DesktopFiles.PrepareExport(ReportPath), ReportJson.Serialize(_session.Report()));RefreshReport();ReportStatus="Demo-Bericht gespeichert: "+ReportPath;}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
         LoadCommand=new ActionCommand(_=>{try{ReportText=ReportJson.Serialize(ReportJson.Load(ReportPath));ReportStatus="Replay: importierter Demo-Bericht, aktuelle Sitzung unverändert.";}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
         RefreshReportCommand=new ActionCommand(_=>RefreshReport());RefreshReport();InitializeWorkbench();InitializeDiagnostics();InitializeHardwareDiagnostics();InitializeUds();InitializeComparison();InitializeOfflineTools();InitializeHistory();InitializeAdaptive();InitializeLegacy();InitializeRouteTrace();InitializeInventory();InitializeDigital();InitializePreferences();InitializeMeasurementWorkspace();InitializeInstruments();InitializeFaultCase();InitializeDossier();InitializeVirtualLab();InitializeNavigation();InitializeCorrelation();InitializeTelemetryLab();InitializeRecorder();
     }

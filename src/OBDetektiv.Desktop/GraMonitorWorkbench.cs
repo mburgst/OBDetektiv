@@ -100,6 +100,8 @@ public sealed partial class MainViewModel
             try
             {
                 var a=GraCycles.Load(CycleA);
+                if (a.Context.VehicleProfileId is { } profile && profile != HistoryVehicle?.Id)
+                    throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
                 if(string.IsNullOrWhiteSpace(CycleB))
                 {
                     var review=GraCycles.Review(a);
@@ -134,8 +136,6 @@ public sealed partial class MainViewModel
 
     private void ShowPair(GraCycleComparison result)
     {
-        if (result.A.Context.VehicleProfileId is { } profile && profile != HistoryVehicle?.Id)
-            throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
         var a=result.A;
         var b=result.B;
         string context=Describe("A",a.Context,a.CapturedUtc)+"\n"+Describe("B",b.Context,b.CapturedUtc);

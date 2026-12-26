@@ -131,8 +131,8 @@ public partial class MainWindow
         if (DataContext is not MainViewModel vm || vm.VehicleData is not { } data) return;
         try
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Fahrzeugdaten privat speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugdaten-{DateTime.Now:yyyy-MM-dd}.json", DefaultExtension = "json", FileTypeChoices = [VehicleJson], ShowOverwritePrompt = true });
-            if (file == null) return;
+            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "Fahrzeugdaten privat speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugdaten-{DateTime.Now:yyyy-MM-dd}.json", DefaultExtension = "json", FileTypeChoices = [VehicleJson], ShowOverwritePrompt = false });
+            if (file == null || !ReferenceEquals(vm.VehicleData, data)) return;
             VehicleDataFile.SaveNew(file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich."), data);
             vm.VehicleFileStatus = "Gespeichert. Nach einer Reparatur erneut lesen und mit dieser Datei vergleichen.";
         }
@@ -145,7 +145,7 @@ public partial class MainWindow
         try
         {
             var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "Frühere Fahrzeugdaten öffnen", AllowMultiple = false, FileTypeFilter = [VehicleJson] });
-            if (files.Count == 0) return;
+            if (files.Count == 0 || !ReferenceEquals(vm.VehicleData, now)) return;
             var before = VehicleDataFile.Load(files[0].TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich."));
             vm.VehicleDataComparison = VehicleDataFile.Compare(before, now);
             vm.VehicleFileStatus = "Vergleich: frühere Datei (vorher) mit der aktuellen Lesung (nachher).";
