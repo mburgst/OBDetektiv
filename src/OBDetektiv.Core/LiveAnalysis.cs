@@ -42,8 +42,11 @@ public static class LiveAnalysis
         // Extended ELM set only: mixture adaptation, oil temperature, EGR.
         if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
-        if (frames.Count(f => Value(f, "speed") is >= 5) >= 5) findings.Add(Consumption(frames, engine));
-        if (TripSummary.Finding(frames) is { } trip) findings.Insert(1, trip);
+        if (TripSummary.Build(frames) is { } trip)
+        {
+            findings.Add(Consumption(trip, engine));
+            findings.Insert(1, TripSummary.Finding(trip));
+        }
         if (KeyOn(frames) is { } keyOn) findings.Add(keyOn);
         var limits = new List<string>
         {
@@ -70,33 +73,27 @@ public static class LiveAnalysis
     // for a petrol engine without 5E estimated from the air mass at lambda 1. Diesel runs lean, so the
     // air mass says nothing about its fuel: without 5E it is not assessed. Information only, no limit.
     public const double PetrolDensityGramsPerLitre = 745, Stoichiometric = 14.7;
-    private static LiveFinding Consumption(IReadOnlyList<TelemetryFrame> frames, EngineKind engine)
+    private static LiveFinding Consumption(TripSummaryResult trip, EngineKind engine)
     {
         const string area = "Verbrauch (Bordcomputer)";
-        var driving = frames.Where(f => Value(f, "speed") is >= 5).ToArray();
-        var rated = driving.Where(f => Opt(f, "fuel-rate") is not null).ToArray();
-        string kind; double[] rates; double[] speeds;
-        if (rated.Length >= 5)
+        double seconds = trip.MovingMinutes * 60;
+        double km = seconds * trip.AvgMovingKmh / 3600;
+        var coverage = trip.Driving;
+        string kind = "gemessen (PID 5E)";
+        if (!coverage.Covers(seconds, km))
         {
-            kind = "gemessen (PID 5E)";
-            rates = rated.Select(f => Opt(f, "fuel-rate")!.Value).ToArray(); speeds = rated.Select(f => Value(f, "speed")!.Value).ToArray();
-        }
-        else if (engine == EngineKind.Petrol && driving.Count(f => Value(f, "maf") is > 0) >= 5)
-        {
+            if (engine != EngineKind.Petrol || !trip.Estimate.Covers(seconds, km))
+                return new(area, FindingLevel.NotAssessable,
+                    $"PID 5E deckt {N(coverage.Seconds)} von {N(seconds)} Fahrsekunden und {N(coverage.DistanceKm)} von {N(km)} km ab.",
+                    "Zu wenige gemeinsame Intervalle. Die Schätzung aus der Luftmasse setzt einen Benzinmotor voraus.",
+                    "Aufzeichnung auf Lücken und fehlende Werte prüfen.");
+            coverage = trip.Estimate;
             kind = "geschätzt aus der Luftmasse (Benziner, Lambda 1)";
-            var withMaf = driving.Where(f => Value(f, "maf") is > 0).ToArray();
-            rates = withMaf.Select(f => Value(f, "maf")!.Value * 3600 / (Stoichiometric * PetrolDensityGramsPerLitre)).ToArray();
-            speeds = withMaf.Select(f => Value(f, "speed")!.Value).ToArray();
         }
-        else
-            return new(area, FindingLevel.NotAssessable, "Kein Kraftstoffverbrauch (PID 5E) mitgelesen.",
-                engine == EngineKind.Petrol ? "Zu wenige Fahrwerte mit Luftmasse." : "Ohne PID 5E lässt sich der Verbrauch nur beim Benziner aus der Luftmasse schätzen. Ein Diesel läuft mit Luftüberschuss; seine Luftmasse sagt nichts über den Kraftstoff. Motorart im Fahrzeugprofil eintragen.",
-                "Fahrt mit erweiterten Werten aufzeichnen; nicht jedes Steuergerät bietet PID 5E an.");
-        double perHundred = rates.Average() / speeds.Average() * 100;
-        var idleRates = frames.Where(f => Value(f, "speed") is 0 && Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Opt(f, "fuel-rate") is not null).Select(f => Opt(f, "fuel-rate")!.Value).ToArray();
-        string idle = idleRates.Length >= 3 ? $" Leerlauf {N(idleRates.Average())} l/h." : "";
-        return new(area, FindingLevel.Normal, $"Etwa {N(perHundred)} l/100 km bei durchschnittlich {N(speeds.Average(), "0")} km/h ({driving.Length} Fahrwerte), {kind}.{idle}",
-            "Nur ein Abschnitt dieser Aufzeichnung, kein Langzeitverbrauch. Hängt stark von Strecke, Steigung und Fahrweise ab.", "—");
+        string idle = trip.IdleLitresPerHour is { } rate ? $" Leerlauf {N(rate)} l/h." : "";
+        return new(area, FindingLevel.Normal,
+            $"In Fahrt {N(coverage.PerHundred!.Value)} l/100 km, {kind}. Abgedeckt {N(coverage.Seconds)} von {N(seconds)} Fahrsekunden und {N(coverage.DistanceKm)} von {N(km)} km.{idle}",
+            "Nur die erfassten Fahrintervalle ab 5 km/h. Die Fahrtübersicht schließt Standzeit ein. Lücken über 30 s bleiben offen.", "—");
     }
 
     // Ignition on, engine off: nothing moves air or heat, so related sensors must agree. Intake pressure

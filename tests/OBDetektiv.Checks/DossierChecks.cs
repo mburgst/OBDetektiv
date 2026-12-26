@@ -97,6 +97,16 @@ internal static class TripChecks
         var tg = TripSummary.Build(gap)!;
         check(tg.Gaps == 1 && tg.DistanceKm < t.DistanceKm && TripSummary.Finding(gap)!.Meaning.Contains("Lücke"), "Trip: gaps skipped and named");
         check(TripSummary.Build(frames.Select(f => F((int)(f.CapturedAt - t0).TotalSeconds, 0, null, 70)).ToList()) is null, "Trip: standstill recording has no trip");
+        var sparse = Enumerable.Range(0, 13).Select(i => F(i * 10, 60, i < 6 ? 3 : 9, 90)).ToList();
+        var dense = sparse.Concat(Enumerable.Range(0, 5).Select(i => F(i * 10 + 5, 60, 3, 90))).OrderBy(x => x.CapturedAt).ToList();
+        var a = TripSummary.Build(sparse)!;
+        var b = TripSummary.Build(dense)!;
+        check(Math.Abs(a.Driving.PerHundred!.Value - b.Driving.PerHundred!.Value) < 1e-8 && b.Driving.Seconds == 120,
+            "Fuel: doubling the sample rate in one segment does not bias the result");
+        check(t.Driving.PerHundred < t.Total.PerHundred && tg.Total.Seconds == 499,
+            "Fuel: idle fuel only counts towards total and a 101 second gap is excluded");
+        var missing = TripSummary.Build(sparse.Select((f,i) => i == 6 ? F(60, 60, null, 90) : f).ToArray())!;
+        check(missing.Total.Seconds == 100 && missing.Driving.Intervals == 10, "Fuel: missing value excludes both adjacent intervals");
         var finding = TripSummary.Finding(frames)!;
         check(finding.Area == "Fahrtübersicht" && finding.Observation.Contains("Autobahn 60 %") && finding.Observation.Contains("l/100 km"), "Trip: plain-language finding");
     }
