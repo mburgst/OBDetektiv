@@ -172,7 +172,8 @@ public partial class MainWindow
     // Jump bar on long pages: scrolls the named section into view.
     private void Jump_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (sender is not Avalonia.Controls.Control { Tag: string name } || Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Control>(this, name) is not { } target) return;
+        if (sender is not Avalonia.Controls.Control { Tag: string name } || Pages.SelectedContent is not DeferredPage page ||
+            page.Section(name) is not { } target) return;
         // Put the section at the top of its page, not just somewhere into view.
         var scroll = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Avalonia.Controls.ScrollViewer>(target);
         if (scroll?.Content is Avalonia.Visual content && Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(0, 0), content) is { } p)

@@ -51,15 +51,23 @@ try
         var tabs = window.GetLogicalDescendants().OfType<TabControl>().First();
         Check(tabs.ItemCount == MainViewModel.PageCount, "tab-count", $"{tabs.ItemCount} != {MainViewModel.PageCount}");
 
+        var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
+        Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
         vm.ExpertMode = false; Pump();
         int simpleVisible = VisibleTabs(tabs);
         Check(simpleVisible == MainViewModel.PageCount - MainViewModel.ExpertPages.Count, "simple-view-tabs", simpleVisible.ToString());
         WalkTabs("simple-de", window, tabs, vm, expert: false);
+        Check(pages.Count(p => p.Child != null) == simpleVisible - 1, "hidden-tabs-not-built");
 
         vm.NavigateCommand.Execute(MainViewModel.ExpertPages.First().ToString()); Pump();
         Check(vm.ExpertMode, "expert-page-switches-view-on");
         Check(VisibleTabs(tabs) == MainViewModel.PageCount, "expert-view-tabs", VisibleTabs(tabs).ToString());
         WalkTabs("expert-de", window, tabs, vm, expert: true);
+        var originalViews = pages.Select(p => p.Child).ToArray();
+        Check(originalViews.All(v => v is ScrollViewer), "expert-all-pages-built");
+        foreach (var section in new[] { "JumpLive", "JumpBattery", "JumpCharts", "JumpAnalysis", "JumpThermostat",
+                     "JumpFaultHistory", "JumpVehicleData", "GraModulePanel", "JumpService", "JumpTimeline", "JumpProfiles" })
+            Check(pages.Count(p => p.Section(section) != null) == 1, "named-section-" + section);
 
         vm.ToggleExpertCommand.Execute(null); Pump();
         Check(!vm.ExpertMode && vm.Page == 0, "expert-off-returns-to-overview", $"page {vm.Page}");
@@ -116,6 +124,9 @@ try
         double before = liveScroll?.Offset.Y ?? -1;
         jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
         Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
+        var offset = liveScroll!.Offset;
+        vm.Page = 0; Pump(); vm.Page = 6; Pump();
+        Check(pages.Select(p => p.Child).SequenceEqual(originalViews) && liveScroll.Offset == offset, "keep-tab-instance-and-scroll");
         Check(vm.HasLiveTiles == (vm.VisibleFrames.Count > 0) && vm.LiveTileRows.Count == vm.LatestValues.Count, "live-tiles", vm.LiveTileRows.Count.ToString());
         vm.DtcLookup = "Thermostat"; Check(vm.DtcLookupResult.Contains("P0128"), "dtc-word-search", vm.DtcLookupResult); vm.DtcLookup = "";
         Check(vm.ServiceRows.Count == 5 && vm.GarageLines.Count >= 2 && vm.GarageServiceLines.Count >= 1, "garage-and-service-plan", vm.GarageTitle);
@@ -291,7 +302,8 @@ void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, boo
             string header = item.Header?.ToString() ?? "";
             var texts = window.GetLogicalDescendants().OfType<TextBlock>()
                 .Where(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)).Count();
-            bool ok = tabs.SelectedIndex == i && header.Length > 0 && texts > 5;
+            bool attached = item.Content is DeferredPage { Child: { IsEffectivelyVisible: true } } or ScrollViewer { IsEffectivelyVisible: true };
+            bool ok = attached && tabs.SelectedIndex == i && header.Length > 0 && texts > 5;
             Check(ok, $"{pass}-tab{i:00}", $"selected {tabs.SelectedIndex}, header '{header}', texts {texts}");
             if (shots != null) SaveShot(window, Path.Combine(shots, $"{pass}-tab{i:00}.png"));
         }

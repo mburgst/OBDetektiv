@@ -20,6 +20,11 @@ if(args.Length==1&&args[0]=="--worker-fixture-journal")
 if(args.Length==1&&args[0]=="--worker-fixture-hang"){Thread.Sleep(10000);return;}
 if(args.Length==1&&args[0]=="--worker-fixture-large"){Console.Write(new string('x',2*1024*1024+1));return;}
 void Assert(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS: "+message);}
+EvidenceBoundaryChecks.Run(Assert);
+OfflineStandMatrix.Run(Assert);
+CsvBoundaryChecks.Run(Assert);
+OfflineReplayMatrix.Run(Assert);
+BoundaryMatrixChecks.Run(Assert);
 AdaptiveChecks.Run(Assert);
 ElmChecks.Run(Assert);
 ElmFaultChecks.Run(Assert);

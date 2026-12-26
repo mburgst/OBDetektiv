@@ -84,7 +84,7 @@ public partial class MainWindow:Window
         if(DataContext is not MainViewModel vm)return;
         vm.OpenAdapter();
         vm.ElmFaultMode=false;
-        HardwareScroll.Offset=default;
+        if (HardwarePage.Child is ScrollViewer scroll) scroll.Offset = default;
     }
     private void OpenElmFaults_Click(object? sender, RoutedEventArgs e)
     {
@@ -92,7 +92,7 @@ public partial class MainWindow:Window
         vm.OpenAdapter();
         vm.ElmConsent=false;
         vm.ElmFaultMode=true;
-        HardwareScroll.Offset=default;
+        if (HardwarePage.Child is ScrollViewer scroll) scroll.Offset = default;
     }
     private void SavePreferences_Click(object? sender, RoutedEventArgs e)
     {

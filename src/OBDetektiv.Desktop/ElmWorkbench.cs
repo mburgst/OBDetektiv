@@ -49,6 +49,8 @@ public sealed partial class MainViewModel
         {
             if (!HardwareIdle || _elmPort == value || (value != null && !ElmPorts.Contains(value))) return;
             _elmPort = value;
+            // Each consent belongs to the exact selected binding, even after deselection.
+            NotifyElmLive();
             ClearElmFaults();
             ElmConsent = false;
             ShowElm(null, value == null ? "Anschluss auswählen." : $"{value.Port} ausgewählt. Der Port ist noch geschlossen. Zum Lesen einmalig bestätigen.");
