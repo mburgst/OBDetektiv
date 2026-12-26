@@ -649,7 +649,7 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Diagnosetermine"/>
               <TextBlock Text="{Binding VisitHeading}" TextWrapping="Wrap"/>
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Geöffnete Termine bleiben bis zum Beenden verfügbar. Für die nächste Sitzung den Termin ausdrücklich speichern. Ein Wechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Änderungen werden automatisch lokal gespeichert. Nach einem Neustart das passende Profil und den gespeicherten Termin auswählen. Ein Wechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
               <WrapPanel IsEnabled="{Binding HardwareIdle}">
                 <TextBlock Text="Fahrzeugprofil" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
                 <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" PlaceholderText="Nicht zugeordnet" MinWidth="240" Margin="0,0,8,6"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
@@ -671,7 +671,7 @@
               </WrapPanel>
               <TextBlock Text="{Binding VisitStorageStatus}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding VisitStorageMessage}" TextWrapping="Wrap" IsVisible="{Binding VisitStorageMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Der Termin enthält auch deine Eingaben im Klartext. Er wird lokal und unverschlüsselt in der Fahrzeugakte gespeichert. Erneutes Speichern aktualisiert den geöffneten Termin."/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Die Fahrzeugakte enthält deine Eingaben unverschlüsselt. Jede Speicherung aktualisiert denselben Termin. Für einen separaten Stand „Neuer Termin“ wählen."/>
               <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
               <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>
@@ -1433,6 +1433,7 @@
         </StackPanel></ScrollViewer></TabItem>
       </TabControl>
     </Grid>
-    <Border Grid.Row="2" Background="#17283D" Padding="16,9"><Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Foreground="#D4E1F1" Text="{Binding ShellFooter}" TextTrimming="CharacterEllipsis"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellHardwareBusy}" IsVisible="{Binding HardwareBusy}"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"><Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellSafety}" FontSize="12" VerticalAlignment="Center"/><TextBlock Foreground="#A8BBD3" Text="{Binding ShellVersion}" VerticalAlignment="Center"/></StackPanel></Grid></Border>
+    <Border Grid.Row="2" Background="#17283D" Padding="16,9"><Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Foreground="#D4E1F1" Text="{Binding ShellFooter}" TextTrimming="CharacterEllipsis"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellHardwareBusy}" IsVisible="{Binding HardwareBusy}"/>
+      <TextBlock Foreground="#FFD68B" Text="{Binding VisitSaveWarning}" TextWrapping="Wrap" IsVisible="{Binding VisitSaveWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"><Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellSafety}" FontSize="12" VerticalAlignment="Center"/><TextBlock Foreground="#A8BBD3" Text="{Binding ShellVersion}" VerticalAlignment="Center"/></StackPanel></Grid></Border>
   </Grid>
 </Window>

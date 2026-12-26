@@ -76,7 +76,7 @@ Die CLI nutzt denselben Diagnosekern wie die Desktop-App. Der Befehl öffnet kei
 | **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
 | **Live-Daten** | Standardwerte über ELM327 im Stand aufzeichnen. Nur die bestätigte passive Mode-01-Aufzeichnung darf während der Fahrt weiterlaufen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
 | **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
-| **Berichte** | Diagnosetermine lokal speichern und nach einem Neustart öffnen und fortsetzen. Gesamtbild, Kurzbericht und druckbarer HTML-Bericht bleiben separat verfügbar. |
+| **Berichte** | Geänderte Diagnosetermine werden automatisch lokal und unverschlüsselt gespeichert. Nach einem Neustart den Termin im passenden Profil öffnen und fortsetzen. Gesamtbild, Kurzbericht und druckbarer HTML-Bericht bleiben separat verfügbar. |
 | **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
 | **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
 

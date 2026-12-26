@@ -229,7 +229,9 @@ try
         vm.AttentionOnly = true; Pump();
         Check(vm.MonitorRows.Length == 1, "readme-set-only-difference");
         if (shots != null) SaveShot(window, Path.Combine(shots, "demo-4.png"));
-        window.Close();
+        VisitRestartSmoke.CloseAndWait(window);
+        VisitRestartSmoke.CheckConcurrentEdit(dataRoot);
+        Check(true, "visit-autosave-during-write");
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
 }

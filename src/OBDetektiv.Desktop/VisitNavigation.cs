@@ -35,7 +35,6 @@ public sealed partial class MainViewModel
         if (ActiveVisit.Origin == origin && origin != VisitOrigin.Import) return;
         if (ActiveVisit.Origin != VisitOrigin.Empty) OpenVisit(create: true);
         ActiveVisit.Origin = origin;
-        EditVisit();
         NotifyVisitSelection();
     }
 
@@ -87,6 +86,7 @@ public sealed partial class MainViewModel
     private void EditVisit()
     {
         ActiveVisit.MarkEdited();
+        if (!HardwareBusy) _visitSaves.Request(ActiveVisit);
         Notify(nameof(VisitStorageStatus));
         VisitStatus = "";
         Notify(nameof(StepReportState));

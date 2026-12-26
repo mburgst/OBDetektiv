@@ -804,3 +804,29 @@ Ausgangspunkt ist der öffentliche Stand `d1eeead`. Der Diagnosecode und das For
 Der [öffentliche PR 2](https://github.com/mburgst/OBDetektiv/pull/2) wurde als `27d68d5` übernommen. Die Windows- und Ubuntu-Prüfungen des PRs sowie von [main](https://github.com/mburgst/OBDetektiv/actions/runs/51994741228) sind erfolgreich. Der [Paketlauf](https://github.com/mburgst/OBDetektiv/actions/runs/51994235089) erzeugte kein Download-Artefakt und übersprang den Entwurfsjob. Die vorhandene Preview 7 blieb unverändert und unveröffentlicht.
 
 Die anschließende lokale Zusammenführung mit `94cc6d6` enthält zusätzlich die privaten Diagnoseänderungen. In einem getrennten Arbeitsverzeichnis bestanden `tools/check-nuget.ps1`, `validate-offline.ps1` mit 137 Prozessen und drei Neustartstufen sowie `dotnet test OBDetektiv.slnx -c Release --no-build` mit 2.384 C#- und 101 UI-Prüfungen. Der Release-Build hatte 0 Fehler und 0 Warnungen. Alle 70 CLI-Beispiele bestanden mit Python 3.12. Die oben angegebenen Abdeckungswerte beziehen sich nur auf den öffentlichen Stand. Die privaten Änderungen sind nicht zur Veröffentlichung freigegeben.
+
+## 26.12.2026 · Automatische Sicherung von Diagnoseterminen
+
+Ausgangspunkt war der zusammengeführte Stand `f0fb2b3`. Die neue Automatik löst die manuelle Speicherpflicht aus dem vorigen Abschnitt ab. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [Hinweise zur lokalen Datenbank](HISTORY.md) sind aktualisiert.
+
+- Änderungen eines Termins werden direkt zur Speicherung vorgemerkt. Die Warteschlange fasst aufeinanderfolgende Änderungen desselben Termins zusammen. Die App schreibt die Stände im Hintergrund nacheinander über die vorhandene SQLite-Transaktion mit Versionsprüfung. Bei Eingaben während eines Schreibvorgangs bleibt der neuere Stand vorgemerkt. Es gibt keinen periodischen Speicherzeitgeber, kein neues Datenbankschema und keine neue Paketabhängigkeit.
+- Die Automatik erfasst bearbeitete Entwürfe mit und ohne Profil sowie in den Termin übernommene Befunde. Während einer laufenden Hardwareoperation geänderte Felder werden nach deren Ende zur Speicherung vorgemerkt. Unberührte leere Termine erzeugen keinen Eintrag. Der manuelle Befehl bleibt für eine ausdrückliche Speicherung und zum erneuten Versuch erhalten. Die App zeigt Speicherfehler auf allen Seiten an.
+- Beim Schließen wartet das Fenster auf ausstehende Änderungen aller geöffneten Termine. Der Schutz laufender Hardwarevorgänge bleibt vorrangig. Wenn Änderungen nicht gespeichert werden können, kann man zum Bearbeiten zurückkehren oder sie ausdrücklich verwerfen. Ein Neustart übernimmt keine Gerätefreigaben.
+
+### Nachweise unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info` und `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, sieben Projekte einschließlich transitiver Pakete überprüft. |
+| Erster Prüflauf | Eine gleichzeitig verwendete Test-DLL verursachte eine Kopierwarnung. Beim Start des C#-Runners fehlte anschließend `OBDetektiv.Core`. Der erste Lauf scheiterte. Die UI wurde separat mit `--artifacts-path` gebaut und geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Wiederholung im Projektverzeichnis mit Exit 0. 139 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen, 2.384 bestandene C#-Prüfungen und 102 bestandene UI-Prüfungen ohne Bindungsfehler. Private Protokolle blieben außerhalb des Repositories. |
+| `dotnet test OBDetektiv.slnx -c Release --no-build` | Beide Programme bestanden erneut mit 2.384 und 102 Prüfungen. |
+| Gleichzeitige Eingaben | Ein Test hielt den ersten Schreibvorgang gezielt an und fügte zwei weitere Änderungen hinzu. Der erste Abschluss ließ den Termin als geändert markiert. Stand 2 enthielt die letzte Eingabe. |
+| Neustart und Fehlerfall | Die Stufen `create`, `resume`, `verify`, `interrupt` und `recover` verwenden getrennte Prozesse und einen privaten Testordner. Sie prüfen den Profilwechsel unmittelbar vor dem Schließen, vollständig getrennte Entwürfe, den Prozessausstieg ohne Fensterabschluss, das erneute Öffnen sowie eine absichtlich ungültige Eingabe mit Rückkehr zum Bearbeiten und erfolgreicher Korrektur. |
+| Erzwungener Prozessabbruch | Ein zusätzlicher Test startete einen eigenen Avalonia-Prozess mit synthetischen Daten und beendete ihn direkt nach dem Speichersignal von außen. Beim anschließenden CLI-Abruf waren die Notizen vorhanden, zehn Messrahmen und 151 Batterie-Messpunkte erhalten und der unzugeordnete Termin abrufbar. Die SQLite-Prüfungen `integrity_check` und `foreign_key_check` meldeten keine Fehler. |
+| Windows-EXE | Separates `OBDETEKTIV_DATA_ROOT`, reagierendes Hauptfenster mit Handle, regulär geschlossen, Exit 0 und stderr leer. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 167 Befehle, 65 Klickhandler und 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Bei abruptem Abbruch bleibt die letzte abgeschlossene Transaktion erhalten. Noch ausstehende Eingaben und vom Worker noch nicht übernommene Messungen können fehlen. Die lokale Datenbank und Sicherungen bleiben unverschlüsselt. Damit gilt die bisherige Umstellung auf Schema 3 schon bei der ersten automatischen Speicherung. Für die manuelle Windows-Abnahme die aktualisierten Schritte 12a und 12b im [Klicktest](WINDOWS-KLICKTEST.md) verwenden. Keine reale Verbindung oder Fahrzeugabfrage und keine Veröffentlichung.
