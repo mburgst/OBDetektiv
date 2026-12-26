@@ -169,6 +169,7 @@ internal static partial class OfflineWorkflows
         Click("SavePreferences");
         DiagnosticDialogs(vm, dir, check);
         CsvWizard(window, check);
+        CsvWizardVariants(window, dir, check);
     }
 
     private static void DiagnosticDialogs(MainViewModel vm, string dir, Action<bool, string, string> check)
@@ -264,6 +265,74 @@ internal static partial class OfflineWorkflows
                 "render-measurement-plot", "");
         }
         finally { host.Close(); }
+    }
+
+    private static void CsvWizardVariants(MainWindow owner, string dir, Action<bool, string, string> check)
+    {
+        const string iso = "Zeitstempel\tEngine RPM (rpm)\n2026-03-01T10:00:00+01:00\t760,5\n2026-03-01T10:00:01+01:00\t800,5";
+        foreach (var (id, csv) in new[] {
+            ("tab", iso),
+            ("comma", iso.Replace(',', '.').Replace('\t', ',')),
+            ("unmapped", "unknown;extra\n1;2\n3;4"),
+            ("malformed", "\"bad"),
+        })
+        {
+            var dialog = new CsvImportDialog(csv);
+            var result = dialog.ShowDialog<TelemetryRecording?>(owner);
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                var controls = dialog.GetLogicalDescendants().ToList();
+                Button Find(string caption) => controls.OfType<Button>().Single(b => b.Content as string == caption);
+                void Press(string caption) => Dispatch(() => Find(caption).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+                string Text() => string.Join(" ", controls.OfType<TextBlock>().Select(t => t.Text));
+                var accept = Find("Messwerte übernehmen");
+                var save = Find("Zuordnung speichern");
+                var validate = Find("Vollständig prüfen");
+                check(!accept.IsEnabled && !save.IsEnabled, "csv-starts-unverified-" + id, "");
+                if (id == "malformed")
+                {
+                    Press("Spalten anzeigen");
+                    check(!validate.IsEnabled && Text().Contains("fehlgeschlagen"), "csv-no-invalid-headers", Text());
+                }
+                else if (id == "unmapped")
+                {
+                    if (validate.IsEnabled) Press("Vollständig prüfen");
+                    check(!accept.IsEnabled && !save.IsEnabled && Text().Contains("Keine Spalte erkannt"),
+                        "csv-unknown-columns", Text());
+                }
+                else
+                {
+                    Press("Vollständig prüfen");
+                    check(accept.IsEnabled && save.IsEnabled, "csv-iso-ready-" + id, Text());
+                    Press("Zuordnung speichern");
+                    check(!result.IsCompleted && accept.IsEnabled, "csv-cancel-save-" + id, "");
+                    var file = Path.Combine(dir, "mapping-" + id + ".json");
+                    SmokeApp.Picker.Select(file);
+                    Press("Zuordnung speichern");
+                    SmokeApp.Picker.Select();
+                    var json = File.ReadAllText(file);
+                    var mapping = ExternalMeasurements.LoadMapping(file);
+                    check(mapping.TimeFormat == "iso-offset" && mapping.Separator == (id == "tab" ? "\t" : ",")
+                        && mapping.DecimalSeparator == (id == "tab" ? "," : ".") && mapping.Columns.Single().Metric == "rpm",
+                        "csv-export-format-" + id, json);
+                    File.WriteAllText(file, "existing");
+                    SmokeApp.Picker.Select(file);
+                    Press("Zuordnung speichern");
+                    SmokeApp.Picker.Select();
+                    check(File.ReadAllText(file) == "existing" && Text().Contains("nicht gespeichert"),
+                        "csv-protect-existing-" + id, "");
+                    var unit = controls.OfType<ComboBox>().Single(c => c.SelectedItem as string == mapping.Columns.Single().Unit);
+                    unit.SelectedIndex = -1;
+                    check(!accept.IsEnabled && !save.IsEnabled, "csv-unit-edit-revokes-" + id, "");
+                    Press("Vollständig prüfen");
+                    check(!accept.IsEnabled && Text().Contains("Einheit für"), "csv-needs-unit-" + id, Text());
+                }
+                Press("Abbrechen");
+                check(result.IsCompletedSuccessfully && result.Result is null, "csv-cancel-" + id, "");
+            }
+            finally { if (dialog.IsVisible) dialog.Close(); }
+        }
     }
 
     private static void CsvWizard(MainWindow owner, Action<bool, string, string> check)

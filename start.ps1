@@ -7,8 +7,18 @@ function Get-DesktopInputStamp {
     # Compare content, not modification times. Include added and removed files.
     $inputs = @('global.json','Directory.Build.props','Directory.Packages.props','start.ps1')
     $files = foreach ($project in 'Desktop','Core','History','J2534') {
-        Get-ChildItem -LiteralPath "src/OBDetektiv.$project" -File -Recurse |
-            Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
+        # Skip build output before walking its contents, including RID-specific native libraries.
+        $folders = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+        $folders.Push([IO.DirectoryInfo]::new((Join-Path $PSScriptRoot "src/OBDetektiv.$project")))
+        while ($folders.Count) {
+            $folder = $folders.Pop()
+            foreach ($file in $folder.EnumerateFiles()) { $file }
+            foreach ($child in $folder.EnumerateDirectories()) {
+                if ($child.Name -notin 'bin','obj' -and !$child.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+                    $folders.Push($child)
+                }
+            }
+        }
     }
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
