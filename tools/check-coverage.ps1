@@ -1,0 +1,53 @@
+#Requires -Version 7.0
+# Run after dotnet tool restore and a Release build. Each invocation gets its
+# own merge file. The report covers the product DLLs loaded by both suites.
+$ErrorActionPreference = 'Stop'
+Push-Location (Split-Path $PSScriptRoot)
+try {
+    $tfm = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.TargetFramework
+    $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
+    $report = Join-Path $work.FullName 'coverage.info'
+    $merge = Join-Path $work.FullName 'coverage.json'
+    foreach ($suite in 'Checks','UiSmoke') {
+        $app = "tests/OBDetektiv.$suite/bin/Release/$tfm/OBDetektiv.$suite"
+        $hostPath = if ($IsWindows) { "$app.exe" } else { $app }
+        $options = if ($suite -eq 'Checks') { @('--format','json','--output',$merge) }
+                   else { @('--merge-with',$merge,'--format','lcov','--output',$report) }
+        $log = Join-Path $work.FullName "$suite.log"
+        dotnet tool run coverlet -- "$app.dll" --target (Resolve-Path $hostPath).Path --include '[OBDetektiv.*]*' @options *> $log
+        if ($LASTEXITCODE) { Get-Content $log -Tail 10; throw "Coverage failed for $suite" }
+    }
+    # Generated Avalonia member names can contain control characters that XML
+    # cannot encode. Keep LCOV and strip local roots from source file names.
+    $root = (Get-Location).Path + [IO.Path]::DirectorySeparatorChar
+    $totals = @{LF=0; LH=0; BRF=0; BRH=0}
+    $modules = [Collections.Generic.HashSet[string]]::new()
+    $lines = foreach ($line in [IO.File]::ReadLines($report)) {
+        if ($line.StartsWith('SF:')) {
+            $source = $line.Substring(3)
+            if (!$source.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw "Non-repository coverage source $source" }
+            $source = $source.Substring($root.Length).Replace('\','/')
+            if ($source -match '^src/OBDetektiv\.([^/]+)/') { [void]$modules.Add($Matches[1]) }
+            "SF:$source"
+        } else {
+            if ($line -match '^(LF|LH|BRF|BRH):(\d+)$') { $totals[$Matches[1]] += [int]$Matches[2] }
+            $line -replace '[\x00-\x1f]', '_'
+        }
+    }
+    foreach ($module in 'Core','Desktop','History','J2534') {
+        if (!$modules.Contains($module)) { throw "Coverage missing for $module." }
+    }
+    [IO.File]::WriteAllLines($report, [string[]]$lines)
+    $summary = @('### Product code covered by the C# and UI suites', '',
+        '| Metric | Covered | Total | Coverage |', '| --- | ---: | ---: | ---: |')
+    foreach ($metric in 'Lines','Branches') {
+        if ($metric -eq 'Lines') { $total=$totals.LF; $hits=$totals.LH }
+        else { $total=$totals.BRF; $hits=$totals.BRH }
+        if ($total -le 0 -or $hits -le 0 -or $hits -gt $total) { throw "Invalid $metric report." }
+        $summary += "| $metric | $hits | $total | $([math]::Round(100*$hits/$total,2))% |"
+    }
+    $summary += '', 'Core, Desktop, History and J2534. Separate CLI processes and real hardware are outside this metric.'
+    $summary | Write-Output
+    if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content $env:GITHUB_STEP_SUMMARY }
+    Write-Output "LCOV report $report"
+} finally { Pop-Location }

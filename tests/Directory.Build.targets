@@ -1,0 +1,34 @@
+<Project>
+  <!-- These are self-contained console suites. Start the app host (also used by
+       process fixtures) and propagate its exit code. Never run NativeCanFixture. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OBDetektiv.Checks' Or '$(MSBuildProjectName)' == 'OBDetektiv.UiSmoke'">
+    <OfflineSuite>true</OfflineSuite>
+    <OfflineBuild Condition="'$(VSTestNoBuild)' != 'true'">Build</OfflineBuild>
+  </PropertyGroup>
+  <Target Name="RunOfflineSuite" AfterTargets="VSTest" DependsOnTargets="$(OfflineBuild)"
+          Condition="'$(OfflineSuite)' == 'true'">
+    <PropertyGroup>
+      <HostExtension Condition="'$(OS)' == 'Windows_NT'">.exe</HostExtension>
+      <SuiteHost>$(TargetDir)$(TargetName)$(HostExtension)</SuiteHost>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(SuiteHost)')" Text="Build $(MSBuildProjectName) before using --no-build." />
+    <Message Importance="high" Text="Running $(MSBuildProjectName) offline" />
+    <Exec Command="&quot;$(SuiteHost)&quot;" WorkingDirectory="$(MSBuildThisFileDirectory).."
+          ConsoleToMSBuild="true" StandardOutputImportance="Low" IgnoreStandardErrorWarningFormat="true" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="SuiteExit" />
+      <Output TaskParameter="ConsoleOutput" ItemName="SuiteOutput" />
+    </Exec>
+    <ItemGroup>
+      <PassedCheck Include="@(SuiteOutput)" Condition="$([System.String]::Copy('%(SuiteOutput.Identity)').StartsWith('PASS'))" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'$(SuiteExit)' != '0'" Text="%(SuiteOutput.Identity)" />
+    <Error Condition="'$(SuiteExit)' != '0'" Text="$(MSBuildProjectName) failed with exit code $(SuiteExit)." />
+    <Error Condition="'@(PassedCheck)' == ''" Text="No PASS records from $(MSBuildProjectName)." />
+    <PropertyGroup>
+      <SuiteResult>$(MSBuildProjectName) passed (@(PassedCheck->Count()) checks)</SuiteResult>
+    </PropertyGroup>
+    <Message Importance="high" Text="$(SuiteResult)" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)offline-result.txt" Overwrite="true"
+                      Lines="$(SuiteResult)" />
+  </Target>
+</Project>

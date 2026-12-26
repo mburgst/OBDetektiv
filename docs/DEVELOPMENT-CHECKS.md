@@ -1,37 +1,49 @@
-# Development checks and performance (v0.9.8)
+# Offline tests and coverage
 
-Before adding further native operations, run the following from the repository root on your Windows computer (no adapter required):
+Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the following in the repository root. The first restore needs the packages or a populated NuGet cache. No step requires a driver, adapter or car.
+
+## Quick regression test
 
 ```powershell
-dotnet --info
-dotnet restore OBDetektiv.slnx
-dotnet build OBDetektiv.slnx -c Release --no-restore
+dotnet test OBDetektiv.slnx -c Release
+```
+
+[The test target](../tests/Directory.Build.targets) starts two console suites, checks their exit codes and requires PASS output from each. The counts are successful checks, including individual assertions. These programs run as a whole. VSTest discovery, per-method filters and TRX loggers do not apply. A failed process fails the build. After a Release build, run either executable directly to see individual checks.
+
+```powershell
 dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
-dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- status
-dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- bench 5
-dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
+dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build
 ```
 
-The `global.json` selects .NET 10 stable with feature-band roll-forward, not an exact reproducible SDK pin. `Directory.Build.props` sets the product version; status and UI read the assembly version, preparation and packaging read the project property. This fixes earlier hardcoded 0.9.2 packaging and worker version check. The prior script's architecture and native message-size checks remain. No automatic adapter/ECU probe as part of these checks.
+## Full checks
 
-Optional Python offline checks. The correlation reference requires Python 3.10 or later.
+The [build workflow](../.github/workflows/build.yml) uses Windows and Ubuntu, Release builds with warnings treated as errors, both C# suites, Python reference checks and the same CLI examples. The Windows job also runs the full local validation script, coverage and a separate online NuGet review. Ubuntu checks the portable components. Actual vehicle communication is outside CI.
 
 ```powershell
-python tools/verify_source.py
-python tools/check_history_schema.py
-python tools/check_backup_sqlite.py
+.\validate-offline.ps1
+py -3.12 -B tools/check_docs.py
+py -3.12 -B tools/check_cli_examples.py
 ```
 
-## GUI smoke checklist
+Use Windows PowerShell 5.1 or PowerShell 7 for the first command. Check the final success message. Per-process logs, including expected refusals, stay under `%LOCALAPPDATA%\OBDetektiv\offline-validation`. Do not upload them. The CLI examples use a fresh temporary directory. They leave only a synthetic benchmark in `artifacts/ci/`. Linux users can run the Python commands with `python3` and Python 3.12 after the Release build.
 
-- Start at minimum window size and check 100%/150% display scaling, scroll all 18 tabs, reach last page, switch theme and language. Detailed pages still German.
-- Demo case: verify simulation heading, recommendation, related faults, notes and save/open. Add blocked note, merge the synthetic digital capture, ensure stale note is retained and current step is undocumented. Verify missing evidence remains unknown. Reject manual case + demo capture. Compare with the previously saved revision; changed primary signals and recommendations must be visible. Check HTML does not interpret notes as HTML.
-- Start a manual case with an empty signal matrix and unknown transmission; inspect missing data. Select automatic; update matrix and verify clutch exclusion. No hardware commands should be invoked.
-- Import malformed/oversize JSON, cancel picker, try saving to an unwritable destination; old case remains intact after invalid import.
-- Existing history, backup, charts, native readiness page, simulation, source labels and worker timeout behavior must remain intact. Do not use real hardware in this smoke test.
+Use the [Windows checklist](WINDOWS-KLICKTEST.md) to check scaling, keyboard navigation, dialogs and backup recovery. The headless test includes the SET example used by both READMEs. To regenerate its four source frames, append `-- --shots PATH` to the UiSmoke command. Check each image for machine-specific paths before sharing it. Other screenshots can contain private paths.
 
-## Benchmark
+## Measuring coverage
 
-`bench [1..50]` warms up and measures recording review, four-track measurement analysis and dossier review on synthetic data. Reports median and maximum wall-clock milliseconds and average managed allocations on the calling thread. Includes Core validation but excludes UI, driver, native peak memory and startup. No invented performance metrics or thresholds. Compare on the same machine and .NET/runtime configuration. RecordingReview now uses shared statistics without two intermediate arrays per PID; no measured speedup yet.
+Use PowerShell 7 after the Release build. Run this separately from other builds and tests. Coverlet instruments the assemblies in the two test output folders and restores them on exit.
 
-CI is prepared for Windows/Linux with offline tests and development-only artifact reports. The NuGet inventory is not a complete SBOM or license report. CI not executed here, no GitHub release or repo creation. Verify dependencies, package notices and independent provenance before any publication. `package-windows.ps1` produces a local development package only. Hardware verification remains P0 and must follow FIRST-HARDWARE-TEST.md with actual user approval.
+```powershell
+dotnet tool restore
+./tools/check-coverage.ps1
+```
+
+The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
+
+## Before packaging
+
+```powershell
+pwsh -NoProfile -File ./tools/check-nuget.ps1
+```
+
+This separate online check covers direct and transitive NuGet packages. Review tool versions, native components and licensing separately. Follow the [Windows preview instructions](WINDOWS-PREVIEW.md) and [release gates](RELEASE-GATES.md). Review every change in the outgoing history before pushing. Source changes, draft creation and release publication require their respective owner approvals.

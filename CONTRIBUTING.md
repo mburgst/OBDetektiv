@@ -1,12 +1,12 @@
 # Contributing
 
-Build with the .NET 10 SDK and run the offline checks. No adapter or car is needed.
+Read our [community guidelines](CODE_OF_CONDUCT.md) and [clean-room policy](docs/CLEAN-ROOM.md). Start with a synthetic reproduction. Use the stable .NET 10 SDK from the repository root.
 
 ```powershell
-dotnet build OBDetektiv.slnx -c Release
-dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
-dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build
+dotnet test OBDetektiv.slnx -c Release
 ```
+
+This runs both console suites. For the full Windows checks, run `.\validate-offline.ps1`. See [development checks](docs/DEVELOPMENT-CHECKS.md) for CLI examples, reference checks and coverage. Include the commands and actual results in a pull request against `main`. Windows and Ubuntu must pass. If you change a user workflow, update both READMEs.
 
 Contributions must keep diagnostic data provenance, include offline tests and cite documented signal definitions and ECU compatibility. Never commit proprietary ODX/ASAM, VCDS labels, manufacturer DLLs, logs from real cars, VINs, addresses, serial numbers or customer data. Share synthetic reproductions instead. No coding, adaptation, DTC clearing, actuation, security access, flashing or emission-system modifications. Do not copy competitors' code, translations, databases or assets. Hardware tests require explicit operator approval and a stationary vehicle. See [SECURITY.md](SECURITY.md) for the single exception. No remote execution or cloud dependencies by default.
 

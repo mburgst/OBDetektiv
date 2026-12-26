@@ -1,42 +1,22 @@
 # OBDetektiv
 
-**Lokale Fahrzeugdiagnose für Windows · OBD-II, Fehlerspeicher und Messwertvergleich**
-
-> OBDetektiv hieß bis Dezember 2026 **AutoDiag**. Beim ersten Start übernimmt OBDetektiv vorhandene Daten aus `%LocalAppData%\AutoDiag` als Kopie nach `%LocalAppData%\OBDetektiv`. Der alte Ordner bleibt unverändert. Gespeicherte Akten und Exporte (`autodiag.*`-Formate) lassen sich weiter öffnen.
-
-[English](README.en.md) · [Funktionen](#funktionen) · [Schnellstart](#schnellstart) · [Adapter und Fahrzeug](#adapter-und-fahrzeug) · [Dokumentation](#dokumentation) · [MIT-Lizenz](LICENSE)
-
 [![Build und Offline-Tests für Windows und Ubuntu](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-19766b)](LICENSE)
+[![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-1565c0)](docs/WINDOWS-PREVIEW.md)
+[![.NET 10](https://img.shields.io/badge/.NET-10-593bb0)](global.json)
+[![In Entwicklung](https://img.shields.io/badge/status-Entwicklung-916013)](docs/RELEASE-GATES.md)
 
-OBDetektiv hilft dir, Fahrzeugfehler einzugrenzen, auch solche, die nur manchmal auftreten. Das Programm erklärt Fehlercodes in Klartext, wertet Messwerte aus und nennt zu jedem Befund den nächsten Prüfschritt. Es liest nur und verändert nichts am Fahrzeug.
+**Lokale OBD-II-Diagnose für Windows.** Warum funktioniert der Tempomat nur manchmal? OBDetektiv vergleicht Signale aus zwei Zündzyklen, zeigt die Abweichung und erklärt, was du als Nächstes prüfen kannst. Auch Fehlercodes, Temperaturverläufe und Bordspannung lassen sich offline untersuchen.
 
-![Die Übersicht von OBDetektiv mit vier Diagnoseschritten und dem Gesamtbild eines simulierten Termins. Die dringendsten Befunde stehen oben.](docs/images/obdetektiv-overview.png)
+[English](README.en.md) · [Schnellstart](#schnellstart) · [Demo](#den-tempomatfehler-selbst-durchspielen) · [Funktionen](#funktionen) · [Kompatibilität](#adapter-und-fahrzeug) · [Dokumentation](#dokumentation)
 
-*Übersicht mit simulierten Daten. Die Beispiele laufen ohne Fahrzeug, Adapter oder Treiber.*
-
-> **Entwicklungsstand** · Die Offline-Auswertung ist nutzbar. Die Fahrzeugabfragen sind experimentell und noch nicht am Auto bestätigt. Das direkte Auslesen von Tempomathebel und Bremspedal am Q5 ist noch offen. OBDetektiv ist kostenlos, quelloffen und arbeitet lokal ohne Konto, Werbung oder verpflichtende KI- und Cloud-Dienste. Es sendet keine Nutzungsdaten.
-
-## Funktionen
-
-| Bereich | Was du damit machen kannst |
-| --- | --- |
-| **Fehlerspeicher** | Bestätigte, anstehende und permanente Codes in Klartext mit Dringlichkeit sehen. Dazu gibt es die passende Prüfung und einen Text für die Werkstatt zum Kopieren. |
-| **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
-| **Live-Daten** | Messwerte im Stand oder während der Fahrt aufzeichnen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
-| **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
-| **Berichte** | Alle Befunde eines Termins als Gesamtbild, Kurzbericht oder druckbaren HTML-Bericht festhalten. |
-| **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
-| **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
-
-Fehlerspeicher, Fahrzeugdaten, Live-Daten, Thermostat, Batterie und Verlauf haben jeweils ein Beispiel ohne Auto.
-
-![Der Reiter Fehlerspeicher zeigt vier simulierte Fehlercodes, sortiert nach Dringlichkeit.](docs/images/obdetektiv-fault-codes.png)
-
-*Fehlerspeicher mit vier simulierten Codes.*
+**Kostenlos und nur lesend.** Alle Daten bleiben lokal. Kein Konto, keine Werbung, keine Telemetrie und keine Pflicht zu Cloud oder KI. Fahrzeugabfragen sind experimentell. Das direkte Auslesen der Tempomat- und Bremssignale am Audi Q5 ist noch offen.
 
 ## Schnellstart
 
-**Ohne Entwicklungsumgebung** · Noch gibt es keinen fertigen Download. Sobald eine Windows-Vorschau freigegeben ist, findest du sie unter [GitHub Releases](https://github.com/mburgst/OBDetektiv/releases). Wähle unter **Assets** das ZIP mit der Endung `-win-x64.zip`, klicke im Explorer auf **Alle extrahieren** und öffne **OBDetektiv-Start.cmd**. Die [Windows-Vorschau](docs/WINDOWS-PREVIEW.md) prüft lokal, ob die [.NET Runtime 10 für Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) verfügbar ist. Sie genügt für Desktop und ELM327. Nur für einen 32-Bit-J2534-Treiber brauchst du zusätzlich die x86-Laufzeit. Springe dann zum [Tempomatbeispiel](#den-tempomatfehler-selbst-durchspielen).
+**Ohne Auto ausprobieren** · [Kurze Animation ansehen](docs/images/obdetektiv-demo.gif) oder [zum Signalvergleich springen](#den-tempomatfehler-selbst-durchspielen). Alle gezeigten Werte sind simuliert.
+
+**Windows-Download** · Die Vorschau ist noch nicht veröffentlicht. Freigegebene Pakete erscheinen unter [Releases](https://github.com/mburgst/OBDetektiv/releases). Bis dahin kannst du die App aus dem Quellcode starten. [Hinweise zur Windows-Vorschau](docs/WINDOWS-PREVIEW.md)
 
 ### Aus dem Quellcode starten
 
@@ -54,6 +34,10 @@ dotnet build OBDetektiv.slnx -c Release
 dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
+![Die Übersicht von OBDetektiv mit vier Diagnoseschritten und dem Gesamtbild eines simulierten Termins. Die dringendsten Befunde stehen oben.](docs/images/obdetektiv-overview.png)
+
+*Übersicht mit simulierten Daten. Die Beispiele laufen ohne Fahrzeug, Adapter oder Treiber.*
+
 ### Den Tempomatfehler selbst durchspielen
 
 Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** mit einem **GODIAG GD101**. Der Tempomat funktioniert auf manchen Fahrten und reagiert auf anderen überhaupt nicht. Wie lässt sich feststellen, ob der SET-Befehl beim Motorsteuergerät ankommt?
@@ -63,6 +47,7 @@ Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** m
 1. Öffne links **Tempomat** und klicke auf **Signalmonitor und Zündzyklen**. Über **Strg+K** findest du ihn auch als **Signalmonitor**.
 2. Wähle **SET fällt im Motor aus** und klicke **Vergleich simulieren**.
 3. Vergleiche die drei Phasen vor, während und nach dem Tastendruck.
+4. Aktiviere **Nur Auffälligkeiten, Lücken und Sperren**. Übrig bleibt die abweichende SET-Spur.
 
 | SET-Signal | Zündzyklus A | Zündzyklus B |
 | --- | --- | --- |
@@ -81,17 +66,36 @@ dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- gra-cycle demo 
 
 Die CLI nutzt denselben Diagnosekern wie die Desktop-App. Der Befehl öffnet keinen Anschluss. In der JSON-Ausgabe steht `source` auf `simulation`. Eine der zwölf Signalspuren weicht ab (`changed`), elf stimmen überein (`same`). Unter `nextCheck` findest du den nächsten Prüfschritt.
 
+## Funktionen
+
+| Bereich | Was du damit machen kannst |
+| --- | --- |
+| **Fehlerspeicher** | Bestätigte, anstehende und permanente Codes in Klartext mit Dringlichkeit sehen. Dazu gibt es die passende Prüfung und einen Text für die Werkstatt zum Kopieren. |
+| **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
+| **Live-Daten** | Standardwerte über ELM327 im Stand aufzeichnen. Nur die bestätigte passive Mode-01-Aufzeichnung darf während der Fahrt weiterlaufen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
+| **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
+| **Berichte** | Alle Befunde eines Termins als Gesamtbild, Kurzbericht oder druckbaren HTML-Bericht festhalten. |
+| **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
+| **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
+
+Fehlerspeicher, Fahrzeugdaten, Live-Daten, Thermostat, Batterie und Verlauf haben jeweils ein Beispiel ohne Auto.
+
+![Der Reiter Fehlerspeicher zeigt vier simulierte Fehlercodes, sortiert nach Dringlichkeit.](docs/images/obdetektiv-fault-codes.png)
+
+*Fehlerspeicher mit vier simulierten Codes.*
+
 ## Adapter und Fahrzeug
 
 **Wo verbinde ich den GD101?** Oben auf **OBD-Adapter verbinden** klicken. Unter **Hardware → ELM327 · GD101 über USB** zeigt **Anschlüsse suchen** die passenden Windows-Anschlüsse an. Die Suche öffnet keinen Port. Eine Adapterprobe und eine Fahrzeugabfrage brauchen jeweils eine eigene Bestätigung.
 
-| Aufgabe | Was OBDetektiv heute unterstützt |
-| --- | --- |
-| [ELM327 über USB](docs/ELM327.md) | Adapterkennung und Versorgungsspannung über **Kennung und Spannung lesen**. Dieser Weg benötigt keine J2534-DLL. |
-| [Fehlerspeicher auslesen](docs/ELM327.md#fehlerspeicher-auslesen) | Die Schaltfläche auf der Übersicht öffnet die Vorbereitung. Der experimentelle ELM327-Weg liest abgasbezogene OBD-II-Codes vom Antwortgeber `7E8`: bestätigte (Mode 03), anstehende (Mode 07) und permanente (Mode 0A). Der Fahrzeugtest am Q5 steht aus. |
-| [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) | Standard-OBD-Werte des Motorsteuergeräts über ELM327. Die Aufzeichnung darf nach eigener Bestätigung während der Fahrt weiterlaufen. Der Fahrzeugtest am Q5 steht aus. |
-| [J2534 Pass-Thru](docs/FIRST-HARDWARE-TEST.md) | Unter **Hardware → Treiberdatei offline prüfen** die DLL mit dem historischen Ladebefund abgleichen. Im Windows-Gast ließen sich alle zehn geprüften Exporte der GD101-V2.3-Datei auflösen. Zwei frühere Versuche, den Adapter zu öffnen, endeten mit Timeout. |
-| [Audi Gateway 19, ABS 03 und Lenksäule 16](docs/Q5-DIAGNOSEWEGE.md) | KWP2000- und TP-2.0-Aufnahmen offline prüfen, simulierte Dialoge auswerten und [Modulbefunde](docs/GRA-MODULBEFUNDE.md) vergleichen. Die direkten Audi-Abfragen sind gesperrt, bis der jeweilige Diagnoseweg belegt ist. |
+| Adapter oder Funktion | Status | Umfang |
+| --- | --- | --- |
+| Desktop, CLI und Beispiele | Offline nutzbar | Auswertungen und Simulation ohne Adapter oder Treiber. |
+| [ELM327 über USB](docs/ELM327.md) | Experimentell | Adapterkennung und Versorgungsspannung über **Kennung und Spannung lesen**. Dieser Weg benötigt keine J2534-DLL. |
+| [Fehlerspeicher auslesen](docs/ELM327.md#fehlerspeicher-auslesen) | Experimentell | Die Schaltfläche auf der Übersicht öffnet die Vorbereitung. Der experimentelle ELM327-Weg liest abgasbezogene OBD-II-Codes vom Antwortgeber `7E8`: bestätigte (Mode 03), anstehende (Mode 07) und permanente (Mode 0A). Der Fahrzeugtest am Q5 steht aus. |
+| [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) | Experimentell | Standard-OBD-Werte des Motorsteuergeräts über ELM327. Die Aufzeichnung darf nach eigener Bestätigung während der Fahrt weiterlaufen. Der Fahrzeugtest am Q5 steht aus. |
+| [J2534 Pass-Thru](docs/FIRST-HARDWARE-TEST.md) | Öffnen unbestätigt | Unter **Hardware → Treiberdatei offline prüfen** die DLL mit dem historischen Ladebefund abgleichen. Im Windows-Gast ließen sich alle zehn geprüften Exporte der GD101-V2.3-Datei auflösen. Zwei frühere Versuche, den Adapter zu öffnen, endeten mit Timeout. |
+| [Audi Gateway 19, ABS 03 und Lenksäule 16](docs/Q5-DIAGNOSEWEGE.md) | Nur offline | KWP2000- und TP-2.0-Aufnahmen offline prüfen, simulierte Dialoge auswerten und [Modulbefunde](docs/GRA-MODULBEFUNDE.md) vergleichen. Die direkten Audi-Abfragen sind gesperrt, bis der jeweilige Diagnoseweg belegt ist. |
 
 Eine leere Antwort gilt nur für den abgefragten Umfang. Andere Steuergeräte können Fehler gespeichert haben. Ein Timeout lässt keine Aussage über den Fehlerspeicher zu.
 
@@ -119,12 +123,13 @@ Lies vor jeder echten Abfrage den [GD101-Leitfaden](docs/GD101-STANDTEST.md). Ar
 OBDetektiv besteht aus einer Avalonia-Oberfläche, einer JSON-CLI, einem gemeinsamen C#-Diagnosekern, lokaler SQLite-Historie und separaten Windows-Prozessen für Adapterzugriffe. Die [CI](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml) prüft den Build und Offline-Fälle unter Windows und Ubuntu. Die Hardwareanbindung ist für Windows vorgesehen.
 
 ```powershell
-dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
-dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build
+dotnet test OBDetektiv.slnx -c Release
 .\validate-offline.ps1
 ```
 
-Die erste Zeile startet die C#-Regressionstests nach dem Build, die zweite den automatischen Oberflächentest ohne Bildschirm. Das Skript führt die vollständige Offline-Prüfung mit Build, Oberflächentest und CLI-Fällen aus und läuft mit Windows PowerShell 5.1 und PowerShell 7. Dafür wird kein Adapter benötigt. Den restlichen Klicktest von Hand beschreibt [Klicktest unter Windows](docs/WINDOWS-KLICKTEST.md).
+Der erste Befehl startet beide C#-Prüfprogramme. Das Skript ergänzt unter Windows unter anderem CLI-Ablehnungen, Datei- und Datenschutzprüfungen. [Testanleitung und Abdeckung](docs/DEVELOPMENT-CHECKS.md) · [Manueller Klicktest](docs/WINDOWS-KLICKTEST.md)
+
+> OBDetektiv hieß bis Dezember 2026 **AutoDiag**. Beim ersten Start übernimmt OBDetektiv vorhandene Daten aus `%LocalAppData%\AutoDiag` als Kopie nach `%LocalAppData%\OBDetektiv`. Der alte Ordner bleibt unverändert. Gespeicherte Akten und Exporte (`autodiag.*`-Formate) lassen sich weiter öffnen.
 
 [Mitmachen](CONTRIBUTING.md) · [Fehler melden](https://github.com/mburgst/OBDetektiv/issues) · [Clean-Room-Grundsätze](docs/CLEAN-ROOM.md) · [Freigabekriterien](docs/RELEASE-GATES.md)
 

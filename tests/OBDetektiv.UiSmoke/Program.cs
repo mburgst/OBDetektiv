@@ -129,6 +129,28 @@ try
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
+
+        // Exercise the exact route documented in both READMEs with fresh, synthetic data.
+        vm.ThemeIndex = 1;
+        vm.NavigateCommand.Execute("2"); Pump();
+        Check(vm.Page == 2 && !vm.ExpertMode, "readme-open-cruise");
+        if (shots != null) SaveShot(window, Path.Combine(shots, "demo-1.png"));
+        vm.NavigateCommand.Execute("8"); Pump();
+        vm.CycleDemo = 0; Pump();
+        Check(vm.Page == 8 && vm.ExpertMode, "readme-open-monitor");
+        if (shots != null)
+        {
+            // Keep the machine-specific export path below the captured viewport.
+            window.Height = 730; Pump();
+            SaveShot(window, Path.Combine(shots, "demo-2.png"));
+            window.Height = 900; Pump();
+        }
+        vm.SimulateCyclesCommand.Execute(null); Pump();
+        Check(vm.MonitorPair && vm.MonitorRows.Length == 12 && vm.MonitorNext.Length > 0, "readme-set-comparison");
+        if (shots != null) SaveShot(window, Path.Combine(shots, "demo-3.png"));
+        vm.AttentionOnly = true; Pump();
+        Check(vm.MonitorRows.Length == 1, "readme-set-only-difference");
+        if (shots != null) SaveShot(window, Path.Combine(shots, "demo-4.png"));
         window.Close();
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();

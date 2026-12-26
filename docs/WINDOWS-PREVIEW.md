@@ -1,6 +1,6 @@
 # Windows-Vorschau lokal vorbereiten
 
-Der Kandidat **0.9.27-preview.7** richtet sich an Interessierte, die OBDetektiv auf Windows 11 x64 offline ausprobieren möchten. Er ist der erste unter dem neuen Namen. Preview 6 hieß noch AutoDiag und enthält die Funktionen seit dem 20.12.2026 nicht. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
+Der [geprüfte, unveröffentlichte Kandidat 0.9.27-preview.7](WINDOWS-PREVIEW-7-REVIEW.md) richtet sich an Interessierte, die OBDetektiv auf Windows 11 x64 offline ausprobieren möchten. Er ist der erste unter dem neuen Namen. Preview 6 hieß noch AutoDiag und enthält die Funktionen seit dem 20.12.2026 nicht. Die Anwendung zeigt die Basisversion 0.9.27. Der Dateiname und die Produktversion der EXE enthalten zusätzlich die Vorabkennung. Das Paket ist unsigniert. Es enthält keine GODIAG-Treiber und keine Aufzeichnungen aus einem Fahrzeug.
 
 **Nur für lokale Tests.** Das bevorzugte ZIP ist frameworkabhängig. Es enthält drei Startprogramme sowie die benötigten Bibliotheken von OBDetektiv, Avalonia, SQLite und weiteren Abhängigkeiten. Die .NET-Laufzeiten bleiben außerhalb des ZIPs. [Prüfbericht zu Preview 6 mit offenen Punkten](WINDOWS-PREVIEW-6-REVIEW.md) und [Vergleich mit der vorherigen Variante](WINDOWS-RUNTIME-REVIEW.md).
 
@@ -19,9 +19,9 @@ Für eine reine Prüfung in der Konsole `.\OBDetektiv-Start.cmd --check` ausfüh
 
 ## Mit GitHub Actions bauen
 
-Der Workflow [Windows preview package](../.github/workflows/windows-preview.yml) baut das ZIP auf einem frischen Windows-Rechner von GitHub und führt die unten beschriebenen Prüfungen aus. Dazu gehören beide Hilfsprogramme, die Datenschutztests und der Start der Oberfläche mit dem simulierten SET-Beispiel. In Pull Requests, die das Paket betreffen, läuft er als Probe mit der Nummer 999. Das ZIP wird dabei nicht gespeichert, weil Workflow-Artefakte eines öffentlichen Repositorys für alle abrufbar wären.
+Der Workflow [Windows preview package](../.github/workflows/windows-preview.yml) baut das ZIP auf einem frischen Windows-Rechner von GitHub und führt die unten beschriebenen Prüfungen aus. Dazu gehören beide Hilfsprogramme, die Datenschutztests und der Start der Oberfläche mit dem simulierten SET-Beispiel. Bei jedem Pull Request läuft er mit Leserechten und der Prüfnummer 999. Das ZIP wird dabei nicht gespeichert, weil Workflow-Artefakte eines öffentlichen Repositorys für alle abrufbar wären.
 
-Für einen Release unter **Actions → Windows preview package → Run workflow** die Vorschaunummer eintragen und **Create a draft release** wählen. Der Entwurf mit ZIP, Prüfsumme und Beschreibung ist für Besucher unsichtbar. Erst **Publish release** auf der Release-Seite veröffentlicht ihn und legt den Tag an. Beide Schritte brauchen die Freigabe des Eigentümers.
+Nur nach Freigabe auf dem Branch `main` unter **Actions → Windows preview package → Run workflow** eine noch unbenutzte Vorschaunummer eintragen und **Create a draft release** wählen. Der Entwurf mit ZIP, Prüfsumme und Beschreibung ist für Besucher unsichtbar. Erst **Publish release** auf der Release-Seite veröffentlicht ihn und legt den Tag an. Nur der manuell gewählte Entwurfsjob erhält Schreibrechte. Das Veröffentlichen braucht eine eigene Freigabe. Der Entwurf für Preview 7 liegt bereits vor.
 
 ## Für die Paketpflege
 
