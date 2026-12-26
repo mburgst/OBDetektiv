@@ -105,7 +105,7 @@ public sealed partial class MainViewModel
         {
             var (readings, skipped) = VehicleHistoryStoreFactory().LoadAll();
             SetVehicleHistory(VehicleHistory.Analyze(readings));
-            VehicleHistoryStatus = $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} beschädigte Datei(en) übersprungen" : "") + ".";
+            VehicleHistoryStatus = $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} ungeeignete Datei(en) übersprungen" : "") + ".";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { VehicleHistoryStatus = "Verlauf nicht auswertbar · " + ex.Message; }
     }

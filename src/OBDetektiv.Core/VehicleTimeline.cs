@@ -29,19 +29,28 @@ public static class VehicleTimeline
             list.Add(new(s.CapturedUtc!.Value, "Fahrzeugdaten", "Fahrzeugdaten gelesen", string.Join(" · ", parts),
                 row.Mil == true || row.Mode06Fails > 0 ? FindingLevel.Abnormal : FindingLevel.Normal));
         }
-        FaultReading? previous = null;
-        foreach (var f in faults.OrderBy(f => f.CapturedUtc))
+        var ordered = faults.OrderBy(f => f.CapturedUtc).ToArray();
+        var observations = FaultObservation.Index(ordered);
+        for (int i = 0; i < ordered.Length; i++)
         {
-            var codes = f.Sets.Where(s => s.Read).SelectMany(s => s.Codes).Distinct(StringComparer.Ordinal).ToArray();
-            var before = previous?.Sets.Where(s => s.Read).SelectMany(s => s.Codes).Distinct(StringComparer.Ordinal).ToArray() ?? [];
-            string detail = codes.Length == 0 ? "Keine Codes gespeichert." : string.Join(", ", codes.Select(c => $"{c} ({DtcUrgency.For(c).Label})"));
-            var gone = before.Except(codes).ToArray();
-            var added = previous is null ? [] : codes.Except(before).ToArray();
-            if (added.Length > 0) detail += " · neu: " + string.Join(", ", added);
-            if (gone.Length > 0) detail += " · nicht mehr gespeichert: " + string.Join(", ", gone);
-            list.Add(new(f.CapturedUtc, "Fehlerspeicher", codes.Length == 0 ? "Fehlerspeicher gelesen: leer" : $"Fehlerspeicher gelesen: {codes.Length} Code(s)", detail,
-                codes.Length == 0 ? FindingLevel.Normal : codes.Any(c => DtcUrgency.For(c).Level is UrgencyLevel.Stop or UrgencyLevel.Soon) ? FindingLevel.Abnormal : FindingLevel.Notice));
-            previous = f;
+            var current = observations[i];
+            var codes = current.Codes.ToArray();
+            bool complete = current.Covers(FaultLists.All);
+            string detail = codes.Length == 0 ? "Kein Code erfasst." : string.Join(", ", codes.Select(c => $"{c} ({DtcUrgency.For(c).Label})"));
+            if (!complete) detail += " Nicht alle Fehlercodelisten liegen vor.";
+            if (i > 0 && ordered[i - 1].Simulated == ordered[i].Simulated)
+            {
+                var previous = observations[i - 1];
+                var added = codes.Where(c => previous.Mark(c) == "").ToArray();
+                var gone = previous.Codes.Where(c => current.Mark(c) == "").ToArray();
+                if (added.Length > 0) detail += " · neu: " + string.Join(", ", added);
+                if (gone.Length > 0) detail += " · in den verglichenen Listen nicht mehr gespeichert: " + string.Join(", ", gone);
+            }
+            string title = codes.Length > 0 ? $"Fehlerspeicher gelesen: {codes.Length} Code(s)"
+                : complete ? "Fehlerspeicher gelesen: leer" : "Fehlerspeicher unvollständig";
+            var level = codes.Length == 0 ? (complete ? FindingLevel.Normal : FindingLevel.NotAssessable)
+                : codes.Any(c => DtcUrgency.For(c).Level is UrgencyLevel.Stop or UrgencyLevel.Soon) ? FindingLevel.Abnormal : FindingLevel.Notice;
+            list.Add(new(ordered[i].CapturedUtc, "Fehlerspeicher", title, detail, level));
         }
         foreach (var b in battery)
         {

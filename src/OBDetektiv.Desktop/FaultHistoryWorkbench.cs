@@ -18,7 +18,7 @@ public sealed partial class MainViewModel
         ? h.Codes.Select(c => new FaultHistoryRow($"{c.Code} · {c.Title}", string.Join(" ", c.Marks), c.Text, FaultLevelBrush(c.Level))).ToArray() : [];
     public string FaultHistoryHeadline => _faultHistory is { } h
         ? (h.Simulated ? "SIMULATION · " : "") + $"{h.Readings} Lesung(en) verglichen. {FaultHistory.Legend}." +
-          (h.Codes.Count == 0 ? " Kein Code gespeichert." : "") + (h.Readings == 1 ? " Neu, wiederkehrend oder verschwunden zeigt sich ab der zweiten Lesung." : "")
+          (h.Codes.Count == 0 ? " In den gelesenen Listen kein Code erfasst." : "") + (h.Readings == 1 ? " Für einen Vergleich ist eine zweite Lesung nötig." : "")
         : "";
     public ICommand FaultHistoryEvaluateCommand { get; private set; } = null!;
     public ICommand FaultHistorySimulateCommand { get; private set; } = null!;
@@ -57,10 +57,14 @@ public sealed partial class MainViewModel
         {
             var (readings, skipped) = FaultHistoryStoreFactory().LoadAll();
             SetFaultHistory(readings.Count == 0 ? null : FaultHistory.Analyze(readings));
-            FaultHistoryStatus = readings.Count == 0 ? FaultHistoryCountText()
-                : $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} beschädigte Datei(en) übersprungen" : "") + ".";
+            FaultHistoryStatus = readings.Count == 0 && skipped == 0 ? FaultHistoryCountText()
+                : $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} ungeeignete Datei(en) übersprungen" : "") + ".";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { FaultHistoryStatus = "Verlauf nicht auswertbar · " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+        {
+            SetFaultHistory(null);
+            FaultHistoryStatus = "Verlauf nicht auswertbar · " + ex.Message;
+        }
     }
 
     // Called after every fault reading that delivered a result; simulations never enter the store.
@@ -74,7 +78,7 @@ public sealed partial class MainViewModel
             FaultHistoryStatus = "Lesung im Fehlercode-Verlauf abgelegt. " + FaultHistoryStatus;
             RefreshGarage();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { FaultHistoryStatus = "Nicht im Verlauf abgelegt · " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException) { FaultHistoryStatus = "Nicht im Verlauf abgelegt · " + ex.Message; }
     }
 
     internal void FaultHistoryProfileChanged()

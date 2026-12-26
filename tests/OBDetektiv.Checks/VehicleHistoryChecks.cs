@@ -41,6 +41,7 @@ internal static class VehicleHistoryChecks
         // Mixed simulation and real.
         var mixed = stable.Select((s, i) => i == 0 ? s with { Source = ElmVehicleData.Source } : s).ToArray();
         check(VehicleHistory.Analyze(mixed).Findings.Single(f => f.Area == "Herkunft").Level == FindingLevel.Notice, "Mixing simulation with real readings warned");
+        check(VehicleHistory.Analyze(mixed).Trends.Count == 0, "Incompatible sources never produce a vehicle trend");
 
         // HTML escapes and is labelled.
         var html = VehicleHistory.RenderHtml(cleared, "<script>x</script>", new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
@@ -67,6 +68,13 @@ internal static class VehicleHistoryChecks
             check(loaded.Count == 5 && skipped == 1 && loaded[0].CapturedUtc == real[0].CapturedUtc && loaded[^1].CapturedUtc == real[^1].CapturedUtc, "Store keeps every reading in order and skips damaged files");
             check(Directory.GetFiles(dir).Any(f => f.EndsWith("-1.json")), "Same timestamp does not overwrite");
             check(VehicleHistory.Analyze(loaded).Findings.All(f => f.Area != "Herkunft"), "Real history has no simulation warning");
+            File.WriteAllText(Path.Combine(dir, "simulation.json"), VehicleDataFile.Serialize(stable[0]));
+            File.WriteAllText(Path.Combine(dir, "broken-values.json"), VehicleDataFile.Serialize(real[0] with { Values = [null!] }));
+            check(store.LoadAll() is { Readings.Count: 5, Skipped: 3 }, "Vehicle store skips simulations and null measurements on read");
+            var empty = real[0] with { Values = [], Readiness = null, Tests = [], FreezeFrame = [], FreezeFrameDtc = null };
+            check(VehicleDataAnalysis.UsedCarVerdict(empty).Level == FindingLevel.NotAssessable &&
+                  VisitReport.Render(new(DateTimeOffset.Now, "Test", "", null, false, null, null, empty)).Contains("Fahrzeugdaten nicht bewertbar"),
+                "Empty vehicle data cannot give the all-clear, even with an ECU name");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         check(new VehicleHistoryStore(dir).LoadAll().Readings.Count == 0, "Missing store folder is an empty history");

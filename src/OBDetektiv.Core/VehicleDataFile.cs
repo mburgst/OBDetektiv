@@ -11,7 +11,14 @@ public static class VehicleDataFile
     public const string Schema = "autodiag.vehicle-data.v1";
     public const int MaxBytes = 512 * 1024;
     private sealed record Envelope(string Schema, VehicleDataSnapshot Data);
-    private static readonly JsonSerializerOptions Options = new(ReportJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    private static readonly JsonSerializerOptions Options = new(ReportJson.Options)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        MaxDepth = 10
+    };
 
     public static string Serialize(VehicleDataSnapshot d) => JsonSerializer.Serialize(new Envelope(Schema, d), Options);
 
@@ -30,14 +37,18 @@ public static class VehicleDataFile
 
     public static VehicleDataSnapshot Parse(string json)
     {
+        if (Encoding.UTF8.GetByteCount(json) > MaxBytes) throw new InvalidDataException("Fahrzeugdaten-Datei zu groß.");
         try
         {
             var e = JsonSerializer.Deserialize<Envelope>(json, Options) ?? throw new InvalidDataException("Leere Datei.");
-            if (e.Schema != Schema || e.Data is null || e.Data.Values is null || e.Data.Tests is null || e.Data.FreezeFrame is null ||
-                e.Data.CalibrationIds is null || e.Data.Cvns is null || e.Data.NotAnswered is null ||
-                e.Data.Source is not (ElmVehicleData.Source or ElmVehicleData.SimulationSource) || e.Data.Values.Count > 300 || e.Data.Tests.Count > 400)
+            var data = e.Data;
+            if (e.Schema != Schema || data.Source is not (ElmVehicleData.Source or ElmVehicleData.SimulationSource) ||
+                data.Values.Count > 300 || data.Tests.Count > 400 || data.FreezeFrame.Count > 300 ||
+                data.Values.Any(v => v is null) || data.Tests.Any(v => v is null) || data.FreezeFrame.Any(v => v is null) ||
+                data.Readiness?.Monitors.Any(v => v is null) == true || data.CalibrationIds.Any(v => v is null) ||
+                data.Cvns.Any(v => v is null) || data.NotAnswered.Any(v => v is null))
                 throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.");
-            return e.Data;
+            return data;
         }
         catch (JsonException ex) { throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.", ex); }
     }

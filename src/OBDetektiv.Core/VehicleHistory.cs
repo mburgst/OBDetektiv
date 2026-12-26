@@ -60,7 +60,10 @@ public static class VehicleHistory
         if (rows.All(r => r.Simulated))
             findings.Add(new("Herkunft", FindingLevel.NotAssessable, "Alle Lesungen sind Simulationen.", "Der Verlauf zeigt nur, wie die Auswertung arbeitet.", "—"));
         else if (rows.Any(r => r.Simulated))
+        {
             findings.Add(new("Herkunft", FindingLevel.Notice, $"{rows.Count(r => r.Simulated)} der Lesungen sind Simulationen.", "Der Verlauf sagt dann nichts über ein echtes Fahrzeug.", "Simulationen nicht mit echten Lesungen mischen."));
+            return new(rows, findings, [], Limits);
+        }
 
         // Identity
         var idChanges = new List<string>();
@@ -298,7 +301,12 @@ public sealed class VehicleHistoryStore(string directory)
         var list = new List<VehicleDataSnapshot>(); int skipped = 0;
         foreach (var f in files)
         {
-            try { list.Add(VehicleDataFile.Load(f)); }
+            try
+            {
+                var reading = VehicleDataFile.Load(f);
+                if (reading.Source == ElmVehicleData.Source) list.Add(reading);
+                else skipped++;
+            }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { skipped++; }
         }
         list.Reverse();
