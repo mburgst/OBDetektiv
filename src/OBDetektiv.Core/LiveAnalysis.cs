@@ -106,19 +106,26 @@ public static class LiveAnalysis
     private static LiveFinding? KeyOn(IReadOnlyList<TelemetryFrame> frames)
     {
         const string area = "Sensorabgleich (Zündung an, Motor aus)";
-        var off = frames.Where(f => Value(f, "rpm") is 0 && Value(f, "speed") is null or 0).ToArray();
+        var off = frames.Where(f => Value(f, "rpm") is 0 && Value(f, "speed") is 0).ToArray();
         if (off.Length == 0) return null;
         var obs = new List<string>(); var bad = new List<string>(); var notice = new List<string>();
-        double? map = off.Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var m && double.IsFinite(m) ? m : null;
-        double? baro = off.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b : null;
-        if (map is { } mp && baro is { } bp)
+        // Compare only within a frame. Opposite errors in different frames must not cancel.
+        var pairs = off.Select(f => (Map: Value(f, "map"), Baro: Opt(f, "baro")))
+            .Where(p => p.Map.HasValue && p.Baro.HasValue)
+            .Select(p => (Map: p.Map!.Value, Baro: p.Baro!.Value)).ToArray();
+        if (pairs.Length > 0)
         {
-            double d = Math.Abs(mp - bp);
-            obs.Add($"Saugrohrdruck {N(mp, "0")} kPa, Luftdruck {N(bp, "0")} kPa");
-            if (d > KeyOnPressureAbnormalKpa) bad.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab; bei stehendem Motor müssen beide gleich sein. Das spricht für einen falsch messenden Drucksensor oder eine verstopfte Leitung zum Sensor");
-            else if (d > KeyOnPressureNoticeKpa) notice.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab");
+            double d = pairs.Average(p => Math.Abs(p.Map - p.Baro));
+            obs.Add($"{pairs.Length} Druckpaar(e), mittlere absolute Abweichung {N(d)} kPa");
+            string difference = $"Saugrohrdruck und Luftdruck weichen im Mittel um {N(d, "0")} kPa voneinander ab";
+            if (d > KeyOnPressureAbnormalKpa) bad.Add(difference + ". Zuordnung und Druckmessung prüfen");
+            else if (d > KeyOnPressureNoticeKpa) notice.Add(difference);
         }
-        else if (map is { } mp2) obs.Add($"Saugrohrdruck {N(mp2, "0")} kPa (kein Luftdruck zum Vergleich, PID 33 fehlt)");
+        else if (off.Any(f => Value(f, "map") is not null))
+            obs.Add(off.Any(f => Opt(f, "baro") is not null)
+                ? "Saugrohrdruck und Luftdruck liegen in getrennten Messrahmen vor"
+                : "Kein Luftdruck zum Vergleich, PID 33 fehlt");
+        else if (off.Any(f => Opt(f, "baro") is not null)) obs.Add("Kein Saugrohrdruck zum Vergleich");
         var first = off[0];
         var temps = new (string Label, double? V)[] { ("Kühlmittel", Value(first, "coolant")), ("Ansaugluft", Value(first, "iat")), ("außen", Opt(first, "ambient")), ("Öl", Opt(first, "oil")) }
             .Where(t => t.V is not null).Select(t => (t.Label, V: t.V!.Value)).ToArray();
@@ -137,7 +144,15 @@ public static class LiveAnalysis
         string observation = string.Join(". ", obs) + ".";
         if (bad.Count > 0) return new(area, FindingLevel.Abnormal, observation, string.Join(". ", bad.Concat(notice)) + ".", "Sensor und Leitung prüfen lassen; den Abgleich nach einer Nacht Standzeit wiederholen.");
         if (notice.Count > 0) return new(area, FindingLevel.Notice, observation, string.Join(". ", notice) + ".", "Nach mindestens 6 Stunden Standzeit mit Zündung an wiederholen, bevor der Motor startet.");
-        string meaning = baro is not null && map is not null ? "Druck- und Temperaturgeber passen bei stehendem Motor zueinander." : "Die vorhandenen Werte passen zueinander.";
+        if (pairs.Length == 0 && !tempsJudged)
+            return new(area, FindingLevel.NotAssessable, observation, "Es fehlt ein vergleichbares Druck- oder Temperaturpaar.",
+                "Für den Vergleich Messwerte im selben Messrahmen bei kaltem, stehendem Motor erfassen.");
+        string meaning = (pairs.Length > 0, tempsJudged) switch
+        {
+            (true, true) => "Druck- und Temperaturvergleich unauffällig.",
+            (true, false) => "Druckvergleich unauffällig.",
+            _ => "Temperaturvergleich unauffällig."
+        };
         if (!tempsJudged && temps.Length >= 2) meaning += " Die Temperaturen sind nur bei kaltem Motor vergleichbar.";
         return new(area, FindingLevel.Normal, observation, meaning, "—");
     }
@@ -218,6 +233,9 @@ public static class LiveAnalysis
                     "Mit eingeschalteten und ausgeschalteten Verbrauchern vergleichen.");
             return new(area, FindingLevel.Normal, obs, "Ladespannung im üblichen Bereich von etwa 13,2–14,9 V.", "—");
         }
+        if (offV.Length == 0)
+            return new(area, FindingLevel.NotAssessable, $"Nur {runV.Length} Spannungswert(e) bei laufendem Motor.",
+                "Für die Auswertung fehlen weitere Messwerte.", "Mindestens drei Spannungswerte bei laufendem Motor erfassen.");
         double meanOff = offV.Average();
         string offObs = $"Motor aus, Zündung an: Mittel {N(meanOff, "0.00")} V.";
         if (meanOff < 12.0)
@@ -240,10 +258,13 @@ public static class LiveAnalysis
         bool runningAll = points.All(p => p.rpm is > IdleRpmMin);
         double minutes = duration / 60;
         string obs = $"{N(first)} → {N(last)} °C in {N(minutes)} min (Maximum {N(max)} °C).";
-        double peakAfterWarm = 0;
-        for (int i = 0; i < points.Length; i++)
-            for (int j = i + 1; j < points.Length; j++)
-                if (points[i].c >= 80) peakAfterWarm = Math.Max(peakAfterWarm, points[i].c - points[j].c);
+        double peakAfterWarm = 0, earlierMax = double.NegativeInfinity;
+        foreach (var point in points)
+        {
+            if (earlierMax >= ThermostatAnalysis.WarmC)
+                peakAfterWarm = Math.Max(peakAfterWarm, earlierMax - point.c);
+            earlierMax = Math.Max(earlierMax, point.c);
+        }
         if (peakAfterWarm >= 8)
             return new(area, FindingLevel.Abnormal, obs + $" Nach Erreichen von 80 °C fällt die Temperatur um {N(peakAfterWarm)} °C.",
                 "Ein deutlicher Abfall im warmen Zustand passt zu einem Thermostat, das zu früh oder dauerhaft öffnet, oder zu einem unzuverlässigen Sensor.",
@@ -267,7 +288,7 @@ public static class LiveAnalysis
     private static LiveFinding Idle(IReadOnlyList<TelemetryFrame> frames)
     {
         const string area = "Leerlauf";
-        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0)
+        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is 0)
             .Select(f => Value(f, "rpm")!.Value).ToArray();
         if (idle.Length < 5)
             return new(area, FindingLevel.NotAssessable, $"{idle.Length} Leerlaufwerte.", "Zu wenige Messungen im Leerlauf.", "Motor im Leerlauf mindestens 10 Messungen aufzeichnen.");
@@ -284,7 +305,7 @@ public static class LiveAnalysis
     private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool driving)
     {
         const string area = "Saugrohrdruck / Ladedruck";
-        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         var off = frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         if (off.Length > 0 && idle.Length == 0)
         {

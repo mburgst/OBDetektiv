@@ -210,5 +210,16 @@ internal static class KeyOnChecks
         check(K(Rec(running, running)) is null, "Key on: no finding without engine-off frames");
         var noBaro = new Dictionary<string, double?>(ok) { ["baro"] = null };
         check(K(Rec(noBaro)) is { } nb && nb.Observation.Contains("PID 33 fehlt"), "Key on: missing barometric pressure is named");
+        var mapOnly = new Dictionary<string, double?> { ["rpm"] = 0, ["speed"] = 0, ["map"] = 115 };
+        var baroOnly = new Dictionary<string, double?> { ["rpm"] = 0, ["speed"] = 0, ["baro"] = 97 };
+        check(K(Rec(mapOnly))?.Level == FindingLevel.NotAssessable, "Key on: one pressure alone cannot establish agreement");
+        check(K(Rec(mapOnly, baroOnly))?.Level == FindingLevel.NotAssessable, "Key on: separate frames cannot manufacture a pressure pair");
+        check(K(Rec(mapOnly, ok))?.Level == FindingLevel.Normal, "Key on: a lone outlier never changes the paired pressure comparison");
+        check(K(Rec(map, new(map) { ["map"] = 79 }))?.Level == FindingLevel.Abnormal, "Key on: opposite pressure deviations cannot cancel");
+        check(K(Rec(new Dictionary<string, double?>(ok) { ["speed"] = null })) is null, "Key on: missing speed does not establish standstill");
+        var shortRun = new Dictionary<string, double?>(running) { ["voltage"] = 14 };
+        foreach (var recording in new[] { Rec(shortRun), Rec(shortRun, shortRun) })
+            check(LiveAnalysis.Analyze(recording).Findings.Single(f => f.Area == "Bordnetz / Batterie").Level == FindingLevel.NotAssessable,
+                "Voltage: too few running samples and no engine-off sample are not assessable");
     }
 }

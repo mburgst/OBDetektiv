@@ -22,6 +22,18 @@ internal static class ExtendedLiveChecks
         rejected = false; try { Telemetry.Validate(missingBase); } catch (InvalidDataException) { rejected = true; }
         check(rejected, "Basic values stay mandatory");
 
+        bool ValidFrame(params Measurement[] values)
+        {
+            try { Telemetry.Validate(rec with { Frames = [rec.Frames[0] with { Values = values }] }); return true; }
+            catch (InvalidDataException) { return false; }
+        }
+        var values = rec.Frames[0].Values.ToArray();
+        check(ValidFrame(values.Reverse().ToArray()), "Telemetry accepts a different PID order");
+        check(!ValidFrame([.. values[..^1], values[0]]), "Telemetry rejects a duplicate optional-slot value");
+        check(!ValidFrame([.. values[..^1], values[^1] with { Id = null! }]), "Telemetry rejects a missing key as invalid data");
+        check(!ValidFrame([.. values[..^1], values[^1] with { Id = "FUEL-RATE" }]), "Telemetry keys stay case sensitive");
+        check(!ValidFrame([.. values[..^1], values[^1] with { Value = double.NaN }]), "Telemetry rejects non-finite optional values");
+
         var lean = LiveAnalysis.Analyze(ElmLiveLab.Run("mixture-lean").Result.Recording!);
         check(lean.Findings.Single(f => f.Area.StartsWith("Gemisch")).Level == FindingLevel.Abnormal && lean.Findings.Single(f => f.Area.StartsWith("Gemisch")).Meaning.Contains("Falschluft"), "Lean mixture flagged with likely causes");
         var good = LiveAnalysis.Analyze(rec);

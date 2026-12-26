@@ -38,6 +38,13 @@ internal static class LiveAnalysisChecks
         check(Get(Make(20, 2, i => Idle(800 + (i % 2) * 6, 88, 14)), "Leerlauf").Level == FindingLevel.Normal, "Stable idle is normal");
         check(Get(Make(20, 2, i => Idle(800 + (i % 2) * 160, 88, 14)), "Leerlauf").Level == FindingLevel.Abnormal, "Unstable idle flagged");
         check(Get(Make(3, 2, _ => Idle(800, 88, 14)), "Leerlauf").Level == FindingLevel.NotAssessable, "Too few idle samples not assessable");
+        var noSpeed = Make(10, 2, _ => { var d = Idle(800, 88, 14); d["speed"] = null; return d; });
+        check(Get(noSpeed, "Leerlauf").Level == FindingLevel.NotAssessable &&
+              Get(noSpeed, "Saugrohr").Level == FindingLevel.NotAssessable, "Unknown speed cannot establish idle");
+        double[] temperatures = [71, 45, 80, 90, 85, 82, 91];
+        var drop = Get(Make(temperatures.Length, 2, i => Idle(800, temperatures[i], 14)), "Kühlmittel");
+        check(drop.Level == FindingLevel.Abnormal && drop.Observation.Contains("8,0 °C"),
+            "Coolant drop compares only earlier warm peaks to later readings, including the 8 degree boundary");
 
         check(Get(Make(10, 2, _ => Idle(800, 88, 14, 101)), "Saugrohr").Level == FindingLevel.Normal, "Idle MAP near ambient is normal");
         check(Get(Make(10, 2, _ => Idle(0, 20, 12.5, 60)), "Saugrohr").Level == FindingLevel.Abnormal, "Implausible MAP with engine off flagged");
