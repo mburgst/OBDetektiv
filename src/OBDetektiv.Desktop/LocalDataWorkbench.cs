@@ -14,7 +14,7 @@ public sealed partial class MainViewModel
     {
         get
         {
-            try { return LocalData.Describe(LocalData.Inventory(VehicleHistoryRoot(), BatteryHistoryPath())); }
+            try { return $"Batterie-Verlauf für {HistoryVehicle?.Label ?? "nicht zugeordnet"}. Fahrzeugdaten aller Profile.\n" + LocalData.Describe(LocalData.Inventory(VehicleHistoryRoot(), BatteryHistoryPath())); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Lokale Daten nicht lesbar · " + ex.Message; }
         }
     }

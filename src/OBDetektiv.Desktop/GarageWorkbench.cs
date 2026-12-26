@@ -253,7 +253,6 @@ public partial class MainWindow
 
 public sealed partial class MainViewModel
 {
-    private DateTimeOffset? _visitSaved;
     private static string Clock(DateTimeOffset? t) => t is { } x ? " um " + x.ToLocalTime().ToString("HH:mm", GarageDe) : "";
     public string StepAdapterState => ElmSnapshot is { } r
         ? (r.Source == ElmLive.SimulationSource || r.Source.Contains("simulation", StringComparison.OrdinalIgnoreCase) ? "◐ nur Beispiel" : r.Opened ? "✓ geprüft" : "✗ nicht erreicht")
@@ -263,7 +262,7 @@ public sealed partial class MainViewModel
         get
         {
             var parts = new List<string>();
-            if (ElmFaultSnapshot is { Report: not null } f) parts.Add(ElmFaultSimulated ? "Fehlerspeicher (Beispiel)" : "Fehlerspeicher" + Clock(f.CapturedUtc));
+            if (ActiveVisit.Faults is { } f) parts.Add(f.Simulated ? "Fehlerspeicher (Beispiel)" : "Fehlerspeicher" + Clock(f.CapturedUtc));
             if (VehicleData is { } d) parts.Add(d.Source == ElmVehicleData.SimulationSource ? "Fahrzeugdaten (Beispiel)" : "Fahrzeugdaten" + Clock(d.CapturedUtc));
             return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
         }
@@ -278,7 +277,7 @@ public sealed partial class MainViewModel
             return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
         }
     }
-    public string StepReportState => _visitSaved is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
-    public void MarkVisitSaved() { _visitSaved = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
+    public string StepReportState => ActiveVisit.Saved is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
+    public void MarkVisitSaved() { ActiveVisit.Saved = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
     internal void NotifySteps() { foreach (var n in new[] { nameof(StepAdapterState), nameof(StepFaultsState), nameof(StepLiveState), nameof(StepReportState) }) Notify(n); }
 }

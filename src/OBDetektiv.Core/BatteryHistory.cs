@@ -19,6 +19,13 @@ public static class BatteryHistory
     private static string V(double v) => v.ToString("0.00", De) + " V";
     private static string D(DateTimeOffset t) => t.ToLocalTime().ToString("dd.MM.yyyy", De);
 
+    public static string PathFor(string? profileId)
+    {
+        if (profileId is null) return DefaultPath;
+        if (!Guid.TryParseExact(profileId, "N", out var id)) throw new InvalidDataException("Ungültige Profil-ID.");
+        return AppPaths.Combine("history", $"battery-history-{id:N}.json");
+    }
+
     public static string DefaultPath => AppPaths.Combine("history", "battery-history.json");
 
     public static BatteryRecord? FromResult(ElmBatteryResult r, DateTimeOffset capturedUtc, double? ambientC)

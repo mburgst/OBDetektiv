@@ -4,6 +4,7 @@
     <ApplicationIcon>Assets/OBDetektiv.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OBDetektiv.UiSmoke" />
     <AvaloniaResource Include="Assets/OBDetektiv.ico" />
     <AvaloniaResource Include="Assets/OBDetektiv.png" />
     <PackageReference Include="Avalonia" />

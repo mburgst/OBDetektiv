@@ -111,6 +111,7 @@ public sealed partial class MainViewModel
         var selected = SelectedElmPort!;
         var plan = CurrentElmLivePlan;
         bool drive = _elmLiveDrive;
+        PrepareVisit(VisitOrigin.Experimental);
         ResetElmSelection(); // Each live attempt consumes binding and consent.
         NotifyElmLive();
         BeginHardware();
@@ -147,8 +148,9 @@ public sealed partial class MainViewModel
         finally { EndHardware(); NotifyElmLive(); }
     }
 
-    private void ShowElmLive(ElmLiveResult result, string? label)
+    private void ShowElmLive(ElmLiveResult result, string? label, IReadOnlyList<string>? scenarioCodes = null)
     {
+        if (label != null) PrepareVisit(VisitOrigin.Example);
         _elmLiveResult = result;
         Notify(nameof(ElmLiveSupport));
         string volts = result.SecondVoltage is { } v ? $" Versorgung {SupplyReplay.Voltage(v)}." : "";
@@ -156,6 +158,7 @@ public sealed partial class MainViewModel
         {
             _timer.Stop();
             _recording = recording;
+            ActiveVisit.ScenarioCodes = scenarioCodes;
             _replaying = false;
             UpdateTelemetry();
             TelemetryStatus = label ?? $"Live-Messung über ELM327 · {recording.Frames.Count} Messungen · Fahrzeugidentität nicht geprüft.";

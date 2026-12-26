@@ -9,11 +9,14 @@ public sealed partial class MainViewModel
     private IReadOnlyList<VehicleProfile> _vehicles=[];
     public IReadOnlyList<VehicleProfile> HistoryVehicles {get=>_vehicles;private set{_vehicles=value;Notify();Notify(nameof(DossierVehicleProfileText));}}
     private VehicleProfile? _vehicle;
+    private bool _refreshingProfiles;
     public VehicleProfile? HistoryVehicle
     {
         get=>_vehicle;
         set
         {
+            if (HardwareBusy || _refreshingProfiles) return;
+            bool changed = _vehicle?.Id != value?.Id;
             bool removeCopy=HasLogSnapshot && _vehicle?.Id!=value?.Id;
             _vehicle=value;
             ConfirmCycle=false;
@@ -22,8 +25,7 @@ public sealed partial class MainViewModel
             Notify(nameof(CycleTarget));
             Notify();
             RefreshEntries();
-            VehicleHistoryProfileChanged();
-            FaultHistoryProfileChanged();
+            if (changed) OpenVisit();
             RefreshGarage();
         }
     }
@@ -101,7 +103,15 @@ public sealed partial class MainViewModel
         catch(Exception ex){HistoryResult="Fehler: "+ex.Message;}
     }
     private void RefreshEntries(){try{HistoryEntry=null;HistoryAfter=null;ConfirmHistoryDelete=false;ConfirmHistoryReference=false;Notify(nameof(HistoryReferenceTarget));HistoryEntries=HistoryVehicle is null?[]:_history.Entries(HistoryVehicle.Id);}catch(Exception ex){HistoryEntries=[];HistoryResult="Fehler: "+ex.Message;}}
-    private void ReloadHistory(string? selected=null){var id=selected??HistoryVehicle?.Id;HistoryVehicles=_history.Vehicles();HistoryVehicle=HistoryVehicles.FirstOrDefault(x=>x.Id==id)??HistoryVehicles.FirstOrDefault();}
+    private void ReloadHistory(string? selected = null)
+    {
+        if (HardwareBusy) return;
+        var id = selected ?? HistoryVehicle?.Id;
+        _refreshingProfiles = true;
+        try { HistoryVehicles = _history.Vehicles(); }
+        finally { _refreshingProfiles = false; }
+        HistoryVehicle = HistoryVehicles.FirstOrDefault(x => x.Id == id);
+    }
     private HistoryItem Added(HistoryItem item){RefreshEntries();HistoryEntry=HistoryEntries.FirstOrDefault(x=>x.Id==item.Id);return item;}
     private void InitializeHistory(){
         HistoryBackupCommand=new ActionCommand(_=>HistoryAction(()=>HistoryBackup.Copy(_history.DatabasePath,BackupPath)));

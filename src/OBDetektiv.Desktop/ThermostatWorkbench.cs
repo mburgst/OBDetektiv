@@ -12,9 +12,6 @@ namespace OBDetektiv.Desktop;
 public sealed partial class MainViewModel
 {
     public const int ThermostatSamples = 180, ThermostatInterval = 10;
-    private string _thermostatAmbient = "";
-    private TelemetryRecording? _thermostatSimFor;
-    private IReadOnlyList<string>? _thermostatSimCodes;
 
     public ICommand ThermostatPresetCommand { get; private set; } = null!;
     public ICommand ThermostatDrivePresetCommand { get; private set; } = null!;
@@ -23,14 +20,14 @@ public sealed partial class MainViewModel
 
     public string ThermostatAmbient
     {
-        get => _thermostatAmbient;
-        set { _thermostatAmbient = value ?? ""; Notify(); NotifyThermostat(); }
+        get => ActiveVisit.Ambient;
+        set { ActiveVisit.Ambient = value ?? ""; EditVisit(); Notify(); NotifyThermostat(); }
     }
 
     private double? AmbientValue(out string? error)
     {
         error = null;
-        var text = _thermostatAmbient.Trim().Replace(',', '.');
+        var text = ActiveVisit.Ambient.Trim().Replace(',', '.');
         if (text.Length == 0) return null;
         if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v is >= -40 and <= 50) return v;
         error = "Außentemperatur bitte als Zahl zwischen −40 und 50 eingeben.";
@@ -40,19 +37,19 @@ public sealed partial class MainViewModel
     // A built-in thermostat scenario carries its own codes. Independent examples and imports stay separate.
     private IReadOnlyList<string>? ThermostatCodes(out string info)
     {
-        if (_recording is { } r && ReferenceEquals(r, _thermostatSimFor))
+        if (ActiveVisit.ScenarioCodes is { } scenarioCodes)
         {
-            info = "Fehlerspeicher: simulierte Codes " + (_thermostatSimCodes is { Count: > 0 } c ? string.Join(", ", c) : "(keine)") + ".";
-            return _thermostatSimCodes;
+            info = "Fehlerspeicher: simulierte Codes " + (scenarioCodes is { Count: > 0 } c ? string.Join(", ", c) : "(keine)") + ".";
+            return scenarioCodes;
         }
         if (_recording?.Source is "simulation" or ElmLive.SimulationSource)
         {
             info = "Fehlerspeicher: bei Demo-Daten nicht einbezogen.";
             return null;
         }
-        if (_recording is { } recording && ElmFaultSnapshot is { Report: not null } fault)
+        if (_recording is { } recording && ActiveVisit.Faults is { } fault)
         {
-            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, FaultSections, ElmFaultSimulated);
+            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, FaultSections, fault.Simulated);
             if (codes is null)
             {
                 info = "Fehlerspeicher nicht einbezogen. Die Zuordnung fehlt oder die Lesung ist unvollständig.";
@@ -189,9 +186,7 @@ public sealed partial class MainViewModel
     {
         if (!HardwareIdle) return;
         var trial = ElmLiveLab.Run(scenario);
-        _thermostatSimFor = trial.Result.Recording;
-        _thermostatSimCodes = codes;
-        ShowElmLive(trial.Result, $"SIMULATION · Beispiel „{title}“ mit erfundenen Werten. Nur zum Ausprobieren der Thermostat-Auswertung.");
+        ShowElmLive(trial.Result, $"SIMULATION · Beispiel „{title}“ mit erfundenen Werten. Nur zum Ausprobieren der Thermostat-Auswertung.", codes);
     }
 
     private void NotifyThermostat()

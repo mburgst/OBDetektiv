@@ -13,7 +13,7 @@ public sealed partial class MainViewModel
 {
     private bool _vehicleDataConsent;
     private string _vehicleDataStatus = "Noch nicht gelesen. Zuerst den GD101 suchen und auswählen.";
-    internal VehicleDataSnapshot? VehicleData { get; private set; }
+    internal VehicleDataSnapshot? VehicleData => ActiveVisit.Data;
 
     private IReadOnlyList<LiveFinding> _vehicleCompare = [];
     private string _vehicleFileStatus = "";
@@ -74,6 +74,7 @@ public sealed partial class MainViewModel
     {
         if (!CanReadVehicleData) return;
         var selected = SelectedElmPort!;
+        PrepareVisit(VisitOrigin.Experimental);
         ResetElmSelection();
         VehicleDataConsent = false;
         NotifyElmLive();
@@ -108,14 +109,24 @@ public sealed partial class MainViewModel
 
     private void ShowVehicleData(ElmDataResult result, string? label)
     {
-        VehicleData = result.Data;
+        if (label != null) PrepareVisit(VisitOrigin.Example);
+        if (result.Data != null)
+        {
+            ActiveVisit.Data = result.Data;
+            EditVisit();
+        }
         string head = result.State == "ok" ? result.Message : result.Data != null ? result.Message : result.Message + " Keine Daten übernommen.";
         VehicleDataStatus = (label != null ? label + "\n" : "") + head;
         VehicleDataComparison = [];
         VehicleFileStatus = "";
         if (label == null) RememberInHistory(result.Data);
-        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(VehicleDataVerdict), nameof(VehicleDataAccent), nameof(ReadinessGuideText) }) Notify(n);
+        NotifyVehicleData();
         NotifyVisit();
+    }
+
+    private void NotifyVehicleData()
+    {
+        foreach (var n in new[] { nameof(VehicleDataFindings), nameof(VehicleDataValues), nameof(VehicleDataExtra), nameof(HasVehicleData), nameof(VehicleDataVerdict), nameof(VehicleDataAccent), nameof(ReadinessGuideText) }) Notify(n);
     }
 }
 

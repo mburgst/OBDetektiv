@@ -99,6 +99,7 @@
             <Border Classes="panel">
               <StackPanel Spacing="8">
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
                 <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding PictureHeadline}" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !PictureHasItems}"/>
                 <ItemsControl ItemsSource="{Binding PictureItems}">
@@ -640,6 +641,15 @@
           <Border Classes="panel">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
+              <TextBlock Text="{Binding VisitHeading}" TextWrapping="Wrap"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Termine bleiben bis zum Schließen der App verfügbar. Für die spätere Ablage bitte den Bericht speichern. Ein Quellenwechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" PlaceholderText="Nicht zugeordnet" MinWidth="180" Margin="0,0,8,6"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                <Button Content="Profile laden" Command="{Binding HistoryRefreshCommand}" Margin="0,0,8,6"/>
+                <Button Content="Ohne Profil" Command="{Binding ClearProfileCommand}" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding ActiveVisit,Mode=TwoWay}" MinWidth="220" Margin="0,0,8,6"/>
+                <Button Content="Neuer Termin" Command="{Binding NewVisitCommand}" Margin="0,0,8,6"/>
+              </WrapPanel>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
               <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>
               <TextBox Text="{Binding VisitVehicle,Mode=TwoWay}" MaxLength="120"/>
@@ -1003,7 +1013,7 @@
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" x:Name="JumpProfiles" Text="Fahrzeugprofile"/>
             <Button Content="Profile / Historie laden" Command="{Binding HistoryRefreshCommand}"/>
-            <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><StackPanel Spacing="2"><TextBlock Text="{Binding Display}"/><TextBlock Classes="muted" Text="{Binding Id}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <ComboBox IsEnabled="{Binding HardwareIdle}" ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><StackPanel Spacing="2"><TextBlock Text="{Binding Display}"/><TextBlock Classes="muted" Text="{Binding Id}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate></ComboBox>
             <TextBlock Classes="muted" Text="Neues Profil: Name, Modell, Motor mit Hubraum (z. B. 2.0 TDI), Modelljahr, Getriebe" TextWrapping="Wrap"/>
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
               <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Column="1" Text="{Binding VehicleLabel,Mode=TwoWay}" PlaceholderText="Profilname" Margin="0,0,0,6"/>

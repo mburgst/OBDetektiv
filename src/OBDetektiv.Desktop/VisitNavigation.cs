@@ -1,0 +1,81 @@
+using System.Windows.Input;
+
+namespace OBDetektiv.Desktop;
+
+public sealed partial class MainViewModel
+{
+    private readonly VisitWorkspace _visits = new();
+    private bool _refreshingVisits;
+    public IReadOnlyList<VisitSession> VisitChoices => _visits.Choices;
+    public VisitSession ActiveVisit
+    {
+        get => _visits.Current;
+        set
+        {
+            if (_refreshingVisits || value is null || value == ActiveVisit || value.ProfileId != HistoryVehicle?.Id || HardwareBusy) return;
+            OpenVisit(value);
+        }
+    }
+
+    public string VisitHeading => (HistoryVehicle?.Label ?? "Nicht zugeordnet") + " · " + ActiveVisit.Context.Summary;
+    public ICommand NewVisitCommand => new ActionCommand(_ => { if (!HardwareBusy) OpenVisit(create: true); });
+    public ICommand ClearProfileCommand => new ActionCommand(_ => { if (!HardwareBusy) HistoryVehicle = null; });
+
+    private void PrepareVisit(VisitOrigin origin)
+    {
+        if (ActiveVisit.Origin == origin && origin != VisitOrigin.Import) return;
+        if (ActiveVisit.Origin != VisitOrigin.Empty) OpenVisit(create: true);
+        ActiveVisit.Origin = origin;
+        NotifyVisitSelection();
+    }
+
+    private void NotifyVisitSelection()
+    {
+        _refreshingVisits = true;
+        try
+        {
+            Notify(nameof(VisitChoices));
+            Notify(nameof(ActiveVisit));
+        }
+        finally { _refreshingVisits = false; }
+        Notify(nameof(VisitHeading));
+    }
+
+    private void OpenVisit(VisitSession? choice = null, bool create = false)
+    {
+        _timer.Stop();
+        _captureClock.Stop();
+        _replayClock.Stop();
+        _replaying = false;
+        _visits.Open(HistoryVehicle, choice, create);
+        ResetElmSelection();
+        if (!HardwareBusy) InvalidateHardware();
+        ConfirmHardware = false;
+        ConfirmCycle = false;
+        LogConfirmed = false;
+        LocalDataDeleteArmed = false;
+        _elmLiveResult = null;
+        Notify(nameof(ElmLiveSupport));
+        VehicleHistoryProfileChanged();
+        FaultHistoryProfileChanged();
+        ReloadBattery();
+        VehicleDataComparison = [];
+        ShowThermostatCompareError("");
+        VisitStatus = WorkshopCopyStatus = VehicleFileStatus = LocalDataStatus = "";
+        BatteryStatus = Battery?.Message ?? "Kein Starttest in diesem Termin.";
+        VehicleDataStatus = VehicleData?.Source ?? "Keine Fahrzeugdaten in diesem Termin.";
+        ElmLiveStatus = TelemetryStatus = TelemetrySource;
+        NotifyVisitSelection();
+        foreach (var name in new[] { nameof(VisitNotes), nameof(VisitVehicle), nameof(VisitVinHint), nameof(ThermostatAmbient),
+            nameof(BatteryFindings), nameof(BatteryCurve), nameof(BatterySummary), nameof(LocalDataText) }) Notify(name);
+        NotifyVehicleData();
+        UpdateTelemetry();
+    }
+
+    private void EditVisit()
+    {
+        ActiveVisit.Saved = null;
+        VisitStatus = "";
+        Notify(nameof(StepReportState));
+    }
+}

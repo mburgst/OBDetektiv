@@ -8,7 +8,11 @@ namespace OBDetektiv.Desktop;
 public sealed partial class MainViewModel
 {
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromSeconds(1)};
-    private TelemetryRecording? _recording;
+    private TelemetryRecording? _recording
+    {
+        get => ActiveVisit.Recording;
+        set { ActiveVisit.Recording = value; ActiveVisit.ScenarioCodes = null; EditVisit(); }
+    }
     private int _replayIndex;
     private bool _replaying;
     private readonly System.Diagnostics.Stopwatch _replayClock=new();
@@ -56,10 +60,10 @@ public sealed partial class MainViewModel
     public ICommand ProbeCommand{get;private set;}=null!;
     private void InitializeWorkbench(){
         _timer.Tick+=(_,_)=>TickTelemetry();
-        LiveStartCommand=new ActionCommand(_=>{_timer.Stop();_replaying=false;_activeCold=ColdDemo;_captureStart=DateTimeOffset.UtcNow;_captureSchedule=new SamplingSchedule(DemoInterval);_recording=Telemetry.MakeDemo(1,_activeCold) with {Frames=[Telemetry.DemoFrame(0,_activeCold) with {CapturedAt=_captureStart}]};_timer.Interval=TimeSpan.FromMilliseconds(DemoInterval);_captureClock.Restart();TelemetryStatus="Demo-Aufzeichnung läuft; keine ECU-Abfragen.";Notify(nameof(SamplingInfo));UpdateTelemetry();_timer.Start();});
+        LiveStartCommand=new ActionCommand(_=>{if(HardwareBusy)return;PrepareVisit(VisitOrigin.Example);_timer.Stop();_replaying=false;_activeCold=ColdDemo;_captureStart=DateTimeOffset.UtcNow;_captureSchedule=new SamplingSchedule(DemoInterval);_recording=Telemetry.MakeDemo(1,_activeCold) with {Frames=[Telemetry.DemoFrame(0,_activeCold) with {CapturedAt=_captureStart}]};_timer.Interval=TimeSpan.FromMilliseconds(DemoInterval);_captureClock.Restart();TelemetryStatus="Demo-Aufzeichnung läuft; keine ECU-Abfragen.";Notify(nameof(SamplingInfo));UpdateTelemetry();_timer.Start();});
         LiveStopCommand=new ActionCommand(_=>{_timer.Stop();_captureClock.Stop();TelemetryStatus="Aufzeichnung / Replay angehalten.";});
         LiveSaveCommand=new ActionCommand(_=>FileAction(()=>{if(_recording is null)throw new InvalidOperationException("Keine Daten.");Telemetry.Save(_recording,DesktopFiles.PrepareExport(TelemetryPath));return "JSON gespeichert: "+TelemetryPath;}));
-        LiveLoadCommand=new ActionCommand(_=>FileAction(()=>{_timer.Stop();var loaded=Telemetry.Load(TelemetryPath);_recording=loaded;_replaying=false;UpdateTelemetry();return "Import geladen; Quelle siehe Kennzeichnung.";}));
+        LiveLoadCommand=new ActionCommand(_=>FileAction(()=>{_timer.Stop();if(HardwareBusy)return "Abfrage läuft.";var loaded=Telemetry.Load(TelemetryPath);PrepareVisit(VisitOrigin.Import);_recording=loaded;_replaying=false;UpdateTelemetry();return "Import geladen; Quelle siehe Kennzeichnung.";}));
         LiveCsvCommand=new ActionCommand(_=>FileAction(()=>{if(_recording is null)throw new InvalidOperationException("Keine Daten.");var csv=Path.ChangeExtension(TelemetryPath,".csv");Telemetry.Csv(_recording,DesktopFiles.PrepareExport(csv));return "CSV gespeichert: "+csv;}));
         LiveReplayCommand=new ActionCommand(_=>{if(_recording is null)return;_timer.Stop();_captureClock.Stop();_timer.Interval=TimeSpan.FromSeconds(1);_replaying=true;_replayIndex=1;UpdateTelemetry();TelemetryStatus="Replay · Originalzeit (Anzeige aktualisiert mit 1 Hz).";_replayClock.Restart();_timer.Start();});
         ProbeCommand=new ActionCommand(async _=>await RunProbe());

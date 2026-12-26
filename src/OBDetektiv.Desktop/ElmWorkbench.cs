@@ -147,6 +147,7 @@ public sealed partial class MainViewModel
 
     private void ShowElm(ElmReading? reading, string message,ElmFaultResult? fault=null)
     {
+        if (fault != null) ActiveVisit.RecordFaults(fault);
         ElmFaultSnapshot=fault;
         Notify(nameof(CanSaveElmFaults));
         Avalonia.Threading.Dispatcher.UIThread.Post(NotifySteps);
@@ -191,6 +192,7 @@ public sealed partial class MainViewModel
         Notify(nameof(SelectedElmPort));
         Notify(nameof(ElmPorts));
         NotifyElmControls();
+        NotifyElmLive();
         ShowElm(null, ElmStart);
     }
 
@@ -198,6 +200,7 @@ public sealed partial class MainViewModel
     {
         if (!ElmMode || !CanFindElm || (read && !(faults?CanReadElmFaults:CanReadElm))) return;
         var selected = SelectedElmPort;
+        if (faults) PrepareVisit(VisitOrigin.Experimental);
         ClearElmFaults();
         ResetElmSelection(); // Each live attempt consumes both the binding and consent.
         BeginHardware();
@@ -255,22 +258,20 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             if(awaitingClose)LockHardware();
-            if(faults)_elmFaultStopped=true;
+            if (faults) { _elmFaultStopped = true; ActiveVisit.RecordFaults(null); }
             HandleHardwareFailure(ex);
             ShowElm(null, HardwareOperationInfo);
         }
         finally { EndHardware(); }
     }
 
-    // True while the shown fault result is the offline example, so that report and overview label it.
-    internal bool ElmFaultSimulated { get; private set; }
     public ICommand ElmFaultsSimulateCommand { get; private set; } = null!;
 
     private void ShowElmFaultExample()
     {
         if (!HardwareIdle) return;
         var result = ElmFaultLab.Run("multi").Result;
-        ElmFaultSimulated = true;
+        PrepareVisit(VisitOrigin.Example);
         RealFaultText = "SIMULATION · erfundene Antwort mit vier gespeicherten Codes, nur zum Ausprobieren der Anzeige." +
             string.Concat(result.Report!.Codes.Select(c => "\n" + DtcCatalog.Text(c) + " – " + DtcCatalog.Describe(c).Hint));
         ShowElm(result.Trace.Adapter, RealFaultText, result);
@@ -278,7 +279,6 @@ public sealed partial class MainViewModel
 
     private void ShowElmFaults(ElmPort selected,ElmFaultResult result)
     {
-        ElmFaultSimulated = false;
         var adapter=result.Trace.Adapter;
         ShowSupply(_supply.Append(selected,adapter));
         if(result.SecondVoltage is {} volts)

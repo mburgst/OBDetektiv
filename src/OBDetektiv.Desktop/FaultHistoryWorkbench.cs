@@ -31,9 +31,16 @@ public sealed partial class MainViewModel
 
     private void InitializeFaultHistory()
     {
-        FaultHistoryEvaluateCommand = new ActionCommand(_ => EvaluateFaultHistory());
+        FaultHistoryEvaluateCommand = new ActionCommand(_ =>
+        {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Experimental);
+            EvaluateFaultHistory();
+        });
         FaultHistorySimulateCommand = new ActionCommand(_ =>
         {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Example);
             SetFaultHistory(FaultHistory.Analyze(FaultHistoryLab.Series()));
             FaultHistoryStatus = "SIMULATION · erfundener Verlauf über vier Termine. Wird nicht gespeichert.";
         });

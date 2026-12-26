@@ -80,6 +80,19 @@ try
         }
         catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
         Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var liveResults = vm.LiveFindings;
+        var thermostat = vm.ThermostatFindings;
+        int liveChanges = 0, thermoChanges = 0;
+        for (int i = 0; i < 50; i++)
+        {
+            if (!ReferenceEquals(liveResults, vm.LiveFindings)) liveChanges++;
+            if (!ReferenceEquals(thermostat, vm.ThermostatFindings)) thermoChanges++;
+            _ = vm.LiveAnalysisLimits;
+            _ = vm.ThermostatHeadline;
+            _ = vm.PictureHeadline;
+        }
+        Console.WriteLine($"TIMING 50 binding reads {clock.Elapsed.TotalMilliseconds:F3} ms · new results {liveChanges}/{thermoChanges}");
         vm.ElmFaultsSimulateCommand.Execute(null); Pump();
         Check(vm.HasDtcChecks && vm.DtcChecks.Any(c => c.Id == "drive-full-load") && vm.PictureItems.Any(i => i.Title.Contains("P0100")), "fault-example-dtc-checks");
         Check(vm.HasFaultResult && vm.FaultCards.Count == 4 && vm.FaultCards[0].Urgency == "Bald in die Werkstatt" && vm.FaultHeadline.StartsWith("SIMULATION") &&
@@ -129,6 +142,46 @@ try
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
+        vm.VisitNotes = "Nur ohne Profil";
+        var unassigned = vm.ActiveVisit;
+        vm.VehicleLabel = "Profil A";
+        vm.HistoryAddVehicleCommand.Execute(null); Pump();
+        var profileA = vm.HistoryVehicle;
+        Check(profileA != null && !vm.HasFaultResult && !vm.HasVehicleData && vm.VisibleFrames.Count == 0 &&
+            vm.BatteryFindings.Count == 0 && vm.VisitNotes == "", "visit-profile-isolation", vm.HistoryResult);
+        vm.ElmFaultsSimulateCommand.Execute(null);
+        vm.VisitNotes = "Nur A";
+        var visitA = vm.ActiveVisit;
+        var pathA = vm.BatteryHistoryPath();
+        vm.ConnectionIndex = vm.ConnectionIndex == 0 ? 1 : 0;
+        vm.Page = 4;
+        vm.ElmLiveSimulateCommand.Execute("drive-boost-low");
+        vm.VehicleDataSimulateCommand.Execute(null);
+        Pump();
+        Check(vm.HasFaultResult && vm.HasVehicleData && vm.VisibleFrames.Count > 0 && !vm.ElmFaultConsent, "visit-survives-adapter-reset");
+        var fullRead = ElmFaultLab.Run("multi").Result;
+        var full = fullRead with { Additional = [new("07", "pending", "ok", "", null, fullRead.Report),
+            new("0A", "permanent", "ok", "", null, fullRead.Report)] };
+        visitA.RecordFaults(full);
+        var old = visitA.Faults;
+        visitA.RecordFaults(fullRead with { Additional = null });
+        Check(old is { Complete: true } && ReferenceEquals(old, visitA.Faults) && vm.FaultHeadline.Contains("früheren"), "visit-incomplete-retains-complete");
+        visitA.RecordFaults(null);
+        Check(old != null && ReferenceEquals(old, visitA.Faults) && vm.FaultHeadline.Contains("abgebrochen"), "visit-abort-retains-faults");
+        vm.VehicleLabel = "Profil B";
+        vm.HistoryAddVehicleCommand.Execute(null); Pump();
+        Check(vm.HistoryVehicle?.Id != profileA?.Id && !vm.HasFaultResult && vm.VisitNotes == "" &&
+            vm.BatteryHistoryPath() != pathA && !vm.VisitContents.Contains("✓") &&
+            !OBDetektiv.Core.VisitReport.Render(vm.VisitInput()).Contains("Nur A"), "visit-b-does-not-inherit-a");
+        vm.HistoryVehicle = profileA; Pump();
+        Check(vm.ActiveVisit == visitA && vm.HasFaultResult && vm.VisitNotes == "Nur A" && !vm.CanSaveElmFaults &&
+            OBDetektiv.Core.VisitSummary.Text(vm.VisitInput()).Contains("abgebrochen"), "visit-reopen-a-without-binding");
+        vm.NewVisitCommand.Execute(null); Pump();
+        Check(!vm.HasFaultResult && vm.VisitNotes == "" && vm.VisibleFrames.Count == 0, "visit-new-is-empty");
+        vm.ActiveVisit = visitA; Pump();
+        Check(vm.HasVehicleData && vm.VisitNotes == "Nur A" && vm.VisibleFrames.Count > 0, "visit-reopen-same-profile", $"{vm.ActiveVisit == visitA} · {vm.VisitNotes} · {vm.HasVehicleData} · {vm.VisibleFrames.Count} · {vm.VisitChoices.Count}");
+        vm.ClearProfileCommand.Execute(null); Pump();
+        Check(vm.ActiveVisit == unassigned && vm.VisitNotes == "Nur ohne Profil", "visit-reopen-unassigned");
         window.Close();
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();

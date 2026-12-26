@@ -11,7 +11,7 @@ public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<st
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
     IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
     double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null, IReadOnlyList<ServiceDue>? Service = null,
-    bool RecordingImported = false);
+    bool RecordingImported = false, VisitContext? Context = null, IReadOnlyList<string>? ScenarioCodes = null);
 
 public static class VisitReport
 {
@@ -68,6 +68,7 @@ public static class VisitReport
         h.Append("<header><h1>Diagnosebericht</h1><p class=\"sub\">").Append(E(input.Vehicle.Length > 0 ? input.Vehicle : "Fahrzeug nicht angegeben"))
          .Append(" · ").Append(E(input.CreatedLocal.ToString("dd.MM.yyyy HH:mm", De))).Append("</p>");
         if (simulated) h.Append("<p class=\"sim\">SIMULATION · Dieser Bericht enthält erfundene Werte und sagt nichts über ein echtes Fahrzeug aus.</p>");
+        if (input.Context is { } context) h.Append("<p>").Append(E(context.Summary)).Append("</p>");
         h.Append("</header>");
 
         // Summary

@@ -13,7 +13,8 @@ internal sealed record VisitAnalysis(bool Simulated, LiveAnalysisResult? Live, T
         if (input.Recording is not { } recording) return new(simulated, null, null, data);
 
         var live = LiveAnalysis.Analyze(recording, input.Engine, input.DisplacementLiters, input.Turbo);
-        var codes = input.RecordingImported ? null : VisitReport.CodesForRecording(recording, input.Faults, input.FaultsSimulated);
+        var codes = recording.Source == ElmLive.SimulationSource ? input.ScenarioCodes :
+            input.RecordingImported ? null : VisitReport.CodesForRecording(recording, input.Faults, input.FaultsSimulated);
         var thermostat = ThermostatAnalysis.Analyze(recording, new(input.AmbientC, codes));
         return new(simulated, live, thermostat, data);
     }

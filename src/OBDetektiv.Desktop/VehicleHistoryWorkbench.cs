@@ -32,7 +32,6 @@ public sealed partial class MainViewModel
         _vehicleHistory = null;
         foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText), "LiveFindings", "LiveAnalysisLimits", nameof(VehicleDataFindings) }) Notify(n);
         VehicleHistoryStatus = VehicleHistoryCountText();
-        if (HistoryVehicle is { } p && VisitVehicle == "Audi Q5 8R") VisitVehicle = $"{p.Label} · {p.Model}".Trim(' ', '·');
         NotifyVisit();
     }
 
@@ -78,9 +77,16 @@ public sealed partial class MainViewModel
 
     private void InitializeVehicleHistory()
     {
-        VehicleHistoryEvaluateCommand = new ActionCommand(_ => EvaluateVehicleHistory());
+        VehicleHistoryEvaluateCommand = new ActionCommand(_ =>
+        {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Experimental);
+            EvaluateVehicleHistory();
+        });
         VehicleHistorySimulateCommand = new ActionCommand(_ =>
         {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Example);
             SetVehicleHistory(VehicleHistory.Analyze(VehicleHistoryLab.Series("cleared")));
             VehicleHistoryStatus = "SIMULATION · erfundener Verlauf (P0401 gelöscht und wiedergekommen). Wird nicht gespeichert.";
         });
