@@ -830,3 +830,42 @@ Ausgangspunkt war der zusammengeführte Stand `f0fb2b3`. Die neue Automatik lös
 ### Grenzen und nächster Schritt
 
 Bei abruptem Abbruch bleibt die letzte abgeschlossene Transaktion erhalten. Noch ausstehende Eingaben und vom Worker noch nicht übernommene Messungen können fehlen. Die lokale Datenbank und Sicherungen bleiben unverschlüsselt. Damit gilt die bisherige Umstellung auf Schema 3 schon bei der ersten automatischen Speicherung. Für die manuelle Windows-Abnahme die aktualisierten Schritte 12a und 12b im [Klicktest](WINDOWS-KLICKTEST.md) verwenden. Keine reale Verbindung oder Fahrzeugabfrage und keine Veröffentlichung.
+
+## 26. Dezember 2026 · Lokale Offline-Prüfung nach der automatischen Terminspeicherung
+
+Auf dem isolierten Ausgangsstand `f0fb2b3` wurden mit Coverlet 14.021 von 16.983 Zeilen und 12.910 von 19.095 Verzweigungen erreicht. In die abschließende Prüfung sind auch die lokalen Terminänderungen `02b7533` eingegangen. Geprüfter lokaler Stand ist `2088749`. Alle folgenden Änderungen bleiben lokal. Die vorhandene [Windows-Vorschau 7](WINDOWS-PREVIEW-7-REVIEW.md) basiert auf `d1eeead` und enthält sie nicht.
+
+### Befunde und Korrekturen
+
+- Eine Löschbestätigung im Verlauf verfällt beim Auswahlwechsel. Der ZIP-Export löscht das gewählte Ziel nicht mehr vor der Prüfung. Werkstattbericht und Messwertanalyse nutzen dieselbe Regel für neue Dateien wie die übrigen Berichte.
+- Simulierte ELM-Fehler sind auch im Quellenfeld als Simulation erkennbar. Batteriereihen ohne Anfangswert in den ersten zwei Sekunden, mit nicht endlichen Werten oder rückläufigen Zeiten liefern keinen Spannungsbefund. Die Auswertung nutzt dieselbe Messwertberechnung wie der Verlauf.
+- Das Dezimalzeichen der relativen CSV-Zeit wird auch bei ganzzahligen Messwerten berücksichtigt. Eine Mischung aus Punkt und Komma bleibt zur Prüfung offen. ISO-Zeitstempel beeinflussen diese Auswahl nicht.
+- Die CLI erzeugt leere Referenzvorlagen für alle drei zugelassenen Werkzeugnamen. Die Importprüfung verweigert weiterhin eine Vorlage ohne dokumentierte Aufnahmezeit. Bei umgeleiteter CLI-Hilfe wird die Ausgabe unabhängig von der Windows-Konsolencodierung als UTF-8 geschrieben.
+
+### Prüfläufe auf Windows
+
+- `dotnet --info` wählte SDK 10.0.116. `tools/check-nuget.ps1` meldete bei sieben Projekten keinen offenen Paketbefund. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror` bestand ohne Warnungen.
+- `./validate-offline.ps1` lief mit 139 Prozessprüfungen einschließlich der erwarteten Ablehnungen und der fünf Neustartstufen durch. Die abschließende CLI-Abdeckungsmessung bestand mit `-NoBuild` und 137 Prozessprüfungen. Restore und Build erfolgten vorher separat, damit die Instrumentierung erhalten blieb. [Befehle und Umfang](DEVELOPMENT-CHECKS.md).
+- `dotnet test OBDetektiv.slnx -c Release --no-build -m:2` bestand mit 2.648 C#-Prüfungen und 560 Oberflächenprüfungen. Mit `--shots` entstanden 67 lokale Fensteraufnahmen. Die einfache und die Expertenansicht wurden auf Deutsch im dunklen und auf Englisch im hellen Design durchlaufen. Die Spracheinstellung betrifft die Navigation und die Kopfzeile. Diagnoseinhalte bleiben deutsch.
+- `tools/check_cli_boundaries.py` bestand mit 211 Prozessprüfungen, darunter die Verweigerung identischer Aufnahmen als Reparaturvergleich und unveränderte Exportziele nach einem zweiten Schreibversuch. `tools/check_cli_examples.py` bestand mit 70 synthetischen Beispielen.
+- Die aktuelle Windows-EXE öffnete mit jeweils leerem Testprofil ein reagierendes Hauptfenster. Bei zwei Größen mit 1.064 × 701 und 1.364 × 861 Pixeln meldete die Windows-Oberflächenautomatisierung je acht Reiter. Alle vier Prozesse schlossen regulär mit Exitcode 0 und leerem Fehlerkanal. Bis zum reagierenden Fenster vergingen unter parallelen Tests 15,70 s, danach 7,30 s, 6,59 s und 6,65 s. Im letzten Lauf benötigte der Starter 56 ms, der Prozess rund 6,66 CPU-Sekunden. Die systemweite CPU-Auslastung lag vor und nach diesem Lauf bei 71 und 100 %. Das Ziel unter fünf Sekunden aus dem [Klicktest](WINDOWS-KLICKTEST.md) bleibt hier offen. Der Lauf prüft keine DPI-Darstellung und ersetzt keine Sichtprüfung.
+- `py -3.12 -B` mit `check_docs.py`, `verify_source.py`, den SQLite- und Modellreferenzen, `test_audit_native.py` und `test_distribution.py` bestand. Die Python-Referenzen bleiben von den C#-Prüfungen getrennt.
+- `git fsck --connectivity-only --no-dangling` und `tools/check_source_history.py` liefen lokal. Beim Stand `2088749` wurden 201 Commits und 2.562 verschiedene Dateiinhalte geprüft. Die 13 ursprünglichen VIN-Treffer gehörten zur gleichen synthetischen Testkennung in zwei Testdateien. Nur dort wird diese Kennung toleriert. Der Scan erkennt ausgewählte Indikatoren. Er kann die unabhängige Entstehung der Implementierung nicht beweisen.
+
+### Ausgeführter Produktcode
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 8.745 / 9.053 (96,60 %) | 10.027 / 12.378 (81,01 %) |
+| History | 350 / 359 (97,49 %) | 232 / 306 (75,82 %) |
+| Desktop | 5.107 / 5.899 (86,57 %) | 2.300 / 3.972 (57,91 %) |
+| J2534 | 1.529 / 1.772 (86,29 %) | 1.841 / 2.491 (73,91 %) |
+| Vier Hauptmodule | 15.731 / 17.083 (92,09 %) | 14.400 / 19.147 (75,21 %) |
+| CLI | 758 / 966 (78,47 %) | 1.268 / 1.928 (65,77 %) |
+| Produktcode einschließlich CLI | 16.489 / 18.049 (91,36 %) | 15.668 / 21.075 (74,34 %) |
+
+Die vier Hauptmodule wurden mit `tools/check-coverage.ps1` einschließlich der fünf separaten Terminprozesse gemessen. Die CLI-Zeile kommt aus `tools/check-cli-coverage.ps1`, das nur die CLI-Assembly instrumentiert. Die Gesamtwerte sind aus den LCOV-Zählern beider Läufe berechnet und auf zwei Nachkommastellen gerundet. Auch generierter Code und Hardwarepfade zählen mit. Für 341 nicht ausgeführte Verzweigungen liefern die LCOV-Dateien nur die Summen pro Datei, keine Zeilennummern. Die Messung belegt ausgeführten Code, keine fachliche Vollständigkeit. Offen sind insbesondere native Treiberaufrufe und Geräteabbrüche, Windows-Porterkennung, seltene Fehler beim Dateizugriff und alternative Bedienfolgen.
+
+### Freigabegrenzen
+
+Das zusätzliche CycloneDX-Inventar für das unveränderte ZIP wurde zweimal bytegleich erzeugt. SHA-256 der lokalen Inventardatei ist `f556724c09719d8f1613ef65985cc06e48ecfded507ff1ca9e84ca50da9a07de`. Der [Prüfbericht](WINDOWS-PREVIEW-7-REVIEW.md) trennt die automatisierte Sandbox-Prüfung von der persönlichen Abnahme. Unabhängige Herkunfts-, Lizenz- und Datenschutzprüfung, endgültige native Zuordnung und belastbare [Protokollquellen](OFFENE-PUNKTE.md) bleiben offen. Keine Treiber- oder Fahrzeugverbindung, keine Live-Freigabe, kein Push und keine Änderung an Release oder Entwurf.
