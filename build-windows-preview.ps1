@@ -1,6 +1,6 @@
 # Windows preview build only. No driver, signing, tag, upload or GitHub operation.
 #Requires -Version 7.0
-param([ValidateRange(6,999)][int]$Preview = 6)
+param([ValidateRange(6,999)][int]$Preview = 7)
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Run on Windows.' }
 Set-Location $PSScriptRoot

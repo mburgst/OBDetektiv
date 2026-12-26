@@ -715,3 +715,18 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 25 (23.12.2026): Funktionsliste als Claude Doc (ohne Auto / nach Q5-Test / schreibend nur gelistet). `VisitReport.DriveChart` (Kühlmittel gezoomt + Geschwindigkeit). 2.246 PASS.
 - Runde 26 (23.12.2026): `LiveAnalysis.KeyOn` (MAP gegen Baro ±5/10 kPa, Temperaturspreizung ≤ 10 °C bei Kühlmittel ≤ 40 °C). 2.252 PASS.
 - GitHub-Auftritt (25.12.2026, Frage von Markus nach Releases und Verbesserungen): README/README.en mit Funktionstabelle und zwei Headless-Bildschirmfotos (simulierte Daten), SECURITY, CONTRIBUTING, fünf tote Links in WINDOWS-RUNTIME-REVIEW, Actions auf Node-24-Versionen. Anleitung zum SET-Beispiel über Tempomat → Signalmonitor, weil „Signalvergleich“ in der einfachen Ansicht ausgeblendet ist. Neuer Workflow `windows-preview.yml`. Kein C#-Code geändert; 2.252 PASS, UiSmoke 80 auf Linux. Kein Tag, kein Release.
+
+## 26. Dezember 2026 · Repository und Windows-Vorschau
+
+Ausgangspunkt ist der öffentliche Stand `d1eeead`. Der Diagnosecode und das Format der gespeicherten Daten bleiben unverändert. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt, welche Prüfungen lokal und in GitHub Actions laufen.
+
+| Prüfung unter Windows 11 x64 | Ergebnis |
+| --- | --- |
+| `dotnet --info`, `pwsh -File tools/check-nuget.ps1` | SDK 10.0.116, Runtime 10.0.16. Alle sieben Projekte mit direkten und indirekten Paketen geprüft. Keine Treffer für neuere stabile Versionen oder gemeldete Schwachstellen. |
+| `pwsh -File validate-offline.ps1` | Exit 0. Release-Build ohne Fehler oder Warnungen. 115 Prozessprüfungen einschließlich erwarteter Ablehnungen. 2.285 PASS-Meldungen in der C#-Suite und 84 erfolgreiche UI-Prüfungen. |
+| `dotnet test OBDetektiv.slnx -c Release` | Beide Programme ausgeführt. Eine separate synthetische Probe des MSBuild-Ziels ergab bei leerer Ausgabe und simuliertem Prozessfehler jeweils Exit 1, bei erfolgreicher Prüfung Exit 0. |
+| `py -3.12 -B tools/check_cli_examples.py` | 70 CLI-Aufrufe bestanden. Das simulierte SET-Beispiel zeigte eine abweichende und elf übereinstimmende Spuren. |
+| `pwsh -File tools/check-coverage.ps1` | Gemeinsamer LCOV-Bericht der C#- und UI-Suite für Core, Desktop, History und J2534. 12.802 von 15.670 Zeilen und 11.985 von 17.789 Verzweigungen erreicht. CLI-Prozesse separat getestet. |
+| `py -3.12 -B tools/check_docs.py`, Quellprüfung, sechs Referenzprüfungen und Selbsttest der nativen Prüfroutinen | Bestanden. Beide READMEs führen dieselben PowerShell-Beispiele und verlinken dieselben Dokumente. |
+
+[Preview 7](WINDOWS-PREVIEW-7-REVIEW.md) bleibt ein unveröffentlichter Entwurf. Keine Freigabe für Tags, Binärveröffentlichung oder Hardware. Die manuelle Windows-Abnahme und die unabhängigen Prüfungen aus den [Freigabekriterien](RELEASE-GATES.md) stehen aus.

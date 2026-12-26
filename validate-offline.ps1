@@ -551,3 +551,8 @@ if ($wrongPair.type -ne 'InvalidDataException' -or $wrongPair.error -notlike '*u
 }
 Write-Host "Offline checks completed. Private logs: $logDir"
 Write-Host 'No adapter was opened. The headless UI smoke test passed; the manual click test (docs/WINDOWS-KLICKTEST.md) and GD101 validation are still required. Review logs before sharing.'
+if ($env:GITHUB_STEP_SUMMARY) {
+    $count = @(Get-ChildItem -LiteralPath $logDir -Filter '*.stdout.txt').Count
+    "Full Windows validation passed all $count process checks, including expected refusals." |
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+}

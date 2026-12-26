@@ -2,7 +2,9 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Windows-Vorschau** · [Preview 6](WINDOWS-PREVIEW-6-REVIEW.md) ist die bevorzugte frameworkabhängige Variante. Den [Start mit getrennten Laufzeiten](WINDOWS-PREVIEW.md) auch mit regulär installierten x86- und x64-Laufzeiten prüfen. [NuGet-Aktualität](../tools/check-nuget.ps1), Paketinhalt, native Komponenten und Offline-Abläufe vor jedem Kandidaten erneut prüfen. Unabhängige Lizenzprüfung, manuelle Abnahme, Hardwarebelege und [Freigabekriterien](RELEASE-GATES.md) bleiben offen. [Preview 4](WINDOWS-RUNTIME-REVIEW.md) mit eingebetteter Laufzeit bleibt zurückgestellt. Veröffentlichung nur mit ausdrücklicher Freigabe.
+- **Qualitätssicherung** · Die [Prüfanleitung](DEVELOPMENT-CHECKS.md) verbindet beide C#-Programme, CLI-Beispiele, Windows-Prüfungen und Abdeckung. Bei Änderungen am Diagnoseablauf die betroffenen Verzweigungen und Ablehnungsfälle gezielt mit synthetischen Beispielen abdecken.
+
+- **Windows-Vorschau** · [Preview 7](WINDOWS-PREVIEW-7-REVIEW.md) liegt als unveröffentlichter Entwurf vor. Beide installierten Laufzeiten haben den Offline-Test bestanden. Als Nächstes folgt die manuelle [Windows-Abnahme](WINDOWS-KLICKTEST.md) des konkreten Pakets. [NuGet-Aktualität](../tools/check-nuget.ps1), Paketinhalt, native Komponenten und Offline-Abläufe vor jedem Kandidaten erneut prüfen. Unabhängige Lizenzprüfung, manuelle Abnahme, Hardwarebelege und [Freigabekriterien](RELEASE-GATES.md) bleiben offen. [Preview 4](WINDOWS-RUNTIME-REVIEW.md) mit eingebetteter Laufzeit bleibt zurückgestellt. Veröffentlichung nur mit ausdrücklicher Freigabe.
 
 - **GD101 nativ** · Alle zehn Ziele am echten V2.3-Abbild im isolierten Gast geprüft und im [Dateiabgleich](Q5-DIAGNOSEWEGE.md) berücksichtigt. Nächster praktischer Nachweis ist eine ausdrücklich freigegebene Geräteprobe mit Version, Versorgung und bestätigtem Abschluss. Bei erneutem Timeout dort stoppen. Roh-CAN und die einmalige Identifikation am belegten Audi-Kanal separat qualifizieren.
 

@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Einstieg und Tests** · Zweisprachiger Schnellstart mit animiertem SET-Beispiel und Kompatibilitätsübersicht. `dotnet test` startet beide Offline-Programme. CI prüft die Anleitungen, zusätzliche CLI-Fälle, den Windows-Ablauf und die Codeabdeckung. [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md)
+- **Paketprüfung** · Lokaler Standard und Workflow verwenden Preview 7. Der [geprüfte Entwurf](WINDOWS-PREVIEW-7-REVIEW.md) bleibt unveröffentlicht. Pull Requests prüfen das Paket ohne Schreibrechte oder ZIP-Upload.
+
 - **GitHub-Auftritt:** README auf Deutsch und Englisch mit Funktionsübersicht und neuen Bildschirmfotos. Die Anleitungen zum Tempomatbeispiel führen jetzt auch in der einfachen Ansicht zum Ziel. SECURITY und CONTRIBUTING an das öffentliche Repository angepasst.
 - **Windows-Vorschau über GitHub Actions:** Ein [Workflow](WINDOWS-PREVIEW.md#mit-github-actions-bauen) baut und prüft das ZIP. Einen Release-Entwurf legt er nur nach ausdrücklicher Auswahl an.
 - **Sensorabgleich bei Zündung an:** Enthält eine Aufzeichnung Messungen mit stehendem Motor, prüft die Auswertung, ob Saugrohrdruck und Luftdruck gleich sind und ob Kühlmittel, Ansaugluft, Außen- und Öltemperatur nach langer Standzeit zusammenpassen. Tipp: Aufzeichnung mit Zündung an starten, kurz warten, dann den Motor anlassen.

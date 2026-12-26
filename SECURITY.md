@@ -4,4 +4,8 @@ This experimental tool is not a certified workshop diagnostic device. Do not use
 
 ## Report a security problem
 
-Open the [Security tab](https://github.com/mburgst/OBDetektiv/security) and choose **Report a vulnerability**. If the button is not available, open an [issue](https://github.com/mburgst/OBDetektiv/issues) that only asks for a private contact. Do not post vehicle-specific secrets or exploit details in public issues. No response-time guarantee.
+Use [GitHub private vulnerability reporting](https://github.com/mburgst/OBDetektiv/security/advisories/new). Include the affected commit or build, operating system, impact and a synthetic offline reproduction. Do not attach real vehicle logs, credentials, VINs, proprietary files or private databases. Never perform a vehicle test to confirm a report. If the private form is unavailable, open an issue asking only for private contact details.
+
+## Supported versions
+
+Security fixes target the current main branch. There is no supported stable release yet. Archived snapshots and preview builds have no separate maintenance branch. Maintainers review reports before disclosing details. No fixed response time is guaranteed.
