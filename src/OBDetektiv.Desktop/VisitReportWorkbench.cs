@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
             {
                 ActiveVisit.Faults is { } f
                     ? "✓ Fehlerspeicher" + (f.CapturedUtc is { } t ? $" vom {t.ToLocalTime():dd.MM.yyyy HH:mm}" : "")
-                    : "– Fehlerspeicher: in dieser Sitzung nicht gelesen",
+                    : "– Fehlerspeicher: in diesem Termin nicht gelesen",
                 _recording is { } r
                     ? $"✓ Live-Messung mit {r.Frames.Count} Messungen" + (r.Source is "simulation" or ElmLive.SimulationSource ? " (SIMULATION)" : "") + " und Thermostat-Prüfung"
                     : "– Live-Messung: keine geladen",
@@ -71,7 +71,8 @@ public sealed partial class MainViewModel
         return new(DateTimeOffset.Now, ActiveVisit.Vehicle.Trim(), ActiveVisit.Notes,
             ActiveVisit.Faults?.Sections, ActiveVisit.Faults?.Simulated == true,
             _recording, AmbientValue(out _), VehicleData, Battery, VehicleHistoryData, engine.Kind, engine.Litres, engine.Turbo,
-            FaultHistoryData, ServiceDues(), RecordingImported, ActiveVisit.Context, ActiveVisit.ScenarioCodes);
+            FaultHistoryData, ServiceDues(), RecordingImported, ActiveVisit.Context, ActiveVisit.ScenarioCodes,
+            ActiveVisit.FaultsMatchRecording, ActiveVisit.DataMatchRecording);
     }
 
     private VisitAnalysisViewModel? _analysis;
@@ -103,6 +104,7 @@ public partial class MainWindow
         if (DataContext is not MainViewModel vm) return;
         try
         {
+            long edits = vm.ActiveVisit.Edits;
             var input = vm.VisitInput();
             var html = VisitReport.Render(input, vm.Analysis.Result);
             var file = await StorageProvider.SaveFilePickerAsync(new()
@@ -113,8 +115,8 @@ public partial class MainWindow
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
             OfflineEvidenceFiles.SaveHtml(path, html);
-            if (input.Context?.Id != vm.ActiveVisit.Id) return;
-            vm.MarkVisitSaved();
+            if (input.Context?.Id != vm.ActiveVisit.Id || edits != vm.ActiveVisit.Edits) return;
+            vm.MarkVisitReportSaved();
             vm.VisitStatus = "Gespeichert: " + path + ". Mit Doppelklick im Browser öffnen; zum Drucken oder als PDF über das Druckmenü des Browsers.";
         }
         catch (Exception ex) { vm.VisitStatus = "Nicht gespeichert · " + ex.Message; }
@@ -129,35 +131,9 @@ public sealed record DtcCheckRow(string Id, string Title, string Why, string Set
 public sealed partial class MainViewModel
 {
     private string _workshopCopyStatus = "";
-    private IReadOnlyList<VisitFaultSection>? FaultSections => ActiveVisit.Faults?.Sections;
-    private bool VisitSimulated => ActiveVisit.Faults?.Simulated == true;
-    public bool HasFaultResult => FaultSections != null;
-    public IReadOnlyList<FaultCardRow> FaultCards => FaultSections is { } s
-        ? WorkshopNote.Cards(s).Select(c => new FaultCardRow(c.Code + " · " + c.Title, c.Status, c.Urgency.Label, c.Urgency.Advice, c.Hint,
-            UrgencyBrush(c.Urgency.Level), FaultHistoryData?.Simulated == VisitSimulated ? FaultHistory.CardText(FaultHistoryData, c.Code) : "")).ToArray() : [];
-    public string FaultHeadline
-    {
-        get
-        {
-            if (FaultSections is not { } sections) return "";
-            int count = VisitReport.AllCodes(sections).Count;
-            return (VisitSimulated ? "SIMULATION · erfundene Antwort, nur zum Ausprobieren der Anzeige. " : "") +
-                (count == 0 ? "In den gelesenen Listen kein Code." : $"{count} Code(s) gelesen, dringendste zuerst.") +
-                (sections.Any(s => !s.Read) ? " Fehlerspeicher unvollständig." : "") +
-                (ActiveVisit.Faults?.CapturedUtc is { } t ? $" Gelesen {t.ToLocalTime():dd.MM.yyyy HH:mm}." : "") +
-                " Nur Motorsteuergerät, kein vollständiger Fahrzeugscan. " + ActiveVisit.LastAttempt;
-        }
-    }
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
     public string? WorkshopText() => ActiveVisit.Faults?.Sections is { } s
-        ? WorkshopNote.Build(s, ActiveVisit.Faults?.Simulated == true, VehicleData, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
-
-    private static Avalonia.Media.IBrush UrgencyBrush(UrgencyLevel level) => level switch
-    {
-        UrgencyLevel.Stop => Avalonia.Media.Brushes.Crimson, UrgencyLevel.Soon => Avalonia.Media.Brushes.DarkOrange,
-        UrgencyLevel.Emission => Avalonia.Media.Brushes.Goldenrod, UrgencyLevel.Plan => Avalonia.Media.Brushes.SeaGreen,
-        _ => Avalonia.Media.Brushes.SlateGray
-    };
+        ? WorkshopNote.Build(s, ActiveVisit.Faults?.Simulated == true, ActiveVisit.FaultsMatchData ? VehicleData : null, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
 }
 
 public sealed record FaultCardRow(string Title, string Status, string Urgency, string Advice, string Hint, Avalonia.Media.IBrush Accent, string History = "")

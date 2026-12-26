@@ -20,7 +20,8 @@ public sealed class VisitAnalysisViewModel
         if (input.Recording is { } recording)
             PressureQuality = ObservationCoverage.Pressure(recording, recording.Frames.Any(f => f.Values.Any(v => v.Id == "speed" && v.Value > 0))).Summary;
         if (input is { Recording: { } later, Data: { FreezeFrameDtc: not null } snapshot } && FreezeFrameStory.Read(snapshot) != null)
-            FreezeCoverage = OperatingConditions.FreezeFrame(snapshot, later).Summary;
+            FreezeCoverage = input.DataMatchRecording ? OperatingConditions.FreezeFrame(snapshot, later).Summary
+                : "Vergleich offen · Freeze Frame und Messung stammen aus verschiedenen Sitzungen.";
         if (Result.VehicleData is { } findings && input.Data is { } data)
         {
             _verdict = VehicleDataAnalysis.VerdictFrom(findings);
@@ -37,6 +38,7 @@ public sealed class VisitAnalysisViewModel
         ReferenceEquals(_evidence.Faults, input.Faults) && ReferenceEquals(_evidence.ScenarioCodes, input.ScenarioCodes) &&
         ReferenceEquals(_evidence.History, input.History) && ReferenceEquals(_evidence.FaultHistory, input.FaultHistory) &&
         ReferenceEquals(_evidence.Battery, input.Battery) && _evidence.AmbientC == input.AmbientC &&
+        _evidence.DataMatchRecording == input.DataMatchRecording && _evidence.FaultsMatchRecording == input.FaultsMatchRecording &&
         _evidence.RecordingImported == input.RecordingImported && _evidence.FaultsSimulated == input.FaultsSimulated &&
         _evidence.Engine == input.Engine && _evidence.DisplacementLiters == input.DisplacementLiters && _evidence.Turbo == input.Turbo;
 

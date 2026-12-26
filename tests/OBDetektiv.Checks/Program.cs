@@ -28,6 +28,7 @@ ElmLiveChecks.Run(Assert);
 LiveAnalysisChecks.Run(Assert);
 ThermostatChecks.Run(Assert);
 VisitReportChecks.Run(Assert);
+VisitPersistenceChecks.Run(Assert);
 VehicleDataChecks.Run(Assert);
 BatteryChecks.Run(Assert);
 VehicleCompareChecks.Run(Assert);

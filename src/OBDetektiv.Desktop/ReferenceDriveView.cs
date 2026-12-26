@@ -47,6 +47,28 @@ public partial class MainWindow
 public sealed partial class MainViewModel
 {
     public string ReferenceStatus { get => ActiveVisit.ReferenceStatus; set { ActiveVisit.ReferenceStatus = value; Notify(); } }
-    public string ReferenceConditionsText { get => ActiveVisit.Conditions; set { ActiveVisit.Conditions = value ?? ""; Notify(); } }
-    public string ReferenceReasonText { get => ActiveVisit.Reason; set { ActiveVisit.Reason = value ?? ""; Notify(); } }
+    public string ReferenceConditionsText
+    {
+        get => ActiveVisit.Conditions;
+        set
+        {
+            value ??= "";
+            if (value == ActiveVisit.Conditions) return;
+            ActiveVisit.Conditions = value;
+            EditVisit();
+            Notify();
+        }
+    }
+    public string ReferenceReasonText
+    {
+        get => ActiveVisit.Reason;
+        set
+        {
+            value ??= "";
+            if (value == ActiveVisit.Reason) return;
+            ActiveVisit.Reason = value;
+            EditVisit();
+            Notify();
+        }
+    }
 }

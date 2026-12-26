@@ -148,6 +148,7 @@ public sealed partial class MainViewModel
     internal void RecordVisitFaults(ElmFaultResult? attempt)
     {
         ActiveVisit.RecordFaults(attempt);
+        EditVisit();
         NotifyThermostat();
     }
 

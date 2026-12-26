@@ -71,6 +71,26 @@ $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.Pr
 $cli = @(Join-Path $PSScriptRoot "src/OBDetektiv.Cli/bin/Release/$tfm/OBDetektiv.Cli.dll")
 if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI missing after solution build.' }
 # Public offline commands only. Keep the fixtures inside the private validation directory.
+$smokeDll = Join-Path $PSScriptRoot "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
+$visitRoot = Join-Path $logDir 'private-visit-restart'
+foreach ($stage in 'create','resume','verify') {
+    Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
+}
+$visitDb = Join-Path $visitRoot 'history.db'
+Invoke-OfflineCheck 'visit-profiles' ($cli + @('history','vehicles','--db',$visitDb))
+$visitProfile = (Read-Utf8File (Join-Path $logDir 'visit-profiles.stdout.txt') | ConvertFrom-Json)[0].id
+Invoke-OfflineCheck 'visit-list' ($cli + @('history','visits',$visitProfile,'--db',$visitDb))
+$visits = Read-Utf8File (Join-Path $logDir 'visit-list.stdout.txt') | ConvertFrom-Json
+if ($visits.Count -ne 1 -or $visits[0].revision -ne 2) { throw 'Expected a single updated visit.' }
+Invoke-OfflineCheck 'visit-summary' ($cli + @('history','visit-summary',$visitProfile,$visits[0].id,'--db',$visitDb))
+$visitSummary = Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt') | ConvertFrom-Json
+if ($visitSummary.id -ne $visits[0].id -or !$visitSummary.hasNotes -or $visitSummary.frames -lt 1 -or
+    $visitSummary.battery -lt 1 -or $visitSummary.origin -ne 'example' -or $visitSummary.notes) {
+    throw 'Unexpected saved visit summary.'
+}
+Invoke-OfflineCheck 'visit-wrong-profile' ($cli + @('history','visit-summary','-',$visits[0].id,'--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-delete-refused' ($cli + @('history','delete-visit',$visitProfile,$visits[0].id,'2','--db',$visitDb)) 1
+
 Invoke-OfflineCheck 'help-visit' ($cli + @('help','visit-report'))
 if ((Read-Utf8File (Join-Path $logDir 'help-visit.stdout.txt')) -notmatch 'visit-report NEW.html') {
     throw 'Missing visit-report help.'

@@ -5,7 +5,22 @@ using OBDetektiv.Core;
 namespace OBDetektiv.Desktop;
 public partial class MainWindow:Window
 {
-    public MainWindow(){InitializeComponent();var vm=new MainViewModel();Width=vm.Preferences.Width;Height=vm.Preferences.Height;DataContext=vm;Closing+=(_,e)=>{if(vm.HardwareBusy){e.Cancel=true;vm.RequestHardwareCancellation();}};}
+    public MainWindow()
+    {
+        InitializeComponent();
+        var vm = new MainViewModel();
+        Width = vm.Preferences.Width;
+        Height = vm.Preferences.Height;
+        DataContext = vm;
+        Closing += (_, e) =>
+        {
+            if (vm.VisitStorageBusy) e.Cancel = true;
+            if (!vm.HardwareBusy) return;
+            e.Cancel = true;
+            vm.RequestHardwareCancellation();
+        };
+    }
+
     private void OpenAdapter_Click(object? sender, RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm)return;

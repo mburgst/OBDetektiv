@@ -35,7 +35,7 @@ public sealed partial class MainViewModel
             }
             if (visit.Faults is { } faults) Add(faults.CapturedUtc, "Motor " + faults.Responder, faults.Source, "Fehlerspeicher · " + faults.Describe());
             if (visit.Data is { } data) Add(data.CapturedUtc, "Motor 7E8", data.Source, "Fahrzeugdaten");
-            if (visit.Battery is { } battery) Add(battery.Trace.Samples.FirstOrDefault()?.Exchange.ReceivedUtc, "Adapter", battery.Source, "Starttest");
+            if (visit.Battery is { } battery) Add(battery.CapturedUtc, "Adapter", battery.Source, "Starttest");
             if (visit.Recording is { } rec) Add(rec.Source is "simulation" or ElmLive.SimulationSource ? null : rec.Frames[0].CapturedAt,
                 rec.Source == ElmLive.Source ? "Motor 7E8" : "unbekannt", rec.Source, $"Messung · {rec.Frames.Count} Rahmen");
         }

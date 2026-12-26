@@ -5,7 +5,7 @@ namespace OBDetektiv.History;
 
 internal static class HistorySchema
 {
-    public const int Original=1, WithReferences=2;
+    public const int Original=1, WithReferences=2, WithVisits=3;
 
     public static int Version(SqliteConnection connection,SqliteTransaction? transaction=null)
     {
@@ -15,16 +15,25 @@ internal static class HistorySchema
         return Convert.ToInt32(command.ExecuteScalar(),CultureInfo.InvariantCulture);
     }
 
-    public static bool IsSupported(int version)=>version is Original or WithReferences;
+    public static bool IsSupported(int version)=>version is Original or WithReferences or WithVisits;
 
     public static void Initialize(SqliteConnection connection,SqliteTransaction? transaction=null)
         =>ExecuteResource(connection,transaction,"schema.sql");
 
     public static void EnableReferences(SqliteConnection connection,SqliteTransaction transaction)
     {
-        if(Version(connection,transaction)==WithReferences)return;
+        if (Version(connection, transaction) is WithReferences or WithVisits) return;
         RequireKnown(connection,Original,transaction);
         ExecuteResource(connection,transaction,"schema-v1-to-v2.sql");
+    }
+
+    // Migrate on the first explicit visit save, in the same transaction as the write.
+    public static void EnableVisits(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        if (Version(connection, transaction) == WithVisits) return;
+        EnableReferences(connection, transaction);
+        RequireKnown(connection, WithReferences, transaction);
+        ExecuteResource(connection, transaction, "schema-v2-to-v3.sql");
     }
 
     public static void RequireKnown(SqliteConnection connection,int version,SqliteTransaction? transaction=null)
@@ -33,7 +42,8 @@ internal static class HistorySchema
         using var reference=new SqliteConnection("Data Source=:memory:;Foreign Keys=True;Pooling=False");
         reference.Open();
         Initialize(reference);
-        if(version==WithReferences)ExecuteResource(reference,null,"schema-v1-to-v2.sql");
+        if (version >= WithReferences) ExecuteResource(reference, null, "schema-v1-to-v2.sql");
+        if (version >= WithVisits) ExecuteResource(reference, null, "schema-v2-to-v3.sql");
         if(!Definition(connection,transaction).SequenceEqual(Definition(reference,null)))
             throw new InvalidDataException("Unbekannte Datenbankstruktur.");
     }

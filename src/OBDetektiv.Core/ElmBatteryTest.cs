@@ -11,7 +11,7 @@ public sealed record BatterySample(long Ms, ElmExchange Exchange);
 public sealed record ElmBatteryTrace(ElmReading Adapter, int Seconds, BatterySample[] Samples);
 public sealed record BatteryPoint(double Seconds, double Volts);
 public sealed record ElmBatteryResult(ElmBatteryTrace Trace, string State, string Message, IReadOnlyList<BatteryPoint> Points,
-    IReadOnlyList<LiveFinding> Findings, string Source);
+    IReadOnlyList<LiveFinding> Findings, string Source) : IBatteryObservation;
 
 public static class ElmBatteryTest
 {

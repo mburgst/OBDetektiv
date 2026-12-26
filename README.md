@@ -26,7 +26,7 @@ OBDetektiv hilft dir, Fahrzeugfehler einzugrenzen, auch solche, die nur manchmal
 | **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
 | **Live-Daten** | Messwerte im Stand oder während der Fahrt aufzeichnen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
 | **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
-| **Berichte** | Alle Befunde eines Termins als Gesamtbild, Kurzbericht oder druckbaren HTML-Bericht festhalten. |
+| **Berichte** | Diagnosetermine lokal speichern und nach einem Neustart öffnen und fortsetzen. Gesamtbild, Kurzbericht und druckbarer HTML-Bericht bleiben separat verfügbar. |
 | **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
 | **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
 

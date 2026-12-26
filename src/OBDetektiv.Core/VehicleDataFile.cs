@@ -41,16 +41,21 @@ public static class VehicleDataFile
         try
         {
             var e = JsonSerializer.Deserialize<Envelope>(json, Options) ?? throw new InvalidDataException("Leere Datei.");
-            var data = e.Data;
-            if (e.Schema != Schema || data.Source is not (ElmVehicleData.Source or ElmVehicleData.SimulationSource) ||
-                data.Values.Count > 300 || data.Tests.Count > 400 || data.FreezeFrame.Count > 300 ||
-                data.Values.Any(v => v is null) || data.Tests.Any(v => v is null) || data.FreezeFrame.Any(v => v is null) ||
-                data.Readiness?.Monitors.Any(v => v is null) == true || data.CalibrationIds.Any(v => v is null) ||
-                data.Cvns.Any(v => v is null) || data.NotAnswered.Any(v => v is null))
-                throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.");
-            return data;
+            if (e.Schema != Schema) throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.");
+            Validate(e.Data);
+            return e.Data;
         }
         catch (JsonException ex) { throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.", ex); }
+    }
+
+    internal static void Validate(VehicleDataSnapshot data)
+    {
+        if (data.Source is not (ElmVehicleData.Source or ElmVehicleData.SimulationSource) ||
+            data.Values.Count > 300 || data.Tests.Count > 400 || data.FreezeFrame.Count > 300 ||
+            data.Values.Any(v => v is null) || data.Tests.Any(v => v is null) || data.FreezeFrame.Any(v => v is null) ||
+            data.Readiness?.Monitors.Any(v => v is null) == true || data.CalibrationIds.Any(v => v is null) ||
+            data.Cvns.Any(v => v is null) || data.NotAnswered.Any(v => v is null))
+            throw new InvalidDataException("Keine gültige Fahrzeugdaten-Datei.");
     }
 
     public static IReadOnlyList<LiveFinding> Compare(VehicleDataSnapshot before, VehicleDataSnapshot after)

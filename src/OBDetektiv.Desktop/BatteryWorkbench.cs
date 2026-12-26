@@ -9,7 +9,7 @@ public sealed partial class MainViewModel
 {
     private bool _batteryConsent;
     private string _batteryStatus = "Noch kein Test. Ablauf: Zündung aus, Häkchen setzen, Test starten, dann innerhalb von 10 Sekunden den Motor anlassen.";
-    internal ElmBatteryResult? Battery => ActiveVisit.Battery;
+    internal VisitBattery? Battery => ActiveVisit.Battery;
     public const int BatterySeconds = 30;
 
     public ICommand BatteryCommand { get; private set; } = null!;
@@ -113,7 +113,7 @@ public sealed partial class MainViewModel
     private void ShowBattery(ElmBatteryResult result, string? label)
     {
         if (label != null) PrepareVisit(VisitOrigin.Example);
-        if (result.Points.Count > 0) { ActiveVisit.Battery = result; EditVisit(); }
+        if (result.Points.Count > 0) { ActiveVisit.Battery = VisitBattery.From(result); EditVisit(); }
         BatteryStatus = (label != null ? label + "\n" : "") + result.Message;
         if (label == null) RememberBattery(result);
         else { _batteryHistory = BatteryHistory.Analyze(BatteryHistory.Example()); BatteryHistoryStatus = "SIMULATION · erfundener Verlauf über fünf Tests (Batterie wird schwächer). Wird nicht gespeichert."; Notify(nameof(BatteryHistoryFindings)); }

@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Offline umgesetzt** aus der [Codeprüfung](REVIEW-2026-12-26.md). [Termine und adaptive Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md) mit getrennter Einwilligung, profilbezogenen Verläufen, gemeinsam genutzten Auswertungen, Intervallverbrauch, Messqualität, Gegenbefunden, Betriebsbedingungen und Zyklusserien.
+- **Offline umgesetzt** aus der [Codeprüfung](REVIEW-2026-12-26.md). [Termine und adaptive Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md) mit lokal speicherbaren und nach einem Neustart fortsetzbaren Terminen, getrennter Einwilligung, profilbezogenen Verläufen, gemeinsam genutzten Auswertungen, Intervallverbrauch, Messqualität, Gegenbefunden, Betriebsbedingungen und Zyklusserien.
 - **Nächste Abnahme** an privaten Referenzaufnahmen prüfen, wie viele Druckpaare mit echten Einzelzeiten tatsächlich nutzbar sind. Vor einer Änderung der strengen Zeitgrenze die konkrete Messfrage und die beobachteten Abstände dokumentieren. Eine belastbare GRA-Aussage setzt unabhängig belegte Identitäten, Definitionen und Bedienphasen voraus. Freigabe für echte Hardware vorher einholen.
 
 - **Windows-Vorschau** · [Preview 6](WINDOWS-PREVIEW-6-REVIEW.md) ist die bevorzugte frameworkabhängige Variante. Den [Start mit getrennten Laufzeiten](WINDOWS-PREVIEW.md) auch mit regulär installierten x86- und x64-Laufzeiten prüfen. [NuGet-Aktualität](../tools/check-nuget.ps1), Paketinhalt, native Komponenten und Offline-Abläufe vor jedem Kandidaten erneut prüfen. Unabhängige Lizenzprüfung, manuelle Abnahme, Hardwarebelege und [Freigabekriterien](RELEASE-GATES.md) bleiben offen. [Preview 4](WINDOWS-RUNTIME-REVIEW.md) mit eingebetteter Laufzeit bleibt zurückgestellt. Veröffentlichung nur mit ausdrücklicher Freigabe.

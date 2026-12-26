@@ -13,12 +13,66 @@ internal static class HistoryCommands
         var store=new HistoryStore(db);
         void Count(int n){if(a.Count!=n)throw new ArgumentException("history help zeigt die Syntax.");}
         int? Km(int i)=>a.Count>i?int.Parse(a[i],CultureInfo.InvariantCulture):null;
-        if(a.Count<2||a[1]=="help")return new{commands=new[]{"history path","history backup NEW_FILE","history verify-backup FILE","history restore BACKUP NEW_DB --confirm","history vehicles","history add-vehicle LABEL MODEL ENGINE YEAR TRANSMISSION","history bind-dossier VEHICLE_ID CASE NEW_FILE","history list VEHICLE_ID","history import VEHICLE_ID KIND FILE TITLE [KM] [--captured ISO]","history import-reference VEHICLE_ID FILE CONTEXT TITLE [KM]","history list-dossier-references VEHICLE_ID","history attach-reference CASE ENTRY_ID NEW_FILE","history module-history ENTRY_ID ENTRY_ID [ENTRY_ID ...]","history reference-plan ENTRY_ID TOPIC","history maintenance VEHICLE_ID TITLE NOTE [KM]","history show ENTRY_ID","history advise ENTRY_ID TOPIC","history compare BEFORE AFTER [METRIC]","history fault-case BEFORE AFTER","history export ENTRY_ID FILE","history share ENTRY_ID FILE","history delete ENTRY_ID --confirm","history delete-vehicle VEHICLE_ID --confirm"},option="--db PATH",limitation="Importierte OBD-Daten sind unbestätigt; keine Fahrzeugabfrage."};
+        if (a.Count < 2 || a[1] == "help")
+            return new
+            {
+                commands = new[]
+                {
+                    "history path",
+                    "history backup NEW_FILE",
+                    "history verify-backup FILE",
+                    "history restore BACKUP NEW_DB --confirm",
+                    "history vehicles",
+                    "history visits PROFILE|-",
+                    "history visit-summary PROFILE|- VISIT_ID",
+                    "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
+                    "history add-vehicle LABEL MODEL ENGINE YEAR TRANSMISSION",
+                    "history bind-dossier VEHICLE_ID CASE NEW_FILE",
+                    "history list VEHICLE_ID",
+                    "history import VEHICLE_ID KIND FILE TITLE [KM] [--captured ISO]",
+                    "history import-reference VEHICLE_ID FILE CONTEXT TITLE [KM]",
+                    "history list-dossier-references VEHICLE_ID",
+                    "history attach-reference CASE ENTRY_ID NEW_FILE",
+                    "history module-history ENTRY_ID ENTRY_ID [ENTRY_ID ...]",
+                    "history reference-plan ENTRY_ID TOPIC",
+                    "history maintenance VEHICLE_ID TITLE NOTE [KM]",
+                    "history show ENTRY_ID",
+                    "history advise ENTRY_ID TOPIC",
+                    "history compare BEFORE AFTER [METRIC]",
+                    "history fault-case BEFORE AFTER",
+                    "history export ENTRY_ID FILE",
+                    "history share ENTRY_ID FILE",
+                    "history delete ENTRY_ID --confirm",
+                    "history delete-vehicle VEHICLE_ID --confirm"
+                },
+                option = "--db PATH",
+                limitation = "Importierte OBD-Daten sind unbestätigt. Keine Fahrzeugabfrage."
+            };
         switch(a[1]){
             case "backup":Count(3);return HistoryBackup.Copy(store.DatabasePath,a[2]);
             case "verify-backup":Count(3);return HistoryBackup.Verify(a[2]);
             case "restore":Count(5);if(a[4]!="--confirm")throw new ArgumentException("--confirm erforderlich; nur neue Datenbank.");return HistoryBackup.Copy(a[2],a[3]);
             case "path":Count(2);return new{path=store.DatabasePath};
+            case "visits":
+                Count(3);
+                return store.Visits(a[2] == "-" ? null : a[2]).Select(v => new
+                    { v.Id, v.ProfileId, v.Started, v.SavedUtc, v.Revision, v.Origin, v.Display });
+            case "visit-summary":
+                Count(4);
+                var saved = store.LoadVisit(Guid.Parse(a[3]), a[2] == "-" ? null : a[2]);
+                var visit = saved.Snapshot;
+                return new
+                {
+                    visit.Id, visit.ProfileId, visit.Started, visit.Origin, saved.Index.Revision, saved.Index.SavedUtc,
+                    faults = visit.Faults?.Value.Describe(), frames = visit.Recording?.Value.Frames.Count,
+                    vehicleData = visit.Data?.Value.Source, battery = visit.Battery?.Value.Points.Count,
+                    hasNotes = visit.Notes.Length > 0, visit.LastAttempt
+                };
+            case "delete-visit":
+                Count(6);
+                if (a[5] != "--confirm") throw new ArgumentException("--confirm erforderlich");
+                return new { deleted = store.DeleteVisit(Guid.Parse(a[3]), a[2] == "-" ? null : a[2],
+                    long.Parse(a[4], CultureInfo.InvariantCulture)) };
             case "vehicles":Count(2);return store.Vehicles();
             case "add-vehicle":Count(7);return store.AddVehicle(a[2],a[3],a[4],int.Parse(a[5],CultureInfo.InvariantCulture),a[6]);
             case "bind-dossier":

@@ -13,6 +13,9 @@ using Avalonia.Threading;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 
+if (args is ["--visit-roundtrip", var stage, var folder])
+    return VisitRestartSmoke.Run(stage, folder);
+
 string dataRoot = Path.Combine(Path.GetTempPath(), "obdetektiv-ui-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dataRoot);
 Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, dataRoot);
@@ -123,7 +126,7 @@ try
         vm.ServiceRows[1].LastDate = "01.03.2026"; vm.TimelineRefreshCommand.Execute(null); Pump();
         Check(vm.ServiceRows[1].LastDate == "01.03.2026" && vm.ServiceStatus.StartsWith("Nicht gespeicherte"), "service-unsaved-edits-survive-refresh", vm.ServiceStatus);
         Check(vm.StepFaultsState.StartsWith("✓") && vm.StepReportState.StartsWith("○"), "overview-step-states", vm.StepAdapterState + " | " + vm.StepFaultsState + " | " + vm.StepLiveState);
-        vm.MarkVisitSaved();
+        vm.MarkVisitReportSaved();
         Check(vm.StepReportState.StartsWith("✓ gespeichert"), "overview-report-step-done", vm.StepReportState);
         var dossier = vm.VehicleFileHtml(DateTimeOffset.Now);
         Check(dossier.Contains("<h1>Fahrzeugakte</h1>") && dossier.Contains("Wartung") && dossier.Contains("Chronik"), "vehicle-file-html", dossier.Length.ToString());

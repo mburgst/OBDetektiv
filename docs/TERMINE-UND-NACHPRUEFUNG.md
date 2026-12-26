@@ -2,15 +2,27 @@
 
 ## Einen Termin beginnen und wieder öffnen
 
-Unter **Berichte & Replay** zuerst die Profile laden und das zum Fahrzeug passende Profil auswählen. Ohne Auswahl bleibt der Termin im eigenen Bestand „Nicht zugeordnet“. Die Fahrzeugbezeichnung im Bericht ist Freitext und ändert die Zuordnung nicht. Bei einem anderen Fahrzeug immer zuerst das Profil wechseln oder einen neuen Termin beginnen. Die Anwendung erkennt die Fahrzeugidentität am Anschluss nicht selbst.
+Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeicherte Profile stehen beim Start bereit. Mit **Liste aktualisieren** lassen sich zwischenzeitliche Änderungen aus anderen Fenstern einlesen. Ohne Auswahl bleibt der Termin im eigenen Bestand „Nicht zugeordnet“. Die Fahrzeugbezeichnung im Bericht ist Freitext und ändert die Zuordnung nicht. Bei einem anderen Fahrzeug immer zuerst das Profil wechseln oder einen neuen Termin beginnen. Die Anwendung erkennt die Fahrzeugidentität am Anschluss nicht selbst.
 
 **Neuer Termin** öffnet einen leeren Arbeitsstand. Die Liste zeigt die Termine des ausgewählten Profils. Beim Profilwechsel wird der zuletzt verwendete Termin dieses Profils wieder angezeigt. Das gilt auch für den unzugeordneten Bestand. Simulation, externe Aufzeichnung und experimentelle Messung beginnen jeweils getrennte Termine. Jeder Dateiimport öffnet einen eigenen Messstand.
 
-Die Terminliste mit Notizen und Anzeigen lebt im Arbeitsspeicher bis zum Schließen der App. Den HTML-Bericht für die spätere Ablage ausdrücklich speichern. Die vorhandenen privaten Verläufe und gespeicherten Akten bleiben separat verfügbar. Eine HTML-Datei lässt sich im Browser ansehen. Sie ist kein Importformat für einen bearbeitbaren Termin.
+### Speichern und nach einem Neustart fortsetzen
+
+1. **Termin speichern** sichert den geöffneten Termin lokal. Datum, Uhrzeit und Stand zeigen, welche Fassung gespeichert ist. Weitere Eingaben markiert die App als ungespeichert.
+2. Nach dem Neustart unter **Berichte & Replay** dasselbe Profil oder **Ohne Profil** wählen. Unter **Gespeicherte Termine** den passenden Eintrag anhand von Beginn, Fahrzeug, Quelle und Kurz-ID auswählen und **Termin öffnen** drücken.
+3. Notizen oder Beobachtungen ergänzen und erneut **Termin speichern** wählen. Die Termin-ID und der Beginn bleiben erhalten. Nur die letzte gespeicherte Fassung ist abrufbar. Die Standnummer schützt vor versehentlichem Überschreiben durch ein zweites Fenster.
+
+**Vor dem Beenden speichern.** Es gibt keine automatische Sicherung von Entwürfen. Eine Auswahl in der gespeicherten Liste allein wechselt den geöffneten Termin noch nicht. Schon geöffnete Entwürfe mit Änderungen bleiben beim Wechsel in der Liste **Geöffneter Termin** erhalten. Der HTML-Bericht ist ein eigenständiger Export zum Lesen und Drucken.
+
+Gespeichert werden Fahrzeugtext, Profilzuordnung, Notizen, Außentemperatur, Vergleichsbedingungen und Begründung, Fehlerlisten einschließlich der Information zum letzten Versuch, Messreihe, Fahrzeugdaten und Batterie-Messpunkte, soweit vorhanden. Die App berechnet die Auswertungen beim Öffnen neu. Verläufe und Wartungsdaten bleiben eigenständige Datenquellen. Geräteauswahl, Einwilligungen, laufende Abfragen, Transportprotokolle und Exportfreigaben werden nicht wiederhergestellt. Die App stellt keine Verbindung zum Fahrzeug her.
+
+**Früher erfasst** kennzeichnet die Beobachtungen aus einer früheren Programmsitzung. Eine neue Messreihe wird nach dem Neustart getrennt von früheren Fehlerlisten und Freeze Frames beurteilt. Pro Messart enthält ein Termin den zuletzt übernommenen Stand. Für einen Vorher-Nachher-Vergleich den ersten Termin sichern und **Neuer Termin** wählen.
+
+**Datenschutz** · Der Speicherort ist standardmäßig `%LOCALAPPDATA%\OBDetektiv\history.db`. Die lokale Datenbank und ihre Sicherungen enthalten die Eingaben unverschlüsselt, auch mögliche Fahrgestellnummern im Freitext. Ein Termin ist auf 16 MiB begrenzt. Vor dem ersten Speichern mit einer neuen Programmversion empfiehlt sich eine private Sicherung der bestehenden Fahrzeugakte. Die erste Speicherung aktualisiert das Datenbankschema auf Version 3. Ältere Programme mit Unterstützung nur für Version 1 oder 2 können die aktualisierte Datenbank nicht öffnen. Die [Anleitung zur Fahrzeugakte](HISTORY.md) erklärt die Sicherung und das gezielte Löschen eines Termins per CLI. Vor dem Löschen erzeugt das Programm eine lokale Sicherung, die den Termin weiterhin enthält.
 
 Eine erneute Adapterauswahl verwirft Portbindung, Einwilligung und aktuelles Rohprotokoll. Die ausgewerteten Fehlerlisten bleiben bei ihrem Termin. Bei einem Abbruch oder einer unvollständigen Folgelesung nach einer vollständigen Lesung nennt die Ansicht den früheren Befund ausdrücklich. Die aktuelle Abfrage lässt sich daraus nicht wiederholen. Ein nicht gelesener Speicher ist kein leerer Speicher.
 
-Der bisherige Batterie-Verlauf bleibt im unzugeordneten Bestand. Neue Tests mit Profil haben eine eigene Datei je Profil. Für die Chronik lassen sich Modul und Quelle eingrenzen. Eine Termin-ID zeigt die zugehörigen Beobachtungen der laufenden App. Ältere Archivdaten ohne ID werden nicht anhand eines ähnlichen Zeitpunkts zugeordnet. Die Filter ändern die HTML-Akte nicht.
+Der bisherige Batterie-Verlauf bleibt im unzugeordneten Bestand. Neue Tests mit Profil haben eine eigene Datei je Profil. Für die Chronik lassen sich Modul und Quelle eingrenzen. Eine Termin-ID zeigt die zugehörigen Beobachtungen der in der App geöffneten Termine. Ältere Archivdaten ohne ID werden nicht anhand eines ähnlichen Zeitpunkts zugeordnet. Die Filter ändern die HTML-Akte nicht.
 
 ## Den nächsten Schritt nachvollziehen
 

@@ -4,6 +4,7 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultReading(string Source, string Responder, DateTimeOffset? CapturedUtc,
     bool Simulated, IReadOnlyList<VisitFaultSection> Sections)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Complete => Sections.All(s => s.Read);
 
     public static VisitFaultReading? From(ElmFaultResult result, bool simulated) =>

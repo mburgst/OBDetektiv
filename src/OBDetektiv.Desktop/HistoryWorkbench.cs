@@ -26,6 +26,7 @@ public sealed partial class MainViewModel
             Notify();
             RefreshEntries();
             if (changed) OpenVisit();
+            RefreshSavedVisits();
             RefreshGarage();
         }
     }
@@ -109,6 +110,11 @@ public sealed partial class MainViewModel
         var id = selected ?? HistoryVehicle?.Id;
         _refreshingProfiles = true;
         try { HistoryVehicles = _history.Vehicles(); }
+        catch (Exception ex)
+        {
+            VisitStorageMessage = "Fahrzeugprofile nicht verfügbar · " + ex.Message;
+            throw;
+        }
         finally { _refreshingProfiles = false; }
         HistoryVehicle = HistoryVehicles.FirstOrDefault(x => x.Id == id);
     }

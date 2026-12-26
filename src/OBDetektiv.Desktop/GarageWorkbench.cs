@@ -277,7 +277,7 @@ public sealed partial class MainViewModel
             return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
         }
     }
-    public string StepReportState => ActiveVisit.Saved is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
-    public void MarkVisitSaved() { ActiveVisit.Saved = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
+    public string StepReportState => ActiveVisit.ReportSavedAt is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
+    public void MarkVisitReportSaved() { ActiveVisit.ReportSavedAt = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
     internal void NotifySteps() { foreach (var n in new[] { nameof(StepAdapterState), nameof(StepFaultsState), nameof(StepLiveState), nameof(StepReportState) }) Notify(n); }
 }

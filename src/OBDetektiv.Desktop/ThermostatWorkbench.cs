@@ -21,7 +21,15 @@ public sealed partial class MainViewModel
     public string ThermostatAmbient
     {
         get => ActiveVisit.Ambient;
-        set { ActiveVisit.Ambient = value ?? ""; EditVisit(); Notify(); NotifyThermostat(); }
+        set
+        {
+            value ??= "";
+            if (value == ActiveVisit.Ambient) return;
+            ActiveVisit.Ambient = value;
+            EditVisit();
+            Notify();
+            NotifyThermostat();
+        }
     }
 
     private double? AmbientValue(out string? error)
@@ -49,7 +57,7 @@ public sealed partial class MainViewModel
         }
         if (_recording is { } recording && ActiveVisit.Faults is { } fault)
         {
-            var codes = RecordingImported ? null : VisitReport.CodesForRecording(recording, fault.Sections, fault.Simulated);
+            var codes = RecordingImported || !ActiveVisit.FaultsMatchRecording ? null : VisitReport.CodesForRecording(recording, fault.Sections, fault.Simulated);
             if (codes is null)
             {
                 info = "Fehlerspeicher nicht einbezogen. Die Zuordnung fehlt oder die Lesung ist unvollständig.";

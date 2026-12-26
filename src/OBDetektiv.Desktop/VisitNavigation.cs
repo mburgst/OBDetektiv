@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using OBDetektiv.Core;
 
 namespace OBDetektiv.Desktop;
 
@@ -24,6 +25,7 @@ public sealed partial class MainViewModel
 
     private void InitializeVisitCommands()
     {
+        InitializeVisitStorage();
         NewVisitCommand = new ActionCommand(_ => { if (!HardwareBusy) OpenVisit(create: true); });
         ClearProfileCommand = new ActionCommand(_ => { if (!HardwareBusy) HistoryVehicle = null; });
     }
@@ -33,6 +35,7 @@ public sealed partial class MainViewModel
         if (ActiveVisit.Origin == origin && origin != VisitOrigin.Import) return;
         if (ActiveVisit.Origin != VisitOrigin.Empty) OpenVisit(create: true);
         ActiveVisit.Origin = origin;
+        EditVisit();
         NotifyVisitSelection();
     }
 
@@ -46,6 +49,7 @@ public sealed partial class MainViewModel
         }
         finally { _refreshingVisits = false; }
         Notify(nameof(VisitHeading));
+        Notify(nameof(VisitStorageStatus));
     }
 
     private void OpenVisit(VisitSession? choice = null, bool create = false)
@@ -69,7 +73,7 @@ public sealed partial class MainViewModel
         ReloadBattery();
         VehicleDataComparison = [];
         ShowThermostatCompareError("");
-        VisitStatus = WorkshopCopyStatus = VehicleFileStatus = LocalDataStatus = "";
+        VisitStorageMessage = VisitStatus = WorkshopCopyStatus = VehicleFileStatus = LocalDataStatus = "";
         BatteryStatus = Battery?.Message ?? "Kein Starttest in diesem Termin.";
         VehicleDataStatus = VehicleData?.Source ?? "Keine Fahrzeugdaten in diesem Termin.";
         ElmLiveStatus = TelemetryStatus = TelemetrySource;
@@ -82,7 +86,8 @@ public sealed partial class MainViewModel
 
     private void EditVisit()
     {
-        ActiveVisit.Saved = null;
+        ActiveVisit.MarkEdited();
+        Notify(nameof(VisitStorageStatus));
         VisitStatus = "";
         Notify(nameof(StepReportState));
     }

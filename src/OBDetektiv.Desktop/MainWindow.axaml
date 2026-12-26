@@ -647,16 +647,32 @@
         <TabItem Header="{Binding NavReports}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12"><TextBlock Classes="h1" Text="Berichte &amp; Replay"/>
           <Border Classes="panel">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
+              <TextBlock Classes="h2" Text="Diagnosetermine"/>
               <TextBlock Text="{Binding VisitHeading}" TextWrapping="Wrap"/>
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Termine bleiben bis zum Schließen der App verfügbar. Für die spätere Ablage bitte den Bericht speichern. Ein Quellenwechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Geöffnete Termine bleiben bis zum Beenden verfügbar. Für die nächste Sitzung den Termin ausdrücklich speichern. Ein Wechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
               <WrapPanel IsEnabled="{Binding HardwareIdle}">
-                <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" PlaceholderText="Nicht zugeordnet" MinWidth="180" Margin="0,0,8,6"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                <Button Content="Profile laden" Command="{Binding HistoryRefreshCommand}" Margin="0,0,8,6"/>
+                <TextBlock Text="Fahrzeugprofil" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" PlaceholderText="Nicht zugeordnet" MinWidth="240" Margin="0,0,8,6"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                 <Button Content="Ohne Profil" Command="{Binding ClearProfileCommand}" Margin="0,0,8,6"/>
-                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding ActiveVisit,Mode=TwoWay}" MinWidth="220" Margin="0,0,8,6"/>
+                <Button Content="Liste aktualisieren" Command="{Binding HistoryRefreshCommand}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <TextBlock Text="Gespeicherte Termine" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding SavedVisits}" SelectedItem="{Binding SelectedSavedVisit,Mode=TwoWay}" PlaceholderText="Keine gespeicherten Termine für dieses Profil" MinWidth="320" MaxWidth="580" Margin="0,0,8,6">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Termin öffnen" Command="{Binding OpenSavedVisitCommand}" IsEnabled="{Binding CanOpenSavedVisit}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <TextBlock Text="Geöffneter Termin" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding ActiveVisit,Mode=TwoWay}" MinWidth="240" MaxWidth="460" Margin="0,0,8,6"/>
+                <Button Content="Termin speichern" Command="{Binding SaveVisitCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6"/>
                 <Button Content="Neuer Termin" Command="{Binding NewVisitCommand}" Margin="0,0,8,6"/>
               </WrapPanel>
+              <TextBlock Text="{Binding VisitStorageStatus}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitStorageMessage}" TextWrapping="Wrap" IsVisible="{Binding VisitStorageMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Der Termin enthält auch deine Eingaben im Klartext. Er wird lokal und unverschlüsselt in der Fahrzeugakte gespeichert. Erneutes Speichern aktualisiert den geöffneten Termin."/>
+              <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
               <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>
               <TextBox Text="{Binding VisitVehicle,Mode=TwoWay}" MaxLength="120"/>
@@ -667,7 +683,7 @@
               <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
               <Expander Header="Eigene Vergleichsfahrt" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="6">
-                  <TextBlock TextWrapping="Wrap" Text="Eine unauffällige Fahrt als private Referenz markieren. Für den Vergleich eine spätere Aufnahme desselben Profils laden. Bedingungen und Begründung bleiben in der Referenzdatei."/>
+                  <TextBlock TextWrapping="Wrap" Text="Eine unauffällige Fahrt als private Referenz markieren. Für den Vergleich eine spätere Aufnahme desselben Profils laden. Bedingungen und Begründung werden auch mit dem Termin gespeichert."/>
                   <TextBox Text="{Binding ReferenceConditionsText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Bedingungen, z. B. betriebswarm, ebene Strecke"/>
                   <TextBox Text="{Binding ReferenceReasonText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Woran war die Fahrt unauffällig?"/>
                   <WrapPanel><Button Content="Als Referenz speichern …" Click="SaveReferenceDrive" Margin="0,0,8,6"/><Button Content="Mit Referenz vergleichen …" Click="CompareReferenceDrive"/></WrapPanel>

@@ -9,9 +9,10 @@ namespace OBDetektiv.Core;
 public sealed record VisitFaultSection(string Label, bool Read, IReadOnlyList<string> Codes, string Note);
 
 public sealed record VisitReportInput(DateTimeOffset CreatedLocal, string Vehicle, string Notes,
-    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, ElmBatteryResult? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
+    IReadOnlyList<VisitFaultSection>? Faults, bool FaultsSimulated, TelemetryRecording? Recording, double? AmbientC, VehicleDataSnapshot? Data = null, IBatteryObservation? Battery = null, VehicleHistoryResult? History = null, EngineKind Engine = EngineKind.Unknown,
     double? DisplacementLiters = null, bool? Turbo = null, FaultHistoryResult? FaultHistory = null, IReadOnlyList<ServiceDue>? Service = null,
-    bool RecordingImported = false, VisitContext? Context = null, IReadOnlyList<string>? ScenarioCodes = null);
+    bool RecordingImported = false, VisitContext? Context = null, IReadOnlyList<string>? ScenarioCodes = null,
+    bool FaultsMatchRecording = true, bool DataMatchRecording = true);
 
 public static class VisitReport
 {

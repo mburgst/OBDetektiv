@@ -759,3 +759,26 @@ Ausgangspunkt war der Review-Stand `cca7fc5` auf `main`. Die neue [Anleitung fü
 ### Noch offen
 
 Für sequenzielle ELM-Antworten können tatsächlich alle Druckpaare zeitlich getrennt sein. Vor einer fachlichen Freigabe mit zulässigen privaten Messungen prüfen, ob eine begründete zeitliche Toleranz überhaupt vertretbar ist. Für die Zyklen bleibt die Funktionsangabe eine Benutzeraussage. Weder OEM-Definitionen noch Steuergeräteidentitäten des Q5 sind durch die Offline-Simulation bestätigt. Keine reale Verbindung, keine Fahrzeugabfrage, kein Push oder Release. Manuelle Windows-Abnahme, GD101/Q5-Prüfung mit gesonderter Freigabe sowie unabhängige Lizenz-, Herkunfts- und Datenschutzprüfung bleiben offen.
+
+## 26.12.2026 · Diagnosetermine speichern und wieder öffnen
+
+Ausgangspunkt war der lokale Stand `15d8800`. [Bedienung und Grenzen](TERMINE-UND-NACHPRUEFUNG.md) und [Datenmodell](HISTORY.md) sind aktualisiert.
+
+- Unter **Berichte & Replay** sind der geöffnete Arbeitsstand, die gespeicherte Terminliste des Profils und der HTML-Export getrennt. Auch ohne Profil ist ein Neustart möglich. Der bearbeitbare Termin wird auf ausdrücklichen Befehl gespeichert. Ein weiteres Speichern aktualisiert dieselbe ID und erhöht die Standnummer. Im Hintergrund laufende Schreibvorgänge nehmen spätere Eingaben nicht als bereits gespeichert an.
+- `history.db` erhält beim ersten Speichern in derselben SQLite-Transaktion das Schema 3. Bereits angelegte Profile, Wartungseinträge und Referenzscans bleiben erhalten. Die Liste liest nur die Metadaten. Das Format `autodiag.visit.v1` ist auf 16 MiB begrenzt. Lesungen bleiben an Quelle und Erfassungskontext gebunden. Auswertungen entstehen beim Öffnen neu, die App übernimmt weder Anschluss noch Freigaben.
+- Die CLI ergänzt `history visits`, `history visit-summary` und `history delete-visit`. Für das Entfernen werden Profil, ID, Stand und Bestätigung geprüft. Vor dem Löschen muss die private Sicherung gelingen. Es wurden ausschließlich synthetische Testdaten in getrennten Verzeichnissen verwendet.
+
+### Prüfung unter Windows 11
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET SDK 10.0.116, Paketprüfung vor den Release-Builds ohne Beanstandung. Keine neue Abhängigkeit. |
+| Neustarttest `--visit-roundtrip` | Drei eigenständige Avalonia-Headless-Prozesse mit dem echten Hauptfenster und einem gemeinsamen privaten Testordner. Anlegen mit und ohne Profil, Fortsetzen und erneutes Öffnen bestanden. Profilgebundener Termin mit gleicher ID, Stand 2, geänderter Notiz, zehn Messrahmen, 151 Batteriewerten und Hinweis auf Leseabbruch. Separater Entwurf und Änderungen während eines Speichervorgangs blieben erhalten. |
+| SQLite und CLI | Schema 1 und 2 auf 3, Sicherung und erneutes Laden, Schutz gegen falsches Profil, falschen Stand und beschädigte Nutzdaten geprüft. Die CLI lehnte den Zugriff über das falsche Profil und den Löschbefehl ohne Bestätigung ab. Ein bestätigter Löschtest auf einer separaten Kopie der Simulation ließ das andere Profil unverändert. Die Sicherung enthielt den entfernten Termin. |
+| Windows-EXE und UI | Isoliertes `OBDETEKTIV_DATA_ROOT`, Fenster mit Handle, reagierte und schloss regulär mit Exit 0, stderr leer. Zusätzlich `OBDetektiv.UiSmoke.dll --shots` mit Sichtprüfung des Reiters Berichte und 97 bestandenen Prüfungen. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Prüfung mit 19 Seiten, 167 Befehlen, 65 Klickhandlern und 31 JSON-Beispielen bestanden. Keine Leerraumfehler. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0 mit 137 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.384 PASS-Zeilen im C#-Runner, 97 bestandene UI-Prüfungen ohne Bindungsfehler sowie die drei Neustartprozesse. Private Protokolle außerhalb des Repositories. |
+
+### Grenzen und nächster Schritt
+
+Es gibt keine automatische Sicherung beim Schließen und kein Archiv früherer Stände. Fahrzeugakte und Sicherungen bleiben unverschlüsselt. Vor einem Wechsel zurück zu einer älteren Programmversion die Kompatibilität der Datenbank beachten. Als Nächstes [manuell unter Windows](WINDOWS-KLICKTEST.md) auch mit hoher Skalierung und längeren Profilnamen prüfen. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, keine Veröffentlichung. Die Hardware- und Freigabeprüfungen bleiben offen.
