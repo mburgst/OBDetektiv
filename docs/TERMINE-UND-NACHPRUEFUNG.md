@@ -14,7 +14,14 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 
 **Beim Schließen** wartet OBDetektiv auch auf Änderungen aus anderen geöffneten Terminen und Profilen. Scheitert eine Speicherung, erscheint eine Warnung. Mit **Zurück** bleiben die Eingaben im Fenster erhalten. Ursache beheben und erneut speichern. **Ohne Speichern schließen** verwirft alle Änderungen, die sich noch nicht sichern ließen.
 
-**Nach einem Absturz** steht der letzte erfolgreich gespeicherte Stand in der Terminliste. Unmittelbar aufeinanderfolgende Änderungen werden gebündelt. Eingaben aus einem noch laufenden Schreibvorgang oder Messwerte, die den Termin noch nicht erreicht haben, können fehlen. Die App startet keine Messung selbstständig neu.
+### Nach einem Absturz
+
+Beim nächsten Start erscheint über der Übersicht **Letzten Diagnosetermin wiederherstellen?** Der Hinweis nennt das Profil, die Kurz-ID und die letzte Speicherung des zuletzt aktiven gespeicherten Termins. Das kann auch ein älterer Termin sein, den du nur noch einmal geöffnet hast.
+
+- **Wiederherstellen** prüft den gespeicherten Stand, wählt das zugehörige Profil oder „Ohne Profil“ und öffnet **Berichte & Replay**. Die App startet keine Messung und übernimmt keine Adapterfreigaben.
+- **Überspringen** schließt den Hinweis. Der Termin bleibt in der Liste und lässt sich später von Hand öffnen.
+
+Nach normalem Schließen erscheint der Hinweis nicht. Ein zweites laufendes Fenster löst ihn ebenfalls nicht aus. Bei einem plötzlichen Abbruch können noch nicht gespeicherte Eingaben oder Messwerte aus einem laufenden Vorgang fehlen. Ist der Termin nicht mehr verfügbar, öffnet die App keinen Ersatztermin.
 
 Eine Auswahl in der gespeicherten Liste allein wechselt den geöffneten Termin noch nicht. Der HTML-Bericht ist ein eigenständiger Export zum Lesen und Drucken.
 

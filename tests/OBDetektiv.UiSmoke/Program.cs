@@ -240,6 +240,8 @@ try
         VisitRestartSmoke.CloseAndWait(window);
         VisitRestartSmoke.CheckConcurrentEdit(dataRoot);
         Check(true, "visit-autosave-during-write");
+        VisitRestartSmoke.CheckRecoveryMarkers(dataRoot);
+        Check(true, "visit-recovery-marker-validation");
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
 }

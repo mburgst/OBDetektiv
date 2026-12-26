@@ -1,13 +1,15 @@
 using System.Diagnostics;
 using System.Windows.Input;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Logging;
 using Avalonia.Threading;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 using OBDetektiv.History;
 
-// Run each stage in its own process. Only the private database and the expected ID cross restarts.
+// Run each stage in its own process. All stages share one private test folder.
 internal static class VisitRestartSmoke
 {
     internal static int Run(string stage, string folder)
@@ -19,7 +21,8 @@ internal static class VisitRestartSmoke
             if (Directory.Exists(root)) throw new IOException("Fresh test directory required.");
             Directory.CreateDirectory(root);
         }
-        else if (stage is not ("resume" or "verify" or "interrupt" or "recover") || !File.Exists(marker))
+        else if (stage is not ("resume" or "verify" or "interrupt" or "recover" or
+            "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip") || !File.Exists(marker))
             throw new InvalidDataException("Missing offline visit fixture.");
 
         Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, root);
@@ -32,13 +35,26 @@ internal static class VisitRestartSmoke
             var window = new MainWindow { Width = 1366, Height = 900 };
             window.Show();
             var vm = (MainViewModel)window.DataContext!;
-            vm.Page = 5;
             Dispatcher.UIThread.RunJobs();
+            bool offer = stage is "recover" or "restore-profile" or "skip";
+            Check(vm.ShowVisitRecovery == offer && vm.HasInterruptedVisit == offer, "unexpected recovery state on " + stage);
+            Check(vm.HistoryVehicle == null && vm.VisitNotes == "" && vm.ActiveVisit.Persisted == null, "startup never loads evidence");
+            if (offer)
+            {
+                var buttons = window.GetLogicalDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToArray();
+                Check(buttons.Any(b => b.Command == vm.RestoreVisitCommand && b.IsEffectivelyEnabled) &&
+                    buttons.Any(b => b.Command == vm.DismissVisitRecoveryCommand && b.IsEffectivelyEnabled), "start page offers both choices");
+            }
+            else vm.Page = 5;
             switch (stage)
             {
                 case "create": Create(vm, marker); break;
                 case "interrupt": Interrupt(vm); break;
                 case "recover": Recover(window, vm); break;
+                case "interrupt-profile":
+                case "interrupt-skip": InterruptProfile(vm, Guid.Parse(File.ReadAllText(marker))); break;
+                case "restore-profile":
+                case "skip": RecoverProfile(vm, Guid.Parse(File.ReadAllText(marker)), stage == "skip"); break;
                 default: Resume(vm, Guid.Parse(File.ReadAllText(marker)), stage == "verify"); break;
             }
             CloseAndWait(window);
@@ -134,9 +150,55 @@ internal static class VisitRestartSmoke
         Environment.Exit(0);
     }
 
+    private static void InterruptProfile(MainViewModel vm, Guid id)
+    {
+        // A recently opened appointment can be older than the latest write to another profile.
+        var newer = vm.SavedVisits.Single();
+        vm.HistoryVehicle = vm.HistoryVehicles.Single();
+        vm.SelectedSavedVisit = vm.SavedVisits.Single(v => v.Id == id);
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Check(vm.ActiveVisit.Id == id && newer.SavedUtc > vm.ActiveVisit.Persisted!.SavedUtc, "last active visit differs from newest save");
+        using var other = new VisitRecovery(AppPaths.Combine("visit-recovery"));
+        Check(other.FindInterrupted(new HistoryStore(HistoryStore.DefaultPath)) == null, "running window excluded");
+        Console.WriteLine("PASS last active visit before abrupt exit");
+        Environment.Exit(0);
+    }
+
+    private static void RecoverProfile(MainViewModel vm, Guid id, bool skip)
+    {
+        var profile = vm.HistoryVehicles.Single();
+        var store = new HistoryStore(HistoryStore.DefaultPath);
+        var before = store.LoadVisit(id, profile.Id);
+        Check(vm.VisitRecoveryDetails.Contains(id.ToString("N")[..8]) && !vm.VisitRecoveryDetails.Contains("Fortgesetzt"),
+            "prompt identifies last active visit without notes");
+        if (skip)
+        {
+            vm.LanguageIndex = 1;
+            Check(vm.RestoreVisitLabel == "Restore" && vm.DismissVisitLabel == "Skip", "English recovery actions");
+            Execute(vm, vm.DismissVisitRecoveryCommand);
+            Check(!vm.ShowVisitRecovery && vm.HistoryVehicle == null && vm.ActiveVisit.Persisted == null, "skip keeps empty workspace");
+            using var other = new VisitRecovery(AppPaths.Combine("visit-recovery"));
+            Check(other.FindInterrupted(store) == null, "dismissal consumes only the hint");
+            vm.HistoryVehicle = profile;
+            vm.SelectedSavedVisit = vm.SavedVisits.Single(v => v.Id == id);
+            Execute(vm, vm.OpenSavedVisitCommand);
+        }
+        else
+        {
+            Execute(vm, vm.RestoreVisitCommand);
+            Check(vm.Page == 5 && !vm.ShowVisitRecovery && vm.SelectedSavedVisit?.Id == id, "restore opens reports with matching selection");
+        }
+        Check(vm.HistoryVehicle?.Id == profile.Id && vm.ActiveVisit.Id == id && vm.VisitNotes == "Fortgesetzt" &&
+            vm.Report.HasFaultResult && vm.BatteryCurve.Count > 0 && vm.VisibleFrames.Count > 0 &&
+            vm.SelectedElmPort == null && !vm.ConfirmHardware && !vm.ElmFaultConsent && !vm.ElmLiveConsent &&
+            !vm.BatteryConsent && !vm.HasPendingVisitChanges && store.LoadVisit(id, profile.Id).Index == before.Index,
+            "profile, evidence and revision survive either choice without approvals");
+    }
+
     private static void Recover(MainWindow window, MainViewModel vm)
     {
-        Execute(vm, vm.OpenSavedVisitCommand);
+        Execute(vm, vm.RestoreVisitCommand);
+        Check(!vm.ShowVisitRecovery && vm.HistoryVehicle == null && vm.Page == 5, "unassigned visit restored on confirmation");
         Check(vm.VisitNotes == "Vor Prozessabbruch" && vm.Report.HasFaultResult && !vm.ElmFaultConsent,
             "automatic commit survives abrupt exit without restoring permissions");
         var store = new HistoryStore(HistoryStore.DefaultPath);
@@ -159,6 +221,20 @@ internal static class VisitRestartSmoke
         var result = store.LoadVisit(id, null);
         Check(vm.VisitSaveWarning == "" && result.Index.Revision == revision + 1 &&
             result.Snapshot.Notes == "Noch zu retten", "correction preserves edits and advances a single revision");
+    }
+
+    internal static void CheckRecoveryMarkers(string root)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "marker-checks")).FullName;
+        var store = new HistoryStore(Path.Combine(folder, "history.db"));
+        var actual = store.SaveVisit(new VisitSession(profile: null) { Notes = "Offline" }.Snapshot(), 0);
+        void Marker(byte[] bytes) => File.WriteAllBytes(Path.Combine(folder, $"{Guid.NewGuid():N}.run"), bytes);
+        Marker([1, 2, 3]);
+        Marker([.. actual.Id.ToByteArray(), .. Guid.NewGuid().ToByteArray()]);
+        Marker([.. Guid.NewGuid().ToByteArray(), .. Guid.Empty.ToByteArray()]);
+        using var recovery = new VisitRecovery(folder);
+        Check(recovery.FindInterrupted(store) == null, "truncated, mismatched and stale markers rejected");
+        Check(store.LoadVisit(actual.Id, null).Snapshot.Notes == "Offline", "rejection leaves the stored visit intact");
     }
 
     internal static void CheckConcurrentEdit(string root)

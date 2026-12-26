@@ -7,14 +7,14 @@ Push-Location (Split-Path $PSScriptRoot)
 try {
     $tfm = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.TargetFramework
     if ($RunUiFixtures) {
-        # The five processes share only an isolated synthetic database.
+        # The restart processes share one isolated folder of synthetic data.
         $app = "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
         dotnet $app
         if ($LASTEXITCODE) { throw 'UI suite failed' }
         $folder = [IO.Directory]::CreateTempSubdirectory('OBDetektiv-Coverage-')
         try {
             $visits = Join-Path $folder.FullName 'visits'
-            foreach ($stage in 'create','resume','verify','interrupt','recover') {
+            foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip') {
                 dotnet $app --visit-roundtrip $stage $visits
                 if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
             }

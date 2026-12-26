@@ -42,7 +42,7 @@ The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://
 
 ## Additional offline checks
 
-The desktop suite uses actual Avalonia controls and an isolated picker for file selection. It reads synthetic examples and writes into a temporary profile. It exercises cancellations, failed imports, text escaping, backup recovery and refusal to overwrite files. The coverage run also starts separate processes for all five visit stages, including an intentional exit after a confirmed save.
+The desktop suite uses actual Avalonia controls and an isolated picker for file selection. It reads synthetic examples and writes into a temporary profile. It exercises cancellations, failed imports, text escaping, backup recovery and refusal to overwrite files. The coverage run also starts separate processes for the visit stages. They include abrupt exits after a confirmed save and after reopening a previous visit, plus confirmation and dismissal of the recovery offer.
 
 Run these commands after the Release build and tool restore. Use separate runs because Coverlet temporarily instruments assemblies on disk.
 

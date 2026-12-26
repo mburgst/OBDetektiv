@@ -869,3 +869,25 @@ Die vier Hauptmodule wurden mit `tools/check-coverage.ps1` einschließlich der f
 ### Freigabegrenzen
 
 Das zusätzliche CycloneDX-Inventar für das unveränderte ZIP wurde zweimal bytegleich erzeugt. SHA-256 der lokalen Inventardatei ist `f556724c09719d8f1613ef65985cc06e48ecfded507ff1ca9e84ca50da9a07de`. Der [Prüfbericht](WINDOWS-PREVIEW-7-REVIEW.md) trennt die automatisierte Sandbox-Prüfung von der persönlichen Abnahme. Unabhängige Herkunfts-, Lizenz- und Datenschutzprüfung, endgültige native Zuordnung und belastbare [Protokollquellen](OFFENE-PUNKTE.md) bleiben offen. Keine Treiber- oder Fahrzeugverbindung, keine Live-Freigabe, kein Push und keine Änderung an Release oder Entwurf.
+
+## 26.12.2026 · Letzten Diagnosetermin nach einem Abbruch anbieten
+
+Ausgangspunkt war der lokale Stand `d79acfc`. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [Hinweise zur lokalen Datenhaltung](HISTORY.md) sind aktualisiert.
+
+- Nach einem unerwarteten Ende bietet das Hauptfenster den letzten aktiven gespeicherten Termin mit Profil, Kurz-ID und Speicherzeit an. Das gilt auch für unzugeordnete Termine und ältere Termine, die nur geöffnet wurden. Erst **Wiederherstellen** lädt und prüft den gespeicherten Inhalt. Danach wechselt die App zum passenden Profil und zu **Berichte & Replay**. **Überspringen** lässt den Termin unverändert.
+- Pro Fenster mit einem gespeicherten Termin gibt es im lokalen Datenordner unter `visit-recovery` eine exklusiv geöffnete 32-Byte-Datei. Sie enthält nur die IDs von Termin und Profil. Eine leere Profil-ID steht für den unzugeordneten Bestand. Andere laufende Fenster sind durch die Sperre ausgeschlossen. Erst das abgeschlossene Schließen entfernt die aktive Markierung. Datenbankformat, Sicherungen und das gesonderte Verfahren für Diagnoseakten bleiben unverändert.
+- Bei der Wiederaufnahme gelten dieselben Regeln für historische Beobachtungen und die Trennung von Hardwarefreigaben wie beim manuellen Öffnen. Keine neuen Abhängigkeiten, keine automatische Geräteverbindung und keine Wiederholung von Abfragen.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, sieben Projekte einschließlich transitiver Pakete überprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | 143 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.648 bestandene C#-Prüfungen und 561 bestandene UI-Prüfungen ohne Bindungsfehler. Private Protokolle außerhalb des Repositories. |
+| Neun getrennte Terminprozesse | Abrupter Ausstieg nach dem Speichern und nach dem erneuten Öffnen eines älteren Profiltermins. Angebot sowohl mit als auch ohne Profil geprüft. Bestätigung, Überspringen, manuelles Öffnen, unveränderte Revision und Ausbleiben des Hinweises nach regulärem Schließen bestanden. Die UI-Suite prüfte zusätzlich verkürzte Markierungen, falsche Profile und fehlende Termine. |
+| Zusätzlicher Fenstertest | Ein isolierter Avalonia-Test zeigte die Schaltflächen bei 1040 × 760 im dunklen und 900 × 650 im hellen Design. Ein simulierter Mausklick öffnete den erwarteten Termin einschließlich der Notiz. Die Windows-EXE übernahm in einem separaten Test die Dateisperre, reagierte, schloss regulär mit Exit 0 und leerem stderr. Der Startverweis war danach entfernt, der Datenbankstand unverändert. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 169 Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Das Angebot setzt einen erfolgreich gespeicherten Termin und eine lesbare Markierung voraus. Es kann nur den letzten abgeschlossenen SQLite-Stand öffnen. Ein harter Abbruch während der Eingabe oder Aufnahme kann noch ungesicherte Änderungen betreffen. Das Verfahren erkennt ein unerwartetes Ende ohne regulären Fensterabschluss und ermittelt keine Absturzursache. Für die persönliche Abnahme sind die Schritte 12c und 12d im [Windows-Klicktest](WINDOWS-KLICKTEST.md) ergänzt. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, kein Push oder Release.

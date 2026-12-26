@@ -28,6 +28,8 @@ Was er **nicht** sieht, prüfst du einmal von Hand. Dauer etwa 10 Minuten, **ohn
 | 12 | Berichte: Diagnosebericht erstellen und öffnen | HTML öffnet im Browser, als Simulation markiert | |
 | 12a | Unter „Berichte & Replay“ einen Beispieltermin ohne Profil mit Notiz anlegen, ohne Klick auf „Termin speichern“ schließen, neu starten und „Termin öffnen“ wählen | Kurz-ID, Notiz, Messung und Simulationshinweis bleiben erhalten. Frühere Messungen sind gekennzeichnet. Die Verbindung bleibt getrennt. | |
 | 12b | Notiz ändern, sofort das Profil wechseln, schließen und den ursprünglichen Termin nach einem weiteren Neustart öffnen | Dieselbe Kurz-ID und höhere Standnummer, geänderte Notiz, kein doppelter Eintrag. HTML-Export bleibt getrennt. | |
+| 12c | In einem isolierten Testordner einen simulierten Termin speichern und nur den Testprozess unerwartet beenden. Neu starten und „Wiederherstellen“ wählen. | Die Übersicht bietet den richtigen Termin an. Erst nach Bestätigung erscheinen Profil, Notiz und Befunde. Keine Verbindung oder Freigabe. | |
+| 12d | Den Test mit „Überspringen“ wiederholen, den Termin von Hand öffnen und die App normal schließen. | Der Termin ist unverändert. Beim nächsten Start bleibt der Hinweis aus. | |
 | 13 | Einstellungen: Sprache Englisch | Leiste und Kopfzeile auf Englisch, auch „Expert view“ | |
 | 14 | Einstellungen: Hell/Dunkel umschalten | Alle Texte lesbar, kein weißer Text auf Weiß | |
 | 15 | Einstellungen › Lokale Daten: „Als ZIP exportieren …“ | ZIP entsteht, vorhandene Datei wird nicht überschrieben | |

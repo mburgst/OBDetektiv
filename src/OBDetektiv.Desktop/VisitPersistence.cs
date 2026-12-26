@@ -5,6 +5,8 @@ namespace OBDetektiv.Desktop;
 
 public sealed partial class MainViewModel
 {
+    private enum VisitOperation { Save, Open, Restore }
+
     private VisitSaveQueue _visitSaves = null!;
     private Task _visitOperation = Task.CompletedTask;
     private VisitIndex? _selectedSavedVisit;
@@ -60,8 +62,10 @@ public sealed partial class MainViewModel
     private void InitializeVisitStorage()
     {
         _visitSaves = new VisitSaveQueue(_history.SaveVisit, VisitSaveCompleted);
-        SaveVisitCommand = new ActionCommand(_ => StartVisitOperation(save: true));
-        OpenSavedVisitCommand = new ActionCommand(_ => StartVisitOperation(save: false));
+        SaveVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Save));
+        OpenSavedVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Open));
+        RestoreVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Restore));
+        DismissVisitRecoveryCommand = new ActionCommand(_ => { if (!VisitStorageBusy) DismissVisitRecovery(); });
     }
 
     private void RefreshSavedVisits()
@@ -88,6 +92,7 @@ public sealed partial class MainViewModel
 
     private void VisitSaveCompleted(VisitSession visit)
     {
+        TrackActiveVisit(visit);
         Notify(nameof(VisitStorageStatus));
         Notify(nameof(VisitSaveWarning));
         if (visit.SaveError != null || visit.ProfileId != HistoryVehicle?.Id || visit.Persisted is not { } index) return;
@@ -113,14 +118,15 @@ public sealed partial class MainViewModel
         await _visitSaves.Completion;
     }
 
-    private void StartVisitOperation(bool save)
+    private void StartVisitOperation(VisitOperation operation)
     {
         if (VisitStorageBusy || !HardwareIdle) return;
-        _visitOperation = StoreVisitAsync(save);
+        _visitOperation = StoreVisitAsync(operation);
     }
 
-    private async Task StoreVisitAsync(bool save)
+    private async Task StoreVisitAsync(VisitOperation operation)
     {
+        bool save = operation == VisitOperation.Save;
         VisitStorageBusy = true;
         VisitStorageMessage = save ? "Termin wird gespeichert …" : "Termin wird geöffnet …";
         try
@@ -133,19 +139,21 @@ public sealed partial class MainViewModel
                 VisitStorageMessage = "";
                 if (ActiveVisit == current && current.SaveError == null) SelectSavedVisit(current.Id);
             }
-            else await ResumeVisitAsync();
+            else await ResumeVisitAsync(recovering: operation == VisitOperation.Restore);
         }
         catch (Exception ex)
         {
             VisitStorageMessage = (save ? "Termin nicht gespeichert · " : "Termin nicht geöffnet · ") + ex.Message;
+            if (operation == VisitOperation.Restore) VisitRecoveryError = VisitStorageMessage;
         }
         finally { VisitStorageBusy = false; }
     }
 
-    private async Task ResumeVisitAsync()
+    private async Task ResumeVisitAsync(bool recovering)
     {
         var current = ActiveVisit;
-        if (SelectedSavedVisit is not { } selected || selected.ProfileId != current.ProfileId)
+        var selected = recovering ? _interruptedVisit : SelectedSavedVisit;
+        if (selected == null || (!recovering && selected.ProfileId != current.ProfileId))
             throw new InvalidOperationException("Bitte einen Termin des aktuellen Profils auswählen.");
         var edits = current.Edits;
         await _visitSaves.Completion;
@@ -153,8 +161,21 @@ public sealed partial class MainViewModel
         if (!HardwareIdle || ActiveVisit != current || current.Edits != edits)
             throw new InvalidOperationException("Der aktive Termin oder die Verbindung hat sich geändert.");
 
+        // Change profiles only after the actual saved payload has passed validation.
+        if (recovering && selected.ProfileId != current.ProfileId)
+        {
+            HistoryVehicle = selected.ProfileId == null ? null :
+                HistoryVehicles.FirstOrDefault(v => v.Id == selected.ProfileId)
+                ?? throw new InvalidOperationException("Das zugehörige Fahrzeugprofil fehlt.");
+        }
+
         var visit = _visits.Resume(saved);
         OpenVisit(visit);
+        if (recovering)
+        {
+            SelectSavedVisit(visit.Id);
+            Page = 5;
+        }
         VisitStorageMessage = visit.IsDirty ? "Bereits geöffnet · ungespeicherte Änderungen bleiben erhalten." : "";
     }
 }

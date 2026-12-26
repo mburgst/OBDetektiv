@@ -76,7 +76,7 @@ if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI m
 # Public offline commands only. Keep the fixtures inside the private validation directory.
 $smokeDll = Join-Path $PSScriptRoot "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
 $visitRoot = Join-Path $logDir 'private-visit-restart'
-foreach ($stage in 'create','resume','verify','interrupt','recover') {
+foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip') {
     Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
 }
 $visitDb = Join-Path $visitRoot 'history.db'

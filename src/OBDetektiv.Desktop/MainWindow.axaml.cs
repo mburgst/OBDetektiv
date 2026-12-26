@@ -12,7 +12,9 @@ public partial class MainWindow:Window
         Width = vm.Preferences.Width;
         Height = vm.Preferences.Height;
         DataContext = vm;
+        Opened += (_, _) => vm.StartVisitRecovery();
         Closing += OnWindowClosing;
+        Closed += (_, _) => vm.EndVisitRecovery();
     }
 
     private bool _finishingClose;

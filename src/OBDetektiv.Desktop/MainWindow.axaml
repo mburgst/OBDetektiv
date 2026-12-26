@@ -39,11 +39,27 @@
     </Border>
     </ThemeVariantScope>
     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <Border IsVisible="{Binding LauncherOpen}" Classes="panel" Margin="18,8,18,0"><StackPanel Spacing="6">
-        <TextBox Text="{Binding NavigationQuery,Mode=TwoWay}" PlaceholderText="{Binding NavigationHint}"/>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding NavigationChoices}" SelectedItem="{Binding NavigationSelected,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Grid.Column="1" Content="{Binding NavigationGo}" Command="{Binding GoNavigationCommand}"/></Grid>
-        <TextBlock Classes="muted" Text="{Binding NavigationCount}"/>
-      </StackPanel></Border>
+      <StackPanel>
+        <Border Classes="panel" IsVisible="{Binding ShowVisitRecovery}" Margin="18,12,18,0" BorderBrush="#469D99">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="h2" Text="{Binding VisitRecoveryTitle}" IsVisible="{Binding HasInterruptedVisit}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitRecoveryDetails}" IsVisible="{Binding HasInterruptedVisit}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitRecoveryError}" TextWrapping="Wrap" IsVisible="{Binding VisitRecoveryError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding !VisitStorageBusy}">
+              <Button Content="{Binding RestoreVisitLabel}" Command="{Binding RestoreVisitCommand}" IsEnabled="{Binding HardwareIdle}"
+                      IsVisible="{Binding HasInterruptedVisit}" Background="#55DAC8" Foreground="#092A36" FontWeight="SemiBold"/>
+              <Button Content="{Binding DismissVisitLabel}" Command="{Binding DismissVisitRecoveryCommand}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border IsVisible="{Binding LauncherOpen}" Classes="panel" Margin="18,8,18,0"><StackPanel Spacing="6">
+          <TextBox Text="{Binding NavigationQuery,Mode=TwoWay}" PlaceholderText="{Binding NavigationHint}"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding NavigationChoices}" SelectedItem="{Binding NavigationSelected,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Grid.Column="1" Content="{Binding NavigationGo}" Command="{Binding GoNavigationCommand}"/></Grid>
+          <TextBlock Classes="muted" Text="{Binding NavigationCount}"/>
+        </StackPanel></Border>
+      </StackPanel>
       <TabControl Grid.Row="1" TabStripPlacement="Left" SelectedIndex="{Binding Page, Mode=TwoWay}" Margin="18,8,18,14">
         <TabControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Vertical"/></ItemsPanelTemplate>
