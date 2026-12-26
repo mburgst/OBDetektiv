@@ -60,6 +60,8 @@ internal static partial class OfflineWorkflows
         string Export(string handler, string extension = "json")
         {
             var path = Path.Combine(dir, handler + "." + extension);
+            Click(handler);
+            check(!File.Exists(path), "dialog-save-cancel-" + handler, "");
             Click(handler, path);
             var bytes = File.ReadAllBytes(path);
             check(bytes.Length > 0, "dialog-" + handler, "");
@@ -70,6 +72,12 @@ internal static partial class OfflineWorkflows
             return path;
         }
 
+        foreach (var handler in new[] { "OpenReferenceScan","OpenCandidateScan","OpenInventory","OpenDigital",
+                     "OpenMeasurement","OpenExternalCsv","OpenWorkspace","OpenFaultCase","OpenWorkflow",
+                     "ArchiveDossier","OpenDossier","CompareDossier","OpenEventPackage","OpenWorkerJournal","CompareEvents" })
+            Click(handler);
+        Click("OpenExternalCsv", Example("event-synthetic.csv"));
+        check(!Directory.EnumerateFiles(dir).Any(), "cancel-open-no-output", "");
         Click("OpenReferenceScan", Example("reference-baseline-demo.json"));
         Click("OpenCandidateScan", Example("reference-candidate-demo.json"));
         Run(vm.ReferenceCompareCommand);
