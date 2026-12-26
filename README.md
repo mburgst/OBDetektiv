@@ -18,6 +18,8 @@ OBDetektiv hilft dir, Fahrzeugfehler einzugrenzen, auch solche, die nur manchmal
 
 ## Funktionen
 
+[Termine, Messqualität und Nachprüfung](docs/TERMINE-UND-NACHPRUEFUNG.md) beschreibt den Ablauf vom Profil über den Vergleich zweier Tempomat-Zyklen bis zur eigenen Referenzfahrt. Für den Einstieg ohne Auto auf der Übersicht **Tempomat prüfen** wählen und den SET-Ausfall simulieren.
+
 | Bereich | Was du damit machen kannst |
 | --- | --- |
 | **Fehlerspeicher** | Bestätigte, anstehende und permanente Codes in Klartext mit Dringlichkeit sehen. Dazu gibt es die passende Prüfung und einen Text für die Werkstatt zum Kopieren. |

@@ -1,0 +1,55 @@
+# Termine, Messqualität und adaptive Nachprüfung
+
+## Einen Termin beginnen und wieder öffnen
+
+Unter **Berichte & Replay** zuerst die Profile laden und das zum Fahrzeug passende Profil auswählen. Ohne Auswahl bleibt der Termin im eigenen Bestand „Nicht zugeordnet“. Die Fahrzeugbezeichnung im Bericht ist Freitext und ändert die Zuordnung nicht. Bei einem anderen Fahrzeug immer zuerst das Profil wechseln oder einen neuen Termin beginnen. Die Anwendung erkennt die Fahrzeugidentität am Anschluss nicht selbst.
+
+**Neuer Termin** öffnet einen leeren Arbeitsstand. Die Liste zeigt die Termine des ausgewählten Profils. Beim Profilwechsel wird der zuletzt verwendete Termin dieses Profils wieder angezeigt. Das gilt auch für den unzugeordneten Bestand. Simulation, externe Aufzeichnung und experimentelle Messung beginnen jeweils getrennte Termine. Jeder Dateiimport öffnet einen eigenen Messstand.
+
+Die Terminliste mit Notizen und Anzeigen lebt im Arbeitsspeicher bis zum Schließen der App. Den HTML-Bericht für die spätere Ablage ausdrücklich speichern. Die vorhandenen privaten Verläufe und gespeicherten Akten bleiben separat verfügbar. Eine HTML-Datei lässt sich im Browser ansehen. Sie ist kein Importformat für einen bearbeitbaren Termin.
+
+Eine erneute Adapterauswahl verwirft Portbindung, Einwilligung und aktuelles Rohprotokoll. Die ausgewerteten Fehlerlisten bleiben bei ihrem Termin. Bei einem Abbruch oder einer unvollständigen Folgelesung nach einer vollständigen Lesung nennt die Ansicht den früheren Befund ausdrücklich. Die aktuelle Abfrage lässt sich daraus nicht wiederholen. Ein nicht gelesener Speicher ist kein leerer Speicher.
+
+Der bisherige Batterie-Verlauf bleibt im unzugeordneten Bestand. Neue Tests mit Profil haben eine eigene Datei je Profil. Für die Chronik lassen sich Modul und Quelle eingrenzen. Eine Termin-ID zeigt die zugehörigen Beobachtungen der laufenden App. Ältere Archivdaten ohne ID werden nicht anhand eines ähnlichen Zeitpunkts zugeordnet. Die Filter ändern die HTML-Akte nicht.
+
+## Den nächsten Schritt nachvollziehen
+
+Auf der Übersicht führt **Tempomat prüfen** zum Signalmonitor. Dort „SET fällt im Motor aus“ wählen, **Vergleich simulieren** und zur Übersicht zurückgehen. In der Simulation erkennt Modul 16 die Betätigung, 01 bleibt im Ausfallzyklus konstant. Die erste Gegenprobe betrifft Definition, Polarität und Bedienfolge. Erst bei bestätigter Zuordnung ist die Weiterleitung oder eine Freigabebedingung eine sinnvolle weitere Frage.
+
+„Timeout bei SET“ zeigt die fehlende Phase „während“. Der Vergleich zählt fünf von sechs möglichen Phasenpaaren der beiden relevanten Spuren über A und B. Die angegebene größte Lücke liegt innerhalb einer Spur. Sie belegt keine Synchronität der Steuergeräte. Bei einer offenen Zuordnung, einem Softwarewechsel oder einem Spannungsstopp entfällt die Ursachenaussage. Das Prüfergebnis einer ausgewerteten Diagnoseakte nutzt die vorhandene Evidenzrevision, die offenen Schritte, zugehörige Hypothesen und die historische Modulreferenz, sofern vorhanden.
+
+Unter **Eigene Zündzyklen öffnen** lassen sich zwei bis 32 private Zyklusdateien auswerten. Je Signal dient der erste vollständige, zugeordnete Zyklus mit bekannter Funktionsangabe als Vergleichsbasis. Geänderte Steuergerätekennung, Software, Antwort-ID, Definition oder Polarität sperren den betreffenden Vergleich. Der Zähler zeigt auffällige unter vollständigen Beobachtungen für die jeweils gemeldete Funktion. Fehlende Phasen, unklare Funktion und Spannungsstopps bleiben separat. Die Angaben sind keine Wahrscheinlichkeiten. Eine gewechselte Zündung oder eine tatsächliche Tempomatfunktion kann das Programm aus der Aufnahme allein nicht nachweisen.
+
+## Messungen und Betriebsbedingungen
+
+- Die Verbrauchsberechnung integriert zwischen zwei gültigen Werten. Mehr als 30 Sekunden Abstand, fehlende Endpunkte und Zeitintervalle ohne positive Dauer liefern keinen Beitrag. In Fahrt gelten mindestens 5 km/h im Intervallmittel. Die Fahrtübersicht enthält zusätzlich Standzeit. Die Anzeige nennt die abgedeckte Zeit und Strecke. Mindestens vier Intervalle und je 80 Prozent Zeit- und Streckenabdeckung sind für die jeweilige Rate nötig. Die Gesamtangabe erfordert außerdem mindestens einen erfassten Kilometer. Nur für Benziner gibt es ersatzweise eine gekennzeichnete Luftmassenschätzung.
+- Bei ELM-Messungen bleiben vorhandene UTC-Antwortzeiten am Einzelwert erhalten. Der letzte vollständige Rahmen und der Abbruchgrund mit Messgröße bleiben getrennt. Für MAP und Luftdruck zählt die Auswertung nur Werte desselben Rahmens. Bekannte unterschiedliche Empfangszeiten oder einseitig fehlende Zeiten sperren das Paar. Bei älteren Dateien oder Simulationen ohne beide Einzelzeiten wird die gemeinsame Rahmenzugehörigkeit ausgewiesen. Eine Gleichzeitigkeit ist damit nicht bewiesen. Sequenzielle ELM-Antworten können daher zu keinem bewertbaren Druckpaar führen.
+- Der Freeze-Frame-Abgleich verlangt eine zeitlich spätere, passende Messquelle. Er prüft vorhandene Werte für Last (±5 Prozentpunkte), Geschwindigkeit (±10 km/h), Drehzahl (±250 U/min) und Kühlmittel (±5 °C). Drei passende Stichproben über mindestens eine Sekunde ohne Lücke über 30 Sekunden gelten als erfasste Gelegenheit. Die Zeit der Auslesung ist kein erfundener Fehlerzeitpunkt.
+- Bei der Ereignisnachprüfung zählen die Bedingungen der Regel und die früher beobachteten Lastbereiche in Zehn-Prozentpunkt-Schritten. Fehlt z. B. die nötige Fahrt trotz passender Last, bleibt der Vergleich offen. Für die Mindestdauer und Lücken gelten die jeweiligen Paketvorgaben. Ein bestandenes Selbsttestergebnis erlaubt keine Reparaturbestätigung.
+- Unter **Berichte & Replay → Eigene Vergleichsfahrt** gehören zu einer privaten Referenz sowohl Bedingungen als auch die Begründung der persönlichen Einschätzung. Die spätere Aufnahme muss zu Quelle, Profil und Fahrzeugbezeichnung passen. Die Gegenüberstellung gruppiert Messungen nach zehn Lastpunkten, 250 U/min und 10 km/h und zeigt Mittelwerte der gemeinsam belegten Bereiche. Fehlende Bereiche bleiben offen. Diese Einteilungen sind nachvollziehbare Heuristiken ohne Herstellervorgabe.
+
+## Offline-CLI
+
+Nach einem Release-Build im Projektverzeichnis ausführen. Die ersten fünf Aufrufe benötigen keine Eingabedateien.
+
+```powershell
+$cli = 'src/OBDetektiv.Cli/bin/Release/net10.0/OBDetektiv.Cli.dll'
+dotnet $cli help visit-report
+dotnet $cli next-check demo set
+dotnet $cli next-check demo gap
+dotnet $cli gra-cycle demo software
+dotnet $cli visit-report termin-neu.html --fault-lab multi
+
+dotnet $cli next-check akte.json
+dotnet $cli gra-cycle series a.json b.json c.json
+dotnet $cli quality boost messung.json
+dotnet $cli quality key-on messung.json
+dotnet $cli freeze-coverage fahrzeugdaten.json spaeter.json
+dotnet $cli repair-compare examples/q5-offline-package.json vorher.json nachher.json
+dotnet $cli reference-drive mark $profilId vorher.json 'Motor warm' 'Temperatur stabil' referenz-neu.json
+dotnet $cli reference-drive compare $profilId referenz-neu.json nachher.json
+```
+
+Für eigene Aufnahmen ist `$profilId` die lokale Profil-ID mit 32 Hex-Zeichen, für Simulationen ein einzelnes Minuszeichen. Die Profilangabe wird vom Nutzer zugeordnet und bestätigt keine Fahrzeugidentität. Die Gruppenhilfe ist über `help` oder `help BEFEHL` erreichbar.
+
+Die neuen Referenzdateien enthalten Messwerte ohne Rohantworten. Private Messdateien, Gerätedaten und Prüfprotokolle können weiterhin sensible Informationen enthalten. Der CSV-Export über Desktop und CLI enthält Antwortzeit und Qualitätsangabe, keine Rohbytes. Neue HTML-Berichte, private Referenzen und Messungsexporte benötigen einen freien Dateinamen. Es erfolgt kein automatischer Upload. Daten bleiben lokal und sind nicht verschlüsselt.

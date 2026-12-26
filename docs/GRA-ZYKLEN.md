@@ -72,3 +72,7 @@ Das Ergebnis von `gra-cycle compare` enthält den ergänzenden Abschnitt `plan` 
 - `gra-cycle pack CAPTURE.json CATALOG.json PROFILE ID REPORT VOLTS NEW_FILE.json` setzt die oben genannten Standbedingungen voraus. PROFILE ist die 32-stellige lokale Profil-ID in Kleinbuchstaben, bei Simulation ausschließlich `-`. ID ist der eigene Zyklusname, REPORT ist `working`, `failed` oder `unknown`. VOLTS verwendet einen Dezimalpunkt oder `-` für unbekannt. Es wird keine vorhandene Datei überschrieben.
 - `gra-cycle compare A.json B.json` liefert `autodiag.gra-comparison.v1`. Das Ergebnis enthält beide Kontexte, SHA-256 der neu serialisierten Zyklusdaten, Kennungen, Bremsbefunde und die Phasen pro Spur. Die Prüfsumme ist keine Signatur. `changedPhases` und `unknownPhases` sind getrennte Listen.
 - `autodiag.gra-cycle.v1` enthält `context`, `capture` und `catalog`. Maximal 1.000.000 Bytes pro lokaler JSON-Datei. Der Import wertet die Rohantworten erneut aus. Ein Ergebnisbericht ist keine Zyklusdatei. Die älteren Aufnahme- und Katalogformate bleiben verwendbar.
+
+## Mehrere Zyklen und nächster Prüfschritt
+
+Mit **Mehrere Zyklen zählen** im Signalmonitor oder dem CLI-Befehl `gra-cycle series A.json B.json C.json` lassen sich bis zu 32 getrennte Aufnahmen auswerten. `next-check demo set` zeigt die Gegenprobe für den SET-Ausfall. `next-check demo gap` zeigt den Vorrang einer fehlenden Phase. Details und Grenzen stehen unter [Termine und Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md).

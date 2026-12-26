@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **[Termine und Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md)** trennen den aktuellen Befund vom Adapterzustand. Beim Profilwechsel, bei einer Teillesung oder nach einem Abbruch bleibt die bisherige vollständige Lesung dem richtigen Termin zugeordnet. Neue Batterie-Verläufe sind profilbezogen. Die Terminliste gilt für die laufende App.
+- **Übersicht und Signalmonitor** zeigen den nächsten Prüfschritt, Gegenbefunde, fehlende Phasen und die Vergleichbarkeit mehrerer Zündzyklen. Zeitversetzte Druckwerte bilden kein gemeinsames Paar. Vorhandene Antwortzeiten und der Grund einer unterbrochenen ELM-Reihe bleiben im Messformat erhalten.
+- **Verbrauch und Nachprüfung** nutzen Zeitintervalle, belegte Lastbereiche und passende Betriebsbedingungen. Eigene Referenzfahrten und Chronikfilter ergänzen die Auswertung. Ein bestandener Bordtest gilt nicht als Reparaturbeweis.
+- **Oberfläche und CLI** verwenden getrennte Analyse- und Berichtsansichten, gemeinsame Optionsprüfung für Berichte und Thermostat sowie gruppierte Hilfe. Neue Berichts- und Messungsexporte überschreiben keine Dateien. Der CSV-Export aus der App und der CLI ersetzt die Rohdatenspalte durch die optionale UTC-Antwortzeit.
+
 - **Fehlerverlauf und Chronik** zeigen bei fehlenden Vergleichslisten einen offenen Befund. Unvollständige Abfragen bleiben in den Berichten sichtbar. Beim Laden der privaten Verläufe werden dort abgelegte Simulationen und ungültige Einträge übersprungen.
 - **Messwertauswertung** verarbeitet kurze Spannungsreihen ohne Ausnahme und vergleicht nur zusammengehörige Druckpaare. Die Messwertprüfung verwendet einen indizierten PID-Katalog. Der größte Temperaturabfall nach dem Warmlaufen wird in einem Durchgang bestimmt.
 - **Thermostat und Bericht** zeigen einen Gegenbefund, wenn die Temperaturkurve einen gespeicherten Hinweis nicht bestätigt. Bei unvereinbaren Vorher-/Nachher-Messungen bleiben die Einzelwerte sichtbar und der Trend entfällt. Übersicht und HTML-Bericht verwenden dieselbe fachliche Auswertung.

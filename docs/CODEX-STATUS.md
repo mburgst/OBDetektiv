@@ -734,3 +734,28 @@ Ausgangsstand auf `main` war `d1eeead`, Arbeitsbaum sauber. Der Tag `v0.9.26` ze
 Die Fehlerhistorie v1 bleibt lesbar für regulär geschriebene Dateien. Ungültige Inhalte und unklare Herkunft werden strenger behandelt. Der Thermostatvergleich verwendet die bisherige 10-°C-Warnschwelle jetzt als Vergleichsgrenze. Nur im fest eingebauten Zweiterminbeispiel liegt die zweite simulierte Aufnahme einen Tag später. Reale Zeitstempel werden nicht geändert.
 
 Nächster Arbeitsschritt ist die vom Adapterzustand getrennte und profilgebundene Terminzuordnung. Eine erneute Adapterauswahl kann den aktiven Fehlerbefund aus der Übersicht entfernen. Kein realer Treiber-, Port- oder Fahrzeugzugriff, kein Push oder Release. Aktuelle Versorgung, GD101/Q5, GRA-Zuordnung, manuelle Abnahme, Datenschutz und unabhängige Lizenz- und Herkunftsprüfung bleiben offen.
+
+## 26. Dezember 2026 — Profilgebundene Termine und adaptive Nachprüfung
+
+Ausgangspunkt war der Review-Stand `cca7fc5` auf `main`. Die neue [Anleitung für Termine und Nachprüfungen](TERMINE-UND-NACHPRUEFUNG.md) beschreibt Bedienung, Datenhaltung, Messbedingungen und CLI-Aufrufe.
+
+- `ab65b77` trennt Termin und Adapterzustand. Zwei Profile sowie die unzugeordnete Auswahl behalten getrennte Terminlisten. Die Listen sind flüchtig. Verlauf, HTML und ausdrücklich gespeicherte Dateien bleiben separate Ablagen.
+- `d3a0283` führt eigene ViewModels für Auswertung und Bericht ein. `be1f20b` verwendet dieselben Messintervalle für Fahr- und Gesamtverbrauch. Testfälle umfassen eine abschnittsweise verdoppelte Abtastrate, fehlende Werte und eine Lücke von 101 Sekunden.
+- `2522915` verbindet Aktenrevision, Hypothesen und Prüfschritt, ergänzt den SET-Gegenversuch, Phasenqualität und Mehrzyklusvergleich. `33fa91d` erhält die Einzelzeiten und prüft Last und Freeze Frame. `7bbffb1` ergänzt private Referenzen und Chronikfilter.
+- `8783d45` erhält den Stoppgrund und trennt Selbsttestergebnisse vom Reparaturnachweis. `e853878` gruppiert die CLI-Hilfe, bündelt die gemeinsamen Berichtsoptionen und schützt Ausgabedateien.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116, Laufzeit 10.0.16. Paketprüfung mit Exit 0 über sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 129 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.357 PASS-Zeilen im C#-Runner, 97 bestandene Avalonia-Headless-Prüfungen ohne Bindungsfehler. Private Protokolle außerhalb des Repositories. |
+| Gezielte Gegenproben | Ein UI-Lauf zeigte einen unbeabsichtigten Wechsel beim Neuaufbau der Terminliste. Die Auswahlsynchronisierung unterdrückt diese Rückmeldung. Die zunächst fehlerhafte Bindung einer leeren Diagnoseübersicht nutzt jetzt einen leeren Anzeigetext. Beide Szenarien bestanden im Abschlusslauf. |
+| 50 Wiederholungen mit `drive-boost-low` im UI-Test | Je Abrufgruppe Live-Befunde, Thermostatbefunde, Live-Grenzen, Thermostatüberschrift und Übersichtszeile. Vor der Entkopplung 93,747 ms im ersten Lauf mit jeweils 50 neuen Live- und Thermostatlisten. Im Abschlusslauf 0,035 ms, je 0 neue Listen. Die vorherigen Getter riefen pro Gruppe zweimal die Live- und zweimal die Thermostatanalyse auf. Der aktuelle Stand verwendet das vorhandene Ergebnis. Gemessen wurden Listenidentitäten und Laufzeit, keine Renderdauer und keine Fahrzeugkommunikation. Keine Zeitschwelle im Test. |
+| CLI direkt aus dem Release-Build | `next-check demo set` mit sechs Phasenpaaren und zwei Erklärungen, `gap` mit fünf und vorrangiger Lücke, `software` mit gesperrtem Vergleich. `reference-drive mark` und `compare` mit zwei zeitversetzten Kopien eines synthetischen Datensatzes lieferten vier vergleichbare Größen und einen offenen Kraftstoffwert. `replay --csv` enthielt die optionale Antwortzeit ohne Rohdatenspalte. |
+| Windows-EXE, isoliertes `OBDETEKTIV_DATA_ROOT` | Hauptfenster mit Handle, reagierte, regulär geschlossen, Exit 0, stderr leer. Kein manueller Klicktest. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 165 Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Noch offen
+
+Für sequenzielle ELM-Antworten können tatsächlich alle Druckpaare zeitlich getrennt sein. Vor einer fachlichen Freigabe mit zulässigen privaten Messungen prüfen, ob eine begründete zeitliche Toleranz überhaupt vertretbar ist. Für die Zyklen bleibt die Funktionsangabe eine Benutzeraussage. Weder OEM-Definitionen noch Steuergeräteidentitäten des Q5 sind durch die Offline-Simulation bestätigt. Keine reale Verbindung, keine Fahrzeugabfrage, kein Push oder Release. Manuelle Windows-Abnahme, GD101/Q5-Prüfung mit gesonderter Freigabe sowie unabhängige Lizenz-, Herkunfts- und Datenschutzprüfung bleiben offen.
