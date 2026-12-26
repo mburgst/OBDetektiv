@@ -2,6 +2,21 @@
 
 Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the following in the repository root. The first restore needs the packages or a populated NuGet cache. No step requires a driver, adapter or car.
 
+## Windows x64 startup
+
+After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The local build is separate from preview packaging and distribution. The regular Release build remains available for coverage.
+
+Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal for initial layout and rendering. It restores Normal at the first application idle callback after loading, with a five-second timer as a fallback. It leaves other priority settings unchanged.
+
+For a source-aware launch, use `.\start.ps1`. It checks the source, project and central build files against the local build stamp. When the optimized build is absent or out of date, the launcher uses the original SDK command. Repeat preparation after an SDK update. To measure just the executable, without a new build or the launcher, run the following in PowerShell on an interactive Windows desktop.
+
+```powershell
+.\tools\measure-startup.ps1 -Runs 5
+.\tools\measure-startup.ps1 -RegularBuild -Runs 5
+```
+
+[The timing script](../tools/measure-startup.ps1) launches a new process with a separate empty profile for each sample. It measures elapsed time to a responsive native window and to discovery of eight default tabs via Windows UI Automation. It verifies that the startup priority has been released, then requires a normal exit and empty standard error. Results include process creation, window initialization and the automation query. Disk and OS caches are retained between runs. Run on an idle machine for comparisons. The timings do not cover a populated database, recovered visits or the first use of a deferred page. Startup is a local performance measurement and has no timing gate in shared CI.
+
 ## Quick regression test
 
 ```powershell

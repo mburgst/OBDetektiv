@@ -891,3 +891,51 @@ Ausgangspunkt war der lokale Stand `d79acfc`. Die [Bedienung](TERMINE-UND-NACHPR
 ### Grenzen und nächster Schritt
 
 Das Angebot setzt einen erfolgreich gespeicherten Termin und eine lesbare Markierung voraus. Es kann nur den letzten abgeschlossenen SQLite-Stand öffnen. Ein harter Abbruch während der Eingabe oder Aufnahme kann noch ungesicherte Änderungen betreffen. Das Verfahren erkennt ein unerwartetes Ende ohne regulären Fensterabschluss und ermittelt keine Absturzursache. Für die persönliche Abnahme sind die Schritte 12c und 12d im [Windows-Klicktest](WINDOWS-KLICKTEST.md) ergänzt. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, kein Push oder Release.
+
+## 26. Dezember 2026 · Desktopstart und zusätzliche Verzweigungen
+
+Stand `fc2ccb7`, lokal auf Windows x64, .NET SDK 10.0.116. Der lokale Stand für die Wiederaufnahme eines abgebrochenen Termins ist enthalten. Kein Zugriff auf Treiber, Ports, Adapter oder Fahrzeug. Die Preview wurde weder neu gepackt noch veröffentlicht.
+
+### Zeit bis zum bedienbaren Fenster
+
+Der Desktop baut beim Öffnen die Übersicht auf. Die übrigen 18 Seiten entstehen beim ersten Aufruf und bleiben für weitere Besuche erhalten. Die UI-Prüfung deckt auch das Zurückkehren, den Scrollzustand und Sprünge zu Abschnitten ab. Unter Windows hebt der Desktop für erste Layout- und Zeichenaufträge die eigene normale Prozesspriorität kurz auf `AboveNormal` an. Beim ersten Leerlauf nach dem Laden setzt er sie zurück. Als Rückfall dient ein Fünf-Sekunden-Timer. Andere Prozesse und abweichende Prioritäten bleiben unverändert.
+
+Für die [Messung](DEVELOPMENT-CHECKS.md#windows-x64-startup) wurde der lokale ReadyToRun-Build mit `.\start.ps1 -Prepare` erstellt. `.\tools\measure-startup.ps1 -Runs 5` startete die EXE mit jeweils leerem, isoliertem Profil. Gemessen wurde ab Prozessstart bis zur Antwort des Hauptfensters und bis Windows UI Automation die acht Standardreiter und die aktivierte erste Seite erkannte.
+
+| Start | Fenster reagiert | Navigation erkannt | Fenster unter hoher Last | Navigation unter hoher Last |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.238 ms | 1.902 ms | 3.722 ms | 4.573 ms |
+| 2 | 1.293 ms | 1.585 ms | 2.974 ms | 3.682 ms |
+| 3 | 1.317 ms | 1.679 ms | 2.823 ms | 3.305 ms |
+| 4 | 1.660 ms | 2.065 ms | 2.959 ms | 3.560 ms |
+| 5 | 1.716 ms | 2.235 ms | 2.667 ms | 3.237 ms |
+| Median | 1.317 ms | 1.902 ms | 2.959 ms | 3.560 ms |
+
+Alle zehn Direktstarts der beiden Reihen lagen unter fünf Sekunden. Jedes Mal war die Priorität wieder `Normal`, der Exitcode 0 und die Fehlerausgabe leer. Die CPU-Auslastung vor und nach den Reihen lag bei 30 % und 57 % bzw. bei 100 % und 74 %. Die Reihe unter hoher Last lief vor der letzten Änderung der Verzeichnissuche im Startskript, mit demselben Desktopquellcode. Eine frühere Messreihe mit demselben Startcode vor der Korrektur der Historie ergab maximal 3.806 ms und 4.813 ms. In Vorversuchen unter hoher Last überschritt ein früherer Stand auch das Zeitlimit beim Beenden. Betriebssystem- und Dateicaches wurden zwischen Starts nicht geleert. Ein Start nach Rechnerneustart, große Datenbestände und die erste Nutzung eines nachgeladenen Reiters sind hier nicht gemessen.
+
+Zwei weitere Einzelstarts verwendeten die synthetischen Daten der UI-Neustartprüfung. Mit gespeicherten Terminen reagierte das Fenster nach 2.652 ms und die Navigation war nach 3.304 ms erkennbar. Nach einem simulierten Abbruch mit Profil waren es 1.554 und 1.948 ms. Die Schaltfläche „Überspringen“ des Wiederherstellungshinweises war nach 1.974 ms erreichbar. Die Zeit bis zum vollständigen Öffnen des wiederhergestellten Termins wurde nicht gemessen.
+
+Für den Direktstart unter Windows x64 liegt die vorbereitete Version unter `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe`. Der Aufruf über eine neu gestartete PowerShell samt Skript und Quellprüfung brauchte bei geringerer Last 2.926, 3.355 und 2.863 ms bis zum reagierenden Fenster. Unter hoher Last brauchte er vor bzw. nach der Änderung der Verzeichnissuche 6,57 bzw. 10,15 Sekunden. Die CPU-Last war unterschiedlich. Dieser Weg bleibt unter Last über der Zielzeit. Alle fünf Skriptstarts wählten die vorbereitete EXE und schlossen mit Exitcode 0. Eine getrennte Prüfung mit temporären Dateien bestätigte Änderungen, neue und entfernte Dateien, unverändert wiederhergestellte Inhalte, zentrale Paketversionen und die Ausnahme für `bin` und `obj`.
+
+### Offline-Prüfungen und Korrekturen
+
+- `dotnet build OBDetektiv.slnx -c Release -warnaserror -m:3` ohne Warnungen und Fehler. Im abschließenden Lauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestanden alle 141 Prozessprüfungen einschließlich der vorgesehenen Ablehnungen. Die enthaltenen Tests meldeten 3.737 bestandene C#-Prüfungen und 703 bestandene UI-Prüfungen ohne Bindungsfehler. Alle fünf simulierten Szenarien von `history-lab suite` bestanden. Die Abdeckungsmessung enthält zusätzlich neun Prozesse der Terminwiederaufnahme.
+- Vier neue Prüfungen zeigten, dass der Wechsel des ELM-Anschlusses Freigaben stehen lassen konnte. Wechsel und Abwahl verwerfen jetzt auch die Zustimmungen für Live-Werte, Batterie und Fahrzeugdaten. Die Überprüfung verwendet ausschließlich künstliche Auswahldaten.
+- Bei fehlendem aktuellem Status bleibt der Zustand der Motorkontrollleuchte unbekannt, auch wenn sie zuvor an war. Ein gesättigter Zähler begründet keinen Widerspruch zum Kilometerstand. Geprüft sind auch Grenzen bei Trendwerten, lückenhafte Selbsttests und die Richtung von Referenzänderungen in Diagnoseakten.
+- Weitere Prüfungen betreffen Bitmasken, fehlerhafte gespeicherte Beobachtungen, Signalphasen, abgebrochene synthetische Antworten, Standtests, CSV-Import, Änderungen an der Zuordnung, Abbruch und den Schutz vorhandener Dateien.
+
+### Gemessene Abdeckung
+
+Die Werte beruhen auf den Trefferzahlen aus `tools/check-coverage.ps1` und `tools/check-cli-coverage.ps1`. Das CLI-Modul wurde auf `0afbe39` separat gemessen. CLI-Quellen und die beiden Python-Tests dafür sind bis `fc2ccb7` unverändert. Der separate Lauf umfasste 330 CLI-Grenzprüfungen, 70 Beispiele und die Offline-Validierung. Die Summen zählen alle gemessenen Stellen der fünf Module jeweils einmal. Bei 342 der offenen Verzweigungen liefert LCOV keine einzelne Zeilenzuordnung. Es wurden keine ungetesteten Produktbereiche aus der Messung entfernt.
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 8.802 / 9.060 (97,15 %) | 10.526 / 12.396 (84,91 %) |
+| History | 350 / 359 (97,49 %) | 232 / 306 (75,82 %) |
+| Desktop | 5.298 / 6.085 (87,07 %) | 2.468 / 4.068 (60,67 %) |
+| J2534 | 1.531 / 1.772 (86,40 %) | 1.863 / 2.491 (74,79 %) |
+| Vier Hauptmodule | 15.981 / 17.276 (92,50 %) | 15.089 / 19.261 (78,34 %) |
+| CLI | 773 / 966 (80,02 %) | 1.453 / 1.928 (75,36 %) |
+| Produktcode einschließlich CLI | 16.754 / 18.242 (91,84 %) | 16.542 / 21.189 (78,07 %) |
+
+Gegenüber `d79acfc` stieg die Zeilenabdeckung von 91,36 % auf 91,84 % und die Zweigabdeckung von 74,34 % auf 78,07 %. Die Zahl nicht durchlaufener Zweige sank von 5.407 auf 4.647. Die Angabe schließt auch Pfade ein, die ohne echte Hardware offen bleiben. Weitere Lücken liegen in alternativen Dialogabläufen, Datei- und Abbruchfehlern, defensiven Prüfungen sowie der Windows-Prozessinitialisierung. Die separate Zeitmessung instrumentiert den Desktop nicht. Die Ergebnisse sind kein Nachweis für eine Fahrt, einen realen Adapter oder eine Freigabe.

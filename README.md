@@ -34,6 +34,8 @@ dotnet build OBDetektiv.slnx -c Release
 dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
+Für einen schnelleren lokalen Start unter Windows x64 führe einmal `.\start.ps1 -Prepare` aus. Öffne danach `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` direkt. `.\start.ps1` prüft zusätzlich den Quellstand und nutzt bei Änderungen den SDK-Start. [Startzeiten messen](docs/DEVELOPMENT-CHECKS.md#windows-x64-startup).
+
 ![Die Übersicht von OBDetektiv mit vier Diagnoseschritten und dem Gesamtbild eines simulierten Termins. Die dringendsten Befunde stehen oben.](docs/images/obdetektiv-overview.png)
 
 *Übersicht mit simulierten Daten. Die Beispiele laufen ohne Fahrzeug, Adapter oder Treiber.*

@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Start unter Windows** · Beim Öffnen entsteht zunächst nur die Übersicht. Weitere Seiten werden beim ersten Aufruf erstellt und behalten ihren Zustand. Für Windows x64 bereitet `.\start.ps1 -Prepare` einen lokalen ReadyToRun-Build vor. [Startzeiten messen](DEVELOPMENT-CHECKS.md#windows-x64-startup).
+- **Fahrzeughistorie** · Fehlt der letzte Status der Motorkontrollleuchte, bleibt er unbekannt. Ein Zähler an seiner Messgrenze liefert keinen Beleg für einen Rückgang oder eine Abweichung vom Kilometerstand.
+- **Freigaben** · Abwählen und Wechseln des ELM-Anschlusses verwerfen auch die Zustimmung zu Live-Messung, Batterietest und Fahrzeugdaten. Die Offline-Prüfungen decken den Bindungswechsel, fehlerhafte gespeicherte Beobachtungen, unterbrochene Antworten, CSV-Grenzen, fehlende Signalphasen und ungültige CLI-Argumente ab.
+
 - **Datenqualität und Dateischutz** · Beim Wechsel des Historieneintrags verfällt eine Löschbestätigung. ZIP-Export, Messwertanalyse und Werkstattbericht lassen bestehende Ziele unangetastet. Die ELM-Anzeige kennzeichnet auch simulierte Fehler als Simulation.
 - **Messungen und CLI** · Fehlende Anfangswerte beim Batterietest ergeben keinen Spannungsbefund. Relative CSV-Zeiten gehen in die Erkennung des Dezimalzeichens ein. Die CLI erstellt leere Referenzvorlagen ohne erfundene Aufnahmezeit und schreibt umgeleitete Hilfe in UTF-8.
 - **Offline-Prüfung** · Zusätzliche Tests für Arbeitsabläufe, Datei-Dialoge, Ablehnungen und Neustarts. Die [Prüfanleitung](DEVELOPMENT-CHECKS.md) beschreibt die separate CLI-Abdeckung, die lokale Prüfung der Git-Historie und das vollständige Dateiinventar des Windows-ZIPs.
