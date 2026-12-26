@@ -303,7 +303,7 @@ public static class ElmLive
                 if (row[i].Command != PidCommand(supported[i].Id)) throw new InvalidDataException("Unerwartete Messwertabfrage.");
                 Time(row[i]);
                 last = DecodePid(row[i], supported[i].Id);
-                if (last.State == "ok") values[supported[i].Key] = ObdMode01.Decode(supported[i], last.Payload!);
+                if (last.State == "ok") values[supported[i].Key] = ObdMode01.Decode(supported[i], last.Payload!) with { ReceivedUtc = row[i].ReceivedUtc };
             }
             bool complete = row.Length == supported.Count && last.State == "ok";
             if (!complete)

@@ -140,6 +140,14 @@ int Run(string[] args)
             }
             else throw new ArgumentException("supply-review sample | FILE.json [NEW.html]");
             break;
+        case "freeze-coverage":
+            if (args is not [_, var freezePath, var drivePath]) throw new ArgumentException("freeze-coverage VEHICLE.json LATER.json");
+            Print(OperatingConditions.FreezeFrame(VehicleDataFile.Load(freezePath), Telemetry.Load(drivePath)));
+            break;
+        case "quality":
+            if (args is not [_, "boost" or "key-on", var qualityPath]) throw new ArgumentException("quality boost|key-on FILE");
+            Print(ObservationCoverage.Pressure(Telemetry.Load(qualityPath), args[1] == "boost"));
+            break;
         case "next-check":
             if (args is [_, var dossierFile]) Print(NextInvestigation.FromDossier(DiagnosticDossier.Load(dossierFile)));
             else if (args is [_, "demo", var caseName]) Print(GraCycleLab.Run(caseName).Investigation);

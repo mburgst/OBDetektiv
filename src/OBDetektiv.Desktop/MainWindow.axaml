@@ -102,6 +102,7 @@
                 <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
+                <TextBlock Text="{Binding Analysis.FreezeCoverage}" TextWrapping="Wrap" IsVisible="{Binding Analysis.FreezeCoverage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding Report.PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !Report.PictureHasItems}"/>
                 <ItemsControl ItemsSource="{Binding Report.PictureItems}">
@@ -776,6 +777,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Analysis.PressureQuality}"/>
               <TextBlock Text="{Binding Analysis.LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>

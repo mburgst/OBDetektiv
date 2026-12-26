@@ -107,7 +107,7 @@ public static class LiveAnalysis
         if (off.Length == 0) return null;
         var obs = new List<string>(); var bad = new List<string>(); var notice = new List<string>();
         // Compare only within a frame. Opposite errors in different frames must not cancel.
-        var pairs = off.Select(f => (Map: Value(f, "map"), Baro: Opt(f, "baro")))
+        var pairs = off.Where(ObservationCoverage.PressurePair).Select(f => (Map: Value(f, "map"), Baro: Opt(f, "baro")))
             .Where(p => p.Map.HasValue && p.Baro.HasValue)
             .Select(p => (Map: p.Map!.Value, Baro: p.Baro!.Value)).ToArray();
         if (pairs.Length > 0)
@@ -120,7 +120,7 @@ public static class LiveAnalysis
         }
         else if (off.Any(f => Value(f, "map") is not null))
             obs.Add(off.Any(f => Opt(f, "baro") is not null)
-                ? "Saugrohrdruck und Luftdruck liegen in getrennten Messrahmen vor"
+                ? "Saugrohrdruck und Luftdruck liegen in getrennten Messrahmen vor oder die Antwortzeiten passen nicht zusammen"
                 : "Kein Luftdruck zum Vergleich, PID 33 fehlt");
         else if (off.Any(f => Opt(f, "baro") is not null)) obs.Add("Kein Saugrohrdruck zum Vergleich");
         var first = off[0];
@@ -388,16 +388,14 @@ public static class LiveAnalysis
     private static LiveFinding Boost(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool? turbo)
     {
         const string area = "Ladedruck unter Last";
-        double? baro = frames.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b
-            : frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var o && double.IsFinite(o) ? o : null;
-        var load = frames.Where(f => Value(f, "load") is >= 80 && Value(f, "rpm") is >= 1800 && Value(f, "speed") is > 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        var load = frames.Where(ObservationCoverage.HighLoad).Where(ObservationCoverage.PressurePair)
+            .Select(f => Value(f, "map")!.Value - Opt(f, "baro")!.Value).ToArray();
         if (load.Length < 3)
-            return new(area, FindingLevel.NotAssessable, $"{load.Length} Messungen unter hoher Last.", "Ladedruck lässt sich nur bei kräftigem Beschleunigen bewerten (Last ab 80 %, ab etwa 1800 1/min).",
-                "Bei der nächsten Fahrt einmal zügig im 3. oder 4. Gang beschleunigen, wo das sicher und erlaubt ist.");
-        if (baro is not double ambient)
-            return new(area, FindingLevel.NotAssessable, $"Saugrohrdruck unter Last bis {N(load.Max(), "0")} kPa.", "Ohne Luftdruck (PID 33) oder Messung bei stehendem Motor fehlt der Bezug.", "Erweiterte Werte mitlesen oder die Aufzeichnung mit Zündung an und Motor aus beginnen.");
-        double peak = load.OrderByDescending(v => v).Take(3).Average() - ambient;
-        string obs = $"Bis {N(peak, "0")} kPa über Umgebungsdruck ({N(ambient, "0")} kPa) bei {load.Length} Messungen unter hoher Last.";
+            return new(area, FindingLevel.NotAssessable, $"{load.Length} gemeinsame Druckpaare unter hoher Last.",
+                "Mindestens drei gemeinsame Messrahmen mit MAP und Luftdruck, Last ab 80 %, ab 1800 1/min und Fahrt erforderlich.",
+                "Abdeckung und Antwortzeiten prüfen. Getrennte Druckwerte werden nicht verrechnet.");
+        double peak = load.OrderByDescending(v => v).Take(3).Average();
+        string obs = $"Bis {N(peak, "0")} kPa über Umgebungsdruck bei {load.Length} Druckpaaren unter hoher Last.";
         if (turbo != true)
             return peak >= 30
                 ? new(area, FindingLevel.Normal, obs, "Der Motor ist aufgeladen und baut Ladedruck auf.", "Für eine genauere Einordnung im Profil den Motor eintragen (z. B. TDI, TFSI).")

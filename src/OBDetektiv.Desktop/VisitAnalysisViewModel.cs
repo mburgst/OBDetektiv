@@ -17,6 +17,10 @@ public sealed class VisitAnalysisViewModel
         _evidence = input;
         _profile = profile;
         Result = VisitAnalysis.Evaluate(input);
+        if (input.Recording is { } recording)
+            PressureQuality = ObservationCoverage.Pressure(recording, recording.Frames.Any(f => f.Values.Any(v => v.Id == "speed" && v.Value > 0))).Summary;
+        if (input is { Recording: { } later, Data: { FreezeFrameDtc: not null } snapshot } && FreezeFrameStory.Read(snapshot) != null)
+            FreezeCoverage = OperatingConditions.FreezeFrame(snapshot, later).Summary;
         if (Result.VehicleData is { } findings && input.Data is { } data)
         {
             _verdict = VehicleDataAnalysis.VerdictFrom(findings);
@@ -36,6 +40,8 @@ public sealed class VisitAnalysisViewModel
         _evidence.RecordingImported == input.RecordingImported && _evidence.FaultsSimulated == input.FaultsSimulated &&
         _evidence.Engine == input.Engine && _evidence.DisplacementLiters == input.DisplacementLiters && _evidence.Turbo == input.Turbo;
 
+    public string FreezeCoverage { get; } = "";
+    public string PressureQuality { get; } = "";
     public IReadOnlyList<LiveFinding> LiveFindings => Result.Live?.Findings ?? [];
     public string LiveAnalysisLimits => Result.Live is { } live ? string.Join("\n", live.Limits) : "Noch keine Messung geladen.";
     public IReadOnlyList<LiveFinding> VehicleDataFindings { get; } = [];

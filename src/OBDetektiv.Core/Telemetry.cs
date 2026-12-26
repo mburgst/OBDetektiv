@@ -3,7 +3,11 @@ using System.Text;
 using System.Text.Json;
 namespace OBDetektiv.Core;
 
-public record Measurement(string Id, string Label, string Unit, double? Value, string Quality, string? Raw = null);
+public record Measurement(string Id, string Label, string Unit, double? Value, string Quality, string? Raw = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ReceivedUtc { get; init; }
+}
 public record TelemetryFrame(DateTimeOffset CapturedAt, IReadOnlyList<Measurement> Values);
 public record TelemetryRecording(string Schema, string Source, string Vehicle, IReadOnlyList<TelemetryFrame> Frames);
 public static class ObdMode01
@@ -94,7 +98,15 @@ public static class Telemetry
             var t=stamp.GetString();if(t is null||!(t.EndsWith('Z')||(t.Length>=6&&(t[^6] is '+' or '-')&&t[^3]==':')))throw new InvalidDataException("Messzeit mit expliziter Zeitzone erforderlich.");
             if(!frame.TryGetProperty("values",out var values)||values.ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Messwerte fehlen.");
             if(values.GetArrayLength()<ObdMode01.Pids.Count||values.GetArrayLength()>ObdMode01.Pids.Count+ObdMode01.Extra.Count)throw new InvalidDataException("Ungültige Anzahl Messwerte.");
-            foreach(var value in values.EnumerateArray())if(value.ValueKind!=JsonValueKind.Object||!value.TryGetProperty("value",out _))throw new InvalidDataException("Messwertfeld fehlt; unbekannte Werte ausdrücklich als null angeben.");
+            foreach (var value in values.EnumerateArray())
+            {
+                if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("value", out _))
+                    throw new InvalidDataException("Messwertfeld fehlt. Unbekannte Werte ausdrücklich als null angeben.");
+                if (value.TryGetProperty("receivedUtc", out var received) && received.ValueKind != JsonValueKind.Null &&
+                    (received.ValueKind != JsonValueKind.String || received.GetString() is not { } iso ||
+                    !(iso.EndsWith('Z') || iso.EndsWith("+00:00", StringComparison.Ordinal))))
+                    throw new InvalidDataException("Antwortzeit in UTC erforderlich.");
+            }
         }
     }
     public static void Validate(TelemetryRecording r)
@@ -113,17 +125,20 @@ public static class Telemetry
             if (frame is null || frame.CapturedAt < previous || frame.Values is null ||
                 frame.Values.Count < ObdMode01.Pids.Count || frame.Values.Count > maxValues)
                 throw new InvalidDataException("Ungültiger Messrahmen.");
-            previous = frame.CapturedAt;
             seen.Clear();
             foreach (var value in frame.Values)
             {
                 if (value is null || !seen.Add(value.Id))
                     throw new InvalidDataException("Ungültiger Messrahmen.");
+                if (value.ReceivedUtc is { } time && (time.Offset != TimeSpan.Zero || time < previous ||
+                    time > frame.CapturedAt || value.Value == null || r.Source != ElmLive.Source))
+                    throw new InvalidDataException("Antwortzeit passt nicht zur Quelle oder zum Messrahmen.");
                 var pid = ObdMode01.Find(value.Id);
                 if (pid is null || pid.Unit != value.Unit || pid.Label != value.Label ||
                     value.Value is double number && !double.IsFinite(number) || !ValidQuality(r.Source, value))
                     throw new InvalidDataException("Ungültige Messwertqualität oder Quelle.");
             }
+            previous = frame.CapturedAt;
             foreach (var required in ObdMode01.Pids)
                 if (!seen.Contains(required.Key)) throw new InvalidDataException("Ungültiger Messrahmen.");
         }

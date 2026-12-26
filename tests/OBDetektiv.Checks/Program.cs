@@ -876,6 +876,17 @@ Console.WriteLine("Virtual vehicle lab checks added.");
 var repairBefore=EventRecording(EventFrame(0,70),EventFrame(1,70),EventFrame(2,70));
 var repairAfter=EventRecording(EventFrame(10,85),EventFrame(11,85),EventFrame(12,85));
 var repairReport=RepairComparison.Compare(eventPackage,repairBefore,repairAfter);
+TelemetryRecording UnderLoad(TelemetryRecording input, double load) => input with
+{
+    Frames = input.Frames.Select(f => f with
+    {
+        Values = f.Values.Select(v => v.Id == "load" ? v with { Value = load, Quality = "external-unverified" } : v).ToArray()
+    }).ToArray()
+};
+var loadBefore = UnderLoad(repairBefore, 85);
+Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 25)).Rules.Single().Finding == "insufficient-conditions", "No comparable load is not repair verification");
+Assert(RepairComparison.Compare(eventPackage, loadBefore, repairAfter).Rules.Single().Finding == "insufficient-conditions", "Unknown load keeps recheck open");
+Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 82)).Rules.Single().Interpretation.Contains("Unter diesen Bedingungen"), "Comparable load supports limited nonrecurrence only");
 Assert(repairReport.Rules.Single().Finding=="not-observed-later"&&repairReport.Rules.Single().Before.MatchingSamplePercent==100&&repairReport.Rules.Single().After.MatchingSamplePercent==0,"Observed change, not repair verdict");
 Assert(RepairComparison.Compare(eventPackage,repairBefore,EventRecording(EventFrame(10,85))).Rules.Single().Finding=="insufficient-observation","Short capture cannot establish nonrecurrence");
 Assert(RepairComparison.Compare(eventPackage,repairBefore,EventRecording(EventFrame(10,85),EventFrame(11,null),EventFrame(12,85))).Rules.Single().Finding=="insufficient-observation","Unknown breaks opportunity");

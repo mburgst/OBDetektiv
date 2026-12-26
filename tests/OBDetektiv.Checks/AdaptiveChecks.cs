@@ -4,6 +4,32 @@ internal static class AdaptiveChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var drive = ElmLiveLab.Run("drive-boost-ok").Result.Recording!;
+        var legacy = ObservationCoverage.Pressure(drive, true);
+        check(legacy.Pairs >= 3 && legacy.UnknownTiming == legacy.Pairs, "Legacy frames keep unknown PID timing");
+        var timed = drive with
+        {
+            Source = ElmLive.Source,
+            Frames = drive.Frames.Select(f => f with
+            {
+                Values = f.Values.Select(v => v.Value.HasValue ? v with
+                {
+                    ReceivedUtc = f.CapturedAt.AddMilliseconds(v.Id == "map" ? -50 : 0)
+                } : v).ToArray()
+            }).ToArray()
+        };
+        var coverage = ObservationCoverage.Pressure(Telemetry.Parse(ReportJson.Serialize(timed)), true);
+        check(coverage.Pairs == 0 && coverage.DifferentTimes >= 3 &&
+            LiveAnalysis.Analyze(timed, EngineKind.Diesel, 2, true).Findings.Single(f => f.Area.StartsWith("Ladedruck")).Level == FindingLevel.NotAssessable,
+            "Different response times do not create simultaneous pressure pairs");
+        var data = ElmDataLab.Run("mil-on").Result.Data!;
+        check(OperatingConditions.FreezeFrame(data, drive).State == "unknown", "Unlinked demonstrations cannot confirm freeze frame coverage");
+        var known = data with { Source = ElmVehicleData.Source, CapturedUtc = timed.Frames[0].CapturedAt.AddMinutes(-1),
+            FreezeFrame = [new("04", "load", "Last", 85, "%", "ok", null, null)] };
+        var later = timed with { Frames = timed.Frames.Select(f => f with
+            { Values = f.Values.Select(v => v.Id == "load" ? v with { Value = 84 } : v).ToArray() }).ToArray() };
+        check(OperatingConditions.FreezeFrame(known, later).State == "covered", "Freeze frame load band is covered");
+        check(OperatingConditions.FreezeFrame(known with { CapturedUtc = null }, later).State == "unknown", "No invented order when capture time missing");
         var set = GraCycleLab.Run("set").Investigation;
         check(set.Alternatives.Count == 2 && set.Next.Contains("Definition") && set.Quality is { Pairs: 6, Complete: 4 } &&
             set.Alternatives[1].For.Contains("16 erkennt SET"), "SET isolates column versus engine with counterevidence");
