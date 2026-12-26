@@ -2,6 +2,9 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
+- **Nächster Offline-Schwerpunkt** laut [Codeprüfung und Produktvergleich](REVIEW-2026-12-26.md). Terminbefunde explizit an Profil, Quelle und Erfassungszeit binden. Bei erneuter Adapterauswahl die bisherigen Befunde des Termins erhalten, ohne die Einwilligung zu übernehmen. Den Wechsel zwischen zwei Profilen mit unvollständiger Lesung und Berichtsexport testen. Danach die beiden Verbrauchsberechnungen auf eine gemeinsame Intervallauswertung stellen.
+- **Diagnose aus der Übersicht** mit vorhandenen Hypothesen und Gegenbefunden. Beim simulierten SET-Ausfall einen unterscheidenden Prüfschritt und dessen mögliche Ergebnisse erklären. Fehlende Messphasen zuerst sichtbar machen. Darauf aufbauend die Messqualität pro Fragestellung, vergleichbare Betriebsbedingungen nach einer Reparatur und den Vergleich mehrerer Zündzyklen ausarbeiten.
+
 - **Windows-Vorschau** · [Preview 6](WINDOWS-PREVIEW-6-REVIEW.md) ist die bevorzugte frameworkabhängige Variante. Den [Start mit getrennten Laufzeiten](WINDOWS-PREVIEW.md) auch mit regulär installierten x86- und x64-Laufzeiten prüfen. [NuGet-Aktualität](../tools/check-nuget.ps1), Paketinhalt, native Komponenten und Offline-Abläufe vor jedem Kandidaten erneut prüfen. Unabhängige Lizenzprüfung, manuelle Abnahme, Hardwarebelege und [Freigabekriterien](RELEASE-GATES.md) bleiben offen. [Preview 4](WINDOWS-RUNTIME-REVIEW.md) mit eingebetteter Laufzeit bleibt zurückgestellt. Veröffentlichung nur mit ausdrücklicher Freigabe.
 
 - **GD101 nativ** · Alle zehn Ziele am echten V2.3-Abbild im isolierten Gast geprüft und im [Dateiabgleich](Q5-DIAGNOSEWEGE.md) berücksichtigt. Nächster praktischer Nachweis ist eine ausdrücklich freigegebene Geräteprobe mit Version, Versorgung und bestätigtem Abschluss. Bei erneutem Timeout dort stoppen. Roh-CAN und die einmalige Identifikation am belegten Audi-Kanal separat qualifizieren.

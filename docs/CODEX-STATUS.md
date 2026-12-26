@@ -715,3 +715,22 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 25 (23.12.2026): Funktionsliste als Claude Doc (ohne Auto / nach Q5-Test / schreibend nur gelistet). `VisitReport.DriveChart` (Kühlmittel gezoomt + Geschwindigkeit). 2.246 PASS.
 - Runde 26 (23.12.2026): `LiveAnalysis.KeyOn` (MAP gegen Baro ±5/10 kPa, Temperaturspreizung ≤ 10 °C bei Kühlmittel ≤ 40 °C). 2.252 PASS.
 - GitHub-Auftritt (25.12.2026, Frage von Markus nach Releases und Verbesserungen): README/README.en mit Funktionstabelle und zwei Headless-Bildschirmfotos (simulierte Daten), SECURITY, CONTRIBUTING, fünf tote Links in WINDOWS-RUNTIME-REVIEW, Actions auf Node-24-Versionen. Anleitung zum SET-Beispiel über Tempomat → Signalmonitor, weil „Signalvergleich“ in der einfachen Ansicht ausgeblendet ist. Neuer Workflow `windows-preview.yml`. Kein C#-Code geändert; 2.252 PASS, UiSmoke 80 auf Linux. Kein Tag, kein Release.
+
+## 26. Dezember 2026 — OBDetektiv unter Windows geprüft
+
+Ausgangsstand auf `main` war `d1eeead`, Arbeitsbaum sauber. Der Tag `v0.9.26` zeigt unverändert auf `28ddce7`. Änderungen in `eec5d77` (Telemetrie), `9751031` (Historien) und `9693c35` (Terminbericht, Thermostat und Vergleich). Die Ergebnisse betreffen den gemeinsamen Endstand. [Befunde, Messverfahren, Quellen und Prioritäten](REVIEW-2026-12-26.md) sind separat dokumentiert.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| `dotnet --info` | Exit 0, Windows x64, SDK 10.0.116, Laufzeit 10.0.16, PowerShell 7.7.0. |
+| `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Exit 0 vor dem Release-Build. Online-Abgleich der direkten und transitiven Pakete aller sieben Projekte ohne gemeldete Aktualisierungen oder bekannte Schwachstellen. Keine neuen Abhängigkeiten. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Ausgangsstand und Endstand jeweils Exit 0. Release-Build mit 0 Fehlern und 0 Warnungen. Anfangs 2.285, abschließend 2.330 PASS-Zeilen im C#-Runner. Jeweils 80 PASS im Avalonia-Headless-Test. Letzter Lauf 115 erfolgreiche Skriptschritte einschließlich der erwarteten Ablehnungen. |
+| Gezielte Gegenproben | Der zusätzliche Test für eine ungelesene anstehende Liste scheiterte am bisherigen Verlauf. Die Ein-Rahmen-Aufnahme aus `elm-live-lab run timeout` lieferte im alten `live-review` Exit 1 mit Ausnahme, jetzt Exit 0 und `notAssessable`. |
+| Zusätzliche Release-CLI-Läufe | Exit 0. `gra-cycle demo set` meldet 11 gleiche und eine abweichende Spur. `thermostat-review` mit `thermostat-ok` und manuell vorgegebenem P0128 zeigt den Gegenbefund. `thermostat-compare` mit zweimal derselben Datei meldet `notComparable`. `visit-report` mit `--fault-lab pending-timeout` nennt die unvollständige Abfrage und den fehlenden Folgeschritt. Nur synthetische Eingaben. |
+| `bench 21` im alten und neuen Release-Build | Drei Prozesse je Stand, Median der Prozessmediane bei 3.600 Rahmen. Aufzeichnungsanalyse 31,63 → 8,81 ms, vier Spuren 24,52 → 7,56 ms. Keine Aussage über die Fahrzeugabtastrate. |
+| Nativer Windows-Start | Release-EXE mit neuem, isoliertem `OBDETEKTIV_DATA_ROOT` gestartet. Hauptfenster mit Titel und Handle reagierte, reguläres Schließen mit Exit 0, keine stderr-Ausgabe. Keine manuelle Bedienabnahme. |
+| `python tools/verify_source.py` und `git diff --check` | Exit 0. Statische Ergänzung, 19 Seiten und 31 JSON-Beispiele. |
+
+Die Fehlerhistorie v1 bleibt lesbar für regulär geschriebene Dateien. Ungültige Inhalte und unklare Herkunft werden strenger behandelt. Der Thermostatvergleich verwendet die bisherige 10-°C-Warnschwelle jetzt als Vergleichsgrenze. Nur im fest eingebauten Zweiterminbeispiel liegt die zweite simulierte Aufnahme einen Tag später. Reale Zeitstempel werden nicht geändert.
+
+Nächster Arbeitsschritt ist die vom Adapterzustand getrennte und profilgebundene Terminzuordnung. Eine erneute Adapterauswahl kann den aktiven Fehlerbefund aus der Übersicht entfernen. Kein realer Treiber-, Port- oder Fahrzeugzugriff, kein Push oder Release. Aktuelle Versorgung, GD101/Q5, GRA-Zuordnung, manuelle Abnahme, Datenschutz und unabhängige Lizenz- und Herkunftsprüfung bleiben offen.

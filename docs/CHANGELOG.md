@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Fehlerverlauf und Chronik** zeigen bei fehlenden Vergleichslisten einen offenen Befund. Unvollständige Abfragen bleiben in den Berichten sichtbar. Beim Laden der privaten Verläufe werden dort abgelegte Simulationen und ungültige Einträge übersprungen.
+- **Messwertauswertung** verarbeitet kurze Spannungsreihen ohne Ausnahme und vergleicht nur zusammengehörige Druckpaare. Die Messwertprüfung verwendet einen indizierten PID-Katalog. Der größte Temperaturabfall nach dem Warmlaufen wird in einem Durchgang bestimmt.
+- **Thermostat und Bericht** zeigen einen Gegenbefund, wenn die Temperaturkurve einen gespeicherten Hinweis nicht bestätigt. Bei unvereinbaren Vorher-/Nachher-Messungen bleiben die Einzelwerte sichtbar und der Trend entfällt. Übersicht und HTML-Bericht verwenden dieselbe fachliche Auswertung.
+- [Windows-Prüfung und Produktvergleich vom 26. Dezember](REVIEW-2026-12-26.md) mit Laufzeitmessungen, Grenzen der Terminzuordnung und nächsten Schritten für die Fehlereingrenzung.
+
 - **GitHub-Auftritt:** README auf Deutsch und Englisch mit Funktionsübersicht und neuen Bildschirmfotos. Die Anleitungen zum Tempomatbeispiel führen jetzt auch in der einfachen Ansicht zum Ziel. SECURITY und CONTRIBUTING an das öffentliche Repository angepasst.
 - **Windows-Vorschau über GitHub Actions:** Ein [Workflow](WINDOWS-PREVIEW.md#mit-github-actions-bauen) baut und prüft das ZIP. Einen Release-Entwurf legt er nur nach ausdrücklicher Auswahl an.
 - **Sensorabgleich bei Zündung an:** Enthält eine Aufzeichnung Messungen mit stehendem Motor, prüft die Auswertung, ob Saugrohrdruck und Luftdruck gleich sind und ob Kühlmittel, Ansaugluft, Außen- und Öltemperatur nach langer Standzeit zusammenpassen. Tipp: Aufzeichnung mit Zündung an starten, kurz warten, dann den Motor anlassen.
