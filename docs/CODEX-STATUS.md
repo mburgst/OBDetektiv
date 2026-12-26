@@ -782,3 +782,25 @@ Ausgangspunkt war der lokale Stand `15d8800`. [Bedienung und Grenzen](TERMINE-UN
 ### Grenzen und nächster Schritt
 
 Es gibt keine automatische Sicherung beim Schließen und kein Archiv früherer Stände. Fahrzeugakte und Sicherungen bleiben unverschlüsselt. Vor einem Wechsel zurück zu einer älteren Programmversion die Kompatibilität der Datenbank beachten. Als Nächstes [manuell unter Windows](WINDOWS-KLICKTEST.md) auch mit hoher Skalierung und längeren Profilnamen prüfen. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, keine Veröffentlichung. Die Hardware- und Freigabeprüfungen bleiben offen.
+
+## 26. Dezember 2026 · Repository und Windows-Vorschau
+
+Ausgangspunkt ist der öffentliche Stand `d1eeead`. Der Diagnosecode und das Format der gespeicherten Daten bleiben unverändert. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt, welche Prüfungen lokal und in GitHub Actions laufen.
+
+| Prüfung unter Windows 11 x64 | Ergebnis |
+| --- | --- |
+| `dotnet --info`, `pwsh -File tools/check-nuget.ps1` | SDK 10.0.116, Runtime 10.0.16. Alle sieben Projekte mit direkten und indirekten Paketen geprüft. Keine Treffer für neuere stabile Versionen oder gemeldete Schwachstellen. |
+| `pwsh -File validate-offline.ps1` | Exit 0. Release-Build ohne Fehler oder Warnungen. 115 Prozessprüfungen einschließlich erwarteter Ablehnungen. 2.285 PASS-Meldungen in der C#-Suite und 84 erfolgreiche UI-Prüfungen. |
+| `dotnet test OBDetektiv.slnx -c Release` | Beide Programme ausgeführt. Eine separate synthetische Probe des MSBuild-Ziels ergab bei leerer Ausgabe und simuliertem Prozessfehler jeweils Exit 1, bei erfolgreicher Prüfung Exit 0. |
+| `py -3.12 -B tools/check_cli_examples.py` | 70 CLI-Aufrufe bestanden. Das simulierte SET-Beispiel zeigte eine abweichende und elf übereinstimmende Spuren. |
+| `pwsh -File tools/check-coverage.ps1` | Gemeinsamer LCOV-Bericht der C#- und UI-Suite für Core, Desktop, History und J2534. 12.802 von 15.670 Zeilen und 11.985 von 17.789 Verzweigungen erreicht. CLI-Prozesse separat getestet. |
+| `py -3.12 -B tools/check_docs.py`, Quellprüfung, sechs Referenzprüfungen und Selbsttest der nativen Prüfroutinen | Bestanden. Beide READMEs führen dieselben PowerShell-Beispiele und verlinken dieselben Dokumente. |
+
+[Preview 7](WINDOWS-PREVIEW-7-REVIEW.md) bleibt ein unveröffentlichter Entwurf. Keine Freigabe für Tags, Binärveröffentlichung oder Hardware. Die manuelle Windows-Abnahme und die unabhängigen Prüfungen aus den [Freigabekriterien](RELEASE-GATES.md) stehen aus.
+
+
+### Lokaler Abgleich nach PR 2
+
+Der [öffentliche PR 2](https://github.com/mburgst/OBDetektiv/pull/2) wurde als `27d68d5` übernommen. Die Windows- und Ubuntu-Prüfungen des PRs sowie von [main](https://github.com/mburgst/OBDetektiv/actions/runs/51994741228) sind erfolgreich. Der [Paketlauf](https://github.com/mburgst/OBDetektiv/actions/runs/51994235089) erzeugte kein Download-Artefakt und übersprang den Entwurfsjob. Die vorhandene Preview 7 blieb unverändert und unveröffentlicht.
+
+Die anschließende lokale Zusammenführung mit `94cc6d6` enthält zusätzlich die privaten Diagnoseänderungen. In einem getrennten Arbeitsverzeichnis bestanden `tools/check-nuget.ps1`, `validate-offline.ps1` mit 137 Prozessen und drei Neustartstufen sowie `dotnet test OBDetektiv.slnx -c Release --no-build` mit 2.384 C#- und 101 UI-Prüfungen. Der Release-Build hatte 0 Fehler und 0 Warnungen. Alle 70 CLI-Beispiele bestanden mit Python 3.12. Die oben angegebenen Abdeckungswerte beziehen sich nur auf den öffentlichen Stand. Die privaten Änderungen sind nicht zur Veröffentlichung freigegeben.
