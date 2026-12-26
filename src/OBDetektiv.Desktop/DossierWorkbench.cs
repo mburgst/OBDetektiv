@@ -172,6 +172,8 @@ public sealed partial class MainViewModel
         var session=DiagnosticSession.FromCase(review,acquisition);
         _workflowReview=review.Workflow;_sessionReview=session;
         _acquisition=acquisition;_dossier=input;_dossierReview=review;_hypotheses=hypotheses;_investigation=investigation;
+        SetNextInvestigation(input.VehicleProfileId != null && input.VehicleProfileId != HistoryVehicle?.Id
+            ? null : NextInvestigation.FromCase(review, hypotheses, investigation, acquisition));
         ClearDossierComparison();
         ResetDossierSignalEditor(input);
         ResetDossierDefinitionWorkbench();

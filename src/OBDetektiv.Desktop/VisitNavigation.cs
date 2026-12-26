@@ -48,6 +48,7 @@ public sealed partial class MainViewModel
         _replayClock.Stop();
         _replaying = false;
         _visits.Open(HistoryVehicle, choice, create);
+        ClearMonitor();
         ResetElmSelection();
         if (!HardwareBusy) InvalidateHardware();
         ConfirmHardware = false;

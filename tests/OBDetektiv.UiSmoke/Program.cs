@@ -151,6 +151,12 @@ try
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
+        vm.CycleDemo = 0;
+        vm.SimulateCyclesCommand.Execute(null); Pump();
+        Check(vm.NextReview is { Alternatives.Count: 2 } && vm.NextReview.Next.Contains("Definition"), "overview-set-alternatives");
+        vm.CycleDemo = 2;
+        vm.SimulateCyclesCommand.Execute(null); Pump();
+        Check(vm.NextReview is { Alternatives.Count: 0 } && vm.NextReview.Summary.Contains("während"), "overview-set-gap");
         vm.VisitNotes = "Nur ohne Profil";
         var unassigned = vm.ActiveVisit;
         vm.VehicleLabel = "Profil A";

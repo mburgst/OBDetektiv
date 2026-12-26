@@ -17,6 +17,21 @@ public partial class GraMonitorView : UserControl
         if(ReferenceEquals(vm.MonitorComparison,pair))vm.CycleFileStatus=status;
     }
 
+    private async void PickSeries(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm || TopLevel.GetTopLevel(this) is not { } top) return;
+        try
+        {
+            var files = await top.StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = "2 bis 32 lokale Zündzyklen", FileTypeFilter = [Json], AllowMultiple = true
+            });
+            if (files.Count > 0) vm.ShowCycleSeries(files.Select(f => f.TryGetLocalPath()
+                ?? throw new InvalidOperationException("Lokale Dateien erforderlich.")).ToArray());
+        }
+        catch (Exception ex) { vm.CycleFileStatus = ex.Message; }
+    }
+
     private async void PickCycle(object? sender,RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm || sender is not Button button || TopLevel.GetTopLevel(this) is not {} top)return;

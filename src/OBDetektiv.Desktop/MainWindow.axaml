@@ -98,6 +98,8 @@
             </Border>
             <Border Classes="panel">
               <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
+                <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
                 <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>

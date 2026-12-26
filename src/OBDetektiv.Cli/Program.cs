@@ -140,7 +140,13 @@ int Run(string[] args)
             }
             else throw new ArgumentException("supply-review sample | FILE.json [NEW.html]");
             break;
+        case "next-check":
+            if (args is [_, var dossierFile]) Print(NextInvestigation.FromDossier(DiagnosticDossier.Load(dossierFile)));
+            else if (args is [_, "demo", var caseName]) Print(GraCycleLab.Run(caseName).Investigation);
+            else throw new ArgumentException("next-check FILE | demo SCENARIO");
+            break;
         case "gra-cycle":
+            if (args is [_, "series", .. var files]) { Print(GraCycleSeries.Load(files)); break; }
             if(args is [_,"list"])Print(GraCycleLab.Cases.Select(c=>new {c.Id,c.Label}));
             else if(args is [_,"sample",var cycleExample,var slot])Print(GraCycleLab.Example(cycleExample,slot));
             else if(args is [_,"demo",var cycleScenario])Print(GraCycleLab.Run(cycleScenario));

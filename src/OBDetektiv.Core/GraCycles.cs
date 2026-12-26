@@ -16,6 +16,7 @@ public sealed record GraComparisonRow(string Module, string Step, GraTrack? A, G
 public sealed record GraCycleComparison(string Schema, string Source, GraCycleInfo A, GraCycleInfo B,
     GraComparisonRow[] Rows, int Changed, int Same, int Incomplete, int Blocked, string NextCheck, string Limit)
 {
+    public NextInvestigation Investigation => NextInvestigation.FromCycles(this);
     public required GraFollowUp Plan { get; init; }
 }
 
@@ -76,7 +77,7 @@ public static class GraCycles
         DiagnosticDossier.SaveNewText(OfflineEvidenceFiles.JsonPath(path),text);
     }
 
-    private static string Revision<T>(T value) => Convert.ToHexString(SHA256.HashData(
+    internal static string Revision<T>(T value) => Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(value, GraRecording.Options)));
 
     public static GraCycleComparison Compare(GraCycle first,GraCycle second)
@@ -139,7 +140,7 @@ public static class GraCycles
             {Plan=plan};
     }
 
-    private static string? Incompatible(GraIdentity a,GraIdentity b,GraTrack x,GraTrack y)
+    internal static string? Incompatible(GraIdentity a,GraIdentity b,GraTrack x,GraTrack y)
     {
         if(a.Responder!=b.Responder)return "Antwort-ID weicht ab";
         if(a.Candidate==null || b.Candidate==null)return "Steuergerätekennung unvollständig";

@@ -119,8 +119,23 @@ public sealed partial class MainViewModel
         return $"{slot}   {ctx.CycleId}   ·   {utc??"Zeit unbekannt"}   ·   {supply}   ·   GRA {reported}";
     }
 
+    public string SeriesSummary { get; private set; } = "";
+    public bool HasSeries => SeriesSummary.Length > 0;
+    internal void ShowCycleSeries(string[] paths)
+    {
+        ClearMonitor("Zyklusserie · erster vollständiger, zugeordneter Zyklus je Signal als Vergleichsbasis.");
+        var series = GraCycleSeries.Load(paths);
+        if (series.ProfileId != null && series.ProfileId != HistoryVehicle?.Id)
+            throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
+        SeriesSummary = series.Summary;
+        Notify(nameof(SeriesSummary));
+        Notify(nameof(HasSeries));
+    }
+
     private void ShowPair(GraCycleComparison result)
     {
+        if (result.A.Context.VehicleProfileId is { } profile && profile != HistoryVehicle?.Id)
+            throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
         var a=result.A;
         var b=result.B;
         string context=Describe("A",a.Context,a.CapturedUtc)+"\n"+Describe("B",b.Context,b.CapturedUtc);
@@ -141,6 +156,10 @@ public sealed partial class MainViewModel
     private void SetMonitor(string source,string status,string context,string next,string evidence,
         IEnumerable<GraComparisonRow> rows,GraCycleComparison? comparison,(GraCapture,DefinitionCatalog)? input)
     {
+        SeriesSummary = "";
+        Notify(nameof(SeriesSummary));
+        Notify(nameof(HasSeries));
+        SetNextInvestigation(comparison?.Investigation);
         _singleInput=input;
         CycleId=""; CycleVoltage=""; CycleReport=0;
         MonitorComparison=comparison;
