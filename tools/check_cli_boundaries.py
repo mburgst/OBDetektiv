@@ -109,6 +109,94 @@ def run(work):
         invoke(family, "html", "A.json", "B.json", path.name, refuse=True)
         require(original == path.read_bytes())
 
+    # Commands that use synthetic data must require an explicit choice and keep the label on disk.
+    for command in ("scan", "faults", "cruise", "telemetry"):
+        invoke(command, refuse=True)
+    require(invoke("scan", "--demo")["source"] == "simulation")
+    require(invoke("faults", "--demo", "--scenario", "healthy")["faults"] == [])
+    for bad in ("0", "unknown", "--out"):
+        invoke("faults", "--demo", "--scenario", bad, refuse=True)
+    require(invoke("cruise", "--demo", "--step", "on")["source"] == "simulation")
+    report = invoke("cruise", "--demo", "--out", "cruise.json")
+    require(report["source"] == "simulation" and invoke("report", "cruise.json") == report)
+    require(invoke("assess", "cruise.json")["source"] == "simulation")
+    invoke("cruise", "--demo", "--out", "cruise.json", refuse=True)
+    require(json.loads((work / "cruise.json").read_bytes()) == report)
+
+    recording = invoke("telemetry", "--demo", "--seconds", "60", "--out", "drive.json")
+    require(recording["source"] == "simulation" and len(recording["frames"]) == 60)
+    require(invoke("replay", "drive.json", "--csv", "drive.csv") == recording)
+    csv = (work / "drive.csv").read_text(encoding="utf-8-sig")
+    require(csv.startswith("source;timestamp;") and all(row.startswith("simulation;") for row in csv.splitlines()[1:]))
+    invoke("replay", "drive.json", "--csv", "drive.csv", refuse=True)
+    require((work / "drive.csv").read_text(encoding="utf-8-sig") == csv)
+    for options in ([], ["--motor", "2.0 TDI"], ["--engine", "benzin"], ["--engine", "diesel", "--motor", "2.0"]):
+        analysis = invoke("live-review", "drive.json", *options)
+        require(analysis["source"] == "simulation" and analysis["frames"] == 60)
+    for options in (["--engine"], ["--engine", "invalid"], ["--unknown", "value"]):
+        invoke("live-review", "drive.json", *options, refuse=True)
+    require(invoke("telemetry-review", "drive.json")["durationSeconds"] == 59)
+    require(invoke("telemetry-compare", "drive.json", "rpm", "speed", "--window", "5")["durationSeconds"] == 5)
+    require(invoke("thermostat-compare", "drive.json", "drive.json")["change"] == "notComparable")
+    invoke("repair-compare", "examples/q5-offline-package.json", "drive.json", "drive.json", refuse=True)
+    require(invoke("telemetry-lab", "dossier", "warmup")["source"] == "simulation")
+    require(invoke("lifecycle-lab", "run", "success")["matchesExpectation"])
+    trials = invoke("elm-live-lab", "suite")
+    require(trials["source"] == "simulation" and trials["passed"] == trials["total"] > 0)
+
+    # Keep the source and unknown capture time of the simulated snapshot unchanged.
+    data = invoke("elm-data-lab", "run", "mil-on")["result"]["data"]
+    require(data["source"] == "simulation-elm" and data["capturedUtc"] is None)
+    vehicle = "vehicle.json"
+    (work / vehicle).write_text(json.dumps({"schema": "autodiag.vehicle-data.v1", "data": data}), encoding="utf-8")
+    require(invoke("readiness-guide", vehicle)["level"] == "abnormal")
+    require(invoke("freeze-story", vehicle)["code"] == "P0128")
+    require(invoke("freeze-coverage", vehicle, "drive.json")["state"] == "unknown")
+    require(invoke("vehicle-data-compare", vehicle, vehicle)[0]["level"] == "abnormal")
+    require(invoke("vehicle-history", "--store")["summary"]["level"] == "notAssessable")
+    require(invoke("battery-history")["records"] == [])
+    view = invoke("vehicle-history", vehicle, "--vehicle", "<script>demo</script>", "--html", "vehicle.html")
+    require(view["summary"]["level"] == "notAssessable" and view["skipped"] == 0)
+    saved = (work / "vehicle.html").read_bytes()
+    require(saved and b"<script>demo" not in saved)
+    for options in (["--store", vehicle], [vehicle, "--unknown"], [vehicle, "--html", "invalid.txt"],
+                    [vehicle, "--html", "vehicle.html"], [vehicle, "--html", "a.html", "--html", "b.html"]):
+        invoke("vehicle-history", *options, refuse=True)
+    require((work / "vehicle.html").read_bytes() == saved and not (work / "invalid.txt").exists())
+
+    matrix = "examples/signal-matrix.csv"
+    require(invoke("signal-assess", matrix)["source"] == "manual-unverified")
+    require(invoke("workshop-html", matrix, "matrix.html")["source"] == "manual-unverified")
+    invoke("workshop-html", matrix, "matrix.html", refuse=True)
+    require("manual-unverified" in (work / "matrix.html").read_text(encoding="utf-8"))
+    require(invoke("csv-suggest", "examples/event-synthetic.csv", "--start", "2026-01-01T10:00:00+01:00")["timeFormat"] == "elapsed-seconds")
+    invoke("csv-suggest", "examples/event-synthetic.csv", "--start", "2026-01-01T10:00:00", refuse=True)
+    require(invoke("dtc-decode", "43010128")["codes"] == ["P0128"])
+    invoke("dtc-decode", "430128", refuse=True)
+    require(invoke("uds-identity-decode", "62F18754455354")["source"] == "offline-unverified")
+    require(invoke("uds-offline", "part", "7F2231")["source"] == "offline-unverified")
+    require(invoke("uds-dtc-decode", "5902FF")["records"] == [])
+    invoke("uds-identity-decode", "7F2231", refuse=True)
+    invoke("workspace-review", case, refuse=True)
+    invoke("journal-review", case, refuse=True)
+    support = invoke("support-info")
+    require(support["liveScope"] == "experimental" and str(work) not in json.dumps(support))
+    if support["architecture"] in ("X64", "X86"):
+        require(invoke("runtime-check", support["architecture"].lower())["compatible"])
+
+    # Missing arguments and unknown lab actions must stop at the public command parser.
+    for command in ("stand-session", "supply-review", "next-check", "gra-cycle", "gra-lab", "stand-lab",
+                    "elm-lab", "elm-fault-lab", "elm-live-lab", "elm-data-lab", "battery-lab", "history-lab",
+                    "probe-lab", "lifecycle-lab", "adapter-lab", "telemetry-lab", "vehicle-lab", "lab",
+                    "gd101-tp20", "gd101-id", "gra-direct", "invalid-command"):
+        invoke(command, "not-an-action", refuse=True)
+    for command in ("readiness-guide", "vehicle-history", "vehicle-data-compare", "live-review", "elm-battery",
+                    "elm-probe", "elm-data", "elm-faults", "elm-live", "engine-uds", "obd-route",
+                    "obd-snapshot", "obd-faults"):
+        invoke(command, refuse=True)
+    invoke("battery-history", "a", "b", refuse=True)
+    invoke("elm-live", "--extended", refuse=True)
+
     def history(*args, db="test.db", refuse=False):
         return invoke("history", "--db", db, *args, refuse=refuse)
 

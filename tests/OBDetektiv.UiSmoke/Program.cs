@@ -150,8 +150,13 @@ try
         Check(vm.NavOverview == "Overview", "language-english", vm.NavOverview);
         var shownButtons = window.GetLogicalDescendants().OfType<Button>().Select(b => b.Content?.ToString()).ToList();
         Check(shownButtons.Contains("Expert view: off"), "language-english-header-button");
-        WalkTabs("simple-en-dark", window, tabs, vm, expert: false);
+        Check(window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light, "theme-light");
+        WalkTabs("simple-en-light", window, tabs, vm, expert: false);
+        vm.ExpertMode = true; Pump();
+        WalkTabs("expert-en-light", window, tabs, vm, expert: true);
+        vm.ExpertMode = false;
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
+        Check(window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark, "theme-dark");
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
         vm.CycleDemo = 0;
