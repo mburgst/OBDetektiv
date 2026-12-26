@@ -40,6 +40,29 @@ dotnet tool restore
 
 The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
 
+## Additional offline checks
+
+The desktop suite uses actual Avalonia controls and an isolated picker for file selection. It reads synthetic examples and writes into a temporary profile. It exercises cancellations, failed imports, text escaping, backup recovery and refusal to overwrite files. The coverage run also starts separate processes for all five visit stages, including an intentional exit after a confirmed save.
+
+Run these commands after the Release build and tool restore. Use separate runs because Coverlet temporarily instruments assemblies on disk.
+
+```powershell
+py -3.12 -B tools/check_cli_boundaries.py
+pwsh -NoProfile -File ./tools/check-cli-coverage.ps1
+py -3.12 -B tools/test_distribution.py
+py -3.12 -B tools/check_source_history.py
+```
+
+The [CLI coverage script](../tools/check-cli-coverage.ps1) reports only the managed CLI assembly in `artifacts/coverage/<run>/cli.info`. It runs the CLI examples, process contract tests and Windows offline validation. The validation option `-NoBuild` reuses the instrumented build and retains all test cases. The regular validation command still restores and builds. The [history scanner](../tools/check_source_history.py) needs a full local clone. It checks reachable Git objects and historical file names, including deleted files. It reports object identifiers and categories without printing matched data. It cannot determine authorship or review uncommitted files.
+
+For a reviewed Windows candidate with its original sidecar, draft notes, unpacked directory and local package cache, generate a separate, file-complete inventory. Supply the trusted ZIP digest and a fresh output path outside the package.
+
+```powershell
+py -3.12 -B tools/distribution_sbom.py $archive $expectedSha256 $output
+```
+
+The sidecar augments the embedded SBOM with hashes of the documentation, licenses and SBOM itself. It preserves the native linkage limitations. It does not modify the candidate or publish an asset.
+
 ## Before packaging
 
 ```powershell

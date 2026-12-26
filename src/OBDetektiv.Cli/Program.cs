@@ -535,7 +535,12 @@ int Run(string[] args)
             else Print(GraModuleFaults.Load(args[1]));
             break;
         case "reference-plan": if(args.Length!=3)throw new ArgumentException("reference-plan FILE cruise|coolant|battery|general");Print(ReferenceScanPlan.Build(ReferenceScans.Load(args[1]),args[2]));break;
-        case "reference-template": if(args.Length!=2)throw new ArgumentException("reference-template carport|autodiag|other");var referenceTemplate=ReferenceScans.Template(args[1]);ReferenceScans.Validate(referenceTemplate);Print(referenceTemplate);break;
+        case "reference-template":
+            if (args.Length != 2 || args[1] is not ("carport" or "autodiag" or "other"))
+                throw new ArgumentException("reference-template carport|autodiag|other");
+            // A blank template has no observation time. Validate completed captures on import.
+            Print(ReferenceScans.Template(args[1]));
+            break;
         case "reference-review": if(args.Length!=2)throw new ArgumentException("reference-review FILE");Print(ReferenceScans.Load(args[1]));break;
         case "reference-compare": if(args.Length!=3)throw new ArgumentException("reference-compare REFERENCE CANDIDATE");Print(ReferenceScans.Compare(ReferenceScans.Load(args[1]),ReferenceScans.Load(args[2])));break;
         case "inventory-review": if(args.Length!=2)throw new ArgumentException("inventory-review FILE");Print(ModuleInventory.Review(ModuleInventory.Load(args[1])));break;

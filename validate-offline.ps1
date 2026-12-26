@@ -1,4 +1,5 @@
 # No adapter/driver operations. Run before the first hardware test.
+param([switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install the .NET 10 SDK first.' }
@@ -62,8 +63,10 @@ function Invoke-OfflineCheck([string]$Name,[string[]]$Arguments,[int]$ExpectedEx
     Write-Host "$Name OK"
 }
 Invoke-OfflineCheck 'sdk' @('--info')
-Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
-Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+if (!$NoBuild) {
+    Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
+    Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+}
 Invoke-OfflineCheck 'checks' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
 Invoke-OfflineCheck 'ui-smoke' @('run','--project','tests/OBDetektiv.UiSmoke','-c','Release','--no-build')
 # Run the freshly built CLI in a separate process per check, without re-evaluating MSBuild each time.

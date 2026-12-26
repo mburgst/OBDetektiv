@@ -186,6 +186,7 @@ def audit(archive, cache):
         require(matched | generated == all_files and not matched & generated, "Unattributed assets")
         print(f"{len(assets)} packages, {len(matched)} matching files, {len(generated)} build outputs")
         print(f"{len(notices)} original notice files, licenses {dict(licenses)}")
+        return {file: key for key, files in assets.items() for file in files}
 
 
 if __name__ == "__main__":

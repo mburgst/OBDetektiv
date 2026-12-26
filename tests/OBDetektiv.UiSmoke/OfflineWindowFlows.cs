@@ -112,6 +112,82 @@ internal static partial class OfflineWorkflows
         check(!vm.ServiceDirty && vm.ServiceRows.Count == n, "service-remove", vm.ServiceStatus);
     }
 
+    private static void CaseReferences(MainViewModel vm, string dir, Action<bool, string, string> check)
+    {
+        vm.VehicleLabel = "Synthetic manual fixture";
+        vm.VehicleYear = "2010";
+        Run(vm.HistoryAddVehicleCommand);
+        var profile = vm.HistoryVehicle!;
+        Run(vm.DossierCruiseCommand);
+        Run(vm.DossierLoadVehicleProfilesCommand);
+        check(vm.DossierVehicleAssociationOpen && !vm.DossierCanBindVehicle, "case-unbound", vm.DossierStatus);
+        vm.DossierVehicleSelection = vm.HistoryVehicles.Single(v => v.Id == profile.Id);
+        Run(vm.DossierBindVehicleCommand);
+        var original = vm.ExportDossier();
+        check(original.VehicleProfileId == profile.Id && vm.DossierReferenceAvailable,
+            "case-selected-profile", vm.DossierVehicleProfileText);
+        Run(vm.DossierLoadReferencesCommand);
+        check(vm.DossierReferenceChoices.Count == 0, "no-cross-profile-reference", vm.DossierReferenceStatus);
+        // Model the supported manual input format with made-up identifiers and a fixed fixture time.
+        var capture = ReferenceScans.Demo(false) with { Source = "manual-unverified", VehicleAlias = "Synthetic" };
+        vm.HistoryKind = OBDetektiv.History.HistoryStore.ReferenceKind;
+        vm.HistoryReferenceContext = "Synthetic stationary fixture";
+        vm.HistoryInputPath = Save(dir, "manual.json", capture);
+        vm.ConfirmHistoryReference = true;
+        Run(vm.HistoryImportCommand);
+        check(!vm.ConfirmHistoryReference && !vm.HistoryResult.StartsWith("Fehler"), "manual-reference-import", vm.HistoryResult);
+        Run(vm.DossierLoadReferencesCommand);
+        vm.DossierReferenceSelection = vm.DossierReferenceChoices.Single();
+        Run(vm.DossierAttachReferenceCommand);
+        check(vm.DossierHasReference && vm.ExportDossier().ReferenceSnapshot != null && !vm.CanConfirmStationary,
+            "reference-grants-no-access", vm.DossierStatus);
+        vm.DossierDefinitionPath = Example("definitions-demo.json");
+        Run(vm.DossierCheckDefinitionsCommand);
+        check(vm.DossierDefinitionStatus.Contains("unbestätigtes Profil") && !vm.CanQueryRoute,
+            "definition-offline-only", vm.DossierDefinitionStatus);
+        vm.DossierDefinitionPath = vm.HistoryInputPath;
+        check(vm.DossierDefinitionStatus.Length == 0, "definition-selection-invalidates", "");
+        Run(vm.DossierCheckDefinitionsCommand);
+        check(vm.DossierDefinitionStatus.Contains("fehlgeschlagen"), "reject-wrong-definition-schema", vm.DossierDefinitionStatus);
+        vm.CompareDossier(original);
+        vm.DossierRecheckBeforeConditions = "synthetic A";
+        vm.DossierRecheckAfterConditions = "synthetic B";
+        Run(vm.DossierRefreshRecheckCommand);
+        check(vm.DossierRecheckAvailable && vm.DossierRecheckSummary.Contains("synthetic B"), "case-recheck-context", vm.DossierRecheckSummary);
+        vm.DossierRecheckAfterConditions = new string('X', CruiseRecheckPlan.MaxConditionsLength + 1);
+        Run(vm.DossierRefreshRecheckCommand);
+        check(vm.DossierRecheckSummary.Contains("konnte nicht"), "case-recheck-length", vm.DossierRecheckSummary);
+        Run(vm.DossierRemoveReferenceCommand);
+        check(!vm.DossierHasReference && vm.ExportDossier().VehicleProfileId == profile.Id,
+            "remove-reference-keeps-profile", vm.DossierStatus);
+        vm.RouteTracePath = Example("route-trace-synthetic.json");
+        Run(vm.LoadRouteTraceCommand);
+        check(vm.RouteTraceStatus.StartsWith("Offline-Import") && !vm.CanQueryRoute, "trace-no-permission", vm.RouteTraceStatus);
+        vm.RouteTracePath = vm.HistoryInputPath;
+        Run(vm.LoadRouteTraceCommand);
+        check(vm.RouteTraceText.StartsWith("Keine gültige"), "trace-rejects-reference", vm.RouteTraceStatus);
+        Run(vm.MeasurementDemoCommand);
+        for (int i = 0; i < vm.InstrumentProfiles.Length; i++)
+        {
+            vm.InstrumentProfile = i;
+            Run(vm.ApplyInstrumentProfileCommand);
+            Run(vm.AnalyzeSeriesCommand);
+            check(vm.InstrumentTiles.Count > 0 && vm.SeriesRows.Count > 0, "instrument-profile-" + i, vm.SeriesStatus);
+        }
+        vm.SeriesGap = "-1";
+        Run(vm.AnalyzeSeriesCommand);
+        check(vm.SeriesRows.Count == 0, "series-negative-gap", vm.SeriesStatus);
+        foreach (var (search, index) in new[] { ("j2534", 0), ("elm", 1) })
+        {
+            vm.LauncherOpen = true;
+            vm.NavigationQuery = search;
+            vm.NavigationSelected = vm.NavigationChoices.First(x => x.Index == 4);
+            Run(vm.GoNavigationCommand);
+            check(vm.Page == 4 && vm.ConnectionIndex == index && !vm.LauncherOpen && !vm.CanReadElm,
+                "navigate-offline-" + search, vm.NavigationHint);
+        }
+    }
+
     private static void Guided(MainViewModel vm, string dir, Action<bool, string, string> check)
     {
         Run(vm.DossierDemoCommand);

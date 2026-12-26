@@ -3,6 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using OBDetektiv.J2534;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 
@@ -152,8 +155,107 @@ internal static partial class OfflineWorkflows
         Click("CompareReferenceDrive", Export("SaveReferenceDrive"));
         check(vm.ReferenceStatus.Length > 0, "dialog-reference-drive", vm.ReferenceStatus);
         Export("SaveVisitReport", "html");
+        var archive = Export("ExportLocalData", "zip");
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
+            check(zip.Entries.All(e => e.FullName.EndsWith(".json")), "history-export-scope", "");
         Click("SavePreferences");
+        DiagnosticDialogs(vm, dir, check);
         CsvWizard(window, check);
+    }
+
+    private static void DiagnosticDialogs(MainViewModel vm, string dir, Action<bool, string, string> check)
+    {
+        var host = new Window { DataContext = vm, Width = 900, Height = 700 };
+        host.Show();
+        try
+        {
+            void Invoke(Control view, string handler, string? tag, params string[] files)
+            {
+                if (host.Content != view) host.Content = view;
+                SmokeApp.Picker.Select(files);
+                var method = view.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?? throw new MissingMethodException(handler);
+                var action = method.CreateDelegate<EventHandler<RoutedEventArgs>>(view);
+                Dispatch(() => action(new Button { Tag = tag }, new RoutedEventArgs(Button.ClickEvent)));
+                SmokeApp.Picker.Select();
+            }
+            void Sheet(Control view, string handler)
+            {
+                var path = Path.Combine(dir, handler + ".html");
+                Invoke(view, handler, null, path);
+                var text = File.ReadAllText(path);
+                check(text.Contains("<html", StringComparison.OrdinalIgnoreCase) && text.Contains("SIMULATION"), handler, "");
+            }
+
+            var supply = new SupplyReplayView();
+            var voltage = Save(dir, "series.json", SupplyReplay.Example());
+            Invoke(supply, "PickArchive", null, voltage);
+            check(vm.HasArchive && vm.ArchivePath == voltage, "pick-archive", vm.ArchiveStatus);
+            Sheet(supply, "SaveArchiveSheet");
+
+            var log = new StandSessionView();
+            foreach (var slot in new[] { "A", "B" })
+                Invoke(log, "PickLogFile", slot, Save(dir, "log" + slot + ".json", StandSessions.Example(slot)));
+            Run(vm.LogReadCommand);
+            check(vm.HasLogReview && vm.CanShowLogSignals, "pick-stand", vm.LogStatus);
+            Sheet(log, "SaveLogSheet");
+            Run(vm.LogResetCommand);
+            vm.VehicleLabel = "Standalone log";
+            vm.VehicleYear = "2010";
+            Run(vm.HistoryAddVehicleCommand);
+            vm.LogName = "offline";
+            vm.LogNote = "synthetic note";
+            Run(vm.LogPreviewCommand);
+            Invoke(log, "SaveLog", null);
+            check(vm.HasLogDraft && !vm.LogConfirmed && vm.LogStatus.StartsWith("Speicherfehler"), "stand-save-guard", vm.LogStatus);
+            vm.LogConfirmed = true;
+            var saved = Path.Combine(dir, "private-log.json");
+            Invoke(log, "SaveLog", null, saved);
+            check(vm.HasLogReview && !vm.LogConfirmed && StandSessions.Load(saved).Note == "synthetic note",
+                "stand-file-roundtrip", vm.LogStatus);
+
+            var cycles = new GraMonitorView();
+            foreach (var slot in new[] { "A", "B" })
+                Invoke(cycles, "PickCycle", slot, Save(dir, slot + ".json", GraCycleLab.Example("set", slot)));
+            Run(vm.LoadCyclesCommand);
+            check(vm.MonitorPair, "pick-cycles", vm.MonitorStatus);
+            Sheet(cycles, "SaveSheet");
+            Invoke(cycles, "SaveCycle", null);
+            check(vm.CycleFileStatus.StartsWith("Nicht gespeichert"), "cycle-save-guard", vm.CycleFileStatus);
+            var fixture = GraLab.Example("expected");
+            vm.GraDefinitions = Save(dir, "catalog.json", fixture.Catalog);
+            vm.GraPath = Save(dir, "gra.json", fixture.Capture);
+            Run(vm.GraImportCommand);
+            Run(vm.ShowGraCommand);
+            check(vm.CanPackCycle, "synthetic-cycle-source", vm.GraStatus);
+            vm.CycleId = "standalone";
+            vm.CycleVoltage = "not a voltage";
+            vm.ConfirmCycle = true;
+            Invoke(cycles, "SaveCycle", null);
+            check(vm.CycleFileStatus.Contains("Dezimalzahl"), "invalid-cycle-voltage", vm.CycleFileStatus);
+            vm.CycleVoltage = "12,5";
+            vm.CycleReport = 1;
+            vm.ConfirmCycle = true;
+            var target = Path.Combine(dir, "cycle.json");
+            Invoke(cycles, "SaveCycle", null, target);
+            check(!vm.ConfirmCycle && GraCycles.Load(target).Context.SupplyVolts == 12.5m,
+                "cycle-file-roundtrip", vm.CycleFileStatus);
+
+            Run(vm.MeasurementDemoCommand);
+            vm.MeasurementNote = "fixture marker";
+            Run(vm.MeasurementAddMarkerCommand);
+            vm.MeasurementReference = "17";
+            var plot = new MeasurementPlot { Data = vm.MeasurementRows.First().Chart };
+            host.Content = plot;
+            host.UpdateLayout();
+            using var bitmap = new RenderTargetBitmap(new PixelSize(900, 700));
+            bitmap.Render(plot);
+            using var image = new MemoryStream();
+            bitmap.Save(image, PngBitmapEncoderOptions.Default);
+            check(plot.Bounds.Width > 40 && image.Length > 0 && plot.Data.Track == vm.MeasurementRows.First().Chart.Track,
+                "render-measurement-plot", "");
+        }
+        finally { host.Close(); }
     }
 
     private static void CsvWizard(MainWindow owner, Action<bool, string, string> check)

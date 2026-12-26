@@ -177,12 +177,17 @@ internal static class CommandHelp
         var selected = Groups.Select(g => (g.Title, Lines: g.Lines.Where(line =>
             command == null || line.Split(' ')[0] == command).ToArray())).Where(g => g.Lines.Length > 0).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Unbekannter Befehl für Hilfe.");
-        Console.WriteLine($"OBDetektiv {AppVersion.Value} · JSON-Ausgabe, Fehler auf stderr · help [COMMAND]");
+        // Pipes must not inherit the Windows console's legacy code page.
+        using var pipe = Console.IsOutputRedirected
+            ? new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false), leaveOpen: true)
+            : null;
+        var output = pipe ?? Console.Out;
+        output.WriteLine($"OBDetektiv {AppVersion.Value} · JSON-Ausgabe, Fehler auf stderr · help [COMMAND]");
         foreach (var group in selected)
         {
-            Console.WriteLine("\n" + group.Title);
-            foreach (var line in group.Lines) Console.WriteLine("  " + line);
+            output.WriteLine("\n" + group.Title);
+            foreach (var line in group.Lines) output.WriteLine("  " + line);
         }
-        Console.WriteLine("\nSzenarien · healthy, resumeFault, brakeStuck, noData. Keine Schreibzugriffe auf Steuergeräte.");
+        output.WriteLine("\nSzenarien · healthy, resumeFault, brakeStuck, noData. Keine Schreibzugriffe auf Steuergeräte.");
     }
 }

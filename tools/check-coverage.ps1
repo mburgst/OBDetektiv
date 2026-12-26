@@ -1,10 +1,28 @@
 #Requires -Version 7.0
 # Run after dotnet tool restore and a Release build. Each invocation gets its
 # own merge file. The report covers the product DLLs loaded by both suites.
+param([switch]$RunUiFixtures)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $tfm = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.TargetFramework
+    if ($RunUiFixtures) {
+        # The five processes share only an isolated synthetic database.
+        $app = "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
+        dotnet $app
+        if ($LASTEXITCODE) { throw 'UI suite failed' }
+        $folder = [IO.Directory]::CreateTempSubdirectory('OBDetektiv-Coverage-')
+        try {
+            $visits = Join-Path $folder.FullName 'visits'
+            foreach ($stage in 'create','resume','verify','interrupt','recover') {
+                dotnet $app --visit-roundtrip $stage $visits
+                if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
+            }
+        } finally {
+            $folder.Delete($true)
+        }
+        return
+    }
     $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
     $report = Join-Path $work.FullName 'coverage.info'
     $merge = Join-Path $work.FullName 'coverage.json'
@@ -13,8 +31,13 @@ try {
         $hostPath = if ($IsWindows) { "$app.exe" } else { $app }
         $options = if ($suite -eq 'Checks') { @('--format','json','--output',$merge) }
                    else { @('--merge-with',$merge,'--format','lcov','--output',$report) }
+        $target = (Resolve-Path $hostPath).Path
+        if ($suite -eq 'UiSmoke') {
+            $target = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
+            $options += @('--targetargs','-NoProfile -File tools/check-coverage.ps1 -RunUiFixtures')
+        }
         $log = Join-Path $work.FullName "$suite.log"
-        dotnet tool run coverlet -- "$app.dll" --target (Resolve-Path $hostPath).Path --include '[OBDetektiv.*]*' @options *> $log
+        dotnet tool run coverlet -- "$app.dll" --target $target --include '[OBDetektiv.*]*' @options *> $log
         if ($LASTEXITCODE) { Get-Content $log -Tail 10; throw "Coverage failed for $suite" }
     }
     # Generated Avalonia member names can contain control characters that XML
