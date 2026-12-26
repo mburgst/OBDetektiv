@@ -21,6 +21,9 @@ public sealed class VisitSession
     internal VisitOrigin Origin { get; set; }
     internal string Vehicle { get; set; }
     internal string Notes { get; set; } = "";
+    internal string Conditions { get; set; } = "";
+    internal string Reason { get; set; } = "";
+    internal string ReferenceStatus { get; set; } = "";
     internal string Ambient { get; set; } = "";
     internal DateTimeOffset? Saved { get; set; }
     internal TelemetryRecording? Recording { get; set; }

@@ -30,6 +30,22 @@ internal static class AdaptiveChecks
             { Values = f.Values.Select(v => v.Id == "load" ? v with { Value = 84 } : v).ToArray() }).ToArray() };
         check(OperatingConditions.FreezeFrame(known, later).State == "covered", "Freeze frame load band is covered");
         check(OperatingConditions.FreezeFrame(known with { CapturedUtc = null }, later).State == "unknown", "No invented order when capture time missing");
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            ReferenceDrive.Create(drive, "-", "warm", "thermisch stabil").SaveNew(path);
+            var reference = ReferenceDrive.Load(path);
+            var after = drive with { Frames = drive.Frames.Select(f => f with { CapturedAt = f.CapturedAt.AddDays(1) }).ToArray() };
+            check(reference.Recording.Frames.All(f => f.Values.All(v => v.Raw == null)) &&
+                reference.Compare(after, "-").Values.Any(v => v.Matched > 0), "Personal reference is reusable without raw data");
+            bool rejected = false;
+            try { reference.Compare(drive, "-"); } catch (InvalidDataException) { rejected = true; }
+            check(rejected, "Self-comparison of reference refused");
+            rejected = false;
+            try { reference.SaveNew(path); } catch (IOException) { rejected = true; }
+            check(rejected, "Personal reference never overwritten");
+        }
+        finally { File.Delete(path); }
         var set = GraCycleLab.Run("set").Investigation;
         check(set.Alternatives.Count == 2 && set.Next.Contains("Definition") && set.Quality is { Pairs: 6, Complete: 4 } &&
             set.Alternatives[1].For.Contains("16 erkennt SET"), "SET isolates column versus engine with counterevidence");

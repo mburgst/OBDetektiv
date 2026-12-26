@@ -64,6 +64,7 @@ public sealed partial class MainViewModel
             Notify(nameof(Analysis));
         }
         Notify(nameof(Report));
+        if (!string.IsNullOrWhiteSpace(TimelineVisit)) RefreshTimelineRows();
         Notify(nameof(VisitHeading));
         Notify(nameof(VisitContents));
         NotifySteps();

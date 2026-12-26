@@ -2,7 +2,8 @@ using System.Globalization;
 
 namespace OBDetektiv.Core;
 
-public sealed record TimelineEvent(DateTimeOffset When, string Kind, string Title, string Detail, FindingLevel Level);
+public sealed record TimelineEvent(DateTimeOffset When, string Kind, string Title, string Detail, FindingLevel Level,
+    string Module = "unbekannt", string Source = "unbekannt");
 
 // One chronological list of everything stored about a vehicle: standard-data readings, fault-memory
 // readings, battery tests and the person's own entries (maintenance notes, archived sessions).
@@ -27,7 +28,7 @@ public static class VehicleTimeline
             if (row.FreezeDtc is { } ff) parts.Add($"Freeze Frame {ff}");
             if (row.Mode06Fails > 0) parts.Add($"{row.Mode06Fails} Bordprüfung(en) außerhalb");
             list.Add(new(s.CapturedUtc!.Value, "Fahrzeugdaten", "Fahrzeugdaten gelesen", string.Join(" · ", parts),
-                row.Mil == true || row.Mode06Fails > 0 ? FindingLevel.Abnormal : FindingLevel.Normal));
+                row.Mil == true || row.Mode06Fails > 0 ? FindingLevel.Abnormal : FindingLevel.Normal, "Motor 7E8", s.Source));
         }
         var ordered = faults.OrderBy(f => f.CapturedUtc).ToArray();
         var observations = FaultObservation.Index(ordered);
@@ -50,7 +51,7 @@ public static class VehicleTimeline
                 : complete ? "Fehlerspeicher gelesen: leer" : "Fehlerspeicher unvollständig";
             var level = codes.Length == 0 ? (complete ? FindingLevel.Normal : FindingLevel.NotAssessable)
                 : codes.Any(c => DtcUrgency.For(c).Level is UrgencyLevel.Stop or UrgencyLevel.Soon) ? FindingLevel.Abnormal : FindingLevel.Notice;
-            list.Add(new(ordered[i].CapturedUtc, "Fehlerspeicher", title, detail, level));
+            list.Add(new(ordered[i].CapturedUtc, "Fehlerspeicher", title, detail, level, "Motor 7E8", ordered[i].Simulated ? "simulation" : "ELM-Fehlerspeicher"));
         }
         foreach (var b in battery)
         {
@@ -58,7 +59,7 @@ public static class VehicleTimeline
             if (b.CrankMin is { } c) parts.Add($"beim Anlassen {N(c, "0.00")} V");
             if (b.Charge is { } ch) parts.Add($"Laden {N(ch, "0.00")} V");
             list.Add(new(b.CapturedUtc, "Batterie", "Batterie- und Starttest", string.Join(" · ", parts),
-                b.Rest < 12.4 || b.CrankMin is < 10.0 ? FindingLevel.Notice : FindingLevel.Normal));
+                b.Rest < 12.4 || b.CrankMin is < 10.0 ? FindingLevel.Notice : FindingLevel.Normal, "Adapter", "Batterieverlauf"));
         }
         list.AddRange(own);
         return list.OrderByDescending(e => e.When).Take(MaxEvents).ToArray();

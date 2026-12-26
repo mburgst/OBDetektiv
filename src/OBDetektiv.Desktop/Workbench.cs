@@ -11,7 +11,13 @@ public sealed partial class MainViewModel
     private TelemetryRecording? _recording
     {
         get => ActiveVisit.Recording;
-        set { ActiveVisit.Recording = value; ActiveVisit.ScenarioCodes = null; EditVisit(); }
+        set
+        {
+            ActiveVisit.Recording = value;
+            ActiveVisit.ScenarioCodes = null;
+            ReferenceStatus = ReferenceConditionsText = ReferenceReasonText = "";
+            EditVisit();
+        }
     }
     private int _replayIndex;
     private bool _replaying;

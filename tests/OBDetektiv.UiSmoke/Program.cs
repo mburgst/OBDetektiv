@@ -195,6 +195,11 @@ try
         Check(!vm.Report.HasFaultResult && vm.VisitNotes == "" && vm.VisibleFrames.Count == 0, "visit-new-is-empty");
         vm.ActiveVisit = visitA; Pump();
         Check(vm.HasVehicleData && vm.VisitNotes == "Nur A" && vm.VisibleFrames.Count > 0, "visit-reopen-same-profile", $"{vm.ActiveVisit == visitA} · {vm.VisitNotes} · {vm.HasVehicleData} · {vm.VisibleFrames.Count} · {vm.VisitChoices.Count}");
+        vm.TimelineVisit = visitA.Id.ToString("N")[..8];
+        vm.TimelineModule = "Motor";
+        Check(vm.TimelineRows.Count >= 2, "visit-timeline-bound-to-session");
+        vm.TimelineSource = "no-such-source";
+        Check(vm.TimelineRows.Count == 0, "visit-source-filter");
         vm.ClearProfileCommand.Execute(null); Pump();
         Check(vm.ActiveVisit == unassigned && vm.VisitNotes == "Nur ohne Profil", "visit-reopen-unassigned");
         window.Close();

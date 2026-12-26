@@ -661,6 +661,15 @@
                        PlaceholderText="z. B. Temperaturanzeige fällt auf der Autobahn unter 90; Tempomat lässt sich nicht einschalten; Außentemperatur 4 °C"/>
               <TextBlock Text="{Binding VisitVinHint}" TextWrapping="Wrap" Foreground="#E0A030" IsVisible="{Binding VisitVinHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
+              <Expander Header="Eigene Vergleichsfahrt" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="6">
+                  <TextBlock TextWrapping="Wrap" Text="Eine unauffällige Fahrt als private Referenz markieren. Für den Vergleich eine spätere Aufnahme desselben Profils laden. Bedingungen und Begründung bleiben in der Referenzdatei."/>
+                  <TextBox Text="{Binding ReferenceConditionsText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Bedingungen, z. B. betriebswarm, ebene Strecke"/>
+                  <TextBox Text="{Binding ReferenceReasonText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Woran war die Fahrt unauffällig?"/>
+                  <WrapPanel><Button Content="Als Referenz speichern …" Click="SaveReferenceDrive" Margin="0,0,8,6"/><Button Content="Mit Referenz vergleichen …" Click="CompareReferenceDrive"/></WrapPanel>
+                  <TextBlock TextWrapping="Wrap" Text="{Binding ReferenceStatus}"/>
+                </StackPanel>
+              </Expander>
               <WrapPanel><Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,8,6"/><Button Content="Kurzbericht kopieren" Click="CopyVisitSummary_Click" Padding="14,9" Margin="0,0,8,6" ToolTip.Tip="Das Wichtigste dieses Termins als Text für Nachricht oder E-Mail"/></WrapPanel>
               <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
@@ -999,10 +1008,16 @@
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8">
             <TextBlock Classes="h2" x:Name="JumpTimeline" Text="Chronik dieses Fahrzeugs"/>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <TextBox Text="{Binding TimelineModule,Mode=TwoWay}" PlaceholderText="Modul oder Adapter"/>
+              <TextBox Grid.Column="1" Text="{Binding TimelineSource,Mode=TwoWay}" PlaceholderText="Quelle"/>
+              <TextBox Grid.Column="2" Text="{Binding TimelineVisit,Mode=TwoWay}" PlaceholderText="Termin-ID aus dem Bericht"/>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Mit Termin-ID erscheinen die passenden Sitzungen der laufenden App. Ohne ID erscheint der gespeicherte Verlauf. Der HTML-Export enthält den gesamten gespeicherten Verlauf des gewählten Profils."/>
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Alles, was zu diesem Profil gespeichert ist, neueste zuerst: Fahrzeugdaten, Fehlerspeicher, Batterietests, Wartungsnotizen und archivierte Sitzungen."/>
             <WrapPanel><Button Content="Chronik aktualisieren" Command="{Binding TimelineRefreshCommand}" Margin="0,0,8,6"/><Button Classes="primary" Content="Fahrzeugakte speichern (HTML)" Click="SaveVehicleFile_Click" Margin="0,0,8,6"/></WrapPanel>
             <TextBlock Text="{Binding VehicleDossierStatus}" TextWrapping="Wrap" IsVisible="{Binding VehicleDossierStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Text="Noch nichts gespeichert. Jede echte Lesung erscheint hier automatisch." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
+            <TextBlock Text="Keine passenden Einträge. Filter und Profil prüfen." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
             <ItemsControl ItemsSource="{Binding TimelineRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>

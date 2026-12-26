@@ -140,6 +140,9 @@ int Run(string[] args)
             }
             else throw new ArgumentException("supply-review sample | FILE.json [NEW.html]");
             break;
+        case "reference-drive":
+            Print(ReferenceDriveCommand.Run(args));
+            break;
         case "freeze-coverage":
             if (args is not [_, var freezePath, var drivePath]) throw new ArgumentException("freeze-coverage VEHICLE.json LATER.json");
             Print(OperatingConditions.FreezeFrame(VehicleDataFile.Load(freezePath), Telemetry.Load(drivePath)));

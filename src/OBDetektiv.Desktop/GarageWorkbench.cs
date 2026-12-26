@@ -75,11 +75,11 @@ public sealed partial class MainViewModel
         {
             if (HistoryVehicle is { } p)
                 foreach (var e in _history.Entries(p.Id, 200))
-                    own.Add(new(e.CapturedAt, e.Kind == "maintenance" ? "Wartung" : "Archiv", e.Title, e.MileageKm is { } km ? $"{km.ToString("#,0", GarageDe)} km" : e.Kind, FindingLevel.NotAssessable));
+                    own.Add(new(e.CapturedAt, e.Kind == "maintenance" ? "Wartung" : "Archiv", e.Title, e.MileageKm is { } km ? $"{km.ToString("#,0", GarageDe)} km" : e.Kind, FindingLevel.NotAssessable, Source: e.Source));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Data.Common.DbException) { }
         _timelineEvents = VehicleTimeline.Build(readings, faults, battery, own);
-        TimelineRows = _timelineEvents.Select(e => new TimelineRow(VehicleTimeline.DateText(e.When), e.Kind, e.Title, e.Detail, GarageBrush(e.Level))).ToArray();
+        RefreshTimelineRows();
 
         var lines = new List<string>();
         if (readings.LastOrDefault() is { CapturedUtc: { } t } last)

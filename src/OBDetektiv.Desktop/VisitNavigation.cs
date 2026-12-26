@@ -67,7 +67,7 @@ public sealed partial class MainViewModel
         VehicleDataStatus = VehicleData?.Source ?? "Keine Fahrzeugdaten in diesem Termin.";
         ElmLiveStatus = TelemetryStatus = TelemetrySource;
         NotifyVisitSelection();
-        foreach (var name in new[] { nameof(VisitNotes), nameof(VisitVehicle), nameof(VisitVinHint), nameof(ThermostatAmbient),
+        foreach (var name in new[] { nameof(ReferenceConditionsText), nameof(ReferenceReasonText), nameof(ReferenceStatus), nameof(VisitNotes), nameof(VisitVehicle), nameof(VisitVinHint), nameof(ThermostatAmbient),
             nameof(BatteryFindings), nameof(BatteryCurve), nameof(BatterySummary), nameof(LocalDataText) }) Notify(name);
         NotifyVehicleData();
         UpdateTelemetry();
