@@ -738,6 +738,21 @@ foreach(var stat in newStats.Metrics){var all=oldStats.Frames.Select(f=>f.Values
 Assert(Version.TryParse(AppVersion.Value,out _),"Assembly version is parseable");
 Console.WriteLine("All v0.9.8 offline checks passed.");
 var dossierDiff=DossierComparison.Compare(noted,merged);
+var reverseDiff = DossierComparison.Compare(merged, noted);
+Assert(reverseDiff.StepChanges.Any(s => s.Id == "primary/transfer-resume" && s.Kind == "added" && s.Before is null),
+    "Reversing the dossier comparison distinguishes a new suggestion from a withdrawn one");
+foreach (var difference in new[] { dossierDiff, reverseDiff })
+{
+    var summary = DossierComparison.Summary(difference);
+    Assert(summary.Contains("resume.01") && summary.Contains("primary/transfer-resume") &&
+        summary.Contains(difference.BeforeRevision[..12]) && summary.Contains(difference.AfterRevision[..12]),
+        "Summary retains evidence, step and both revisions");
+}
+var unchangedDiff = DossierComparison.Compare(tempCase, tempCase, includeCruiseRecheck: true);
+Assert(unchangedDiff.RepeatSignals is null && unchangedDiff.CruiseRecheck is null &&
+    DossierComparison.Summary(unchangedDiff).Contains("kein Nachweis unveränderter Rohdaten"),
+    "Telemetry comparison preserves limits and omits cruise-specific checks");
+Reject(() => DossierComparison.Compare(tempCase, dossierDemo), "Comparisons reject two simulated topics");
 Assert(dossierDiff.EvidenceChanges.Any(e=>e.Id=="resume.01"&&e.Before?.State==EvidenceState.Unchanged&&e.After?.State==EvidenceState.Expected),"Dossier diff isolates changed engine evidence");
 Assert(dossierDiff.StepChanges.Any(s=>s.Id=="primary/transfer-resume"&&s.Kind=="not-suggested-later"),"Removed recommendation not labelled repaired");
 Assert(DossierComparison.Compare(dossierDemo,dossierDemo).EvidenceChanges.Count==0&&DossierComparison.Compare(dossierDemo,dossierDemo).StepChanges.Count==0,"Identical dossier diff empty");
@@ -1701,6 +1716,19 @@ try
     var newEntry=store.ArchiveReference(left.Id,fixtureCapture with{CapturedAt=fixtureTime.AddMinutes(2)},"Stationary test data","Later fixture");
     var switched=store.AttachDossierReference(associated,newEntry.Id);
     var caseDiff=DossierComparison.Compare(associated,switched);
+    var withoutReference = associated with { ReferenceSnapshot = null };
+    var addedReference = DossierComparison.Compare(withoutReference, associated);
+    var removedReference = DossierComparison.Compare(associated, withoutReference);
+    Assert(addedReference.ReferenceChange is { Kind: "added", BeforeEntryId: null, BeforeCapturedAt: null } added &&
+        added.AfterEntryId == selected.Id && added.AfterCapturedAt == fixtureTime, "A new reference has no invented earlier capture");
+    Assert(removedReference.ReferenceChange is { Kind: "removed", AfterEntryId: null, AfterCapturedAt: null } removed &&
+        removed.BeforeEntryId == selected.Id && removed.BeforeCapturedAt == fixtureTime, "Removed reference retains only its old capture");
+    foreach (var referenceDiff in new[] { addedReference, removedReference, caseDiff })
+    {
+        var summary = DossierComparison.Summary(referenceDiff);
+        Assert(summary.Contains($"Modulreferenz [{referenceDiff.ReferenceChange!.Kind}]") && summary.Contains(fixtureTime.ToString("O")),
+            "Dossier summary exposes reference direction and known date");
+    }
     var changedReference=CruiseRecheckPlan.Review(associated,switched,"Künstliche Standprobe","Künstliche Standprobe");
     Assert(changedReference.Setup.ReferenceChange?.AfterEntryId==newEntry.Id&&changedReference.Next.Id=="reference-changed",
         "Changed historical reference prompts identity and definition review before signal interpretation");

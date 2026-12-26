@@ -17,6 +17,85 @@ internal static class VehicleHistoryChecks
         var one = VehicleHistory.Analyze(stable.Take(1).ToArray());
         check(one.Findings.Single().Level == FindingLevel.NotAssessable && VehicleHistory.Summary(one).Level == FindingLevel.NotAssessable, "One reading is not a history");
 
+        // Missing readiness must never become an observed "off", even after an earlier warning.
+        var first = stable[0];
+        var second = stable[1];
+        var unavailable = second with { Readiness = null, Values = [], Tests = [], CalibrationIds = [], Cvns = [] };
+        var blank = unavailable with { CapturedUtc = null };
+        var lampOn = first with { Readiness = first.Readiness! with { MilRequested = true } };
+        foreach (var prior in new[] { blank, first, lampOn })
+        {
+            var gap = VehicleHistory.Analyze([prior, unavailable]);
+            check(gap.Rows[^1].Mil is null && gap.Rows[^1].DtcCount is null, "Missing lamp and code count remain unknown");
+            var lamp = gap.Findings.SingleOrDefault(f => f.Area == "Motorkontrollleuchte");
+            check(lamp?.Level == FindingLevel.NotAssessable && !lamp.Observation.Contains("jetzt aus"),
+                $"No current lamp observation after {prior.Readiness?.MilRequested.ToString() ?? "unknown"}");
+            check(VehicleHistory.Summary(gap).Level != FindingLevel.Normal, "An incomplete lamp history has no all-clear");
+            var report = VehicleHistory.RenderHtml(gap, "Simulation", DateTimeOffset.UnixEpoch);
+            check(report.Contains("class=\"na\">—") && !report.Contains("jetzt aus"), "Missing lamp shown consistently in HTML");
+        }
+        foreach (var later in new[] { second, VehicleHistoryLab.Series("cleared")[2] })
+        {
+            var off = VehicleHistory.Analyze([lampOn, later]);
+            var lamp = off.Findings.Single(f => f.Area == "Motorkontrollleuchte");
+            check(lamp.Level == FindingLevel.Notice && lamp.Observation.Contains("jetzt aus"), "A later explicit negative lamp reading remains distinct");
+            check(lamp.Meaning.Contains("Zähler") == (later != second), "Only a measured counter drop is mentioned");
+        }
+        var sameFault = VehicleHistory.Analyze([first with { FreezeFrameDtc = "P0401" }, second with { FreezeFrameDtc = "P0401" }]);
+        check(sameFault.Findings.Single(f => f.Area == "Wiederkehrender Fehler").Level == FindingLevel.Notice,
+            "Repeated trigger without reset is not proof of recurrence after clearing");
+
+        VehicleDataSnapshot SetCounter(int i, string key, double value) => stable[i] with
+        {
+            Values = stable[i].Values.Select(v => v.Key == key ? v with { Value = value } : v).ToArray()
+        };
+        var drops = VehicleHistory.Analyze([first, SetCounter(1, "warmups", 30), SetCounter(2, "warmups", 20)]);
+        check(drops.Findings.Single(f => f.Area == "Löschen").Level == FindingLevel.Abnormal, "Two separate warmup drops across three visits");
+        var saturated = VehicleHistory.Analyze([SetCounter(0, "clear-distance", 65535), second]);
+        check(saturated.Findings.All(f => f.Area != "Zähler" && (f.Area != "Löschen" || f.Level != FindingLevel.Notice)),
+            "A saturated baseline cannot establish a counter mismatch or reset");
+
+        foreach (var end in new[] { -8d, -7.9, 6.9, 7.9, 8.0 })
+        {
+            var trim = VehicleHistory.Analyze([first, SetCounter(1, "ltft1", end)]);
+            var level = trim.Findings.Single(f => f.Area == "Gemischkorrektur Bank 1").Level;
+            check(level == (Math.Abs(end) >= 8 ? FindingLevel.Notice : FindingLevel.Normal), $"Trim drift threshold {end}");
+        }
+        var progress = first.Readiness!.Monitors.First(m => m.Supported) with { State = "complete" };
+        var before = first with { Readiness = first.Readiness with { Monitors = [progress] } };
+        foreach (bool supported in new[] { true, false })
+        {
+            var after = second with { Readiness = second.Readiness! with { Monitors = [progress with { Supported = supported, State = "incomplete" }] } };
+            var monitored = VehicleHistory.Analyze([before, after]);
+            check(monitored.Findings.Any(f => f.Area == "Bereitschaft") == supported, "Only a supported monitor can regress");
+        }
+
+        // Two independent limits must both be crossed for a narrowing Mode 06 margin.
+        VehicleDataSnapshot Sample(int i, int value) => stable[i] with
+        {
+            Tests = [new("01", "Synthetic", "02", 1, value, 0, 100, value is >= 0 and <= 100)]
+        };
+        foreach (var (start, mid, end, expected) in new[] {
+            (40, 30, 25, FindingLevel.Normal), (38, 30, 24, FindingLevel.Normal),
+            (39, 30, 24, FindingLevel.Notice), (40, 40, 20, FindingLevel.Normal),
+            (101, 102, 103, FindingLevel.Abnormal) })
+        {
+            var series = VehicleHistory.Analyze([Sample(0, start), Sample(1, mid), Sample(2, end)]);
+            var trend = series.Trends.Single();
+            check(trend.Level == expected && !trend.Text.Contains("vorher in Ordnung"), $"Mode 06 margin boundary {start}/{mid}/{end}");
+            check(VehicleHistory.Summary(series).Level == expected, "Summary carries monitor finding");
+        }
+        var interrupted = VehicleHistory.Analyze([Sample(0, 35), unavailable, Sample(2, 20)]);
+        check(interrupted.Trends.Single().MarginPercent.SequenceEqual(new double?[] { 35, null, 20 }), "Monitor gaps remain visible");
+        check(VehicleHistory.RenderHtml(interrupted, "Simulation", DateTimeOffset.UnixEpoch).Contains("—"), "Sparse monitor history renders");
+        check(VehicleHistory.Analyze([Sample(0, 35), unavailable]).Trends.Count == 0, "Single monitor test is not a trend");
+        check(VehicleHistory.Analyze(Enumerable.Repeat(blank, VehicleHistory.MaxReadings).ToArray()).Rows.Count == VehicleHistory.MaxReadings,
+            "History accepts the documented limit");
+        try { VehicleHistory.Analyze(Enumerable.Repeat(blank, VehicleHistory.MaxReadings + 1).ToArray()); check(false, "Reading limit"); }
+        catch (ArgumentException) { check(true, "History rejects an extra reading"); }
+        try { VehicleHistory.RenderHtml(interrupted, new string('x', VisitReport.MaxVehicle + 1), DateTimeOffset.UnixEpoch); check(false, "Label limit"); }
+        catch (ArgumentException) { check(true, "History rejects an oversized vehicle label"); }
+
         // Saturated counters do not count as clearing.
         var sat = stable.Select(s => s with { Values = s.Values.Select(v => v.Key == "warmups" ? v with { Value = 255 } : v).ToArray() }).ToArray();
         check(VehicleHistory.Analyze(sat).Findings.Single(f => f.Area == "Löschen").Level == FindingLevel.Normal, "Saturated warm-up counter is not a clear");

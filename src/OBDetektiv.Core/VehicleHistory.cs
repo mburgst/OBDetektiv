@@ -95,7 +95,7 @@ public static class VehicleHistory
             bool distReset = p.ClearDistance is { } pd && c.ClearDistance is { } cd && pd < 65535 && cd < pd - 0.5;
             bool warmReset = p.Warmups is { } pw && c.Warmups is { } cw && pw < 255 && cw < pw;
             if (distReset || warmReset) { clears.Add(i); continue; }
-            if (p.ClearDistance is { } a && c.ClearDistance is { } b && c.ClearDistance < 65535 && p.Odometer is { } oa && c.Odometer is { } ob && ob >= oa)
+            if (p.ClearDistance is { } a && c.ClearDistance is { } b && a < 65535 && b < 65535 && p.Odometer is { } oa && c.Odometer is { } ob && ob >= oa)
             {
                 double dClear = b - a, dOdo = ob - oa;
                 if (Math.Abs(dClear - dOdo) > Math.Max(20, dOdo * 0.1))
@@ -107,8 +107,10 @@ public static class VehicleHistory
                 "Fehlerspeicher zurückgesetzt zwischen: " + string.Join("; ", clears.Select(i => $"{D(rows[i - 1].CapturedUtc)} und {D(rows[i].CapturedUtc)}")) + ".",
                 clears.Count >= 2 ? "Mehrfaches Löschen kann einen wiederkehrenden Fehler verbergen." : "Gelöscht in einer Werkstatt, mit einem Tester oder durch Abklemmen der Batterie.",
                 "Fragen, wer gelöscht hat und warum; nach dem Löschen Fahrzeugdaten erneut lesen, sobald die Selbsttests durchgelaufen sind."));
-        else if (rows.Any(r => r.ClearDistance is not null || r.Warmups is not null))
-            findings.Add(new("Löschen", FindingLevel.Normal, "Zwischen den Lesungen nicht zurückgesetzt.", "—", "—"));
+        else if (rows.Zip(rows.Skip(1)).Any(pair =>
+            (pair.First.ClearDistance is < 65535 && pair.Second.ClearDistance is < 65535) ||
+            (pair.First.Warmups is < 255 && pair.Second.Warmups is < 255)))
+            findings.Add(new("Löschen", FindingLevel.Normal, "Kein Rückgang bei vergleichbaren Zählerständen.", "—", "—"));
         if (mismatch.Count > 0)
             findings.Add(new("Zähler", FindingLevel.Notice, string.Join("; ", mismatch) + ".", "Die beiden Zähler laufen nicht gleich. Möglich bei einem Steuergerätetausch oder einer Rücksetzung ohne erkennbaren Sprung.", "Werte bei der nächsten Lesung erneut vergleichen."));
 
@@ -116,12 +118,17 @@ public static class VehicleHistory
         var milOn = rows.Select((r, i) => (r, i)).Where(x => x.r.Mil == true).ToArray();
         if (rows[^1].Mil == true)
             findings.Add(new("Motorkontrollleuchte", FindingLevel.Abnormal, $"Bei der letzten Lesung an ({milOn.Length} von {rows.Length} Lesungen).", "Das Steuergerät meldet einen aktiven abgasrelevanten Fehler.", "Fehlerspeicher lesen und den Code prüfen lassen."));
+        else if (rows[^1].Mil is null)
+            findings.Add(new("Motorkontrollleuchte", FindingLevel.NotAssessable,
+                "Bei der letzten Lesung fehlt der Status der Motorkontrollleuchte.",
+                milOn.Length > 0 ? $"Früher an bei {string.Join(", ", milOn.Select(x => D(x.r.CapturedUtc)))}." : "Der aktuelle Zustand ist unbekannt.",
+                "Status bei der nächsten Lesung prüfen."));
         else if (milOn.Length > 0)
-            findings.Add(new("Motorkontrollleuchte", FindingLevel.Notice, $"War an bei: {string.Join(", ", milOn.Select(x => D(x.r.CapturedUtc)))}; jetzt aus.",
-                clears.Any(c => c > milOn[^1].i) ? "Die Leuchte ging nach einem Löschen aus. Ob die Ursache behoben ist, zeigen erst die Selbsttests." : "Die Leuchte ist von selbst ausgegangen; der Fehler trat zuletzt nicht mehr auf.",
+            findings.Add(new("Motorkontrollleuchte", FindingLevel.Notice, $"War an bei {string.Join(", ", milOn.Select(x => D(x.r.CapturedUtc)))} und ist jetzt aus.",
+                clears.Any(c => c > milOn[^1].i) ? "Seitdem ging ein Zähler zurück. Die Ursache ist damit nicht geklärt." : "Die ausgeschaltete Leuchte allein belegt keine Behebung.",
                 "Bereitschaft und Bordprüfungen der nächsten Lesung beachten."));
-        else if (rows.Any(r => r.Mil is not null))
-            findings.Add(new("Motorkontrollleuchte", FindingLevel.Normal, "Bei keiner Lesung an.", "—", "—"));
+        else
+            findings.Add(new("Motorkontrollleuchte", FindingLevel.Normal, "Bei allen Lesungen mit bekanntem Status aus.", "—", "—"));
 
         // Recurring freeze-frame trigger
         var recurring = rows.Where(r => r.FreezeDtc is not null).GroupBy(r => r.FreezeDtc!).Where(g => g.Count() >= 2).ToArray();
@@ -202,6 +209,7 @@ public static class VehicleHistory
         if (r.Rows.Count < 2) return new(FindingLevel.NotAssessable, $"Verlauf: {r.Rows.Count} Lesung(en). Ab zwei Lesungen werden Trends ausgewertet.");
         return bad.Length > 0 ? new(FindingLevel.Abnormal, "Verlauf auffällig: " + string.Join(", ", bad) + ".")
             : notice.Length > 0 ? new(FindingLevel.Notice, "Verlauf zu beobachten: " + string.Join(", ", notice) + ".")
+            : r.Rows[^1].Mil is null ? new(FindingLevel.NotAssessable, "Verlauf unvollständig. Der letzte Status der Motorkontrollleuchte fehlt.")
             : new(FindingLevel.Normal, $"Verlauf über {r.Rows.Count} Lesungen ohne Auffälligkeit.");
     }
 
