@@ -14,8 +14,11 @@ if ($RegularBuild) {
 $exe = (Resolve-Path -LiteralPath (Join-Path $root $relative)).Path
 $tabs = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::TabItem)
+$tabStrip = [System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Tab)
 $previous = $env:OBDETEKTIV_DATA_ROOT
 $times = @()
+$windows = @()
 try {
     for ($i=1; $i -le $Runs; $i++) {
         $path = Join-Path ([IO.Path]::GetTempPath()) ('OBDetektiv-start-' + [guid]::NewGuid().ToString('N'))
@@ -29,26 +32,39 @@ try {
                 Start-Sleep -Milliseconds 40
                 $proc.Refresh()
                 if ($proc.HasExited) { throw 'Unexpected early exit' }
-            } until ($proc.MainWindowHandle -ne 0 -or $clock.Elapsed.TotalSeconds -gt 45)
+            } until (($proc.MainWindowHandle -ne 0 -and $proc.Responding) -or $clock.Elapsed.TotalSeconds -gt 45)
             if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive native window' }
             $windowMs = $clock.ElapsedMilliseconds
+            Write-Verbose "Run $i window $windowMs ms, CPU $($proc.CPU) s"
             $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
             if ($window.Current.ProcessId -ne $proc.Id) { throw 'Unexpected process id' }
             do {
-                $items = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabs)
+                $strip = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabStrip)
+                $items = if ($strip) { $strip.FindAll([System.Windows.Automation.TreeScope]::Children, $tabs) }
+                if ($items.Count -ne 8) { $items = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabs) }
                 if ($items.Count -eq 8 -and $items[0].Current.IsEnabled) { break }
                 if ($clock.Elapsed.TotalSeconds -gt 45) { throw 'Missing overview navigation' }
                 Start-Sleep -Milliseconds 50
             } while ($true)
             $readyMs = $clock.ElapsedMilliseconds
+            Write-Verbose "Run $i navigation $readyMs ms"
+            do {
+                $proc.Refresh()
+                $priority = $proc.PriorityClass
+                if ($priority -ne 'AboveNormal') { break }
+                Start-Sleep -Milliseconds 50
+            } until ($clock.Elapsed.TotalSeconds -gt 10)
+            Write-Verbose "Run $i priority $priority, CPU $($proc.CPU) s"
+            if ($priority -eq 'AboveNormal') { throw 'Startup priority was not restored' }
         } finally {
-            if (!$proc.HasExited -and (!$proc.CloseMainWindow() -or !$proc.WaitForExit(25000))) {
+            if (!$proc.HasExited -and (!$proc.CloseMainWindow() -or !$proc.WaitForExit(45000))) {
                 if (!$proc.HasExited -and $proc.Path -eq $exe) { $proc.Kill(); $proc.WaitForExit() }
                 throw 'No normal close of the isolated smoke process'
             }
         }
         $proc.Refresh()
         if ($proc.ExitCode -ne 0 -or (Get-Item -LiteralPath $errors).Length -ne 0) { throw "Desktop error in $errors" }
+        Write-Verbose "Run $i clean exit after $($clock.ElapsedMilliseconds) ms"
         $proc.Dispose()
         $test.Refresh()
         if ($test.FullName -ne [IO.Path]::GetFullPath($path) -or $test.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
@@ -56,9 +72,14 @@ try {
         }
         $test.Delete($true)
         $times += $readyMs
-        [pscustomobject]@{ Run=$i; WindowMs=$windowMs; NavigationMs=$readyMs; UnderFiveSeconds=($readyMs -lt 5000) }
+        $windows += $windowMs
+        [pscustomobject]@{ Run=$i; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
+            WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
     }
 } finally { $env:OBDETEKTIV_DATA_ROOT = $previous }
+$sorted = @($windows | Sort-Object)
+$median = ($sorted[[math]::Floor(($Runs-1)/2)] + $sorted[[math]::Floor($Runs/2)]) / 2
+Write-Output "Window median $median ms, maximum $($sorted[-1]) ms."
 $sorted = @($times | Sort-Object)
 $median = ($sorted[[math]::Floor(($Runs-1)/2)] + $sorted[[math]::Floor($Runs/2)]) / 2
 Write-Output "Navigation median $median ms, maximum $($sorted[-1]) ms. Measured from process launch, including UI Automation."
