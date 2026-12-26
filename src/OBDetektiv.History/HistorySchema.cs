@@ -27,7 +27,7 @@ internal static class HistorySchema
         ExecuteResource(connection,transaction,"schema-v1-to-v2.sql");
     }
 
-    // Migrate on the first explicit visit save, in the same transaction as the write.
+    // Migrate on the first visit save, in the same transaction as the write.
     public static void EnableVisits(SqliteConnection connection, SqliteTransaction transaction)
     {
         if (Version(connection, transaction) == WithVisits) return;

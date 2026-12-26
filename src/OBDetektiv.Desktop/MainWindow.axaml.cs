@@ -12,13 +12,69 @@ public partial class MainWindow:Window
         Width = vm.Preferences.Width;
         Height = vm.Preferences.Height;
         DataContext = vm;
-        Closing += (_, e) =>
+        Closing += OnWindowClosing;
+    }
+
+    private bool _finishingClose;
+    private bool _closeConfirmed;
+
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (vm.HardwareBusy)
         {
-            if (vm.VisitStorageBusy) e.Cancel = true;
-            if (!vm.HardwareBusy) return;
             e.Cancel = true;
             vm.RequestHardwareCancellation();
+            return;
+        }
+        if (_closeConfirmed || (!_finishingClose && !vm.HasPendingVisitChanges)) return;
+        e.Cancel = true;
+        if (_finishingClose) return;
+        _finishingClose = true;
+        var content = (Control)Content!;
+        content.IsEnabled = false;
+        try
+        {
+            // Let Avalonia cancel the original close before requesting another one.
+            await Task.Yield();
+            await vm.FlushVisitsForCloseAsync();
+            if (vm.VisitSaveWarning.Length > 0 && !await ConfirmDiscardAsync(vm.VisitSaveWarning)) return;
+            _closeConfirmed = true;
+            Close();
+        }
+        finally
+        {
+            _finishingClose = false;
+            content.IsEnabled = true;
+        }
+    }
+
+    private Task<bool> ConfirmDiscardAsync(string warning)
+    {
+        var back = new Button { Content = "Zurück", IsCancel = true };
+        var discard = new Button { Content = "Ohne Speichern schließen" };
+        var dialog = new Window
+        {
+            Title = "Ungespeicherte Diagnosetermine",
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 480,
+            SizeToContent = SizeToContent.Height,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20),
+                Spacing = 16,
+                Children =
+                {
+                    new TextBlock { Text = warning, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new TextBlock { Text = "Beim Schließen gehen alle noch ungespeicherten Änderungen verloren.",
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { back, discard } }
+                }
+            }
         };
+        back.Click += (_, _) => dialog.Close(false);
+        discard.Click += (_, _) => dialog.Close(true);
+        return dialog.ShowDialog<bool>(this);
     }
 
     private void OpenAdapter_Click(object? sender, RoutedEventArgs e)

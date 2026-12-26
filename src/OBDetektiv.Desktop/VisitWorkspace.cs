@@ -47,6 +47,7 @@ public sealed class VisitSession
     internal VisitIndex? Persisted { get; private set; }
     internal long Edits { get; private set; }
     internal bool IsDirty => Edits != _savedEdits;
+    internal string? SaveError { get; set; }
 
     internal void MarkEdited()
     {
@@ -128,6 +129,7 @@ internal sealed class VisitWorkspace
     private readonly List<VisitSession> _sessions = [new(profile: null)];
     private readonly Dictionary<string, VisitSession> _last = [];
     public VisitSession Current => _sessions[0];
+    public IEnumerable<VisitSession> Unsaved => _sessions.Where(s => s.IsDirty || s.SaveError != null);
     public VisitSession[] Choices => _sessions.Where(s => s.ProfileId == Current.ProfileId).ToArray();
 
     public VisitSession Resume(StoredVisit saved)
@@ -139,7 +141,7 @@ internal sealed class VisitWorkspace
             return _sessions[^1];
         }
         var existing = _sessions[index];
-        if (!existing.IsDirty && existing.Persisted?.Revision != saved.Index.Revision)
+        if (!existing.IsDirty && existing.Persisted?.Revision < saved.Index.Revision)
             _sessions[index] = new VisitSession(saved);
         return _sessions[index];
     }

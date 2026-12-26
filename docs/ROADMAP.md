@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Offline umgesetzt** aus der [Codeprüfung](REVIEW-2026-12-26.md). [Termine und adaptive Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md) mit lokal speicherbaren und nach einem Neustart fortsetzbaren Terminen, getrennter Einwilligung, profilbezogenen Verläufen, gemeinsam genutzten Auswertungen, Intervallverbrauch, Messqualität, Gegenbefunden, Betriebsbedingungen und Zyklusserien.
+- **Offline umgesetzt** aus der [Codeprüfung](REVIEW-2026-12-26.md). [Termine und adaptive Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md) mit automatischer lokaler Speicherung geänderter Termine, Prüfung beim Schließen und Wiederaufnahme nach einem Neustart, getrennter Einwilligung, profilbezogenen Verläufen, gemeinsam genutzten Auswertungen, Intervallverbrauch, Messqualität, Gegenbefunden, Betriebsbedingungen und Zyklusserien.
 - **Nächste Abnahme** an privaten Referenzaufnahmen prüfen, wie viele Druckpaare mit echten Einzelzeiten tatsächlich nutzbar sind. Vor einer Änderung der strengen Zeitgrenze die konkrete Messfrage und die beobachteten Abstände dokumentieren. Eine belastbare GRA-Aussage setzt unabhängig belegte Identitäten, Definitionen und Bedienphasen voraus. Freigabe für echte Hardware vorher einholen.
 
 - **Qualitätssicherung** · Die [Prüfanleitung](DEVELOPMENT-CHECKS.md) verbindet beide C#-Programme, CLI-Beispiele, Windows-Prüfungen und Abdeckung. Bei Änderungen am Diagnoseablauf die betroffenen Verzweigungen und Ablehnungsfälle gezielt mit synthetischen Beispielen abdecken.

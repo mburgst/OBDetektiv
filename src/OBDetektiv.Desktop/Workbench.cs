@@ -60,7 +60,24 @@ public sealed partial class MainViewModel
         return bundled;
     }
     private bool _confirmHardware;public bool ConfirmHardware{get=>_confirmHardware;set{_confirmHardware=value&&CanConfirmProbe;if(_confirmHardware)ConfirmStationary=false;Notify();Notify(nameof(CanStartProbe));}}
-    private bool _hardwareBusy;public bool HardwareBusy{get=>_hardwareBusy;private set{if(_hardwareBusy==value)return;_hardwareBusy=value;Notify();Notify(nameof(CanCopySeries));Notify(nameof(HardwareIdle));Notify(nameof(HardwareChecklist));Notify(nameof(CanCancelHardware));NotifyProbePreparation();NotifyElmControls();}}
+    private bool _hardwareBusy;
+    public bool HardwareBusy
+    {
+        get => _hardwareBusy;
+        private set
+        {
+            if (_hardwareBusy == value) return;
+            _hardwareBusy = value;
+            if (!value) ScheduleUnsavedVisits();
+            Notify();
+            Notify(nameof(CanCopySeries));
+            Notify(nameof(HardwareIdle));
+            Notify(nameof(HardwareChecklist));
+            Notify(nameof(CanCancelHardware));
+            NotifyProbePreparation();
+            NotifyElmControls();
+        }
+    }
     public bool HardwareIdle=>!HardwareBusy&&!HardwareLocked;
     private string _probeStatus="Noch keine Hardwareprobe ausgeführt.";public string ProbeStatus{get=>_probeStatus;private set{_probeStatus=value;Notify();}}
     public ICommand ProbeCommand{get;private set;}=null!;

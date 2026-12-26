@@ -26,8 +26,8 @@ Was er **nicht** sieht, prüfst du einmal von Hand. Dauer etwa 10 Minuten, **ohn
 | 10 | Thermostat-Beispiel „hängt offen“ | Befund mit Öl/Kühlmittel-Vergleich und Abhilfe | |
 | 11 | Fehlerspeicher: Nachschlagefeld „P0128“ | Klartext zum Thermostat | |
 | 12 | Berichte: Diagnosebericht erstellen und öffnen | HTML öffnet im Browser, als Simulation markiert | |
-| 12a | Unter „Berichte & Replay“ einen Beispieltermin ohne Profil mit Notiz speichern, App neu starten und „Termin öffnen“ wählen | Kurz-ID, Notiz, Messung und Simulationshinweis bleiben erhalten. Frühere Messungen sind gekennzeichnet. Die Verbindung bleibt getrennt. | |
-| 12b | Notiz ändern, erneut speichern und den Termin nach einem weiteren Neustart öffnen | Dieselbe Kurz-ID und höhere Standnummer, geänderte Notiz, kein doppelter Eintrag. HTML-Export bleibt getrennt. | |
+| 12a | Unter „Berichte & Replay“ einen Beispieltermin ohne Profil mit Notiz anlegen, ohne Klick auf „Termin speichern“ schließen, neu starten und „Termin öffnen“ wählen | Kurz-ID, Notiz, Messung und Simulationshinweis bleiben erhalten. Frühere Messungen sind gekennzeichnet. Die Verbindung bleibt getrennt. | |
+| 12b | Notiz ändern, sofort das Profil wechseln, schließen und den ursprünglichen Termin nach einem weiteren Neustart öffnen | Dieselbe Kurz-ID und höhere Standnummer, geänderte Notiz, kein doppelter Eintrag. HTML-Export bleibt getrennt. | |
 | 13 | Einstellungen: Sprache Englisch | Leiste und Kopfzeile auf Englisch, auch „Expert view“ | |
 | 14 | Einstellungen: Hell/Dunkel umschalten | Alle Texte lesbar, kein weißer Text auf Weiß | |
 | 15 | Einstellungen › Lokale Daten: „Als ZIP exportieren …“ | ZIP entsteht, vorhandene Datei wird nicht überschrieben | |

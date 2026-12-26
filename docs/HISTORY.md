@@ -4,7 +4,7 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Data model and privacy
 
-- Default DB: `%LOCALAPPDATA%/OBDetektiv/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. No DB is created until an explicit history operation. Local storage, no network calls or automatic history capture.
+- Default DB: `%LOCALAPPDATA%/OBDetektiv/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. Editing a visit or creating a history entry can create this database. An untouched, empty visit causes no write. All data stays local.
 - `vehicles`: manually assigned internal random ID, label, model, engine, model year, transmission, creation time. No VIN required. Q5 defaults are suggestions, not a detected profile. Mileage is optional per entry.
 - `entries`: profile link, random ID, kind, source, UTC capture/entry timestamps, optional mileage, title, bounded JSON payload. SQLite foreign keys and transactional initialization starting at schema version 1. Unknown newer versions are rejected. Parameterized queries; 500 recent entries shown, internal list limit up to 5000. No automatic pruning.
 - Telemetry and demo reports retain their original capture time; mode 03 requires an explicit capture time (actual host response time in GUI or manually specified at import). Manual maintenance time defaults to entry time. Imported sources are not authenticated, and assigning an entry to a profile does not establish a VIN or ECU identity. OBD records are always marked unverified. Simulation never compares against OBD.
@@ -15,7 +15,9 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Resumable visits (schema 3)
 
-The first explicit **Termin speichern** in **Berichte & Replay** upgrades databases from schema 1 or 2 in the same transaction as the first visit. Version 2 adds reference scans. Version 3 adds the `visits` table and a profile/time index. Listing visits reads metadata only. Unassigned visits have a null profile. A profile containing visits is protected against deletion. Older programs that only support versions 1 and 2 cannot open a version 3 database.
+The first visit write, including an automatic save, upgrades databases from schema 1 or 2 in the same transaction as the visit. Version 2 adds reference scans. Version 3 adds the `visits` table and a profile/time index. Listing visits reads metadata only. Unassigned visits have a null profile. A profile containing visits is protected against deletion. Older programs that only support versions 1 and 2 cannot open a version 3 database.
+
+The desktop app queues changes as they arrive. Edits in the same UI operation are grouped. A single background writer commits a snapshot for each pending visit. If an edit arrives during a write, the visit stays pending until the next commit. Closing waits for pending changes across all profiles and warns before discarding any failed writes. A sudden process exit preserves the last completed transaction. Input still in memory or in a worker may be lost. **Termin speichern** remains available for an explicit save or retry.
 
 A visit has a stable ID, original start time, last-save timestamp and revision. Updates require the previous revision, profile, start time and compatible source. Each update replaces one saved state. There is no revision archive. The bounded `autodiag.visit.v1` payload holds up to 16 MiB of editable fields and observations. It excludes transport traces and device permissions. Observation IDs keep acquisition contexts separate across restarts. On load, the app checks the selected profile, index metadata, schema, source and payload before switching visits. The local database and backups contain **unencrypted** user input.
 

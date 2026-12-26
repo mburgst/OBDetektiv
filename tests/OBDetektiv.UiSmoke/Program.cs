@@ -232,7 +232,9 @@ try
         Check(window.StorageProvider is PickerProxy, "isolated-file-dialogs");
         OfflineWorkflows.Run(dataRoot, (ok, name, detail) => Check(ok, name, detail));
         OfflineWorkflows.FileDialogs(window, dataRoot, Check);
-        window.Close();
+        VisitRestartSmoke.CloseAndWait(window);
+        VisitRestartSmoke.CheckConcurrentEdit(dataRoot);
+        Check(true, "visit-autosave-during-write");
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
 }

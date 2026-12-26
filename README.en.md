@@ -78,7 +78,7 @@ The CLI and desktop app share the same diagnostic core. The command opens no dev
 | **Vehicle data** (Fahrzeugdaten) | Review the malfunction indicator lamp, emissions self-tests, freeze frame and distance since codes were cleared in a used-car check. |
 | **Live data** (Live-Daten) | Start an ELM327 recording while parked. Only a separately confirmed passive Mode 01 recording may continue while driving. The analysis covers boost pressure, air mass, fuel mixture, the electrical system and more. |
 | **[Thermostat](docs/THERMOSTAT.md) and battery** | Assess warm-up and operating temperature, compare two thermostat tests and measure the voltage during engine start. |
-| **Reports** (Berichte) | Save a diagnostic visit locally and resume it after restarting the app. Review the overall findings, copy a short summary or print the HTML report. |
+| **Reports** (Berichte) | Visit changes are saved automatically in the local, unencrypted database. Reopen a visit under its profile after restarting the app. Review the overall findings, copy a short summary or print the HTML report. |
 | **Vehicle history** (Fahrzeughistorie) | Follow trouble codes, vehicle data and battery tests across visits. This includes a maintenance plan and a vehicle file. |
 | **Cruise control and expert view** | [Compare signals from two ignition cycles](docs/GRA-ZYKLEN.md), [test hypotheses](docs/ADAPTIVE-DIAGNOSIS.md) and [analyze CSV files from other programs](docs/EXTERNAL-MEASUREMENTS.md). |
 
