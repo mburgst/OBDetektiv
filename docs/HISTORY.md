@@ -97,7 +97,11 @@ For a guided workflow, read the first entry in `remaining`. Look up its `causeId
 
 ### Counterchecks for ambiguous or conflicting results
 
-For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. A `conflict` with measurement evidence takes priority over `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
+For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. Triggers are `conflict`, `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
+
+The first entry is the recommendation. `finding.plan.recommendedCountercheckId` holds its `causeId` or null for an empty list. `priority` starts at 1. Equal priorities share the same diagnostic benefit and use the ordinal cause ID as a stable tie-break. `benefit` contains `impact`, `rankIfSupported`, `rankIfContradicted`, a German `explanation` and a nullable `limitation`. The two ranks project replacement of the existing decision for just that cause. Neither projection changes stored evidence.
+
+Comparable measurements precede manual context, insufficient comparison data and unavailable capture. Within each group, conflicts take precedence. Impact then distinguishes a change of leader (`lead`), a change in a tie for first place (`leadingTie`), movement among other ranks (`lowerRanks`) and an unchanged rank (`sameRank`). The trigger order breaks remaining ties. The priority is an ordering for the follow-ups and does not change `remaining` or the regular recommendation.
 
 Use the countercheck's `causeId` and the latest `reviewId` with the same `visit-capture` syntax. Only the current request and captures listed for completed causes can be reviewed. An inconclusive review may include `review.furtherCheck` with the next comparison to make. The current regular step may also supply `finding.plan.furtherCheck` when measurements remain ambiguous. Display these hints without parsing notes or updating stored results.
 

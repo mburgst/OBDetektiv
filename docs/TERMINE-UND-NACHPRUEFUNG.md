@@ -203,13 +203,21 @@ Wenn für den offenen Prüfschritt Messwerte, eine Vergleichsphase oder unabhän
 
 #### Unklare und widersprüchliche Ergebnisse nachprüfen
 
-Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetektiv zeigt zusätzlich eine **Gezielte Gegenprobe** mit Ursache, Anlass und Vergleichsaufgabe an. Das gilt auch bei einem vollständig bearbeiteten Plan. Die Vorschläge werden nach jeder Korrektur und beim erneuten Öffnen des Vergleichs neu berechnet.
+Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetektiv zeigt unter **Als nächste Gegenprobe empfohlen** die Ursache, den Anlass und die Vergleichsaufgabe an. Das gilt auch bei einem vollständig bearbeiteten Plan. Die Vorschläge werden nach jeder Korrektur und beim erneuten Öffnen des Vergleichs neu berechnet.
 
-- **Widerspruch** · Eine manuelle Einschätzung und die Messauswertung derselben Ursache deuten in verschiedene Richtungen. Auch gegenläufige starke Messhinweise werden benannt. Diese Gegenproben erscheinen zuerst.
+- **Widerspruch** · Eine manuelle Einschätzung und die Messauswertung derselben Ursache deuten in verschiedene Richtungen. Auch gegenläufige starke Messhinweise werden benannt. Bei gleicher Vergleichsgrundlage haben solche Widersprüche Vorrang.
 - **Uneinheitliche Messreihen** · Bei einer Richtungsumkehr oder uneinheitlicher Bestätigung prüfst du die betroffenen Verläufe getrennt. Eine einzelne weitere Aufnahme kann einen Widerspruch offenlassen.
 - **Mehrere Erklärungen** · Werden mehrere Ursachen gestützt, hilft ein getrennter Vergleich. Die Ursachen können gleichzeitig zutreffen. Wenn alle Ergebnisse dagegen sprechen, prüfe die Referenz mit einer weiteren unabhängigen Aufnahme.
 
-Mit **Weitere Gegenprobe** blätterst du durch die Vorschläge. Schließe eine laufende Eingabe zuerst ab. Wähle **Gegenprobe öffnen**, um die betreffende Ursache und ihre bisherige Notiz aufzurufen. Die Auswahl für das neue Ergebnis ist leer. Mit **Messung vorbereiten** öffnest du die passende Erfassung. Die gleichen Anforderungen an Quelle, Fahrzeug, Zeiträume und Messqualität gelten weiterhin.
+**Wie die Priorität entsteht**
+
+1. Zuerst kommen Vergleiche mit geeigneter Messgrundlage. Danach folgen manuell zu beurteilende Angaben, Vergleiche mit bekannter Messlücke und zuletzt Aufgaben ohne verfügbare Erfassung. Wenn etwa die Referenz keine passende niedrigere Laststufe enthält, kann eine neue Fahrt allein diese Lücke nicht schließen.
+2. Innerhalb dieser Gruppen haben Widersprüche zur Messauswertung Vorrang. Für jede Gegenprobe berechnet OBDetektiv die Rangfolge zweimal. Einmal würde die neue Antwort die Ursache stützen, einmal würde sie dagegen sprechen. Alle anderen Antworten bleiben gleich.
+3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen berücksichtigt die App zusätzlich den Anlass.
+
+**Priorität 1** bezeichnet den Vorrang der Gegenprobe. Der **Rang** einer Ursache beschreibt dagegen die aktuelle Beleglage. Aus diesen Angaben lässt sich keine Fehlerwahrscheinlichkeit ableiten. Bei geteilter Priorität wählt die App die erste Ursachenkennung in stabiler Sortierung als Einstieg. Auch die übrigen Gegenproben bleiben verfügbar. Diese Vorschau verändert weder Ergebnisse noch Fortschritt.
+
+Mit **Weitere Gegenprobe** blätterst du durch die Vorschläge. **Zur Empfehlung** bringt dich zum ersten Vorschlag zurück. Schließe eine laufende Eingabe zuerst ab. Wähle **Gegenprobe öffnen**, um die betreffende Ursache und ihre bisherige Notiz aufzurufen. Die Auswahl für das neue Ergebnis ist leer. Mit **Messung vorbereiten** öffnest du die passende Erfassung. Die gleichen Anforderungen an Quelle, Fahrzeug, Zeiträume und Messqualität gelten weiterhin.
 
 **Beispiel** · Die Luftwegprüfung blieb unklar. Wähle eine weitere Aufnahme mit derselben Bewegung, ähnlichem Umgebungsdruck und zwei Laststufen. Vergleiche Druck und Luftmasse je Laststufe mit der ersten Aufnahme. So lässt sich unterscheiden, ob die Abweichung auf hohe Last begrenzt ist.
 

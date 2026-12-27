@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Gegenproben nach Nutzen ordnen** · Der Prüfplan empfiehlt die nächste Gegenprobe und zeigt, wie sich die beiden möglichen eindeutigen Antworten auf die Rangfolge auswirken würden. Fehlende Vergleichswerte und gleichwertige Alternativen bleiben sichtbar. Die CLI liefert Priorität, Begründung und die Kennung der Empfehlung.
+
 - **Gezielt nachprüfen** · Bei unklaren oder widersprüchlichen Ergebnissen schlägt der Prüfplan weitere Gegenproben vor. Du siehst den Anlass, die Messaufgabe und die passende Erfassung. Du kannst einen abgeschlossenen Schritt erneut prüfen und sein Ergebnis nach Bestätigung ersetzen. Die CLI unterstützt dieselben Gegenproben.
 
 - **Gegenproben auswerten** · Der Prüfplan aktualisiert den Ergebnisvorschlag bereits in der Vorschau. Bei einer zusätzlichen Messreihe oder einem manuellen Wertepaar zeigt er die entscheidenden Differenzen und Vergleichsschwellen. Zurückgehen oder Abbrechen stellt den vorherigen Vorschlag wieder her. Die CLI liefert die Einschätzung unter `review.suggestion`.

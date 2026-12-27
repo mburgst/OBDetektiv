@@ -753,6 +753,11 @@ internal static class ManeuverSuggestionChecks
             "Notes cannot vote and invalid readings cannot produce an adjusted result");
 
         CheckCounterchecks(check, joint, inconsistent, candidate, limited);
+        CountercheckPriorityChecks.Run(check, pressure, gap.Findings[number - 1],
+            limited.Findings.Single(f => f.MetricId == "rail"));
+        CountercheckPriorityChecks.MissingEvidence(check, noSamples,
+            idleOnly.Findings.Single(f => f.MetricId == "fuel-rate"),
+            Stopped(null, false).Findings.Single(f => f.MetricId == "map"));
     }
 
     private static void CheckCounterchecks(Action<bool, string> check, ManeuverRecurrence joint,
