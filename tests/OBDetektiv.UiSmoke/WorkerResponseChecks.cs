@@ -650,6 +650,14 @@ internal static partial class OfflineWorkflows
             vm.ConfirmHardware=true;
             check(!vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"invalid-inspection-blocks-probe",vm.PreflightText);
         }
+        Prepare();
+        Send(vm.ProbeCommand, Reply(probe with { SupplyVoltage = 10.4 }), "_probe-worker", "bound");
+        check(vm.CurrentSupply?.FirstStop == 1 && vm.StandHint.Contains("Stopp bei Probe 1") &&
+            vm.StandHint.Contains("zurücksetzen") && !vm.CanConfirmStationary && !vm.CanQueryRoute,
+            "stopped-probe-explains-lock-and-reset", vm.StandHint);
+        Run(vm.ClearSupplyCommand);
+        check(!vm.HasSupply && !vm.StandHint.Contains("Stopp bei Probe") && !vm.CanQueryRoute,
+            "clear-supply-removes-warning-without-consent", vm.StandHint);
         foreach (var invalid in new[] { Reply(probe with { Source="simulation" }),Reply(probe with { DriverId="other" }),
             Reply(probe with { DriverSha256=null }),Reply(probe with { DriverSha256=new string('A',64) }),
             Reply(probe with { SupplyVoltage=null, VoltageUtc=null, VoltageStatus="timeout" }),Reply(probe with { SupplyVoltage=10.4 }),

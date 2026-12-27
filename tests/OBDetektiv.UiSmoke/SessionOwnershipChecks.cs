@@ -27,8 +27,58 @@ internal static partial class OfflineWorkflows
             check(vm.VisitStorageMessage.Contains("Versionshistorie nicht verfügbar") && vm.VersionHistory == null &&
                 File.ReadAllText(path) == "synthetic invalid SQLite file",
                 "unavailable-history-is-not-replaced", vm.VisitStorageMessage);
+            Run(vm.DossierLoadVehicleProfilesCommand);
+            check(vm.DossierStatus.Contains("Fahrzeugprofile nicht geladen") && vm.HistoryVehicles.Count == 0,
+                "corrupt-profile-list-has-no-fallback", vm.DossierStatus);
+            Run(vm.DossierCruiseCommand);
+            vm.ImportDossier(vm.ExportDossier() with { VehicleProfileId = Guid.NewGuid().ToString("N") });
+            Run(vm.DossierLoadReferencesCommand);
+            check(vm.DossierReferenceStatus.Contains("nicht geladen") && vm.DossierReferenceChoices.Count == 0 &&
+                !vm.DossierCanAttachReference, "corrupt-reference-list-cannot-attach", vm.DossierReferenceStatus);
+
+            string folder = Path.Combine(root, "visit-recovery");
+            if (Directory.Exists(folder)) throw new IOException("Fresh recovery folder expected.");
+            Directory.CreateDirectory(folder);
+            string marker = Path.Combine(folder, $"{Guid.NewGuid():N}.run");
+            File.WriteAllBytes(marker, [.. Guid.NewGuid().ToByteArray(), .. Guid.Empty.ToByteArray()]);
+            try
+            {
+                vm.StartVisitRecovery();
+                vm.StartVisitRecovery();
+                check(!vm.HasInterruptedVisit && vm.ShowVisitRecovery && vm.VisitRecoveryError.Contains("nicht verfügbar") &&
+                    File.Exists(marker), "recovery-read-failure-retains-marker", vm.VisitRecoveryError);
+                Run(vm.DismissVisitRecoveryCommand);
+                check(!vm.ShowVisitRecovery && File.Exists(marker),
+                    "dismissing-read-error-does-not-discard-evidence", vm.VisitRecoveryError);
+            }
+            finally
+            {
+                vm.EndVisitRecovery();
+                File.Delete(marker);
+                Directory.Delete(folder);
+            }
         }
         finally { File.Delete(path); }
+        // A file in place of the marker folder must not undo the committed visit.
+        var blocked = Path.Combine(root, "visit-recovery");
+        using (File.Open(blocked, FileMode.CreateNew, FileAccess.Write)) { }
+        var editor = new MainViewModel();
+        try
+        {
+            editor.StartVisitRecovery();
+            editor.VisitNotes = "Saved even without a recovery marker";
+            Run(editor.SaveVisitCommand);
+            WaitUntil(() => !editor.HasPendingVisitChanges && !editor.VisitStorageBusy, "save without recovery folder");
+            check(editor.ActiveVisit.Persisted is { } saved && editor.VisitRecoveryError.Contains("nicht verfügbar") &&
+                new HistoryStore(path).LoadVisit(saved.Id, null).Snapshot.Notes == editor.VisitNotes,
+                "blocked-marker-folder-preserves-committed-visit", editor.VisitRecoveryError);
+        }
+        finally
+        {
+            editor.EndVisitRecovery();
+            File.Delete(blocked);
+            File.Delete(path);
+        }
     }
 
     private static void ManualProfileResults(VisitRecurrencesViewModel view, HistoryStore store, VisitIndex index,

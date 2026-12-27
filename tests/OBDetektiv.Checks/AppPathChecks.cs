@@ -22,6 +22,19 @@ internal static class AppPathChecks
             File.WriteAllText(Path.Combine(legacy,"history.db"),"changed-legacy");
             AppPaths.PrepareRoot(local);
             check(File.ReadAllText(Path.Combine(root,"history.db"))=="new-db","Existing OBDetektiv folder is never overwritten by a second migration");
+            string collision = Path.Combine(local, "blocked");
+            string oldData = Directory.CreateDirectory(Path.Combine(collision, AppPaths.LegacyFolderName)).FullName;
+            string source = Path.Combine(oldData, "history.db");
+            File.WriteAllText(source, "original");
+            string target = Path.Combine(collision, AppPaths.FolderName);
+            File.WriteAllText(target, "reserved");
+            check(AppPaths.PrepareRoot(collision) == target && File.ReadAllText(target) == "reserved" &&
+                File.ReadAllText(source) == "original" && AppPaths.MigrationNote?.Contains("fehlgeschlagen") == true &&
+                !Directory.EnumerateDirectories(collision, "*.migrating-*").Any(),
+                "A failed migration removes only its staging copy and retains both originals");
+            File.Delete(target);
+            check(AppPaths.PrepareRoot(collision) == target && File.ReadAllText(Path.Combine(target, "history.db")) == "original" &&
+                File.ReadAllText(source) == "original", "A later migration can succeed after resolving a path collision");
             string fresh=Path.Combine(local,"fresh");
             Directory.CreateDirectory(fresh);
             check(AppPaths.PrepareRoot(fresh)==Path.Combine(fresh,"OBDetektiv") && !Directory.Exists(Path.Combine(fresh,"OBDetektiv")),

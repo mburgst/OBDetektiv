@@ -1,0 +1,181 @@
+using OBDetektiv.Core;
+using OBDetektiv.Desktop;
+using OBDetektiv.History;
+
+internal static class MeasurementCaptureChecks
+{
+    // Use a separate visit and database. The GUI and CLI inspect the same synthetic evidence.
+    private static TelemetryRecording Recording(int row, bool lowerLoad)
+    {
+        var frames = new List<TelemetryFrame>();
+        for (int section = 0; section < (lowerLoad ? 2 : 1); section++)
+        {
+            bool reduced = section == 0 && row > 0;
+            Dictionary<string, double> readings = new()
+            {
+                ["speed"] = 80, ["rpm"] = 2100, ["load"] = section == 0 ? 85 : 40,
+                ["coolant"] = 88, ["voltage"] = 14, ["iat"] = 32, ["baro"] = 100,
+                ["map"] = reduced ? 140 : 180, ["maf"] = reduced ? 40 : 60, ["rail"] = reduced ? 600 : 400
+            };
+            for (int i = 0; i < 6; i++)
+            {
+                var values = ObdMode01.Live(true).Where(p => readings.ContainsKey(p.Key))
+                    .Select(p => new Measurement(p.Key, p.Label, p.Unit, readings[p.Key], "ok")).ToArray();
+                frames.Add(new(DateTimeOffset.UnixEpoch.AddMinutes(row).AddSeconds(section * 15 + i), values));
+            }
+        }
+        return Telemetry.MakeDemo(1) with { Source = ElmLive.SimulationSource, Frames = frames };
+    }
+
+    internal static ManeuverRecurrence Create(string root)
+    {
+        var store = new HistoryStore(Path.Combine(root, "capture.db"));
+        var visit = new VisitSnapshot(Guid.NewGuid(), null, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
+            "Demo", "", "", "", "", null, "", null, null, null, null);
+        for (int i = 0; i < 3; i++)
+            store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), Recording(i, false)) }, i);
+        File.WriteAllText(Path.Combine(root, "capture.id"), visit.Id.ToString("N"));
+        Telemetry.SaveNew(Recording(4, true), Path.Combine(root, "capture.json"));
+        Telemetry.SaveNew(Recording(5, false), Path.Combine(root, "partial.json"));
+        var report = store.ReviewVisitManeuvers(visit.Id, null);
+        if (report.Findings.Single(f => f.MetricId == "map").Plan.Capture?.Kind != ManeuverCaptureKind.Recording ||
+            report.Findings.Single(f => f.MetricId == "rail").Plan.Capture?.Kind != ManeuverCaptureKind.Pair)
+            throw new InvalidOperationException("Expected one recording task and one independent pressure pair.");
+        return report;
+    }
+
+    internal static void Verify(string root, Action<bool, string> check)
+    {
+        var report = Create(root);
+        int Number(string id) => report.Findings.Select(f => f.MetricId).ToList().IndexOf(id) + 1;
+        var guide = new VisitCheckGuide(report, Number("map"), _ => throw new Exception("Unexpected save"));
+        var draft = guide.Capture!;
+        var plan = draft.Plan;
+        var good = Path.Combine(root, "capture.json");
+        var partial = Path.Combine(root, "partial.json");
+        OfflineWorkflows.MeasurementPicker(report, Number("map"), good, check);
+        void Navigate(string action) => draft.NavigateCommand.Execute(action);
+        void Open(Func<Task<string?>> picker)
+        {
+            var task = draft.OpenRecordingAsync(picker);
+            VisitRestartSmoke.WaitUntil(() => task.IsCompleted, "measurement file picker");
+            task.GetAwaiter().GetResult();
+        }
+        int requests = 0;
+        Task<string?> Unexpected() { requests++; return Task.FromResult<string?>(null); }
+
+        guide.SelectedAnswer = guide.Answers[0];
+        check(guide.CanSubmit && draft.HasTarget && draft.HasChannels && draft.Recording &&
+            draft.Source.Contains(report.Source!) && draft.RecordingHint.Contains("Beispieldaten") &&
+            draft.Heading.Contains("vorgeschlagen"), "capture-closed-simulation");
+        Navigate("unknown");
+        draft.NavigateCommand.Execute(null);
+        Navigate("append");
+        Navigate("review");
+        Navigate("enter");
+        Navigate("back");
+        Open(Unexpected);
+        check(!draft.Active && requests == 0 && guide.Note == "", "capture-closed-ignores-late-input");
+        Navigate("begin");
+        Navigate("begin");
+        check(draft.Preparing && !guide.CanSubmit && draft.Heading.StartsWith("1 von"), "capture-prepare-blocks-save");
+        Navigate("enter");
+        Navigate("back");
+        check(draft.Preparing && !draft.HasMessage, "capture-back-to-prepare");
+        Navigate("enter");
+        Navigate("enter");
+        Navigate("review");
+        check(draft.Entering && draft.Heading.StartsWith("2 von"), "capture-recording-requires-file");
+
+        var pending = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var selection = draft.OpenRecordingAsync(() => pending.Task);
+        Open(Unexpected);
+        Navigate("cancel");
+        check(draft.Busy && requests == 0 && draft.Entering && !guide.CanSubmit, "capture-only-one-picker");
+        pending.SetResult(null);
+        VisitRestartSmoke.WaitUntil(() => selection.IsCompleted, "cancel pending measurement file");
+        selection.GetAwaiter().GetResult();
+        check(!draft.Busy && !draft.HasMessage && draft.Entering, "capture-picker-cancel-preserves-stage");
+        Open(() => throw new IOException("picker unavailable"));
+        check(!draft.Busy && draft.Message.Contains("picker unavailable"), "capture-picker-failure-releases-lock");
+        Open(() => Task.FromResult<string?>(Path.Combine(root, "absent.json")));
+        check(draft.HasMessage && draft.Preview == "" && draft.Entering, "capture-read-failure-no-preview");
+        Open(() => Task.FromResult<string?>(partial));
+        check(draft.Entering && draft.Message.Contains("Geringere Last") && draft.Preview == "",
+            "capture-incomplete-second-section-not-accepted");
+        Open(() => Task.FromResult<string?>(good));
+        Open(Unexpected);
+        check(requests == 0 && draft.Reviewing && draft.Heading.StartsWith("3 von") && !draft.HasMessage &&
+            draft.Preview.Contains("140 kPa") && !guide.CanSubmit, "capture-review-before-append");
+        Navigate("back");
+        check(draft.Entering && draft.Preview == "", "capture-discard-preview");
+        Open(() => Task.FromResult<string?>(good));
+        Navigate("append");
+        check(guide.Suggestion is { Source: "recording-capture" } && guide.CanUseSuggestion,
+            "capture-after-append-uses-recording-context");
+        string note = guide.Note;
+        check(!draft.Active && guide.CanSubmit && note.Contains("map=140kPa") && draft.HasMessage &&
+            guide.Current!.Result == null, "capture-no-implicit-result");
+        Navigate("begin");
+        Navigate("enter");
+        Open(() => Task.FromResult<string?>(good));
+        Navigate("append");
+        check(guide.Note == note && !draft.Active, "capture-append-once");
+
+        var accepted = guide.Suggestion;
+        Navigate("begin");
+        Navigate("enter");
+        Open(() => Task.FromResult<string?>(good));
+        guide.UseSuggestionCommand.Execute(null);
+        check(!guide.CanUseSuggestion && guide.SuggestionLabel.Contains("Vorschau") && guide.SelectedAnswer == guide.Answers[0],
+            "preview-cannot-overwrite-independent-user-choice");
+        Navigate("cancel");
+        check(guide.Suggestion == accepted && guide.Note == note && guide.CanSubmit,
+            "cancelled-replacement-keeps-previous-accepted-evidence");
+        guide.UseSuggestionCommand.Execute(null);
+        guide.Note = "Independent text";
+        check(guide.SelectedAnswer == null && !guide.CanSubmit && guide.Suggestion == guide.Plan.Suggestion,
+            "removing-accepted-evidence-revokes-prefill");
+        var pairGuide = new VisitCheckGuide(report, Number("rail"), _ => throw new Exception("Unexpected save"));
+        var pair = pairGuide.Capture!;
+        pairGuide.Note = null!; // A cleared text binding can return null.
+        pair.NavigateCommand.Execute("begin");
+        pair.NavigateCommand.Execute("enter");
+        pair.First = pair.Second = "0";
+        pair.Context = "Test";
+        pair.NavigateCommand.Execute("review");
+        pair.NavigateCommand.Execute("append");
+        check(pairGuide.Note?.Contains("0 bar") == true && !pair.Active, "capture-cleared-note-starts-fresh");
+        pair.NavigateCommand.Execute("begin");
+        pair.NavigateCommand.Execute("enter");
+        pair.OpenRecordingAsync(Unexpected).GetAwaiter().GetResult();
+        check(requests == 0 && !pair.Recording && pair.HasTarget && !pair.HasChannels &&
+            pair.FirstLabel.EndsWith("(bar)") && pair.SecondLabel.EndsWith("(bar)"), "capture-independent-pair");
+        pair.First = "500";
+        pair.Second = "495";
+        pair.Context = "Prüfstand";
+        pair.NavigateCommand.Execute("review");
+        var exact = new string('a', ManeuverCheckResult.MaxNoteLength - pair.Preview.Length - 3);
+        pairGuide.Note = exact;
+        pair.NavigateCommand.Execute("append");
+        check(!pair.Active && pairGuide.Note.Length == ManeuverCheckResult.MaxNoteLength &&
+            pairGuide.Note.StartsWith(exact + " · ") && !pairGuide.CanSubmit, "capture-exact-note-boundary");
+
+        VisitMeasurementCapture Draft(string source, ManeuverCapturePlan task) =>
+            new(task, report with { Source = source }, Number("map"), _ => false);
+        var independent = plan with { Kind = ManeuverCaptureKind.Context, FirstLabel = "Vorher", SecondLabel = "Nachher" };
+        var detached = Draft("simulation", independent);
+        detached.NavigateCommand.Execute("begin");
+        detached.NavigateCommand.Execute("cancel");
+        check(!detached.Active && !detached.HasMessage, "capture-detached-draft-ignores-cancel-notification");
+        var external = Draft(ExternalMeasurements.Source, independent);
+        check(external.FirstLabel == "Vorher" && external.SecondLabel == "Nachher" &&
+            external.RecordingHint.Contains("Kanalzuordnung"), "capture-external-hint-no-inferred-units");
+        check(Draft("simulation", plan).RecordingHint.Contains("Beispieldaten") &&
+            Draft(ElmLive.Source, plan).RecordingHint.Contains("Erweiterte Werte") &&
+            Draft(ElmLive.Source, independent).RecordingHint.Contains("vorhandene") &&
+            Draft("obd-mode01-experimental", plan).RecordingHint.Contains("freigegebene"), "capture-source-hints");
+        foreach (var cause in new[] { "fuel-demand", "pressure-reference", "measurement" })
+            check(!Draft(report.Source!, plan with { CauseId = cause }).HasTarget, $"capture-special-target-{cause}");
+    }
+}

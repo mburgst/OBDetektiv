@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <InternalsVisibleTo Include="OBDetektiv.Checks" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="schema.sql" />

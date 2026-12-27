@@ -164,6 +164,55 @@ if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.thr
 }
 Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
 Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
+# Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
+$taskDb = Join-Path $visitRoot 'capture.db'
+$taskId = Read-Utf8File (Join-Path $visitRoot 'capture.id')
+$taskList = @('history','visit-recurrences','-',$taskId,'--db',$taskDb)
+Invoke-OfflineCheck 'capture-list' ($cli + $taskList)
+$tasks = Read-Utf8File (Join-Path $logDir 'capture-list.stdout.txt') | ConvertFrom-Json
+$mapTask = $tasks.findings | Where-Object metricId -eq 'map'
+$railTask = $tasks.findings | Where-Object metricId -eq 'rail'
+if ($mapTask.recommendation.causeId -ne 'air-path' -or $railTask.recommendation.causeId -ne 'rail-control') {
+    throw 'Missing recording or independent pressure check.'
+}
+$task = @('history','visit-capture','-',$taskId,'--db',$taskDb)
+$airTask = $task + @([string]$mapTask.number,'air-path',$tasks.reviewId)
+$pairTask = $task + @([string]$railTask.number,'rail-control',$tasks.reviewId)
+$recordingFile = Join-Path $visitRoot 'capture.json'
+Invoke-OfflineCheck 'capture-recording' ($cli + $airTask + @('--recording',$recordingFile))
+$seen = Read-Utf8File (Join-Path $logDir 'capture-recording.stdout.txt') | ConvertFrom-Json
+if (!$seen.review.complete -or $seen.review.note -notmatch 'map=140kPa' -or $seen.reviewId -ne $tasks.reviewId) {
+    throw 'Expected a separate review with the matching pressure.'
+}
+Invoke-OfflineCheck 'capture-gap' ($cli + $airTask + @('--recording',(Join-Path $visitRoot 'partial.json')))
+$gap = Read-Utf8File (Join-Path $logDir 'capture-gap.stdout.txt') | ConvertFrom-Json
+if ($gap.review.complete -or $gap.review.note -or $gap.review.summary -notmatch 'Geringere Last') {
+    throw 'A missing lower-load section cannot provide a note.'
+}
+Invoke-OfflineCheck 'capture-manual' ($cli + $pairTask + @('--manual','600,5','590.2','Prüfstand'))
+$pair = Read-Utf8File (Join-Path $logDir 'capture-manual.stdout.txt') | ConvertFrom-Json
+if (!$pair.review.complete -or $pair.review.note -notmatch 'bar' -or $pair.review.note -notmatch 'Prüfstand') {
+    throw 'Pressure pair without units or provenance.'
+}
+Invoke-OfflineCheck 'capture-incomplete' ($cli + $pairTask + @('--manual','600','NaN','Test'))
+$invalid = Read-Utf8File (Join-Path $logDir 'capture-incomplete.stdout.txt') | ConvertFrom-Json
+if ($invalid.review.complete -or $invalid.review.note -or !$invalid.review.summary) { throw 'Invalid pair produced a note.' }
+Invoke-OfflineCheck 'capture-missing' ($cli + $task) 1
+Invoke-OfflineCheck 'capture-profile-missing' ($cli + $task + @('--profile','1','cause','token','--recording')) 1
+Invoke-OfflineCheck 'capture-wrong-mode' ($cli + $pairTask + @('--recording',$recordingFile)) 1
+Invoke-OfflineCheck 'capture-value-for-file' ($cli + $airTask + @('--manual','10','12','Test')) 1
+Invoke-OfflineCheck 'capture-no-source' ($cli + $pairTask + @('--manual','10','12')) 1
+Invoke-OfflineCheck 'capture-file-extra' ($cli + $airTask + @('--recording',$recordingFile,'extra')) 1
+Invoke-OfflineCheck 'capture-unknown' ($cli + $pairTask + @('--other','Test')) 1
+foreach ($index in '0','99',[string]$mapTask.number) {
+    Invoke-OfflineCheck "capture-wrong-$index" ($cli + $task + @($index,'missing',$tasks.reviewId,'--recording',$recordingFile)) 1
+}
+Invoke-OfflineCheck 'capture-reopen' ($cli + $taskList)
+$afterCapture = Read-Utf8File (Join-Path $logDir 'capture-reopen.stdout.txt') | ConvertFrom-Json
+if ($afterCapture.reviewId -ne $tasks.reviewId -or ($afterCapture.findings | Where-Object recordedChecks -ne 0)) {
+    throw 'Reviewing evidence changed a stored outcome.'
+}
+
 $seriesId = Read-Utf8File (Join-Path $visitRoot 'recurrence.id')
 $recurrences = @('history','visit-recurrences','-',$seriesId,'--db',$visitDb)
 Invoke-OfflineCheck 'visit-recurrences' ($cli + $recurrences)

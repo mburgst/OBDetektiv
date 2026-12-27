@@ -30,7 +30,7 @@ public sealed partial class HistoryStore
     {
         cancellation.ThrowIfCancellationRequested();
         using var connection = Open(create: false);
-        long version = DataVersion(connection, null);
+        var version = new ReviewVersion(connection);
         // Keep only digests of the recordings actually used. Note-only revisions should not
         // invalidate a check, but a different reference, vehicle, acquisition or sample must.
         var recordings = new List<string>();
@@ -43,7 +43,7 @@ public sealed partial class HistoryStore
 
         // Acquire the write lock only after analysis. Reject a concurrent commit during the read.
         using var transaction = connection.BeginTransaction(deferred: edit == null);
-        if (DataVersion(connection, transaction) != version) throw ReviewChanged();
+        version.Verify(transaction);
         var results = ReadChecks(transaction, reference, basis);
         string Token() => Digest(new { basis, results = results.Select(p => new { p.Key, p.Value }) });
         string token = Token();
@@ -81,6 +81,17 @@ public sealed partial class HistoryStore
 
     private static InvalidOperationException ReviewChanged() =>
         new("Vergleich oder Prüfergebnisse wurden geändert. Bitte die Versionshistorie erneut öffnen.");
+
+    // PRAGMA data_version can only be compared on the same connection, across the analysis.
+    internal readonly struct ReviewVersion(SqliteConnection connection)
+    {
+        private readonly long _initial = DataVersion(connection, null);
+
+        internal void Verify(SqliteTransaction transaction)
+        {
+            if (DataVersion(connection, transaction) != _initial) throw ReviewChanged();
+        }
+    }
 
     private static long DataVersion(SqliteConnection connection, SqliteTransaction? transaction)
     {
