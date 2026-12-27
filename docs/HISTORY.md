@@ -78,6 +78,12 @@ The first suggestion follows the ranking. After a result, only unchecked causes 
 
 For pressure and airflow, the companion direction refers to the same section. A null direction leaves the association open. `contextChanged` includes notices, while `contextSignals` lists only context channels with a confirmed shift of both mean and median. No check starts a measurement or marks a cause as verified.
 
+### Guided check plan
+
+The overview exposes `recordedChecks` and `totalChecks` per finding. A numbered `visit-recurrences` response and every successful `visit-check` response include `finding.plan`. The plan contains `total`, the one-based `currentStep`, `completed` in order of last save, and `remaining`. Each entry contains `causeId`, `title`, `step` and `outcome`. Notes stay on the individual hypothesis. An inconclusive result counts as recorded.
+
+For a guided workflow, read the first entry in `remaining`. Look up its `causeId` in `hypotheses` to see the interpretation. After checking the evidence, submit that ID and the current `reviewId` via `visit-check`. Read the updated plan from the response before continuing. Only the first pending item is selected by the recommendation. Later entries preview the remaining rank order. Corrections can reorder it. When `currentStep` is null, `remaining` is empty and the recommendation describes what additional evidence is needed. Use the same numbered comparison to resume after restarting. The plan is derived from the recorded results and requires no separate storage.
+
 ### Recording a manual check (schema 5)
 
 ```text

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Geführter Prüfplan** · Für wiederkehrende Auffälligkeiten zeigt die Versionshistorie jeweils eine Prüfung mit Begründung und Auswertungshilfe. Nach dem Speichern passt sich die Reihenfolge automatisch an. Desktop und CLI zeigen Fortschritt, bisherige Ergebnisse und offene Prüfungen auch nach einem Neustart.
+
 - **Nächster Prüfschritt** · Desktop und CLI empfehlen zu jeder wiederkehrenden Auffälligkeit eine offene Prüfung mit Begründung. Sind alle Ergebnisse erfasst, zeigen sie, welche zusätzlichen Belege zur Eingrenzung fehlen.
 
 - **Prüfergebnisse** · In der Versionshistorie und per `history visit-check` lassen sich stützende, widersprechende und unklare Ergebnisse mit einer Notiz speichern, korrigieren oder zurücksetzen. Die Rangfolge wird neu berechnet. Der erste gespeicherte Befund erweitert die lokale Datenbank auf Schema 5. Ältere Programmstände bis Schema 4 können sie danach nicht mehr öffnen.

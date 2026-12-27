@@ -110,9 +110,12 @@ internal static partial class OfflineWorkflows
         view.CheckNote = "Profilnotiz";
         try { Submit("supports"); }
         finally { view.PropertyChanged -= LeaveProfile; }
+        check(view.AcrossProfile && view.SelectedCause?.Cause.Id == id && view.CheckMessage.Contains("gespeichert") &&
+            view.CheckNote == "Profilnotiz" && view.CanResetCheck, "manual-save-blocks-scope-change", view.CheckMessage);
+        view.AcrossProfile = false;
         check(!view.AcrossProfile && !view.HasFindings && view.SelectedCause == null &&
             view.CheckNote == "" && view.CheckMessage == "" && !view.CanResetCheck,
-            "manual-late-result-must-not-reopen-profile", view.Status + " " + view.CheckMessage);
+            "manual-leave-profile-clears-check", view.Status + " " + view.CheckMessage);
         view.AcrossProfile = true;
         WaitUntil(() => view.HasFindings, "return to profile");
         view.SelectedCause = view.Causes.Single(c => c.Cause.Id == id);
@@ -125,9 +128,28 @@ internal static partial class OfflineWorkflows
         }
         finally { stale.PropertyChanged -= LeaveProfile; }
         saved = store.ReviewVisitManeuvers(index.Id, index.ProfileId, true);
+        check(stale.AcrossProfile && stale.CheckMessage.Contains("Nicht gespeichert") && stale.CanResetCheck,
+            "manual-stale-conflict-keeps-current-scope", stale.CheckMessage);
+        stale.AcrossProfile = false;
         check(stale.CheckMessage == "" && stale.CheckNote == "" && !stale.HasFindings &&
             saved.Findings.Single().Hypotheses.Single(h => h.Id == id).Result?.Note == "Profilnotiz",
             "manual-stale-error-stays-with-original-profile", stale.CheckMessage);
+        // A guide must never accept a result on behalf of another or already replaced step.
+        view.IsGuided = true;
+        var guide = view.Guide!;
+        guide.SubmitCommand.Execute(null);
+        view.RecordCheckCommand.Execute("clear");
+        check(!guide.CanSubmit && !view.SavingCheck && view.CheckNote == "Profilnotiz" &&
+            view.GuideLabel == "Zur Ursachenliste", "guide-needs-an-answer-and-blocks-list-edits", view.CheckMessage);
+        guide.SelectedAnswer = guide.Answers.First();
+        guide.SelectedAnswer = guide.Answers.First();
+        check(guide.CanSubmit, "guide-answer-enables-submit", guide.Progress);
+        guide.SelectedAnswer = null;
+        view.IsGuided = false;
+        guide.SelectedAnswer = guide.Answers.First();
+        guide.SubmitCommand.Execute(null);
+        check(!view.SavingCheck && view.GuideLabel == "Prüfplan fortsetzen", "inactive-guide-cannot-submit", view.CheckMessage);
+
         // Leave the supported result in place and follow only open alternatives.
         int remaining = view.Causes.Count - 1;
         while (remaining > 0)
@@ -143,6 +165,15 @@ internal static partial class OfflineWorkflows
             check(view.Causes.Count(c => c.Cause.Result == null) == remaining,
                 "recommendation-records-one-outcome-" + remaining, view.CheckMessage);
         }
+        view.IsGuided = true;
+        guide.SubmitCommand.Execute(null);
+        var finished = view.Guide!;
+        finished.SelectedAnswer = finished.Answers.First();
+        finished.SubmitCommand.Execute(null);
+        check(!view.SavingCheck && !finished.CanSubmit && !finished.HasStep && !finished.HasPreview &&
+            finished.HasResults && finished.Heading.Contains("Alle Ergebnisse"), "closed-guide-ignores-late-input", view.CheckMessage);
+        view.IsGuided = false;
+        check(view.GuideLabel == "Prüfplan ansehen", "completed-plan-can-be-reviewed", view.GuideLabel);
         var previous = view.SelectedCause;
         view.SelectRecommendationCommand.Execute(null);
         check(view.Recommendation is { CauseId: null, Step.Length: > 0 } && !view.CanSelectRecommendation &&
@@ -156,7 +187,8 @@ internal static partial class OfflineWorkflows
         check(!view.SavingCheck && view.CheckMessage == "" && view.CheckNote == "" && !view.CanResetCheck,
             "manual-empty-view-has-no-leftover-note-or-status", view.CheckMessage);
         view.SelectRecommendationCommand.Execute(null);
-        check(!view.CanSelectRecommendation && view.Recommendation == null && view.SelectedCause == null,
+        view.IsGuided = true;
+        check(!view.IsGuided && !view.CanSelectRecommendation && view.Recommendation == null && view.SelectedCause == null,
             "empty-comparison-has-no-recommendation", view.Status);
     }
 

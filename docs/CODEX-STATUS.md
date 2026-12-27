@@ -1309,3 +1309,25 @@ Unter **Nächster Prüfschritt** nennt die Versionshistorie Ursache, Prüfung un
 ### Grenzen und nächster Schritt
 
 Die Reihenfolge ist eine qualitative Prüfhilfe innerhalb desselben Befunds. Ein manueller Befund bleibt ungeprüft. Die Auswahl der Gegenproben an unabhängig beurteilten Aufnahmen auf ihren diagnostischen Nutzen prüfen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Geführte Eingrenzung bei wiederkehrenden Auffälligkeiten
+
+Unter **Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** lässt sich für den ausgewählten Befund ein Prüfplan starten, fortsetzen oder nach der letzten Eingabe ansehen. Die Führung zeigt die aktuelle Aufgabe mit Begründung und Auswertungshilfe, die vorläufige Reihenfolge, die bisherigen Ergebnisse und den Fortschritt. Der Nutzer wählt für jeden Schritt ein Ergebnis und speichert ausdrücklich. Erst ein erfolgreicher Schreibvorgang öffnet die nächste Frage. Bei einem Konflikt bleiben die Eingaben sichtbar. In der freien Ursachenliste lassen sich Befunde korrigieren oder zurücksetzen.
+
+`ManeuverCheckPlan` leitet den aktuellen Schritt aus derselben Empfehlung wie die freie Auswahl ab. Die weiteren offenen Prüfungen folgen zunächst der Rangliste. Die aktuelle Beleglage entscheidet nach jeder Eingabe neu. Der Plan enthält pro Ursache das zuletzt gespeicherte Ergebnis. „Unklar“ zählt als erfasst. Nach der letzten Eingabe folgt eine Empfehlung für zusätzliche Belege. Ein vollständiger Prüfplan belegt keine Fehlerursache.
+
+Die CLI-Übersicht nennt `recordedChecks` und `totalChecks`. Der nummerierte Vergleich und `history visit-check` liefern `finding.plan` einschließlich `currentStep`, `completed` und `remaining`. Ein Plan benötigt keine zusätzliche Speicherung oder Migration. Nur gespeicherte Ergebnisse und Notizen bleiben nach dem Schließen erhalten. Ein Vergleich mit anderer Messgrundlage erhält einen eigenen Plan.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte einschließlich transitiver Pakete und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Keine neuen Abhängigkeiten.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 175 Schritte einschließlich 5.930 C#-Prüfungen, 2.290 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfungen für den Plan.
+- Separater CLI-Test an einer Kopie der synthetischen Testdatenbank mit fünf aufeinanderfolgenden Prüfungen. Ergebnisänderungen, die drei Abschlussfälle, Zurücksetzen, Wiederöffnen, Trennung von Kanal und Profil sowie die unveränderte Terminversion und Datenbankintegrität wurden geprüft.
+- Zusätzliche C#-Prüfung mit 2.560 Ergebniskombinationen für vier synthetische Befunde. Bei 1.912 offenen Plänen stimmten die nächste Prüfung, die Vorschau und die erfassten Ergebnisse überein. Bei 648 vollständig bearbeiteten Plänen gab es keine weitere Ursache zur Eingabe.
+- Separater Avalonia-Bedienungstest im hellen und dunklen Design mit fünf Eingaben, Wechsel zur Gegenprobe nach dem ersten Befund, Pause, Abschluss, doppelter Übermittlung eines früheren Schritts, Profilwechsel und konkurrierender Änderung. Zwei getrennte Avalonia-Prozesse auf derselben Testdatenbank zeigten in einem 950 × 790 großen Fenster nach dem Neustart Schritt 2 von 5 mit dem gespeicherten Befund, erhaltener Notiz und leerer Folgeeingabe.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 2 -Verbose` mit leeren Testprofilen unter hoher Last. Die Fenster erschienen nach 5,378 und 7,992 s, die Navigation war nach 9,322 und 9,196 s bereit. Beide Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde in beiden Läufen überschritten. Nach Abschluss der Suite bei weiterhin hoher Last erschien mit `-Runs 1 -Verbose` das Fenster nach 4,025 s und die Navigation war nach 5,523 s bereit. Der Prozess endete regulär. Die Startzeit bei geringer Last bleibt zu prüfen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Reihenfolge gilt für eine konkrete wiederkehrende Auffälligkeit. Der Plan führt ausschließlich durch die vorhandenen, manuell zu beurteilenden Prüfungen. Die Trennschärfe an unabhängig markierten Aufnahmen prüfen. Der manuelle Windows-Klicktest und die Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.

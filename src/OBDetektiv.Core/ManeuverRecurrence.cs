@@ -14,6 +14,7 @@ public sealed record RecurringManeuverFinding(ManeuverSection Reference, string 
     public string PossibleCause => Hypotheses[0].Title;
     public ManeuverRecommendation Recommendation => ManeuverRecommendation.For(this);
     public string NextCheck => Recommendation.Step;
+    public ManeuverCheckPlan Plan => ManeuverCheckPlan.For(this);
     public int Assessed => Hits.Count + Opposite + BelowThreshold + Notices;
 }
 
