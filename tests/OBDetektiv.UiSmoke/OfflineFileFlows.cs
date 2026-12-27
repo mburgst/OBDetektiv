@@ -265,6 +265,16 @@ internal static partial class OfflineWorkflows
         Dispatch(async () => copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
         check(vm.VisitStatus.Contains("kopiert") && copied?.Contains("Kurzbericht") == true && copied.Contains("SIMULATION"),
             "copy-simulated-visit-summary", vm.VisitStatus);
+        var priorClipboardText = copied;
+        Dispatch(async () => await vm.CopyVisitSummaryAsync(null));
+        Dispatch(async () => await vm.CopyWorkshopTextAsync(null));
+        check(vm.VisitStatus == "Zwischenablage nicht verfügbar." && vm.WorkshopCopyStatus == vm.VisitStatus,
+            "unavailable-clipboard-replaces-earlier-success", vm.VisitStatus);
+        Dispatch(async () => await vm.CopyVisitSummaryAsync(_ => Task.FromException(new IOException("busy"))));
+        Dispatch(async () => await vm.CopyWorkshopTextAsync(_ => throw new UnauthorizedAccessException("denied")));
+        Dispatch(async () => copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+        check(vm.VisitStatus == "Nicht kopiert · busy" && vm.WorkshopCopyStatus == "Nicht kopiert · denied" &&
+            copied == priorClipboardText, "failed-copies-keep-clipboard-and-separate-status", vm.WorkshopCopyStatus);
         NonLocal("SaveElmFaults",()=>vm.ElmFileStatus);
         Run(vm.VehicleDataSimulateCommand);
         Click("CompareVehicleData", Export("SaveVehicleData"));

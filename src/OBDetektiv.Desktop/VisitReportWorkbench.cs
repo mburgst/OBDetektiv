@@ -134,6 +134,28 @@ public sealed partial class MainViewModel
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
     public string? WorkshopText() => ActiveVisit.Faults?.Sections is { } s
         ? WorkshopNote.Build(s, ActiveVisit.Faults?.Simulated == true, ActiveVisit.FaultsMatchData ? VehicleData : null, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
+
+    internal async Task CopyVisitSummaryAsync(Func<string, Task>? write) =>
+        VisitStatus = await CopyTextAsync(write, () => VisitSummary.Text(VisitInput(), Report.Picture),
+            "Kurzbericht in die Zwischenablage kopiert. In Nachricht oder E-Mail einfügen; vorher kurz durchlesen.");
+
+    internal async Task CopyWorkshopTextAsync(Func<string, Task>? write)
+    {
+        if (WorkshopText() is not { } text) return;
+        WorkshopCopyStatus = await CopyTextAsync(write, () => text,
+            "Text in die Zwischenablage kopiert. Vor dem Weitergeben durchlesen.");
+    }
+
+    private static async Task<string> CopyTextAsync(Func<string, Task>? write, Func<string> read, string success)
+    {
+        if (write == null) return "Zwischenablage nicht verfügbar.";
+        try
+        {
+            await write(read());
+            return success;
+        }
+        catch (Exception ex) { return "Nicht kopiert · " + ex.Message; }
+    }
 }
 
 public sealed record FaultCardRow(string Title, string Status, string Urgency, string Advice, string Hint, Avalonia.Media.IBrush Accent, string History = "")
@@ -143,27 +165,18 @@ public sealed record FaultCardRow(string Title, string Status, string Urgency, s
 
 public partial class MainWindow
 {
+    private Func<string, Task>? ClipboardWriter => Clipboard is { } clipboard
+        ? text => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text)
+        : null;
+
     private async void CopyVisitSummary_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || Clipboard is not { } clipboard) return;
-        try
-        {
-            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, VisitSummary.Text(vm.VisitInput(), vm.Report.Picture));
-            vm.VisitStatus = "Kurzbericht in die Zwischenablage kopiert. In Nachricht oder E-Mail einfügen; vorher kurz durchlesen.";
-        }
-        catch (Exception ex) { vm.VisitStatus = "Nicht kopiert · " + ex.Message; }
+        if (DataContext is MainViewModel vm) await vm.CopyVisitSummaryAsync(ClipboardWriter);
     }
 
     private async void CopyWorkshopText_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || vm.WorkshopText() is not { } text) return;
-        try
-        {
-            if (Clipboard is not { } clipboard) { vm.WorkshopCopyStatus = "Zwischenablage nicht verfügbar."; return; }
-            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
-            vm.WorkshopCopyStatus = "Text in die Zwischenablage kopiert. Vor dem Weitergeben durchlesen.";
-        }
-        catch (Exception ex) { vm.WorkshopCopyStatus = "Nicht kopiert · " + ex.Message; }
+        if (DataContext is MainViewModel vm) await vm.CopyWorkshopTextAsync(ClipboardWriter);
     }
 }
 
