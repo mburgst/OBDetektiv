@@ -18,6 +18,7 @@ internal static class BindingEvidenceChecks
         var binding = new ProbeDriverBinding(driver.Id,path,hash);
         check(ProbeDriverBinding.ForEcu(driver.Id,binding.Options()) == binding, "Bound option roundtrip");
         Reject<ArgumentException>(()=>ProbeDriverBinding.ForEcu(" ",binding.Options()), "Empty driver reference");
+        Reject<ArgumentException>(()=>ProbeDriverBinding.ForEcu(driver.Id,null!),"Missing options");
         foreach (string[] options in new string[][] {
             [], ["--sha256",hash], ["--sha256",hash,"--dll-path",path,"extra"],
             ["--hash",hash,"--dll-path",path], ["--sha256",hash,"--path",path],
@@ -87,6 +88,27 @@ internal static class BindingEvidenceChecks
                     ProbeEvidenceReview.Summary(report).Contains(label),"Saved journal association and phase state: "+state);
                 check(ProbeEvidenceReview.Load(null,journal).Journal?.Association=="journal-only","Separate journal review");
             }
+            var detached=probe with { JournalRunId=null, DriverSha256=null, VoltageUtc=null,
+                SupplyVoltage=null, VoltageStatus=null };
+            File.WriteAllText(answer,ReportJson.Serialize(detached));
+            var alone=ProbeEvidenceReview.Summary(ProbeEvidenceReview.Load(answer,null));
+            check(alone.Contains("Spannung unbekannt") && alone.Contains("Kein Worker-Journal") &&
+                !alone.Contains("DLL SHA-256"),"Standalone probe without measured voltage or digest");
+            var separate=Guid.NewGuid().ToString("N");
+            foreach(var stage in new[]{WorkerStage.Process,WorkerStage.Open,WorkerStage.Version,WorkerStage.Close})
+            {
+                WorkerStageJournal.Append(folder.FullName,separate,stage,StageState.Enter);
+                if(stage!=WorkerStage.Process) WorkerStageJournal.Append(folder.FullName,separate,stage,StageState.Completed);
+            }
+            WorkerStageJournal.Append(folder.FullName,separate,WorkerStage.Process,StageState.Completed);
+            string recorded=Path.Combine(folder.FullName,separate+".jsonl");
+            var unlinked=ProbeEvidenceReview.Load(answer,recorded);
+            var unlinkedText=ProbeEvidenceReview.Summary(unlinked);
+            check(unlinked.Journal is {Association:"unlinked",State:"probe-phases-returned"} &&
+                unlinkedText.Contains("Zuordnung offen") && unlinkedText.Contains("UTC-Abstände"),
+                "Completed stage timeline is not proof of association");
+            check(ProbeEvidenceReview.Summary(ProbeEvidenceReview.Load(null,recorded)).Contains("Keine Adapterantwort"),
+                "A journal alone cannot replace a recorded probe");
             File.WriteAllText(answer,new string('x',ProbeEvidenceReview.MaxResultBytes+1));
             Reject<InvalidDataException>(()=>ProbeEvidenceReview.Load(answer,null),"Oversized response on disk");
         }

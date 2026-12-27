@@ -42,6 +42,25 @@ internal static class ManeuverViewChecks
         check(view.Rows[6].Before.Contains("2 nicht enthalten") && view.Rows[6].After=="Nicht enthalten" &&
             view.Rows[6].Difference=="–" && view.Rows[7].After.Contains("timeout") &&
             !view.Rows[7].After.Contains("nicht enthalten"),"maneuver-incomplete-values",view.Rows[6].ToString());
+        foreach (var (motion,temperature,label) in new[] {
+            (DrivingMotion.Idle,EngineTemperatureState.WarmingUp,"Leerlauf · wenig Last · Warmlauf"),
+            (DrivingMotion.RaisedRpm,EngineTemperatureState.Warm,"Erhöhte Drehzahl im Stand · wenig Last · warm"),
+            (DrivingMotion.Slowing,EngineTemperatureState.Unknown,"Verzögerung · wenig Last · Temperatur offen") })
+        {
+            var section=stop with { Motion=motion,Temperature=temperature };
+            var one=View(empty with { Sections=[new(section,section,[])] });
+            check(one.Choices.Single().Contains(label) && one.Coverage.Contains("Alle erkannten") &&
+                one.Heading.EndsWith("1 Paar"),"single-maneuver-"+motion,one.Choices.Single());
+        }
+        try
+        {
+            View(empty with { Sections=[new(stop with {Motion=(DrivingMotion)99},null,[])] });
+            check(false,"unknown-maneuver-not-silently-classified","invalid motion accepted");
+        }
+        catch(ArgumentOutOfRangeException e)
+        {
+            check(e.ParamName=="match","unknown-maneuver-not-silently-classified",e.Message);
+        }
         var changes=new List<string?>();
         void Changed(object? sender,System.ComponentModel.PropertyChangedEventArgs args)=>changes.Add(args.PropertyName);
         view.PropertyChanged+=Changed;

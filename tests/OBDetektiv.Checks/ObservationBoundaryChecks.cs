@@ -38,6 +38,19 @@ internal static class ObservationBoundaryChecks
             "Review unequal part numbers even with identical reachability");
         check(Compare(present with {Reachability="no-response",PartNumber=null},conflict with {Reachability="negative",PartNumber=null})
             .NextCheck.Contains("Zuordnung"),"Installation difference is not equivalent to reachability");
+        foreach (string? context in new[]{null," "," - ","Unbekannt","UNKNOWN"})
+            check(ReferenceScans.NormalizeContext(context)==null,"Unspecified capture context stays unknown");
+        Invalid(()=>ReferenceScans.NormalizeContext(new string('x',121)),"Reject oversized capture context");
+        Invalid(()=>ReferenceScans.Validate(left with {CaptureContext=" test "}),"Require normalized capture context");
+        Invalid(()=>ReferenceScans.Parse(null!),"Missing scan text");
+        Invalid(()=>ReferenceScans.Parse(new string('ä',ReferenceScans.MaxBytes/2+1)),"Bound UTF-8 rather than character count");
+        var untested=new ReferenceModule("01","not-tested","unknown");
+        check(!ReferenceScans.HasObservations(left with {Modules=[untested]}) &&
+            ReferenceScans.HasObservations(left with {Modules=[untested with {Installation="reported-absent"}]}),
+            "A manual installation observation need not include a reachability test");
+        var pressure=CsvAutoMapping.Suggest("Time (s);Saugrohrdruck [bar];Engine RPM (1/min)\n0;1;900\n?;2;920\n");
+        check(pressure.TimeFormat==null && pressure.Columns.Any(c=>c.Metric=="map" && c.Unit=="bar-absolute"),
+            "A mixed time column remains unresolved even with explicit pressure units");
         var file=Path.GetTempFileName();
         try
         {
