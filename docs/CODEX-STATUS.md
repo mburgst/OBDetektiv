@@ -1256,3 +1256,35 @@ Die Datenbank wechselt mit dem ersten erfolgreichen Eintrag in derselben Transak
 ### Grenzen und nächster Schritt
 
 Je Ursache und Vergleich bleibt der aktuelle Befund erhalten. Korrekturen ersetzen die frühere Eingabe. Die manuelle Beobachtung bleibt ungeprüft und beweist weder einen Defekt noch eine Reparatur. Die Bewertungsregeln mit unabhängig beurteilten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 2026-12-27 · Offline-Grenzfälle bei Messreihen und Terminwechseln
+
+Lokaler Windows-Lauf mit .NET SDK 10.0.116, Teststand `4b4d9a9`, Produktstand `6cd3f7f`. Der Vergleichsstand `0d0cbc8` hatte 4.034 von 4.412 Desktop-Zweigen (91,43 %) und insgesamt 20.457 von 22.551 Zweigen (90,71 %). Inzwischen gehört auch die Auswertung wiederkehrender Auffälligkeiten einschließlich der Ursachenbewertung aus `2ce2094` und `6cd3f7f` zum Produkt. Die Anzahl der messbaren Zweige hat sich dadurch geändert. Der spätere Funktionsstand `016b606` mit manuellen Prüfergebnissen ist nicht Teil dieser Messung.
+
+### Was geprüft wurde
+
+- Die Oberfläche behandelt einen abgebrochenen oder unvollständigen Messvorgang getrennt von einer erfolgreichen leeren Lesung. Gesperrte bzw. unbeschreibbare Ziele, verspätete Ereignisse aus CSV-Dialogen und die Wiedergabe mit Zeitlücken sind mit temporären Dateien oder im Speicher nachgestellt.
+- Bei gespeicherten Terminen bleiben frühere Messungen, offene Änderungen und die Zuordnung zum Fahrzeugprofil getrennt. Wiederholungen erfordern getrennte Aufnahmen. Änderungen der Last, entgegengesetzte Abweichungen und unvollständige Listen bleiben erkennbar. Für Ursachenhypothesen werden Rang, Gegenbefunde und die Rücknahme der Auswahl beim Profilwechsel geprüft.
+- Weitere Fälle prüfen unter anderem die Kühlmittel- und Öltemperatur, die Chronologie von Standmessungen, Referenzspuren, defekte SQLite-Zuordnungen und ungültige Argumente der CLI.
+
+### Ausführung und Ergebnis
+
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` nach lokaler Wiederherstellung ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.874 C#-Prüfungen, 2.290 Desktop-Prüfungen und elf Neustartphasen. `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 499 CLI-Grenzfällen, 70 synthetischen Beispielen und `validate-offline.ps1 -NoBuild` mit 171 erfolgreichen Schritten.
+- Quelltext-, Historien- und Dokumentationsprüfungen, Python-Tests und `git diff --check` bestanden. Für die Summen sind die Treffer und Gesamtzahlen der vier Module und der separat instrumentierten CLI addiert. Die Messregeln blieben unverändert. Die separate CLI-Messung lief auf `e2cc251` mit identischem Produktcode und denselben CLI-Tests. Die vier anderen Module wurden mit den ergänzten C#- und Desktop-Tests aus `4b4d9a9` gemessen. 62 im LCOV-Bericht fehlende Zeilenzuordnungen konnten anhand der Coverlet-JSON-Datei bei gleicher Anzahl an Treffern und Zweigen ergänzt werden.
+- Ein erster CLI-Gesamtlauf auf diesem Produktstand scheiterte beim Kompatibilitätstest eines lokalen Statusprozesses. Der Fehler ließ sich im vollständigen Wiederholungslauf mit unveränderten Zeitgrenzen nicht reproduzieren. Seine Ursache ist offen. Der fehlgeschlagene Lauf zählt nicht zur Abdeckung.
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 4.228 / 4.485 | 94,27 % | 6.620 / 6.721 | 98,50 % |
+| Core | 12.652 / 13.542 | 93,43 % | 9.697 / 9.804 | 98,91 % |
+| History | 372 / 400 | 93,00 % | 512 / 517 | 99,03 % |
+| J2534 | 2.138 / 2.491 | 85,83 % | 1.591 / 1.768 | 89,99 % |
+| CLI | 1.724 / 2.018 | 85,43 % | 863 / 1.047 | 82,43 % |
+| Gesamt | 21.114 / 22.936 | 92,06 % | 19.283 / 19.857 | 97,11 % |
+
+Der Desktop-Bereich für wiederkehrende Auffälligkeiten (`VisitRecurrencesViewModel.cs`) erreicht 71 von 71 Zweigen und 110 von 110 Zeilen. Die Fälle unterscheiden unter anderem drei getrennte, stabile Aufnahmen von drei Ständen einer einzigen Aufnahme.
+
+### Verbleibende Grenzen
+
+Noch offen sind 257 Desktop-Zweige und insgesamt 1.822 Zweige. Die Zähler umfassen auch generierten Code, defensive Abfragen, den nativen Programmstart und Treiberpfade. Als Nächstes gezielt noch erreichbare Fehler bei Prozessabbrüchen und Windows-Fensterereignissen mit isolierten Testprozessen prüfen. Der Avalonia-Test läuft ohne sichtbares Fenster. Kein realer Treiber-, Adapter- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
