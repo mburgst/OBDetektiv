@@ -1013,3 +1013,42 @@ Im [Standvergleich](TERMINE-UND-NACHPRUEFUNG.md) öffnet **Messdetails** die vol
 ### Grenzen und nächster Schritt
 
 Es findet keine zeitliche Synchronisierung verschiedener Aufnahmen statt. Gleiche Positionen können verschiedene Betriebszustände zeigen. Die persönliche Abnahme mit privaten Daten nach [Windows-Klicktest 12h](WINDOWS-KLICKTEST.md) bleibt offen. Ausschließlich offline geprüft, ohne Treiber-, Adapter- oder Fahrzeugzugriff. Keine Veröffentlichung.
+
+## 27. Dezember 2026 · Erweiterte Offline-Prüfung der Verzweigungen
+
+### Geprüfter Umfang
+
+- Produktcode `f463c83` mit Terminversionen und Terminvergleich. Die C#- und UI-Suiten liefen auf `cb4f1e8` mit identischen Produktquellen. Die ergänzenden Testfälle vergleichen unter anderem fehlende und hinzugekommene Beobachtungen in beiden Richtungen. Auswertungen beziehen sich auf die genannten Stände, spätere parallele Arbeiten an Reihendetails gehören nicht zu dieser Messung.
+- Die Windows-Oberfläche erhielt für die Tests einen unveränderlichen internen Worker-Client. Der normale Konstruktor verwendet die vorhandenen Prozessaufrufe. Die Tests verwenden ausschließlich vorbereitete Antworten. Windows-Treiber, Geräte und Fahrzeugschnittstellen wurden nicht geöffnet.
+- Die feste Motorabfragefolge lässt sich mit einer virtuellen Uhr und vorbereiteten Antworten prüfen. Reihenfolge, Zeitbudgets, Abbruch, ausbleibende Antwort, Ablehnung, leere Liste und Folgeabfragen werden getrennt geprüft. Keine neue Geräteschnittstelle oder Live-Freigabe.
+- Ungültige ELM-Einträge werden vor dem Zugriff auf die Antwort geprüft. Die Batterieauswertung weist negative Laufzeiten und widersprüchliche Empfangszeiten zurück. Nach einem ungültigen Mode-03-Ergebnis bleibt der Hinweis auf die unbekannte Fehlerlage sichtbar.
+- Wartungseingaben mit einem Folgetermin jenseits des Kalenders werden rechtzeitig abgewiesen. Das Fahrdiagramm begrenzt die Arbeit pro Achse auf 32 Intervalle und lässt bei unbrauchbarer Skala das Diagramm aus. Messwerte bleiben unverändert.
+- Die Historienprüfung erkennt die separat geprüfte Maskierungsdeklaration im Test des Terminvergleichs am genauen Pfad und am Fingerabdruck der Deklaration. Abweichende Werte, weitere Vorkommen und andere Dateien bleiben prüfpflichtig.
+
+### Ausführung unter Windows 11
+
+- .NET SDK 10.0.116, Release, Coverlet Console 10.1.1. Ein Zwischenbuild im gemeinsam bearbeiteten Arbeitsverzeichnis traf auf unterschiedliche Stände von CLI und History. Die Abschlussläufe erfolgten in getrennten lokalen Git-Arbeitsverzeichnissen.
+- `dotnet restore OBDetektiv.slnx -p:NuGetAudit=false --ignore-failed-sources`, `dotnet tool restore --ignore-failed-sources`, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -p:UseSharedCompilation=false` jeweils erfolgreich. Keine Warnung, kein Fehler. Für diesen Offline-Lauf fand keine neue Prüfung der Paketquellen statt.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` bestand mit 5.129 C#-Prüfungen, 1.218 UI-Prüfungen und elf Neustartphasen einschließlich Wiederherstellung und Versionswechsel.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` bestand mit 402 Prozessprüfungen, 70 synthetischen Beispielen und dem vollständigen `validate-offline.ps1 -NoBuild` mit 153 Prozessprüfungen. Diese Zahlen sind getrennte Testgruppen und enthalten Wiederholungen.
+- `py -3.12 -B -m unittest discover -s tools -p "test_*.py"` bestand mit sieben Tests. Statische Prüfungen mit `tools/verify_source.py`, `tools/check_docs.py`, `tools/check_source_history.py`, `git diff --check` und `git fsck --connectivity-only --no-dangling` bestanden.
+- Bei gleichem Produktcode stieg die Abdeckung von `VisitComparison.cs` durch zwölf Vergleichstests von 154 auf 236 der 240 Verzweigungen. 146 weitere Prüfungen zu Triggern, Offline-Regeln, Berichtsimporten und lückenhaften Vergleichszeiträumen deckten zusätzlich 134 Verzweigungen in zehn Dateien ab.
+- Auf dem neueren Produktstand `c9871e2` mit Reihendetails bestanden der Release-Build der Lösung, 4.990 C#- und 1.218 UI-Prüfungen sowie die CLI-Simulationen `next-check demo set` und `next-check demo gap`. `start.ps1 -Prepare` bereitete das lokale Desktop-Programm vor. Nach der Integration der 146 zusätzlichen Prüfungen bestanden auf `45122f2` der separate Release-Build von `tests/OBDetektiv.Checks` und alle 5.136 C#-Prüfungen. Diese separaten Kontrollläufe fließen nicht in die LCOV-Zahlen ein.
+
+### LCOV-Ergebnis
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 9.029 / 9.188 (98,27 %) | 11.467 / 12.662 (90,56 %) |
+| History | 491 / 501 (98,00 %) | 329 / 382 (86,13 %) |
+| Desktop | 5.872 / 6.292 (93,32 %) | 3.011 / 4.184 (71,96 %) |
+| J2534 | 1.579 / 1.768 (89,31 %) | 2.046 / 2.491 (82,14 %) |
+| Vier Hauptmodule | 16.971 / 17.749 (95,62 %) | 16.853 / 19.719 (85,47 %) |
+| CLI | 796 / 987 (80,65 %) | 1.574 / 1.956 (80,47 %) |
+| Produktcode einschließlich CLI | 17.767 / 18.736 (94,83 %) | 18.427 / 21.675 (85,01 %) |
+
+Der Vergleichsstand `b8abffc` erreichte bei allen fünf Modulen 91,84 % Zeilen- und 78,07 % Zweigabdeckung. Die Zahl der offenen Verzweigungen sank von 4.647 auf 3.248. Die Summen beruhen auf den absoluten Trefferzahlen. Die Bezugsgrößen sind durch neue Funktionen mitgewachsen. Generierter Code sowie echte Treiber- und Gerätepfade bleiben in den Berichten enthalten. Für 326 offene Zweige enthalten die LCOV-Dateien keine eindeutige Zeilenzuordnung. Die Gesamtquote zählt auch diese mit.
+
+### Grenzen und nächste Schritte
+
+Die Zahlen belegen keine vollständige Abdeckung aller offline erreichbaren Zweige. Die größten verbleibenden Gruppen betreffen die Befehlsauswahl und Fehlerbehandlung in `OBDetektiv.Cli/Program.cs`, die Windows-Treiberintegration in `Drivers.cs`, die Fensterereignisse in `MainWindow.axaml.cs` und das synthetische `Tp20NativeLab.cs`. Weitere Offline-Kandidaten sind Fehlerpfade bei Dateioperationen, unvollständige Historieneinträge und Zustandswechsel in der UI. Nicht jede rechnerische Alternative ist bei gültigen Eingaben erreichbar. LCOV unterscheidet das nicht automatisch. Die Abnahme mit GD101 und Fahrzeug, die unabhängige Prüfung sowie die Veröffentlichung bleiben offen. Alle Änderungen und Berichte blieben lokal. Die Preview wurde nicht veröffentlicht.
