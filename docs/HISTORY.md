@@ -27,6 +27,19 @@ A visit has a stable ID, original start time, last-save timestamp and revision. 
 
 `history visits PROFILE` lists visits for one vehicle. Use `-` for unassigned visits. `history visit-summary PROFILE VISIT_ID` reads a single visit without returning its notes or measurements. Pass a revision after the visit ID to inspect a particular version. Use `history visit-versions PROFILE VISIT_ID` for the newest-first list, including the current revision. All commands accept `--db PATH`.
 
+### Comparing two saved versions
+
+Choose **Stände vergleichen** in the version history. The left column shows the earlier revision, the right column a later revision of the same visit. You can compare two archived revisions. The comparison is read-only and excludes save timestamps and restore metadata.
+
+```text
+history compare-visit PROFILE VISIT_ID EARLIER LATER
+history compare-visit PROFILE VISIT_ID EARLIER LATER --details
+```
+
+Use `-` for unassigned visits. The default JSON lists the changed fields. With `--details`, the result also includes before and after values. This output can contain private text despite VIN masking. Long text is excerpted around the first difference. Measurement series compare stored positions and show the first difference in detail. They do not establish that observations were simultaneous or acquired under comparable conditions.
+
+### Restoring a saved version
+
 For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.
 
 ```text

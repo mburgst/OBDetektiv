@@ -162,6 +162,24 @@ internal static class VisitRestartSmoke
         Check(restore.IsEffectivelyEnabled && restore.IsEffectivelyVisible && (string?)restore.Content == "Stand 2 wiederherstellen",
             "visible restore action identifies the previewed version");
 
+        history.Comparing = true;
+        WaitUntil(() => history.HasChanges, "compare with latest version");
+        Check(!history.CanRestore && !restore.IsEffectivelyVisible && history.Later == index &&
+            history.Changes.Any(c => c.Field == "Notizen" && c.After == "Noch zu retten") &&
+            history.Changes.Any(c => c.Field == "Fehlerspeicher" && c.Before == "Nicht erfasst"),
+            "compare mode shows changes and hides the restore action");
+        history.Later = history.LaterChoices.Single(v => v.Revision == 3);
+        WaitUntil(() => history.Changes.Any(c => c.After == "Vor Prozessabbruch"), "two archived revisions");
+        vm.RestoreVisitVersionCommand.Execute(null);
+        Check(vm.ActiveVisit == original && vm.VisitNotes == "Noch zu retten" && !vm.HasPendingVisitChanges &&
+            store.LoadVisit(original.Id, null).Index == index, "comparison does not restore or schedule an autosave");
+        history.Selected = history.Earlier.Single(v => v.Revision == 3);
+        history.Selected = history.Earlier.Single(v => v.Revision == 2);
+        history.Comparing = false;
+        WaitUntil(() => history.CanRestore, "return to selected preview");
+        Check(history.Later == index && !history.HasChanges && history.Notes == "Letzte Eingabe vor dem Schließen",
+            "quick selection changes cannot leave a stale comparison or invalid version pair");
+
         // A second process writes after the preview. It must win without discarding local input.
         store.SaveVisit(original.Snapshot() with { Notes = "Anderes Fenster" }, index.Revision);
         vm.RestoreVisitVersionCommand.Execute(null);
@@ -198,6 +216,12 @@ internal static class VisitRestartSmoke
         Execute(vm, vm.ShowVisitVersionsCommand);
         var history = vm.VersionHistory!;
         Check(history.Earlier[0].RestoredFrom == 2, "restore source retained after restart");
+        history.Selected = history.Earlier.Single(v => v.Revision == 2);
+        history.Comparing = true;
+        history.Later = history.Earlier[0];
+        WaitUntil(() => history.Preview.Contains("denselben Inhalt"), "equal content after restoration");
+        Check(!history.HasChanges && !history.CanRestore, "same content produces an empty comparison");
+        history.Comparing = false;
         history.Selected = history.Earlier[1];
         WaitUntil(() => history.CanRestore, "previous head preview");
         Check(history.Notes == "Anderes Fenster", "previous head preview still readable");

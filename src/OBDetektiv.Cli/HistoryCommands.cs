@@ -25,6 +25,7 @@ internal static class HistoryCommands
                     "history vehicles",
                     "history visits PROFILE|-",
                     "history visit-versions PROFILE|- VISIT_ID",
+                    "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--details]",
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -63,6 +64,16 @@ internal static class HistoryCommands
                 Count(4);
                 return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
+            case "compare-visit":
+                if (a.Count != 7 || a[6] != "--details") Count(6);
+                long earlier = long.Parse(a[4], CultureInfo.InvariantCulture);
+                long later = long.Parse(a[5], CultureInfo.InvariantCulture);
+                var changes = store.CompareVisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2], earlier, later);
+                return new
+                {
+                    earlier, later, changedFields = changes.Select(c => c.Field),
+                    details = a.Count == 7 ? changes : null
+                };
             case "restore-visit":
                 Count(7);
                 if (a[6] != "--confirm") throw new ArgumentException("--confirm erforderlich");

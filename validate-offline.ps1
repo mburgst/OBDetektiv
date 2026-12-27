@@ -110,6 +110,17 @@ $restoredVisit = Read-Utf8File (Join-Path $logDir 'visit-restore-version.stdout.
 if ($restoredVisit.id -ne $visitId -or $restoredVisit.revision -ne 4 -or $restoredVisit.restoredFrom -ne 1) {
     throw 'Restore must append a new revision of the same visit.'
 }
+$compareVisit = @('history','compare-visit',$visitProfile,$visitId,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-compare' ($cli + $compareVisit + @('1','2'))
+$comparison = Read-Utf8File (Join-Path $logDir 'visit-compare.stdout.txt') | ConvertFrom-Json
+if (($comparison.changedFields -join ',') -ne 'Notizen' -or $comparison.details) { throw 'Expected only a change to the notes.' }
+Invoke-OfflineCheck 'visit-compare-details' ($cli + $compareVisit + @('1','2','--details'))
+$details = Read-Utf8File (Join-Path $logDir 'visit-compare-details.stdout.txt') | ConvertFrom-Json
+if ($details.details[0].before -ne 'Erste Notiz' -or $details.details[0].after -ne 'Fortgesetzt') { throw 'Wrong note comparison.' }
+Invoke-OfflineCheck 'visit-compare-restored' ($cli + $compareVisit + @('1','4'))
+$equalVersions = Read-Utf8File (Join-Path $logDir 'visit-compare-restored.stdout.txt') | ConvertFrom-Json
+if ($equalVersions.changedFields.Count -ne 0) { throw 'Expected identical restored content.' }
+Invoke-OfflineCheck 'visit-compare-invalid' ($cli + $compareVisit + @('2','2')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

@@ -14,6 +14,17 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 
 **Beim Schließen** wartet OBDetektiv auch auf Änderungen aus anderen geöffneten Terminen und Profilen. Scheitert eine Speicherung, erscheint eine Warnung. Mit **Zurück** bleiben die Eingaben im Fenster erhalten. Ursache beheben und erneut speichern. **Ohne Speichern schließen** verwirft alle Änderungen, die sich noch nicht sichern ließen.
 
+### Zwei Speicherstände vergleichen
+
+1. Unter **Berichte & Replay** den Termin öffnen und **Versionshistorie** wählen.
+2. Unter **Speicherstand** die ältere Fassung auswählen und **Stände vergleichen** einschalten. **Vergleichen mit** zeigt zunächst den aktuellen Stand. In dieser Liste lässt sich auch ein anderer, später gespeicherter Stand desselben Termins auswählen.
+3. Links stehen die früheren, rechts die später gespeicherten Angaben. Die Tabelle zeigt nur geänderte Bereiche. Haben zwei Stände denselben Inhalt, etwa nach einer Wiederherstellung, meldet die App genau das. Unterschiedliche Speicherzeiten allein zählen nicht als Änderung.
+4. **Stände vergleichen** wieder ausschalten, um zur Vorschau zurückzukehren, oder **Schließen** wählen. Der Vergleich ändert den Termin nicht. Nur in der Vorschau kannst du eine Fassung wiederherstellen.
+
+Bei längeren Notizen zeigt die Tabelle die Stelle der ersten Änderung. Bei Messreihen und Spannungskurven nennt sie die Zahl der Unterschiede und zeigt die erste Abweichung im Detail. Die Reihenfolge folgt den gespeicherten Einträgen. Zwei Messpunkte an derselben Position können zu unterschiedlichen Zeiten und unter anderen Bedingungen erfasst worden sein. Das Ergebnis belegt weder einen Defekt noch eine erfolgreiche Reparatur.
+
+**Nicht erfasst** bedeutet, dass in dieser Fassung der Befund fehlt. **Nicht gelesen** bezeichnet eine nicht gelesene Fehlerliste. **Keine Codes** setzt eine gelesene, leere Liste voraus.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

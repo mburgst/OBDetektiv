@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OBDetektiv.Desktop.VisitVersionsView" x:CompileBindings="False">
+  <Border Classes="panel">
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <ToggleButton Grid.Column="1" Content="Stände vergleichen" IsChecked="{Binding Comparing,Mode=TwoWay}"
+                      IsVisible="{Binding HasEarlier}"/>
+        <Button Grid.Column="2" Content="Schließen" Command="{Binding $parent[Window].DataContext.CloseVisitVersionsCommand}"/>
+      </Grid>
+      <StackPanel Spacing="8" IsVisible="{Binding HasEarlier}">
+        <Grid ColumnDefinitions="124,*" ColumnSpacing="8">
+          <TextBlock Text="Speicherstand" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding Earlier}" SelectedItem="{Binding Selected,Mode=TwoWay}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding VersionDisplay}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <Grid ColumnDefinitions="124,*" ColumnSpacing="8" IsVisible="{Binding Comparing}">
+          <TextBlock Text="Vergleichen mit" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding LaterChoices}" SelectedItem="{Binding Later,Mode=TwoWay}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding VersionDisplay}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+        <StackPanel IsVisible="{Binding Comparing}" Spacing="6">
+          <StackPanel IsVisible="{Binding HasChanges}">
+            <Border CornerRadius="5" Background="#204F87" Padding="10,7">
+              <Grid ColumnDefinitions="3*,4*,4*" ColumnSpacing="12">
+                <TextBlock Text="Bereich" Foreground="White" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="1" Text="{Binding LeftHeading}" TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="2" Text="{Binding RightHeading}" TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
+              </Grid>
+            </Border>
+            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Changes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Padding="10,8" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
+                      <Grid ColumnDefinitions="3*,4*,4*" ColumnSpacing="12">
+                        <TextBlock Text="{Binding Field}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Column="2" Text="{Binding After}" TextWrapping="Wrap"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Die Reihenfolge folgt den Speicherständen. Bei mehreren Abweichungen in einer Messreihe siehst du die erste im Detail."/>
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding !Comparing}">
+          <ScrollViewer MaxHeight="112" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Classes="muted"/>
+          </ScrollViewer>
+          <TextBlock Text="Beim Wiederherstellen entsteht ein neuer Stand. Die bisherige Fassung bleibt in der Liste." TextWrapping="Wrap"/>
+          <Button Content="{Binding RestoreLabel}" Command="{Binding $parent[Window].DataContext.RestoreVisitVersionCommand}"
+                  IsEnabled="{Binding CanRestore}" Background="#1463C6" Foreground="White" FontWeight="SemiBold"/>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -8,75 +8,150 @@ namespace OBDetektiv.Desktop;
 public sealed class VisitVersionsViewModel : INotifyPropertyChanged
 {
     private readonly HistoryStore _history;
+    private readonly IReadOnlyList<VisitIndex> _versions;
+    private readonly SemaphoreSlim _reader = new(1, 1);
     private VisitIndex? _selected;
-    private bool _ready;
+    private VisitIndex _later;
+    private bool _comparing;
+    private int _request;
 
     internal VisitVersionsViewModel(HistoryStore history, VisitIndex current, IReadOnlyList<VisitIndex> versions)
     {
         if (versions.FirstOrDefault()?.Revision != current.Revision)
             throw new InvalidOperationException("Der Termin hat sich geändert. Bitte Liste aktualisieren und Termin erneut öffnen.");
         _history = history;
+        _versions = versions;
         Current = current;
+        _later = current;
         Earlier = versions.Skip(1).ToArray();
         Selected = Earlier.FirstOrDefault();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    private void Notify(string name) => PropertyChanged?.Invoke(this, new(name));
+
     public VisitIndex Current { get; }
     public IReadOnlyList<VisitIndex> Earlier { get; }
+    public IReadOnlyList<VisitIndex> LaterChoices { get; private set; } = [];
     public bool HasEarlier => Earlier.Count > 0;
     public string Heading => HasEarlier
         ? $"Frühere Speicherstände · aktuell ist Stand {Current.Revision}"
         : "Für diesen Termin gibt es noch keinen früheren Speicherstand.";
     public string Preview { get; private set; } = "";
     public string Notes { get; private set; } = "";
-    public bool CanRestore => _ready;
+    public bool CanRestore { get; private set; }
     public string RestoreLabel => $"Stand {Selected?.Revision} wiederherstellen";
+    public IReadOnlyList<VisitChange> Changes { get; private set; } = [];
+    public bool HasChanges => Changes.Count > 0;
+    public string LeftHeading => Selected is { } selected ? HeadingFor(selected) : "";
+    public string RightHeading => HeadingFor(Later);
+
+    private static string HeadingFor(VisitIndex index) =>
+        $"Stand {index.Revision} · {VisitSnapshot.OriginText(index.Origin)}";
+
+    public bool Comparing
+    {
+        get => _comparing;
+        set
+        {
+            if (_comparing == value) return;
+            _comparing = value;
+            Notify(nameof(Comparing));
+            _ = RefreshAsync();
+        }
+    }
+
     public VisitIndex? Selected
     {
         get => _selected;
         set
         {
-            if (_selected == value || (value != null && !Earlier.Contains(value))) return;
+            if (value == null || _selected == value || !Earlier.Contains(value)) return;
             _selected = value;
-            PropertyChanged?.Invoke(this, new(nameof(Selected)));
-            PropertyChanged?.Invoke(this, new(nameof(RestoreLabel)));
-            _ = PreviewAsync(value);
+            LaterChoices = _versions.TakeWhile(v => v.Revision > value.Revision).ToArray();
+            if (_later.Revision <= value.Revision) _later = Current;
+            Notify(nameof(Selected));
+            Notify(nameof(RestoreLabel));
+            Notify(nameof(LaterChoices));
+            Notify(nameof(Later));
+            _ = RefreshAsync();
         }
     }
 
-    private async Task PreviewAsync(VisitIndex? selected)
+    public VisitIndex Later
     {
-        ShowPreview(selected == null ? "" : "Vorschau wird geladen …");
-        if (selected == null) return;
+        get => _later;
+        set
+        {
+            if (_later == value || !LaterChoices.Contains(value)) return;
+            _later = value;
+            Notify(nameof(Later));
+            if (Comparing) _ = RefreshAsync();
+        }
+    }
 
+    private async Task RefreshAsync()
+    {
+        if (Selected is not { } selected) return;
+        int request = ++_request;
+        var later = Later;
+        Show(Comparing ? "Stände werden verglichen …" : "Vorschau wird geladen …");
+        // Decode at most one pair at a time. Skip superseded selections before opening SQLite.
+        await _reader.WaitAsync();
         try
         {
-            var saved = await Task.Run(() => _history.LoadVisit(Current.Id, Current.ProfileId, selected.Revision));
-            if (Selected != selected) return;
-            var visit = saved.Snapshot;
-            var parts = new List<string> { VisitSnapshot.OriginText(visit.Origin) };
-            if (visit.Vehicle.Length > 0) parts.Add(VinMask.Apply(visit.Vehicle));
-            if (visit.Faults != null) parts.Add(visit.Faults.Value.Complete ? "Fehlerspeicher" : "Teillesung");
-            if (visit.Recording != null) parts.Add($"{visit.Recording.Value.Frames.Count} Messrahmen");
-            if (visit.Data != null) parts.Add("Fahrzeugdaten");
-            if (visit.Battery != null) parts.Add("Starttest");
-            ShowPreview(string.Join(" · ", parts),
-                string.IsNullOrWhiteSpace(visit.Notes) ? "Keine Notizen" : VinMask.Apply(visit.Notes));
+            if (request != _request) return;
+            if (Comparing)
+            {
+                var changes = await Task.Run(() => _history.CompareVisitVersions(
+                    Current.Id, Current.ProfileId, selected.Revision, later.Revision));
+                if (request != _request) return;
+                Show(changes.Count switch
+                {
+                    0 => "Beide Stände haben denselben Inhalt.",
+                    1 => "1 geänderter Bereich",
+                    _ => $"{changes.Count} geänderte Bereiche"
+                }, changes: changes);
+            }
+            else
+            {
+                var saved = await Task.Run(() => _history.LoadVisit(Current.Id, Current.ProfileId, selected.Revision));
+                if (request != _request) return;
+                var visit = saved.Snapshot;
+                Show(Describe(visit), string.IsNullOrWhiteSpace(visit.Notes) ? "Keine Notizen" : VinMask.Apply(visit.Notes));
+            }
         }
         catch (Exception ex)
         {
-            if (Selected == selected) ShowPreview("Vorschau nicht verfügbar · " + ex.Message);
+            if (request == _request)
+                Show((Comparing ? "Vergleich nicht verfügbar · " : "Vorschau nicht verfügbar · ") + ex.Message);
         }
+        finally { _reader.Release(); }
     }
 
-    private void ShowPreview(string summary, string? notes = null)
+    private static string Describe(VisitSnapshot visit)
+    {
+        var parts = new List<string> { VisitSnapshot.OriginText(visit.Origin) };
+        if (visit.Vehicle.Length > 0) parts.Add(VinMask.Apply(visit.Vehicle));
+        if (visit.Faults != null) parts.Add(visit.Faults.Value.Complete ? "Fehlerspeicher" : "Teillesung");
+        if (visit.Recording != null) parts.Add($"{visit.Recording.Value.Frames.Count} Messrahmen");
+        if (visit.Data != null) parts.Add("Fahrzeugdaten");
+        if (visit.Battery != null) parts.Add("Starttest");
+        return string.Join(" · ", parts);
+    }
+
+    private void Show(string summary, string? notes = null, IReadOnlyList<VisitChange>? changes = null)
     {
         Preview = summary;
         Notes = notes ?? "";
-        _ready = notes != null;
-        PropertyChanged?.Invoke(this, new(nameof(Preview)));
-        PropertyChanged?.Invoke(this, new(nameof(Notes)));
-        PropertyChanged?.Invoke(this, new(nameof(CanRestore)));
+        CanRestore = notes != null && !Comparing;
+        Changes = changes ?? [];
+        Notify(nameof(Preview));
+        Notify(nameof(Notes));
+        Notify(nameof(CanRestore));
+        Notify(nameof(Changes));
+        Notify(nameof(HasChanges));
+        Notify(nameof(LeftHeading));
+        Notify(nameof(RightHeading));
     }
 }
