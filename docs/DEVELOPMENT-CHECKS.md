@@ -46,7 +46,7 @@ Use the [Windows checklist](WINDOWS-KLICKTEST.md) to check scaling, keyboard nav
 
 ## Measuring coverage
 
-Use PowerShell 7 after the Release build. Run this separately from other builds and tests. Coverlet instruments the assemblies in the two test output folders and restores them on exit.
+Use PowerShell 7 after the Release build. Run this separately from other builds and tests. Coverlet instruments the assemblies in the two test output folders and restores them on exit. The script requires a completion message from both suites. If a test host terminates early, check the corresponding log for the first failure and repeat the full run after fixing it. An LCOV file alone does not establish that both suites completed.
 
 ```powershell
 dotnet tool restore
