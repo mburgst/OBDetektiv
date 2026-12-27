@@ -82,6 +82,8 @@ public static class ServicePlan
             if (i is null || string.IsNullOrWhiteSpace(i.Name) || i.Name.Length > 80) throw new InvalidDataException("Jeder Eintrag braucht einen Namen (höchstens 80 Zeichen).");
             if (i.IntervalKm is < 100 or > 500000 || i.IntervalMonths is < 1 or > 240 || i.LastKm is < 0 or > 2000000)
                 throw new InvalidDataException($"{i.Name}: Intervall oder Kilometerstand außerhalb des sinnvollen Bereichs.");
+            if (i.LastDate is { } last && i.IntervalMonths is { } months && last > DateOnly.MaxValue.AddMonths(-months))
+                throw new InvalidDataException("Der nächste Wartungstermin liegt außerhalb des darstellbaren Datumsbereichs.");
         }
         return items;
     }

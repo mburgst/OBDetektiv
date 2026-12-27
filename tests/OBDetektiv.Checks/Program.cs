@@ -29,6 +29,8 @@ GraEvidenceLimits.Run(Assert);
 EngineSessionChecks.Run(Assert);
 OfflineFrameChecks.Run(Assert);
 StoredEvidenceChecks.Run(Assert);
+ReportIntegrityChecks.Run(Assert);
+SnapshotAssessmentChecks.Run(Assert);
 EvidenceBoundaryChecks.Run(Assert);
 OfflineStandMatrix.Run(Assert);
 CsvBoundaryChecks.Run(Assert);

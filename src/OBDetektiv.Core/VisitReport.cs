@@ -268,6 +268,10 @@ public static class VisitReport
         double cMin = Math.Floor((cool.Min() - 5) / 10) * 10, cMax = Math.Ceiling((cool.Max() + 5) / 10) * 10;
         if (cMax - cMin < 30) { double mid = (cMax + cMin) / 2; cMin = Math.Floor((mid - 15) / 10) * 10; cMax = cMin + 30; }
         double top = Math.Max(60, speeds.Max()), sStep = top <= 80 ? 20 : top <= 160 ? 40 : 50, sMax = Math.Ceiling(top / sStep) * sStep;
+        // Imported measurements can be finite but outside any useful plot scale. Bound the SVG work
+        // independently of input magnitude and avoid incrementing a floating point value indefinitely.
+        double coolantSteps = (cMax - cMin) / 10, speedSteps = sMax / sStep;
+        if (coolantSteps is not (> 0 and <= 32) || speedSteps is not (> 0 and <= 32)) return "";
         const int W = 820, H = 220, L = 46, R = 52, T = 14, B = 30;
         var t0 = r.Frames[0].CapturedAt;
         double span = Math.Max(1.0 / 60, (r.Frames[^1].CapturedAt - t0).TotalMinutes);
@@ -286,10 +290,16 @@ public static class VisitReport
             return sb.ToString();
         }
         var s = new StringBuilder($"<h3>Kühlmittel und Geschwindigkeit</h3><svg viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Kühlmittel und Geschwindigkeit über die Zeit\">");
-        for (double c = cMin; c <= cMax + 0.1; c += 10)
+        for (int i = 0; i <= coolantSteps; i++)
+        {
+            double c = cMin + i * 10;
             s.Append($"<line x1=\"{L}\" x2=\"{W - R}\" y1=\"{Y((c - cMin) / (cMax - cMin))}\" y2=\"{Y((c - cMin) / (cMax - cMin))}\" class=\"grid\"/><text x=\"{L - 6}\" y=\"{Y((c - cMin) / (cMax - cMin))}\" class=\"axl\">{c.ToString("0", De)} °C</text>");
-        for (double v = 0; v <= sMax + 0.1; v += sStep)
+        }
+        for (int i = 0; i <= speedSteps; i++)
+        {
+            double v = i * sStep;
             s.Append($"<text x=\"{W - R + 6}\" y=\"{Y(v / sMax)}\" class=\"axr\">{v.ToString("0", De)}</text>");
+        }
         double bandLo = Math.Max(cMin, 80), bandHi = Math.Min(cMax, 90);
         if (bandHi > bandLo)
             s.Append($"<rect x=\"{L}\" y=\"{Y((bandHi - cMin) / (cMax - cMin))}\" width=\"{W - L - R}\" height=\"{F((bandHi - bandLo) / (cMax - cMin) * (H - T - B))}\" class=\"band\"/>");

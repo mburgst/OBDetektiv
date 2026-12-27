@@ -255,6 +255,7 @@ try
         Check(true, "visit-recovery-marker-validation");
         OfflineWorkflows.WorkerResponses(dataRoot,Check);
         OfflineWorkflows.LateEvents(window,dataRoot,Check);
+        OfflineWorkflows.ServiceInput(Check);
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
 }
