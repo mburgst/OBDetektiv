@@ -5,6 +5,7 @@ internal static partial class OfflineWorkflows
 {
     private static void VisitOverview(MainViewModel vm,string dir,Action<bool,string,string> check)
     {
+        ManeuverViewChecks.Run(check);
         check(vm.WorkshopText()==null && vm.StepFaultsState.Contains("offen") &&
             vm.StepLiveState.Contains("offen") && vm.StepReportState.Contains("offen") &&
             vm.StepAdapterState.Contains("offen"),"empty-overview",vm.VisitContents);

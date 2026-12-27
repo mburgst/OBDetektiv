@@ -1,0 +1,87 @@
+using OBDetektiv.Core;
+using OBDetektiv.Desktop;
+
+internal static class ManeuverViewChecks
+{
+    internal static void Run(Action<bool,string,string> check)
+    {
+        var time=DateTimeOffset.UnixEpoch;
+        var empty=new ManeuverComparison("simulation","simulation",true,0,0,[]);
+        VisitManeuversViewModel View(ManeuverComparison report)=>new(report,"A","B");
+        var blocked=View(empty with {Compatible=false, UnknownBefore=null, UnknownAfter=null});
+        check(!blocked.HasSections && blocked.Rows.Count==0 && blocked.Coverage.Contains("nicht zugeordnet") &&
+            blocked.Heading.Contains("keine passenden Paare"),"no-maneuvers-incompatible",blocked.Coverage);
+        var shortRun=View(empty with { UnknownBefore=3,UnknownAfter=1 });
+        check(shortRun.Coverage.Contains("Kein ausreichend langer") && shortRun.Coverage.Contains("links 3 · rechts 1"),
+            "missing-input-frames",shortRun.Coverage);
+
+        var stop=new ManeuverSection(DrivingMotion.Stationary,OperatingState.LowLoad,EngineTemperatureState.Cold,
+            1,4,time,time.AddSeconds(3),0,0,0,0,10);
+        var moving=new ManeuverSection(DrivingMotion.Accelerating,OperatingState.PartLoad,EngineTemperatureState.Hot,
+            5,8,time.AddSeconds(4),time.AddSeconds(7),30,40,2000,50,115);
+        ManeuverValue Value(double number)=>new(number,4,4,0,[]);
+        var noData=new ManeuverValue(null,0,4,4,[]);
+        var partial=new ManeuverValue(null,1,4,2,["timeout"]);
+        var matched=new ManeuverMatch(moving,moving with {MeanLoad=52},[
+            new("map","Druck","kPa",partial,noData),
+            new("load","Last","%",Value(50),Value(52)),
+            new("rpm","Drehzahl","rpm",Value(2000),Value(1999)),
+            new("maf","Luftmasse","g/s",Value(1),Value(1.0001)),
+            new("oil","Öl","°C",noData,partial with {Absent=0})]);
+        var view=View(empty with {Sections=[matched,new(stop,stop,[]),
+            new(stop,null,[new("rpm","Drehzahl","rpm",Value(0),null)]),
+            new(null,moving,[new("load","Last","%",null,Value(50))])]});
+        check(view.Heading.Contains("2 Paare") && view.Coverage.Contains("links 1 · rechts 1") &&
+            view.Choices[0].Contains("Beschleunigung · mittlere Last · heiß") &&
+            view.Choices[1].Contains("Stand bei 0 1/min · wenig Last · kalt") &&
+            view.Choices[2].Contains("nur links") && view.Choices[3].Contains("nur rechts"),
+            "maneuver-headings",string.Join(" / ",view.Choices));
+        check(view.Rows[3] is {Field:"Last",Difference:"+2 %-Pkt."} &&
+            view.Rows[4].Difference=="-1 rpm" && view.Rows[5].Difference.StartsWith("+") &&
+            view.Rows[5].Difference!="+0 g/s","maneuver-signed-deltas",string.Join(" / ",view.Rows));
+        check(view.Rows[6].Before.Contains("2 nicht enthalten") && view.Rows[6].After=="Nicht enthalten" &&
+            view.Rows[6].Difference=="–" && view.Rows[7].After.Contains("timeout") &&
+            !view.Rows[7].After.Contains("nicht enthalten"),"maneuver-incomplete-values",view.Rows[6].ToString());
+        var changes=new List<string?>();
+        void Changed(object? sender,System.ComponentModel.PropertyChangedEventArgs args)=>changes.Add(args.PropertyName);
+        view.PropertyChanged+=Changed;
+        foreach(int index in new[]{-1,4,0})view.SelectedIndex=index;
+        check(changes.Count==0 && view.SelectedIndex==0,"ignore-invalid-selection",view.Heading);
+        view.SelectedIndex=2;
+        check(changes.SequenceEqual(["SelectedIndex","Rows"]) && view.Rows.All(r=>r.After=="–") &&
+            view.Rows.Last().Before=="0 rpm","only-before-preserves-zero",view.Rows.Last().ToString());
+        view.PropertyChanged-=Changed;
+        view.SelectedIndex=3;
+        check(changes.Count==2 && view.Rows.All(r=>r.Before=="–") && view.Rows.Last().After=="50 %",
+            "only-after-keeps-missing",view.Rows.Last().ToString());
+
+        // Exercise the same presentation through the actual matcher, with deliberately short runs.
+        var demo=Telemetry.MakeDemo(1);
+        var visit=new VisitSnapshot(Guid.NewGuid(),null,time,VisitOrigin.Example,"Demo","","","","",
+            null,"",null,null,null,null);
+        TelemetryFrame Sample(int ms,double speed,double rpm=1800,double load=40) =>
+            new(time.AddMilliseconds(ms),demo.Frames[0].Values.Select(m=>m with {
+                Value=m.Id switch { "speed"=>speed,"rpm"=>rpm,"load"=>load,"coolant"=>88,_=>m.Value }
+            }).ToArray());
+        VisitSnapshot Save(TelemetryFrame[] frames)=>visit with {Recording=new(Guid.NewGuid(),demo with {Frames=frames})};
+        foreach(TelemetryFrame[] frames in new TelemetryFrame[][] {
+            [Sample(0,40),Sample(500,40),Sample(1000,40)],
+            [Sample(0,30),Sample(1000,32),Sample(2000,34)],
+            [Sample(0,46),Sample(1000,44),Sample(2000,42)],
+            [Sample(0,30),Sample(3000,32),Sample(6000,34),Sample(9000,36)],
+            [Sample(0,0,0),Sample(1000,30),Sample(2000,0,0)],
+            [Sample(0,0,800,20),Sample(1000,0,800,80),Sample(2000,0,800,20)] })
+        {
+            var saved=Save(frames);
+            var noPair=View(VisitComparison.Inspect(saved,saved).Maneuvers!);
+            check(!noPair.HasSections && noPair.Coverage.Contains("Kein ausreichend langer"),
+                "no-false-maneuver-"+frames[0].Values.Single(m=>m.Id=="speed").Value,noPair.Coverage);
+        }
+        VisitSnapshot At(params int[] times)=>Save(times.Select(t=>Sample(t,40)).ToArray());
+        var align=VisitComparison.Inspect(At(0,1000,2000,3000),At(0,900,900,1000,2000,3000));
+        check(align.Alignments is [{Matched:4,OnlyAfter:2,MaxDifferenceSeconds:0}] &&
+            align.SeriesDetails.Page(1,"Drehzahl").Rows.Select(r=>r.Field.Split(" · ")[0])
+                .SequenceEqual(["Messrahmen – ↔ 2","Messrahmen – ↔ 3"]),
+            "skip-later-duplicate-group-for-closer-time",string.Join(" / ",align.Alignments));
+    }
+}
