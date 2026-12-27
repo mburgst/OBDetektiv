@@ -502,11 +502,17 @@ internal static partial class OfflineWorkflows
                 vm.RealFaultText.Contains(valid==empty ? "Positive Antwort ohne" : "P0128"),"confirmed-list-or-positive-empty",vm.RealFaultText);
             check(vm.StandHint.Contains("abgeschlossen") && vm.StandardFaultSummary.Contains("J2534") &&
                 vm.FilteredStandardFaults.Count==(valid==empty ? 0 : 1),"bound-stand-summary",vm.StandHint);
+            Run(vm.FaultCaseCurrentCommand);
+            vm.FaultCaseJson=vm.FaultCaseJson;
+            check(vm.FaultCaseReady && vm.ExportFaultCase()!=null && vm.FaultCaseJson.Contains("manual-unverified"),
+                "current-report-remains-unverified",vm.FaultCaseStatus);
         }
         Prepare();
         vm.RecordNextProbe=true;
         Send(vm.ProbeCommand,Reply(probe) with { RunId="synthetic" },"_probe-worker","bound");
         check(vm.HasProbeJournal && vm.HardwareOperationInfo.Contains("synthetic") && !vm.RecordNextProbe,"journal-per-operation",vm.HardwareOperationInfo);
+        Run(vm.ReviewLastJournalCommand);
+        check(vm.LastJournalText.Length>0 && !vm.HardwareBusy, "review-unavailable-synthetic-journal",vm.LastJournalText);
         vm.SelectedDriver=null;
         check(!vm.CanConfirmProbe && !vm.CanConfirmStationary,"deselection-revokes-bound-data","");
         // Use the fake worker's response and the real desktop file handlers.
