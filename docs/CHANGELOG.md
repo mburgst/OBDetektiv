@@ -8,6 +8,10 @@
 
 - **Messwerte im Prüfplan** · Für den aktuellen Schritt schlagen Desktop und CLI ein Ergebnis vor und zeigen Messwertdifferenzen, Schwellen und fehlende Belege. Im Desktop füllt **Vorschlag übernehmen** die Auswahl aus. Erst beim Speichern ändert sich der Prüfplan.
 
+- **Gegenproben im Desktop und in der CLI** · Die Offline-Prüfungen verwenden dieselben synthetischen Messreihen für beide Oberflächen. Sie prüfen unter anderem fehlende Laststufen, widersprüchliche Druckwerte, doppelte Notizen und den Abbruch der Dateiauswahl. Ein Abgleich mit zwei SQLite-Verbindungen sichert den Schutz vor zwischenzeitlich geänderten Daten ab.
+- **Start und Wiederherstellung** · Neue Tests prüfen die Prozesspriorität bei einem Startfehler, den Erhalt eines gespeicherten Termins bei blockierter Wiederherstellungsdatei und einen erneuten Migrationsversuch nach einem Pfadkonflikt.
+- **Statische Dateiprüfung** · Für x86, x64 und ARM64 unterscheiden die Tests fehlende Exporte, ungültige Tabellen und ungültige Einzelziele. Die synthetischen Testdateien enthalten keine aufrufbaren Funktionen.
+
 - **Manuelle Prüfergebnisse und Messlücken** · Verlässt man einen Profilvergleich, verschwinden Notiz und Speicherstatus auch bei einer anschließenden leeren Auswahl. Der Warmlaufhinweis für einen ganzen Zehn-Minuten-Abschnitt setzt jetzt vollständige Kühlmittelwerte voraus. Desktop und HTML-Bericht benennen einen einzelnen weiteren Prüfpunkt korrekt.
 - **Offline-Tests** · Neue Fälle prüfen die Rangfolge und den Prüfplan bei gemischten Ergebnissen, konkurrierende Änderungen, den Abbruch der Gateway-Simulation und unvollständige Signalfolgen. Für Vorschläge aus Aufzeichnungen prüfen die Tests auch uneinheitliche Gegenproben und fehlende Vergleichswerte. Die Abdeckungsmessung verlangt eine Abschlussmeldung von beiden Testsuiten.
 
