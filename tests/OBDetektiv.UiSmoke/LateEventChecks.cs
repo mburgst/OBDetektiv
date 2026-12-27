@@ -21,11 +21,16 @@ internal static partial class OfflineWorkflows
             "OpenExternalCsv", "OpenWorkspace", "SaveWorkspace", "SaveMeasurement", "OpenFaultCase", "SaveFaultCase",
             "OpenWorkflow", "ResetWorkflow", "RemoveWorkflow", "ArchiveDossier", "OpenDossier", "SaveDossier",
             "SaveDossierHtml", "CompareDossier", "OpenEventPackage", "AnalyzeEvents", "AttachEvents",
-            "CompareEvents", "MarkEvents", "SaveEventReview"
+            "CompareEvents", "MarkEvents", "SaveEventReview", "SaveElmFaults", "SaveElm", "OpenElm", "SaveElmSheet",
+            "FirstIdDemo", "FirstIdSupply", "FirstIdReset", "TpDemo", "CanDemo", "GatewayTrace", "TpOpen", "FirstIdOpen",
+            "SaveVehicleFile", "OpenGraModules", "DemoGraModules", "SimulateGraDirect", "ClearGraModules", "ExportLocalData",
+            "SaveReferenceDrive", "CompareReferenceDrive", "CompareThermostat", "SaveVehicleData", "CompareVehicleData",
+            "SaveHistoryReport"
         ];
         foreach (var name in actions)
         {
-            var handler = typeof(MainWindow).GetMethod(name + "_Click",BindingFlags.NonPublic | BindingFlags.Instance)
+            var method = name.EndsWith("ReferenceDrive",StringComparison.Ordinal) ? name : name + "_Click";
+            var handler = typeof(MainWindow).GetMethod(method,BindingFlags.NonPublic | BindingFlags.Instance)
                 ?? throw new MissingMethodException(name);
             var click = handler.CreateDelegate<EventHandler<RoutedEventArgs>>(closed);
             Dispatch(() => click(closed, new RoutedEventArgs(Button.ClickEvent)));
