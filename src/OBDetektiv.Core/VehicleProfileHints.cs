@@ -34,9 +34,10 @@ public static class VehicleProfileHints
     public static double? DisplacementLiters(string? text)
     {
         var t = (text ?? "").ToLowerInvariant();
-        var ccm = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])(\d{3,4})\s*(ccm|cm3|cm³|cc)\b");
+        // Parse only invariant digits. The superscript in cm³ is not a regex word character.
+        var ccm = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])([0-9]{3,4})\s*(ccm|cm3|cm³|cc)(?![\w\p{N}])");
         if (ccm.Success) return Plausible(int.Parse(ccm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 1000.0);
-        var litres = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])(\d)[.,](\d)(?![\d.,])\s*(l\b|liter|[a-z])?");
+        var litres = System.Text.RegularExpressions.Regex.Match(t, @"(?<![\d.,])([0-9])[.,]([0-9])(?![\d.,])\s*(l\b|liter|[a-z])?");
         if (litres.Success && (litres.Groups[3].Success || DieselWords.Concat(PetrolWords).Any(w => t.Contains(w, StringComparison.Ordinal))))
             return Plausible(double.Parse(litres.Groups[1].Value + "." + litres.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
         return null;

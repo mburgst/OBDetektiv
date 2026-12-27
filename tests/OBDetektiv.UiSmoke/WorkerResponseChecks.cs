@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Windows.Input;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 using OBDetektiv.J2534;
@@ -166,6 +169,8 @@ internal static partial class OfflineWorkflows
             ElmExchange Time(ElmExchange e) => Stamp(e,n++);
             var dataTrace = data with { Adapter=Adapter(data.Adapter), Setup=data.Setup.Select(Time).ToArray(),Requests=data.Requests.Select(Time).ToArray() };
             Send(vm.VehicleDataCommand,Reply(dataTrace),"_elm-data-worker","data");
+            check(vm.StepFaultsState.Contains("Fahrzeugdaten") && !vm.StepFaultsState.Contains("Beispiel") &&
+                vm.VisitContents.Contains("✓ Fahrzeugdaten"),"timestamped-data-overview",vm.StepFaultsState);
             check(vm.HasVehicleData && vm.VehicleData?.FreezeFrameDtc=="P0128" && !vm.VehicleDataConsent,
                 "data-valid-"+save,vm.VehicleDataStatus);
             Ports();
@@ -185,6 +190,8 @@ internal static partial class OfflineWorkflows
             var live=l with { Adapter=Adapter(l.Adapter),Setup=l.Setup.Select(Time).ToArray(),Bitmaps=l.Bitmaps.Select(Time).ToArray(),
                 Samples=l.Samples.Select(row=>row.Select(Time).ToArray()).ToArray() };
             Send(vm.ElmLiveCommand,Reply(live),"_elm-live-worker","extended");
+            check(vm.StepLiveState.Contains("Messung, 10 Werte") && vm.VisitContents.Contains("✓ Live-Messung") &&
+                !vm.StepLiveState.Contains("Beispiel"),"recording-overview",vm.StepLiveState);
             check(client.Last.Contains(ElmLive.DriveConsent)==save && client.Last.Contains("--extended-values") &&
                 !vm.ElmLiveConsent && vm.TelemetryStatus.Contains("10 Messungen"),"live-options-"+save,vm.ElmLiveStatus);
         }
@@ -247,6 +254,8 @@ internal static partial class OfflineWorkflows
         {
             Prepare();
             Send(vm.ProbeCommand,Reply(probe),"_probe-worker","bound");
+            check(vm.StandHint.Contains("PID 00") && vm.StationaryLabel.Contains("PID 00") &&
+                vm.HardwareChecklist.Contains("Probe in dieser Sitzung akzeptiert"),"current-probe-checklist",vm.HardwareChecklist);
             check(!vm.ConfirmHardware && vm.CanConfirmStationary && !vm.CanQueryRoute && client.Last.Contains(hash) &&
                 client.Last.Contains(driver.LibraryPath),"probe-bound-approval-consumed",vm.ProbeStatus);
             vm.ConfirmStationary=true;
@@ -257,6 +266,8 @@ internal static partial class OfflineWorkflows
             Probe();
             Send(vm.RouteCommand,Reply(route),"_route-worker","bound");
             check(!vm.ConfirmStationary && !vm.CanQuerySnapshot,"route-consumes-consent",vm.EcuStatus);
+            check(vm.StationaryLabel.Contains("Mode 01") && vm.StandHint.Contains("Mode 01") &&
+                vm.HardwareChecklist.Contains("positive Antwort in dieser Sitzung"),"route-checklist",vm.HardwareChecklist);
             vm.ConfirmStationary=true;
             check(!vm.CanQueryFaults && !vm.CanQueryRoute && vm.CanQuerySnapshot,"only-snapshot-after-route",vm.EcuStatus);
         }
@@ -265,6 +276,8 @@ internal static partial class OfflineWorkflows
             Route();
             Send(vm.SnapshotCommand,Reply(snapshot),"_obd-worker","bound");
             check(!vm.ConfirmStationary && !vm.CanQueryFaults,"snapshot-consumes-consent",vm.EcuStatus);
+            check(vm.StationaryLabel.Contains("Mode 03") && vm.StandHint.Contains("Mode 03") &&
+                vm.HardwareChecklist.Contains("akzeptierter Snapshot in dieser Sitzung"),"snapshot-checklist",vm.HardwareChecklist);
             vm.ConfirmStationary=true;
             check(vm.CanQueryFaults && !vm.CanQueryRoute && !vm.CanQuerySnapshot,"only-faults-after-snapshot",vm.EcuStatus);
         }
@@ -324,6 +337,49 @@ internal static partial class OfflineWorkflows
         check(vm.HasProbeJournal && vm.HardwareOperationInfo.Contains("synthetic") && !vm.RecordNextProbe,"journal-per-operation",vm.HardwareOperationInfo);
         vm.SelectedDriver=null;
         check(!vm.CanConfirmProbe && !vm.CanConfirmStationary,"deselection-revokes-bound-data","");
+        // Use the fake worker's response and the real desktop file handlers.
+        Reset(false);
+        Probe();
+        var exportWindow = new MainWindow { DataContext=vm };
+        try
+        {
+            if (exportWindow.StorageProvider is not PickerProxy) throw new InvalidOperationException("Headless picker required");
+            foreach (string handler in new[] { "SaveSupply", "SaveProbeResponse" })
+            {
+                var method = typeof(MainWindow).GetMethod(handler+"_Click",BindingFlags.NonPublic | BindingFlags.Instance)!;
+                var click = method.CreateDelegate<EventHandler<RoutedEventArgs>>(exportWindow);
+                void SaveTo(params string[] selection)
+                {
+                    SmokeApp.Picker.Select(selection);
+                    Dispatch(() => click(exportWindow,new RoutedEventArgs(Button.ClickEvent)));
+                    SmokeApp.Picker.Select();
+                }
+                var target = Path.Combine(folder.FullName, handler+".json");
+                string Status() => handler=="SaveSupply" ? vm.SupplyFileStatus : vm.ProbeResponseFileStatus;
+                SaveTo();
+                check(!File.Exists(target) && Status().Length==0, "cancel-"+handler,Status());
+                SaveTo(target);
+                string json = File.ReadAllText(target);
+                check(Status().Contains("gespeichert") && (handler=="SaveSupply"
+                    ? SupplyReplay.Load(target).Summary.Length>0
+                    : json.Contains(driver.Id) && json.Contains(hash)), "roundtrip-"+handler,Status());
+                File.WriteAllText(target,"protected");
+                SaveTo(target);
+                check(Status().Contains("fehlgeschlagen") && File.ReadAllText(target)=="protected",
+                    "no-overwrite-"+handler,Status());
+            }
+            Run(vm.ClearSupplyCommand);
+            int requests=SmokeApp.Picker.Requests;
+            foreach (string handler in new[] { "SaveSupply", "SaveProbeResponse" })
+            {
+                var click=typeof(MainWindow).GetMethod(handler+"_Click",BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .CreateDelegate<EventHandler<RoutedEventArgs>>(exportWindow);
+                Dispatch(() => click(exportWindow,new RoutedEventArgs(Button.ClickEvent)));
+            }
+            check(SmokeApp.Picker.Requests==requests && !vm.HasSupply && !vm.CanConfirmStationary &&
+                vm.LastProbeResponse==null,"no-export-after-clear",vm.SupplyFileStatus);
+        }
+        finally { exportWindow.DataContext=null; exportWindow.Close(); }
         Finish();
     }
 }

@@ -167,6 +167,59 @@ internal static partial class OfflineWorkflows
         using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
             check(zip.Entries.All(e => e.FullName.EndsWith(".json")), "history-export-scope", "");
         Click("SavePreferences");
+        // A report snapshots the visit before awaiting the picker. Edits made while
+        // choosing a path must remain unsaved and absent from the older export.
+        var stale = Path.Combine(dir,"previous-edit.html");
+        string notes = vm.VisitNotes;
+        vm.VisitNotes = "initial-dialog-note";
+        SmokeApp.Picker.BeforeSave = () => vm.VisitNotes = "later-dialog-note";
+        Click("SaveVisitReport",stale);
+        string rendered = File.ReadAllText(stale);
+        check(rendered.Contains("initial-dialog-note") && !rendered.Contains("later-dialog-note") &&
+            vm.VisitNotes=="later-dialog-note" && !vm.VisitStatus.Contains(stale),
+            "report-save-preserves-later-edits",vm.VisitStatus);
+        vm.VisitNotes = notes;
+        Export("SaveVehicleFile","html");
+        var beforeBadInventory = vm.InventoryInput;
+        Click("OpenInventory",bad);
+        check(vm.InventoryInput==beforeBadInventory,
+            "bad-inventory-preserves-previous", "");
+        Click("OpenWorkflow",bad);
+        check(vm.DossierStatus.Contains("nicht übernommen"),"bad-workflow",vm.DossierStatus);
+        Click("ArchiveDossier",bad);
+        check(vm.DossierStatus.Contains("nicht geändert"),"bad-archive",vm.DossierStatus);
+        Click("OpenWorkerJournal",Path.Combine(dir,"missing.jsonl"));
+        Click("OpenCsvWizard");
+        Click("OpenCsvWizard",Path.Combine(dir,"absent.csv"));
+        check(vm.MeasurementStatus.Contains("CSV-Import fehlgeschlagen"),"missing-csv",vm.MeasurementStatus);
+        Click("CompareThermostat");
+        Click("CompareThermostat",bad);
+        check(!vm.ThermostatCompareVisible && vm.ThermostatCompareHeadline.Contains("nicht möglich"),
+            "invalid-thermostat-file",vm.ThermostatCompareHeadline);
+        Click("CompareThermostat", Save(dir,"earlier-thermostat.json",Telemetry.MakeDemo(5)));
+        Click("FirstIdOpen",bad);
+        check(vm.FirstIdRows.Count==0, "invalid-first-id-clears-rows",vm.FirstIdStatus);
+        var original=Gd101Tp20Lab.LongSample("19");
+        foreach (var (capture,expected) in new[] {
+            (original with { Destination=1 }, "widerspricht"),
+            (original with { Frames=original.Frames[1..] }, "fehlt"),
+            (original with { Source="manual-unverified" }, "Manuelle Aufnahme") })
+        {
+            Click("TpOpen", Save(dir,"dialog-tp-"+expected+".json", capture));
+            check(vm.FirstIdStatus.Contains(expected) && !vm.CanConfirmStationary,
+                "dialog-tp-"+expected,vm.FirstIdStatus);
+        }
+        var manual=new GatewayTraceCapture(Tp20GatewayTrace.Schema,"manual-unverified","test","test",null,[]);
+        Click("GatewayTrace",Save(dir,"manual-gateway.json",manual));
+        check(vm.FirstIdStatus.Contains("Manuelle Aufnahme") && vm.FirstIdStatus.Contains("Aufnahmezeit unbekannt"),
+            "manual-gateway-no-time",vm.FirstIdStatus);
+        var emptyWorkers=Path.Combine(dir,"no-worker");
+        vm.WorkerRoot=emptyWorkers;
+        if(File.Exists(vm.WorkerPath)) throw new InvalidOperationException("Expected absent worker");
+        Click("SupervisedGateway");
+        check(!vm.GatewayLabBusy && !vm.HardwareBusy && !vm.CanConfirmStationary &&
+            vm.FirstIdStatus.Contains("SIMULATION") && vm.HardwareOperationInfo==vm.FirstIdStatus,
+            "gateway-simulation-without-worker",vm.FirstIdStatus);
         DiagnosticDialogs(vm, dir, check);
         CsvWizard(window, check);
         CsvWizardVariants(window, dir, check);

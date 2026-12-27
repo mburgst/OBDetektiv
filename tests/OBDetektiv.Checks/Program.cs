@@ -20,6 +20,13 @@ if(args.Length==1&&args[0]=="--worker-fixture-journal")
 if(args.Length==1&&args[0]=="--worker-fixture-hang"){Thread.Sleep(10000);return;}
 if(args.Length==1&&args[0]=="--worker-fixture-large"){Console.Write(new string('x',2*1024*1024+1));return;}
 void Assert(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS: "+message);}
+GatewayContractChecks.Run(Assert);
+OfflineStorageChecks.Run(Assert);
+SnapshotReplyChecks.Run(Assert);
+VisitIntegrityChecks.Run(Assert);
+AssessmentTextChecks.Run(Assert);
+TripAndProfileChecks.Run(Assert);
+VisitEvidenceChecks.Run(Assert);
 ElmLinkChecks.Run(Assert);
 ArchiveEdgeChecks.Run(Assert);
 ContractEdgeChecks.Run(Assert);

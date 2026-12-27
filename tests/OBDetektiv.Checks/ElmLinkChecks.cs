@@ -66,6 +66,26 @@ internal static class ElmLinkChecks
         var good = Elm327.Probe(new Script(setup, []), port);
         check(ElmEvidence.ParseWorker(Json(good), port) == good && good.IdentityUtc <= good.VoltageUtc, "Timestamped synthetic adapter roundtrip");
         var utc = good.IdentityUtc!.Value;
+        var archive = Directory.CreateTempSubdirectory("OBDetektiv-evidence-");
+        try
+        {
+            string target = Path.Combine(archive.FullName,"evidence.json");
+            var unavailable = none with { IdentityUtc=null, VoltageUtc=null };
+            foreach (var invalid in new[] {
+                good with { IdentityUtc=DateTimeOffset.MinValue }, good with { VoltageUtc=DateTimeOffset.MinValue },
+                good with { IdentityUtc=utc.ToOffset(TimeSpan.FromHours(-1)) },
+                good with { VoltageUtc=utc.ToOffset(TimeSpan.FromHours(1)) },
+                good with { VoltageUtc=utc.AddMilliseconds(-1) }, good with { Identity=null }, good with { Voltage=null },
+                good with { IdentityHex=null! }, good with { InitialHex=new string('0',Elm327.MaxBytes*2+2) },
+                good with { State="voltage-invalid" }, good with { State="voltage-invalid", Voltage=null, VoltageUtc=null, VoltageHex="" },
+                unavailable with { Closed=true }, unavailable with { InitialHex="0D" },
+                unavailable with { VoltageHex="0D" }, unavailable with { Voltage=12m } })
+            {
+                Reject<InvalidDataException>(() => ElmEvidence.SaveNew(invalid,target), "Invalid evidence rejected on save");
+                check(!File.Exists(target), "Rejected evidence leaves no file");
+            }
+        }
+        finally { archive.Delete(true); }
         foreach (var invalid in new[] {
             good with { Source = "other" }, good with { Port = "COM0" }, good with { Port = "COM97" },
             good with { IdentityUtc = null }, good with { VoltageUtc = null }, good with { IdentityUtc = DateTimeOffset.MinValue },

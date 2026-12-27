@@ -17,7 +17,7 @@ def run(work):
     def invoke(*args, refuse=False):
         nonlocal count
         count += 1
-        print(count, args[0], args[1] if len(args) > 1 else "", flush=True)
+        print(count, args[0] if args else "(default)", args[1] if len(args) > 1 else "", flush=True)
         result = subprocess.run(["dotnet", str(CLI), *args], env=env, cwd=work, timeout=120, capture_output=True)
         if refuse:
             if result.returncode != 1 or result.stdout or not json.loads(result.stderr).get("error"):
@@ -27,7 +27,7 @@ def run(work):
             return
         if result.returncode or result.stderr:
             raise ValueError(f"CLI failure {args[:2]}: {result.stderr[:300]!r}")
-        if args[0] == "help":
+        if not args or args[0] in ("help", "--help"):
             return result.stdout.decode("utf-8")
         return json.loads(result.stdout)
 
@@ -36,12 +36,40 @@ def run(work):
             raise ValueError(f"Unexpected result at check {count}")
 
     help_text = invoke("help")
+    require(invoke() == help_text == invoke("--help"))
     require("JSON-Ausgabe" in help_text and "Szenarien ·" in help_text)
     for topic in ("reference-template", "visit-report", "history", "gra-cycle"):
         require(topic in help_text and topic in invoke("help", topic))
     invoke("help", "unknown", refuse=True)
     invoke("help", "history", "unexpected", refuse=True)
 
+    # Invalid selections only. None of these argument lists can reach device discovery.
+    for command, flags in (
+        ("elm-probe", ["--confirm-stationary"]),
+        ("elm-battery", ["invalid", "--confirm-stationary", "no"]),
+        ("elm-battery", ["invalid", "--confirm-stationary", "--confirm-start-test"]),
+        ("elm-faults", ["--confirm-stationary-stable", "no"]),
+        ("elm-faults", ["--confirm-stationary-stable", "--confirm-0100-03"]),
+        ("elm-data", ["--confirm-stationary-stable", "no"]),
+        ("elm-data", ["--confirm-stationary-stable", "--confirm-standard-read"]),
+        ("elm-live", ["0", "0", "--confirm-stationary-stable", "no"]),
+        ("elm-live", ["0", "0", "--confirm-stationary-stable", "--confirm-mode01"]),
+        ("elm-live", ["0", "0", "--confirm-drive-passive", "--confirm-mode01", "--extended"]),
+        ("engine-uds", ["--confirm-stationary", "no"]),
+    ):
+        invoke(command, "invalid", "invalid", *flags, refuse="ArgumentException")
+    for option in (["--unknown"], ["--bad", "x"], ["--sha256", "bad"],
+                   ["--sha256", "bad", "--unknown", "bad"], ["--sha256", "bad", "--dll-path", "relative"]):
+        invoke("probe", "invalid", "--confirm", *option, refuse="ArgumentException")
+    for suffix in ([], ["--bad", "out"], ["--out", " "], ["--out", "--bad"], ["--out", "never.json"]):
+        invoke("obd-snapshot", "invalid", "--confirm-stationary", "--sha256", "bad", "--dll-path",
+               "relative", *suffix, refuse="ArgumentException")
+    for command in ("obd-route", "obd-faults"):
+        invoke(command, "invalid", "--confirm-stationary", refuse="ArgumentException")
+    require(not (work / "never.json").exists())
+
+    invoke("visit-report", "invalid.html", "--ambient", "51", refuse=True)
+    require(not (work / "invalid.html").exists())
     (work / "notes.txt").write_text("<script>synthetic</script>", encoding="utf-8")
     report = invoke("visit-report", "report.html", "--notes", "notes.txt", "--vehicle", "Example",
                     "--fault-lab", "multi", "--history-lab", "cleared", "--data-lab", "mil-on", "--ambient", "7")
@@ -307,6 +335,10 @@ def run(work):
     def history(*args, db="test.db", refuse=False):
         return invoke("history", "--db", db, *args, refuse=refuse)
 
+    require(Path(history("path")["path"]).name == "test.db")
+    require(history()["commands"] == history("help")["commands"])
+    history("attach-reference", "missing.json", "absent", "new.json", refuse=True)
+    require(not (work / "new.json").exists())
     profile = history("add-vehicle", "Test profile", "Synthetic", "Series", "2010", "engine")["id"]
     require(len(history("vehicles")) == 1 and not history("list", profile))
     history("maintenance", profile, "Note", "synthetic-only", "-2", refuse=True)

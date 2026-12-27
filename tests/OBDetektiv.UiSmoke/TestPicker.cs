@@ -32,11 +32,15 @@ internal sealed class TestPicker : IStorageProviderFactory
         _ => throw new NotSupportedException(name)
     });
 
+    public Action? BeforeSave { get; set; }
     private IStorageFile? ForSave()
     {
         if (!_next.TryDequeue(out var path)) return null;
         if (!AppPaths.IsOverridden || !Path.GetFullPath(path).StartsWith(AppPaths.Root + Path.DirectorySeparatorChar))
             throw new InvalidOperationException("Cannot save outside the temporary UI fixture.");
+        var onSave = BeforeSave;
+        BeforeSave = null;
+        onSave?.Invoke();
         return Selected(path);
     }
 
