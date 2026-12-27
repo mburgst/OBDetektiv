@@ -617,6 +617,20 @@ internal static partial class OfflineWorkflows
                 {
                     Press("Vollständig prüfen");
                     check(accept.IsEnabled && save.IsEnabled, "csv-iso-ready-" + id, Text());
+                    foreach (var (selection, label) in new[] {
+                        (id == "tab" ? "Komma (,)" : "Punkt (.)", "decimal"),
+                        ("ISO-Zeitstempel mit Offset", "format"), ("Zeitstempel", "time") })
+                    {
+                        var input = controls.OfType<ComboBox>().Single(c => c.SelectedItem as string == selection);
+                        int selected = input.SelectedIndex;
+                        input.SelectedIndex = -1;
+                        Press("Vollständig prüfen");
+                        check(!accept.IsEnabled && !save.IsEnabled && Text().Contains("Zeitspalte, Zeitformat"),
+                            "csv-unset-" + label + "-" + id, Text());
+                        input.SelectedIndex = selected;
+                    }
+                    Press("Vollständig prüfen");
+                    check(accept.IsEnabled && save.IsEnabled, "csv-restored-required-fields-" + id, Text());
                     Press("Zuordnung speichern");
                     check(!result.IsCompleted && accept.IsEnabled, "csv-cancel-save-" + id, "");
                     SmokeApp.Picker.Select(TestPicker.NonLocalItem);

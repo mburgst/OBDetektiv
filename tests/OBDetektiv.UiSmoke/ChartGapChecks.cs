@@ -79,6 +79,14 @@ internal static partial class OfflineWorkflows
         var plateau = Draw(chart);
         check(plateau.Count(d => d.Brush != null) == 1 &&
             plateau.Count(d => d.Pen != null) == grid + 2, "chart-flat-series-keeps-adjacent-segments", "");
+        // Increasing RPM must go up on screen. An intermediate reading after one second
+        // belongs one third of the way along this three-second trace.
+        chart.Frames = [gap[0], Sample(1, 900), Sample(3, 1000)];
+        var slopes = Draw(chart).Where(d => d.Pen != null && d.Geometry!.Bounds.Height > 0).ToArray();
+        check(slopes.Length == 2 &&
+            slopes[0].Geometry!.StrokeContains(slopes[0].Pen!, new Point(12 + 100d / 3, 84)) &&
+            slopes[1].Geometry!.StrokeContains(slopes[1].Pen!, new Point(12 + 400d / 3, 36)),
+            "chart-rises-with-rpm-and-preserves-time-spacing", "");
         check(Draw(chart, 24).Length == 0 && Draw(chart, height: 24).Length == 0, "chart-too-small", "");
     }
 }
