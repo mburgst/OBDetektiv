@@ -94,6 +94,44 @@ internal static class MeasurementCaptureChecks
         review.CountercheckCommand.Execute("return");
         check(visits == 2 && opened == null && review.Current?.Result?.Note == "Original note",
             "countercheck-return-does-not-submit-the-draft");
+
+        var detached = new VisitCheckGuide(finished, 1, NoSave, Navigate, pair with { Capture = null });
+        detached.CountercheckCommand.Execute("return");
+        check(visits == 3 && opened == null && detached.HasStep && detached.CanNavigate && detached.Capture == null,
+            "a-countercheck-without-a-capture-allows-return");
+
+        var manual = new VisitCheckGuide(finished, 1, NoSave, Navigate, pair);
+        var capture = manual.Capture!;
+        void EnterPair(string second)
+        {
+            capture.NavigateCommand.Execute("begin");
+            capture.NavigateCommand.Execute("enter");
+            capture.First = "600";
+            capture.Second = second;
+            capture.Context = "Prüfstand";
+            capture.NavigateCommand.Execute("review");
+        }
+
+        check(capture.FurtherCheck == null, "an-empty-pressure-pair-has-no-follow-up");
+        EnterPair("600");
+        check(capture.Reviewing && manual.FurtherCheck.Contains("Raildruck") && !manual.CanUseSuggestion,
+            "inconclusive-pair-previews-its-own-next-step");
+        capture.NavigateCommand.Execute("append");
+        check(manual.HasFurtherCheck && manual.FurtherCheck.Contains("Raildruck") && !manual.CanSubmit,
+            "accepted-inconclusive-pair-keeps-next-step-without-selecting-an-answer");
+        EnterPair("400");
+        check(capture.Reviewing && !manual.HasFurtherCheck,
+            "new-directional-preview-hides-earlier-inconclusive-hint");
+        capture.NavigateCommand.Execute("append");
+        var suggested = manual.Suggestion!.Outcome;
+        check(suggested != CheckOutcome.Inconclusive && !manual.HasFurtherCheck,
+            "accepted-directional-pair-removes-old-hint");
+        manual.SelectedAnswer = manual.Answers.Single(a => a.Outcome != suggested && a.Outcome != CheckOutcome.Inconclusive);
+        check(manual.FurtherCheck.Contains("widerspricht") && manual.FurtherCheck.Contains("Raildruck") &&
+            manual.Current?.Result?.Outcome == CheckOutcome.Inconclusive, "manual-conflict-warns-before-any-save");
+        manual.SelectedAnswer = manual.Answers.Single(a => a.Outcome == suggested);
+        check(!manual.HasFurtherCheck && manual.CanSubmit && manual.Current?.Result?.Note == "Original note",
+            "aligning-the-draft-removes-the-warning-without-changing-history");
     }
 
     internal static void Verify(string root, Action<bool, string> check)
