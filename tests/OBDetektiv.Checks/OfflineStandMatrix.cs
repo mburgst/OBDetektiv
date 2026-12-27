@@ -81,5 +81,37 @@ internal static class OfflineStandMatrix
         Invalid(()=>SupplyReplay.Parse(Archive(ElmReading.Live,"api-mismatch",null)),"Mismatch of API state and source");
         Invalid(()=>SupplyReplay.Parse(Archive("hardware-probe","probe-failed",null)),"No simulated error on hardware");
         Invalid(()=>SupplyReplay.Parse(new byte[SupplyReplay.MaxBytes+1]),"Oversized series");
+        var missing=SupplyReplay.Parse(Archive("simulation","probe-failed",null));
+        check(missing.Schema=="autodiag.supply-replay.v1" && missing.FirstStop==1 &&
+            missing.Points.Single().Finding.Contains("fehlgeschlagen"),"Simulated failed probe is a stop, never zero volts");
+        var instant=new DateTimeOffset(2026,1,2,8,26,0,TimeSpan.Zero);
+        var simulated=new SupplyReview("simulation",[
+            new(null,null,"probe-failed"), new(null,12.1m,"within-development-limits"),
+            new(instant,12.3m,"within-development-limits")],12.1m,12.3m,"synthetic");
+        Invalid(()=>SupplyReplay.FromSeries(simulated),"Simulation cannot be attached to a vehicle profile");
+        var series=SupplyReplay.Parse(JsonSerializer.SerializeToUtf8Bytes(simulated,ReportJson.Options));
+        var session=StandSessions.Example("A") with {Supply=StandSessions.Snapshot(series)};
+        var report=StandSessions.Review(session);
+        check(report.Schema=="autodiag.stand-session-review.v1" && report.A.HasStop &&
+            report.A.Supply is {FirstStop:1,MissingTimes:1,Gaps:1} && report.A.Summary.Contains("Zeit unbekannt") &&
+            report.A.Summary.Contains(instant.ToString("O")),"Missing time and missing observation stay distinct in stand review");
+        foreach(string html in new[]{series.Html(),report.Html()})
+        {
+            string readable=System.Net.WebUtility.HtmlDecode(html);
+            check(readable.Contains("12,30 V") && readable.Contains("unbekannt") &&
+                readable.Contains("fehlgeschlagen"),"Export preserves stop with subsequent measured voltage");
+        }
+        var folder=Directory.CreateTempSubdirectory("obdetektiv-stand-test-");
+        var file=Path.Combine(folder.FullName,"supply.json");
+        try
+        {
+            File.WriteAllText(file,"{\"broken\":");
+            Invalid(()=>SupplyReplay.Load(file),"Truncated standalone voltage file");
+            File.WriteAllBytes(file,[..Encoding.UTF8.Preamble,..Archive("simulation","probe-failed",null)]);
+            check(SupplyReplay.Load(file).Points.SequenceEqual(missing.Points),"Standalone UTF-8 BOM preserves gap");
+        }
+        finally { folder.Delete(true); }
+        try { Tp20NativeLab.Run("19","unknown-fixture"); check(false,"Invalid simulation name accepted"); }
+        catch(ArgumentException) { check(true,"Reject unknown offline TP simulation before starting the fixture"); }
     }
 }

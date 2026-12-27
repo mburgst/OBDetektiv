@@ -27,6 +27,8 @@ VisitIntegrityChecks.Run(Assert);
 AssessmentTextChecks.Run(Assert);
 TripAndProfileChecks.Run(Assert);
 VisitEvidenceChecks.Run(Assert);
+BindingEvidenceChecks.Run(Assert);
+ObservationBoundaryChecks.Run(Assert);
 ElmLinkChecks.Run(Assert);
 ArchiveEdgeChecks.Run(Assert);
 ContractEdgeChecks.Run(Assert);
@@ -944,6 +946,11 @@ Reject(()=>RepairComparison.Compare(eventPackage,repairBefore,repairAfter with{V
 var eventDossier=DiagnosticDossier.NewTelemetry("coolant",repairBefore,"unknown");
 var eventDossierWithRules=eventDossier with{EventPackage=eventPackage};
 var eventDossierReview=DiagnosticDossier.Review(eventDossierWithRules);
+var eventSummary=DiagnosticDossier.Summary(eventDossierReview);
+Assert(eventSummary.Contains(eventDossierReview.EventEvidence!.PackageSha256) &&
+    eventSummary.Contains(eventDossierReview.EventEvidence.RecordingSha256) &&
+    eventSummary.Contains("low: 1 Ereignisse") && eventSummary.Contains(eventDossierReview.EventEvidence.Limitation),
+    "Dossier summary retains offline package and recording identity, event count and limitation");
 Assert(eventDossierReview.EventEvidence?.Events.Count==1&&eventDossierReview.Steps.Any(s=>s.Id=="event/low"),"Event evidence supplies follow-up");
 Assert(eventDossierReview.EvidenceRevision!=DiagnosticDossier.Review(eventDossier).EvidenceRevision,"Package changes revision");
 Assert(DiagnosticDossier.Review(DiagnosticDossier.Parse(ReportJson.Serialize(eventDossierWithRules))).EvidenceRevision==eventDossierReview.EvidenceRevision,"Package roundtrip preserves revision");
