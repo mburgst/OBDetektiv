@@ -46,8 +46,33 @@ internal static partial class OfflineWorkflows
         check(view.Selected == selected && selected.Finding.MetricId == "map" && !selected.Finding.Higher &&
             view.Evidence.Contains("Termin ") && view.Evidence.Contains("abweichende Bedingungen"),
             "recurrence-foreign-selection-ignored", view.Evidence);
+        var cause = view.Causes.First();
+        check(view.SelectedCause == cause && view.Causes.Select(c => c.Cause).SequenceEqual(selected.Finding.Hypotheses) &&
+            cause.Rank.Contains("Rang 1") && view.Counterevidence == selected.Finding.Counterevidence,
+            "ranked-causes-belong-to-selected-evidence", cause.Rank);
+        var alternative = view.Causes.Last();
+        view.SelectedCause = alternative;
+        view.SelectedCause = alternative;
+        view.SelectedCause = null;
+        view.SelectedCause = new HypothesisChoice(cause.Cause);
+        check(view.SelectedCause == alternative && view.Evidence.Contains("Termin "),
+            "unknown-selection-keeps-current-hypothesis", view.Evidence);
+        foreach (var (support, label) in new[]
+        {
+            (CauseSupport.Corroborated, "Zusätzlich gestützt"), (CauseSupport.Compatible, "Vereinbar"),
+            (CauseSupport.Open, "Offen"), (CauseSupport.Weakened, "Abgeschwächt")
+        })
+            check(new HypothesisChoice(cause.Cause with { Support = support, Rank = 2 }).Rank == "Rang 2 · " + label,
+                "support-is-not-a-probability-" + support, label);
+        try
+        {
+            _ = new HypothesisChoice(cause.Cause with { Support = (CauseSupport)int.MaxValue }).Rank;
+            check(false, "unknown-support-must-not-be-ranked", "");
+        }
+        catch (ArgumentOutOfRangeException) { check(true, "unknown-support-must-not-be-ranked", ""); }
         view.AcrossProfile = false;
-        check(!view.HasFindings && view.Selected == null && view.Evidence == "" && !view.Heading.Contains(" · "),
+        check(!view.HasFindings && view.Selected == null && view.Evidence == "" && !view.Heading.Contains(" · ") &&
+            view.SelectedCause == null && view.Causes.Count == 0 && view.Counterevidence == "",
             "return-to-visit-clears-profile-evidence", view.Status);
 
         var anonymous = first with { Id = Guid.NewGuid(), ProfileId = null, Origin = VisitOrigin.Example };
