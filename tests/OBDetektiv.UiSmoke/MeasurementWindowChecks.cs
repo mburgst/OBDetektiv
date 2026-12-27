@@ -42,7 +42,8 @@ internal static partial class OfflineWorkflows
     internal static void MeasurementPicker(ManeuverRecurrence report, int number, string path,
         Action<bool, string> check)
     {
-        var guide = new VisitCheckGuide(report, number, _ => throw new Exception("Unexpected save"));
+        var guide = new VisitCheckGuide(report, number,
+            _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
         var draft = guide.Capture!;
         var form = new VisitMeasurementCaptureView { DataContext = draft };
         draft.NavigateCommand.Execute("begin");

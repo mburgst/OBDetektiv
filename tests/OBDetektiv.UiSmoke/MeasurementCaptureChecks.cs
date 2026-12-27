@@ -48,7 +48,8 @@ internal static class MeasurementCaptureChecks
     {
         var report = Create(root);
         int Number(string id) => report.Findings.Select(f => f.MetricId).ToList().IndexOf(id) + 1;
-        var guide = new VisitCheckGuide(report, Number("map"), _ => throw new Exception("Unexpected save"));
+        var guide = new VisitCheckGuide(report, Number("map"),
+            _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
         var draft = guide.Capture!;
         var plan = draft.Plan;
         var good = Path.Combine(root, "capture.json");
@@ -64,6 +65,10 @@ internal static class MeasurementCaptureChecks
         int requests = 0;
         Task<string?> Unexpected() { requests++; return Task.FromResult<string?>(null); }
 
+        foreach (string action in new[] { "open", "return", "next", "unknown" })
+            guide.CountercheckCommand.Execute(action);
+        check(!guide.HasCounterchecks && !guide.HasOtherCounterchecks && !guide.CanOpenCountercheck &&
+            guide.Countercheck == null && !guide.Reviewing, "no-countercheck-navigation-before-answers");
         guide.SelectedAnswer = guide.Answers[0];
         check(guide.CanSubmit && draft.HasTarget && draft.HasChannels && draft.Recording &&
             draft.Source.Contains(report.Source!) && draft.RecordingHint.Contains("Beispieldaten") &&
@@ -136,7 +141,8 @@ internal static class MeasurementCaptureChecks
         guide.Note = "Independent text";
         check(guide.SelectedAnswer == null && !guide.CanSubmit && guide.Suggestion == guide.Plan.Suggestion,
             "removing-accepted-evidence-revokes-prefill");
-        var pairGuide = new VisitCheckGuide(report, Number("rail"), _ => throw new Exception("Unexpected save"));
+        var pairGuide = new VisitCheckGuide(report, Number("rail"),
+            _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
         var pair = pairGuide.Capture!;
         pairGuide.Note = null!; // A cleared text binding can return null.
         pair.NavigateCommand.Execute("begin");
