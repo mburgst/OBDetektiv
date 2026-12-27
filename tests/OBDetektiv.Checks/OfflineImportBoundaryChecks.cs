@@ -4,6 +4,8 @@ internal static class OfflineImportBoundaryChecks
 {
     internal static void Verify(string root, Action<bool, string> check)
     {
+        ProbePeFixture.VerifyTables(Path.Combine(root, "export-metadata.bin"), check);
+
         void Invalid(Action load, string what)
         {
             try { load(); check(false, $"Accepted {what}"); }
