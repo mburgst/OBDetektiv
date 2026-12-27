@@ -23,6 +23,12 @@ void Assert(bool condition,string message){if(!condition)throw new Exception(mes
 ElmLinkChecks.Run(Assert);
 ArchiveEdgeChecks.Run(Assert);
 ContractEdgeChecks.Run(Assert);
+OfflineProtocolChecks.Run(Assert);
+AnalysisBoundaryChecks.Run(Assert);
+GraEvidenceLimits.Run(Assert);
+EngineSessionChecks.Run(Assert);
+OfflineFrameChecks.Run(Assert);
+StoredEvidenceChecks.Run(Assert);
 EvidenceBoundaryChecks.Run(Assert);
 OfflineStandMatrix.Run(Assert);
 CsvBoundaryChecks.Run(Assert);

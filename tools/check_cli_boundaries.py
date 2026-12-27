@@ -237,6 +237,73 @@ def run(work):
     invoke("workshop-html", "oversize.csv", "oversize.html", refuse="InvalidDataException")
     require(not (work / "oversize.html").exists())
 
+    # Each lab report must preserve its provenance independently, including an empty local store.
+    for index, (options, simulated, faults, live) in enumerate((
+        ([], False, False, False),
+        (["--no-codes", "--ambient", "-40"], False, True, False),
+        (["--codes", "P0128,P0401", "--ambient", "50"], False, True, False),
+        (["--history-store"], False, False, False),
+        (["--history-lab", "stable"], True, False, False),
+        (["--data-lab", "mil-on"], True, False, False),
+        (["--live", "drive.json"], True, False, True),
+    )):
+        name = f"synthetic-{index}.html"
+        result = invoke("visit-report", name, *options)
+        require((result["simulated"], result["faults"], result["live"]) == (simulated, faults, live))
+        require((work / name).stat().st_size > 100)
+    for size in (8001, 32001):
+        (work / "long.txt").write_text("x" * size, encoding="utf-8")
+        invoke("visit-report", "invalid.html", "--notes", "long.txt", refuse=True)
+    for options in (["--codes", ",".join(["P0128"] * 257)], ["--ambient", "50.01"],
+                    ["--history-lab", "stable", "--history-store"], ["--history-store", "--history-lab", "stable"],
+                    ["--fault-lab", "multi", "--codes", "P0128"], ["--vehicle", "--no-codes"]):
+        invoke("visit-report", "invalid.html", *options, refuse=True)
+    require(not (work / "invalid.html").exists())
+    require(invoke("thermostat-review", "drive.json", "--no-codes") is not None)
+    for lab in ("battery-lab", "elm-data-lab", "history-lab"):
+        suite = invoke(lab, "suite")
+        require(suite["source"] == "simulation" and suite["total"] == suite["passed"] > 0)
+    require(invoke("elm-lab", "list"))
+    require(invoke("elm-lab", "run", "normal")["passed"])
+    adapter = invoke("elm-lab", "capture", "normal")
+    (work / "adapter.json").write_text(json.dumps(adapter), encoding="utf-8")
+    require(invoke("elm-review", "adapter.json")["source"] == "simulation")
+    require(invoke("elm-review", "adapter.json", "adapter.html")["source"] == "simulation")
+    require("SIMULATION" in (work / "adapter.html").read_text(encoding="utf-8"))
+    invoke("elm-review", "adapter.json", "adapter.html", refuse=True)
+    require(invoke("readiness-guide", "--data-lab", "mil-on")["level"] == "abnormal")
+    invoke("readiness-guide", "--data-lab", "no-route", refuse=True)
+    invoke("elm-data-lab", "review", "no-route", refuse=True)
+    require(invoke("gra-direct", "sample", "03") is not None)
+    require(invoke("gd101-tp20", "abi", "03", "timeout") is not None)
+    for command in ("trigger-review", "acquisition-plan", "probe-review", "motor-preview", "quality",
+                    "gra-review", "elm-review", "visit-report", "thermostat-review", "worker-check",
+                    "csv-suggest", "csv-import", "series-review", "correlation-review", "gra-module-faults",
+                    "driver-file-check", "driver-check", "dtc-guide"):
+        invoke(command, refuse="ArgumentException")
+    for command in ("probe-review --journal", "worker-check other", "quality other drive.json",
+                    "csv-suggest a --typo 1", "series-review drive.json bad 1 rpm",
+                    "series-review drive.json 1 bad rpm", "correlation-review drive.json bad rpm speed",
+                    "trigger-review drive.json rpm above bad 1 1 1 1", "driver-file-check a --bad value",
+                    "vehicle-lab unknown other", "lab unknown a b", "adapter-lab unknown a"):
+        invoke(*command.split(), refuse="ArgumentException")
+    # Only incomplete commands with a non-device placeholder and no confirmations.
+    for command, args in (
+        ("elm-battery", ["invalid", "invalid", "0", "no", "no"]),
+        ("elm-data", ["invalid", "invalid", "no", "no"]),
+        ("elm-faults", ["invalid", "invalid", "no", "no"]),
+        ("elm-probe", ["invalid", "invalid", "no"]),
+        ("elm-live", ["invalid", "invalid", "0", "0", "no", "no"]),
+        ("elm-live", ["invalid", "invalid", "0", "0", "no", "no", "--out", "never.json"]),
+        ("elm-live", ["invalid", "invalid", "0", "0", "no", "no", "--bad", "never.json"]),
+        ("engine-uds", ["invalid", "invalid", "no", "no"]),
+        ("obd-snapshot", ["invalid", "no"]),
+    ):
+        invoke(command, *args, refuse="ArgumentException")
+    require(not (work / "never.json").exists())
+    for args in (["--db"], ["vehicles", "--captured", "0"], ["import", "--captured"]):
+        invoke("history", *args, refuse="ArgumentException")
+
     def history(*args, db="test.db", refuse=False):
         return invoke("history", "--db", db, *args, refuse=refuse)
 
