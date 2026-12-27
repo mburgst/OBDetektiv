@@ -62,6 +62,62 @@ internal static class OfflineInputChecks
                 Reject(() => validate(value), typeof(T).Name + " rejects " + reason);
         }
 
+        const string header = "step;channel;before;during;after\n";
+        foreach (var (text, reason) in new[] { (null, "absent"), (" \r\n", "blank"), ("step", "header"),
+            (header + "set;16;0;1", "short row"), (header + "unknown;01;0;1;0", "step"),
+            (header + "on;03;0;1;0", "channel"), (header + "clutch;16;0;1;0", "pedal in column"),
+            (header.PadRight(16001), "over length limit") })
+            Reject(() => SignalMatrix.Analyze(text!), "Manual signal matrix rejects " + reason);
+        var openBits = SignalMatrix.Analyze((header + "set;01;?; 1 ;").PadRight(16000));
+        check(openBits.Evidence.Single() is { Before: null, During: true, After: null },
+            "Blank and question-mark phases stay unknown at the matrix size limit");
+
+        string Capture(string schema, string samples) =>
+            $"{{\"samples\":{samples},\"schema\":{schema},\"source\":\"manual-unverified\",\"step\":\"set\"}}";
+        const string schemaName = "\"autodiag.digital.v1\"";
+        foreach (var (json, reason) in new[] { ("[]", "array at root"), (Capture("1", "[]"), "numeric schema"),
+            (Capture(schemaName, "{}"), "non-array readings"), (Capture(schemaName, "[null]"), "non-object reading"),
+            (Capture(schemaName, "[" + string.Join(",", Enumerable.Repeat("{}", DigitalSignals.MaxSamples + 1)) + "]"), "reading count"),
+            (new string('ö', DigitalSignals.MaxBytes / 2 + 1), "encoded byte count") })
+            Reject(() => DigitalSignals.Parse(json), "Digital recording rejects " + reason);
+
+        foreach (var (duration, temperature, rpm, expected) in new (int, double?, double?, bool)[]
+        {
+            (600, 74, 501, true), (599, 74, 501, false), (600, 75, 501, false),
+            (600, 74, 500, false), (600, null, 501, false), (600, 74, null, false)
+        })
+        {
+            var sample = before with { Frames = before.Frames.Select((f, index) => f with
+            {
+                CapturedAt = before.Frames[0].CapturedAt.AddSeconds(index * duration / 2.0),
+                Values = f.Values.Select(v => v.Id switch
+                {
+                    "rpm" when index == 1 && rpm == null => v,
+                    "rpm" => v with { Value = rpm ?? 501, Quality = "external-unverified" },
+                    "coolant" when index == 2 && temperature == null => v with { Value = null, Quality = "external-missing" },
+                    "coolant" => v with { Value = temperature ?? 74 },
+                    _ => v
+                }).ToArray()
+            }).ToArray() };
+            if (expected)
+            {
+                foreach (int missingIndex in new[] { 0, 1, 2 })
+                {
+                    var interrupted = sample with { Frames = sample.Frames.Select((f, index) => index != missingIndex ? f :
+                        f with { Values = f.Values.Select(v => v.Id == "coolant"
+                            ? v with { Value = null, Quality = "external-missing" } : v).ToArray() }).ToArray() };
+                    var partial = RecordingReview.Analyze(interrupted).Observations;
+                    check(!partial.Any(n => n.Contains("zehnminütigen")) && partial.Any(n => n.Contains("Messwertlücken")) &&
+                        partial.Any(n => n.StartsWith("Kühlmittel:")) == (missingIndex == 1),
+                        $"A missing coolant sample at position {missingIndex} limits the claim about the full interval");
+                }
+            }
+            var observations = RecordingReview.Analyze(sample).Observations;
+            check(observations.Any(n => n.Contains("zehnminütigen")) == expected &&
+                observations.Any(n => n.StartsWith("Kühlmittel:")) == temperature.HasValue,
+                $"Warm-up observation uses measured endpoints, duration and RPM ({duration}, {temperature}, {rpm})");
+        }
+
         const double limit = MeasurementWorkbench.MaxMagnitude;
         var trigger = new TriggerSettings("coolant", "below", 75, 1, 0, 0, 1);
         Invalid<TriggerSettings>(s => TriggerCapture.Review(before, s), trigger,
