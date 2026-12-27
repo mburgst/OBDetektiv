@@ -184,6 +184,10 @@ if ($detail.plan.currentStep -ne 1 -or $detail.plan.completed.Count -ne 0 -or
     $detail.plan.remaining[0].causeId -ne $firstCause.id -or $detail.plan.total -ne $pressureFinding[0].totalChecks) {
     throw 'The initial plan must start with the recommendation.'
 }
+$assessment = $detail.plan.suggestion
+if ($assessment.causeId -ne $firstCause.id -or $assessment.source -ne 'recording-comparison' -or
+    $assessment.outcome -notin @('supports','contradicts','inconclusive') -or !$assessment.reason -or
+    $assessment.evidence -notmatch 'kPa' -or $firstCause.result) { throw 'Expected an unsaved measurement suggestion.' }
 Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
 Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
 $record = @('history','visit-check','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
@@ -199,7 +203,7 @@ if ($target.Count -ne 1 -or $target[0].result -or !$suggestion.reason -or $sugge
 $plan = $recorded.finding.plan
 if ($plan.currentStep -ne 2 -or $plan.completed.Count -ne 1 -or $plan.completed[0].outcome -ne 'contradicts' -or
     $plan.completed[0].causeId -ne $firstCause.id -or $plan.remaining[0].causeId -ne $suggestion.causeId -or
-    $plan.remaining.Count -ne ($plan.total - 1)) { throw 'Saved check did not advance the plan.' }
+    $plan.suggestion.causeId -ne $suggestion.causeId -or $plan.remaining.Count -ne ($plan.total - 1)) { throw 'Saved check did not advance the plan.' }
 Invoke-OfflineCheck 'visit-check-stale' ($cli + $record + @($review.reviewId,'supports')) 1
 Invoke-OfflineCheck 'visit-check-reopen' ($cli + $recurrences)
 $reopened = Read-Utf8File (Join-Path $logDir 'visit-check-reopen.stdout.txt') | ConvertFrom-Json
@@ -211,6 +215,8 @@ if ($recorded.reviewId -ne $reopened.reviewId -or $savedFinding.recordedChecks -
 Invoke-OfflineCheck 'visit-check-clear' ($cli + $record + @($recorded.reviewId,'clear'))
 $cleared = Read-Utf8File (Join-Path $logDir 'visit-check-clear.stdout.txt') | ConvertFrom-Json
 if ($cleared.reviewId -ne $review.reviewId -or $cleared.finding.hypotheses[0].id -ne $firstCause.id -or
+    $cleared.finding.plan.suggestion.evidence -ne $assessment.evidence -or
+    $cleared.finding.plan.suggestion.outcome -ne $assessment.outcome -or
     $cleared.finding.recommendation.causeId -ne $firstCause.id -or $cleared.finding.plan.currentStep -ne 1) { throw 'Reset differs.' }
 # A correction must replace the manual assessment without accumulating evidence.
 Invoke-OfflineCheck 'visit-check-support' ($cli + $record + @($cleared.reviewId,'supports','  Prüfschritt Öltemperatur  '))

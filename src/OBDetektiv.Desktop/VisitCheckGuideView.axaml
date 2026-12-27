@@ -20,6 +20,18 @@
       </StackPanel>
     </Border>
     <StackPanel IsVisible="{Binding HasStep}" Spacing="7">
+      <Border Padding="12" Background="#187D9BCD" CornerRadius="6">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding SuggestionLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SuggestionReason}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SuggestionEvidence}" Classes="muted" TextWrapping="Wrap"/>
+          <WrapPanel>
+            <Button Content="Vorschlag übernehmen" Command="{Binding UseSuggestionCommand}" Margin="0,0,10,0"/>
+            <TextBlock Text="Aus den Aufnahmen abgeleitet. Vor dem Speichern prüfen." Classes="muted"
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
       <TextBlock Text="Dein Prüfergebnis · manuell, ungeprüft" FontWeight="SemiBold"/>
       <TextBox Text="{Binding Note,Mode=TwoWay}" MaxLength="400" PlaceholderText="Optionale Notiz zu diesem Schritt"
                AutomationProperties.Name="Notiz im Prüfplan"/>

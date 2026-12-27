@@ -90,6 +90,8 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
     }
 
     // Generic comparison windows. The relative distances rank candidates, not faults.
+    internal static bool Comparable(ManeuverSection a, ManeuverSection b) => double.IsFinite(Distance(a, b));
+
     private static double Distance(ManeuverSection a, ManeuverSection b)
     {
         if (a.Motion != b.Motion || a.Temperature != b.Temperature || a.LoadBand != b.LoadBand)

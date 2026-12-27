@@ -48,7 +48,7 @@ internal static class ManeuverDiagnostics
         return result;
     }
 
-    private static ManeuverAssessment Evaluate(ManeuverMetric metric, ManeuverSection section)
+    internal static ManeuverAssessment Evaluate(ManeuverMetric metric, ManeuverSection section)
     {
         if (metric.Difference is not double change)
             return new(FindingLevel.NotAssessable, null, null, "Kein vollständiger Zahlenvergleich.", "");

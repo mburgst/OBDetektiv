@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Messwerte im Prüfplan** · Für den aktuellen Schritt schlagen Desktop und CLI ein Ergebnis vor und zeigen Messwertdifferenzen, Schwellen und fehlende Belege. Im Desktop füllt **Vorschlag übernehmen** die Auswahl aus. Erst beim Speichern ändert sich der Prüfplan.
+
 - **Geführter Prüfplan** · Für wiederkehrende Auffälligkeiten zeigt die Versionshistorie jeweils eine Prüfung mit Begründung und Auswertungshilfe. Nach dem Speichern passt sich die Reihenfolge automatisch an. Desktop und CLI zeigen Fortschritt, bisherige Ergebnisse und offene Prüfungen auch nach einem Neustart.
 
 - **Nächster Prüfschritt** · Desktop und CLI empfehlen zu jeder wiederkehrenden Auffälligkeit eine offene Prüfung mit Begründung. Sind alle Ergebnisse erfasst, zeigen sie, welche zusätzlichen Belege zur Eingrenzung fehlen.

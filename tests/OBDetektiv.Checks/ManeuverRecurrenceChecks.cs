@@ -5,6 +5,7 @@ internal static class ManeuverRecurrenceChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        ManeuverSuggestionChecks.Run(check);
         var root = Directory.CreateTempSubdirectory("obdetektiv-recurring-");
         try { Verify(new HistoryStore(Path.Combine(root.FullName, "history.db")), check); }
         finally { root.Delete(recursive: true); }
@@ -107,6 +108,10 @@ internal static class ManeuverRecurrenceChecks
         CheckRecommendations(isolated, check);
         CheckRecommendations(joint.Findings.Single(f => f.MetricId == "map"), check);
         CheckRecommendations(changed.Findings.Single(f => f.MetricId == "map"), check);
+        check(changed.Findings.All(f => f.Plan.Suggestion is { CauseId: "conditions", Outcome: CheckOutcome.Supports }) &&
+            uncertain.Findings.All(f => f.Plan.Suggestion?.Outcome == CheckOutcome.Inconclusive) &&
+            map.Plan.Suggestion?.Outcome == CheckOutcome.Inconclusive,
+            "Repeated context shifts, isolated spikes and inconsistent controls lead to distinct proposals");
         VerifyRecommendations(map, changed.Findings.Single(f => f.MetricId == "map"), isolated, check);
         var hypotheses = joint.Findings.Concat(changed.Findings).Append(contrary).Append(isolated).Append(map);
         check(hypotheses.All(f => f.Hypotheses.Select(h => h.Rank).Distinct().SequenceEqual(
@@ -250,14 +255,15 @@ internal static class ManeuverRecurrenceChecks
                     next.Step == target.NextCheck && next.Reason.Length > 0,
                     $"A {result} sequence recommends an unchecked cause at the best remaining rank");
                 var plan = current.Plan;
-                check(plan.Total == mixed.Hypotheses.Count && plan.CurrentStep == step &&
+                check(plan.Suggestion?.CauseId == target.Id && plan.Suggestion.Reason.Length > 0 &&
+                    plan.Suggestion.Evidence.Length > 0 && plan.Total == mixed.Hypotheses.Count && plan.CurrentStep == step &&
                     plan.Remaining[0].CauseId == target.Id && plan.Remaining[0].Step == next.Step &&
                     plan.Remaining.All(s => s.Outcome == null) && plan.Completed.All(s => s.Outcome == result) &&
                     plan.Completed.Concat(plan.Remaining).Select(s => s.CauseId).Distinct().Count() == plan.Total,
                     $"Plan step {step} separates {result} checks from the remaining work");
                 current = Apply(current, target.Id, result);
             }
-            check(current.Plan is { CurrentStep: null, Remaining.Count: 0 } &&
+            check(current.Plan is { CurrentStep: null, Remaining.Count: 0, Suggestion: null } &&
                 current.Plan.Completed.Count == mixed.Hypotheses.Count, $"A completed {result} plan has no next cause");
             var followUp = current.Recommendation;
             check(followUp.CauseId == null && followUp.Step.Contains(mixed.Label) &&
