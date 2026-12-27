@@ -5,6 +5,8 @@ namespace OBDetektiv.Core;
 // A separate observation for the operator's review, never a patch to a historical recording.
 public sealed record ManeuverCaptureReview(bool Complete, string Summary, string? Note = null)
 {
+    public ManeuverCheckSuggestion? Suggestion { get; init; }
+
     public static ManeuverCaptureReview Manual(ManeuverCapturePlan plan, string first, string second, string context)
     {
         if (plan.Kind == ManeuverCaptureKind.Recording)
@@ -12,6 +14,7 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         if (new[] { first, second, context }.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 90 || s.Any(char.IsControl)))
             return new(false, "Beide Angaben sowie Quelle und Zeitbezug einzeilig ausfüllen. Je Feld sind bis zu 90 Zeichen möglich.");
 
+        ManeuverCheckSuggestion? suggestion = null;
         first = first.Trim();
         second = second.Trim();
         if (plan.Kind == ManeuverCaptureKind.Pair)
@@ -20,11 +23,15 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
                 return new(false, $"Beide Werte als Zahlen in {plan.Unit} ohne Einheit eingeben.");
             if (plan.Unit is "bar" or "kPa" or "V" or "g/s" or "1/min" or "l/h" && (a < 0 || b < 0))
                 return new(false, $"Für dieses Wertepaar in {plan.Unit} sind negative Angaben nicht zulässig.");
+            suggestion = plan.PairCheck?.Evaluate(plan, (double)a, (double)b);
             first = $"{a} {plan.Unit}";
             second = $"{b} {plan.Unit}";
         }
         string note = $"Manuell · ungeprüft · {plan.FirstLabel} {first} · {plan.SecondLabel} {second} · {context.Trim()}";
-        return new(true, note, note);
+        suggestion ??= new(plan.CauseId, CheckOutcome.Inconclusive,
+            "Die Angaben bitte selbst beurteilen. Für eine automatische Bewertung fehlen vergleichbare Messwerte.",
+            "Manuelle Angaben · ungeprüft") { Source = "manual-unverified" };
+        return new(true, note, note) { Suggestion = suggestion };
     }
 
     private static bool TryValue(string text, out decimal value) => decimal.TryParse(text.Replace(',', '.'),
@@ -49,17 +56,18 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
 
         var sections = ManeuverDetector.Find(recording, out _);
         var target = finding.Reference;
+        ManeuverSection? Closest(IEnumerable<ManeuverSection> choices) =>
+            choices.MinBy(s => ManeuverComparison.Distance(target, s));
         var tasks = new List<(string Label, ManeuverSection? Section)>();
         if (plan.CauseId == "fuel-demand")
         {
             var warm = sections.Where(s => s.Temperature == EngineTemperatureState.Warm);
-            tasks.Add(("Warmer Leerlauf", warm.FirstOrDefault(s => s.Motion == DrivingMotion.Idle)));
+            tasks.Add(("Warmer Leerlauf", Closest(warm.Where(s => s.Motion == DrivingMotion.Idle))));
             tasks.Add(("Warme Fahrt unter Last", warm.FirstOrDefault(ManeuverSample.WarmLoadedDrive)));
         }
         else
         {
-            var matched = sections.Where(s => ManeuverComparison.Comparable(target, s))
-                .MinBy(s => ManeuverComparison.Distance(target, s));
+            var matched = Closest(sections.Where(s => ManeuverComparison.Comparable(target, s)));
             tasks.Add(("Referenzmanöver", matched));
             if (plan.CauseId == "air-path")
                 tasks.Add(("Geringere Last", sections.FirstOrDefault(s => s.Motion == target.Motion &&
@@ -69,22 +77,22 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         string source = $"{VisitSnapshot.OriginText(report.Origin)} · {recording.Source}";
         var lines = new List<string> { source };
         var notes = new List<string> { $"Gegenprobe · {source}" };
-        bool complete = true;
+        var measurements = new List<ManeuverMeasurements>();
         foreach (var (label, section) in tasks)
         {
             if (section == null)
             {
                 lines.Add($"{label} · kein passender Abschnitt. Bewegung, Dauer, Temperatur und Last prüfen.");
-                complete = false;
                 continue;
             }
 
+            var values = ManeuverMeasurements.Read(recording, section);
             var means = new List<string>();
             var compact = new List<string>();
             var gaps = new List<string>();
             foreach (var channel in plan.Channels)
             {
-                var m = ManeuverComparison.Measure(recording, section, channel.Id)!;
+                var m = values.Values[channel.Id];
                 if (m.Median == null)
                 {
                     string reason = !m.Present ? "fehlt" : m.Mean != null ? "außerhalb des Messbereichs"
@@ -101,12 +109,39 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
             if (gaps.Count > 0)
             {
                 lines.Add(string.Join(" · ", gaps));
-                complete = false;
                 continue;
             }
+            measurements.Add(values);
             lines.Add("Mittelwerte · " + string.Join(", ", means));
             notes.Add($"{label} {section.Start:yyyy-MM-dd HH:mm:ss zzz} · Ø {string.Join(" ", compact)}");
         }
-        return new(complete, string.Join("\n", lines), complete ? string.Join(" · ", notes) : null);
+        string summary = string.Join("\n", lines);
+        if (measurements.Count != tasks.Count) return new(false, summary);
+        return new(true, summary, string.Join(" · ", notes))
+        {
+            Suggestion = Evaluate(report, finding, plan.CauseId, measurements)
+        };
+    }
+
+    private static ManeuverCheckSuggestion Evaluate(ManeuverRecurrence report, RecurringManeuverFinding finding,
+        string cause, List<ManeuverMeasurements> measurements)
+    {
+        var reference = report.Baseline.FirstOrDefault(s => s.Section == finding.Reference);
+        var primary = measurements[0];
+        if (reference == null || !ManeuverComparison.Comparable(reference.Section, primary.Section))
+            return new(cause, CheckOutcome.Inconclusive,
+                "Der neue Abschnitt ist mit dem Referenzmanöver nicht vergleichbar.",
+                "Bewegung, Dauer, Temperatur und Last abgleichen.") { Source = "recording-capture" };
+
+        ManeuverMatch? control = null;
+        if (measurements.Count == 2)
+        {
+            var other = measurements[1];
+            var baseline = report.Baseline.Where(s => ManeuverComparison.Comparable(s.Section, other.Section))
+                .MinBy(s => ManeuverComparison.Distance(s.Section, other.Section));
+            if (baseline != null) control = ManeuverMeasurements.Describe(baseline, other);
+        }
+        return ManeuverCheckEvaluation.FromRecording(finding, cause, report.Source!,
+            ManeuverMeasurements.Describe(reference, primary), control);
     }
 }

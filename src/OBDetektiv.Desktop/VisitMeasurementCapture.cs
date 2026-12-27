@@ -4,19 +4,19 @@ using OBDetektiv.Core;
 
 namespace OBDetektiv.Desktop;
 
-// One draft belongs to one open question. The only output is a reviewed addition to its note.
+// One draft belongs to one open question. Only a reviewed observation can be applied to that question.
 public sealed class VisitMeasurementCapture : INotifyPropertyChanged
 {
     private enum Stage { Closed, Prepare, Enter, Review }
 
     private readonly ManeuverRecurrence _report;
     private readonly int _number;
-    private readonly Func<string, bool> _append;
+    private readonly Func<ManeuverCaptureReview, bool> _append;
     private Stage _stage;
     private ManeuverCaptureReview? _review;
 
     internal VisitMeasurementCapture(ManeuverCapturePlan plan, ManeuverRecurrence report, int number,
-        Func<string, bool> append)
+        Func<ManeuverCaptureReview, bool> append)
     {
         Plan = plan;
         _report = report;
@@ -69,6 +69,7 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
     public string Second { get; set; } = "";
     public string Context { get; set; } = "";
     public string Message { get; private set; } = "";
+    public ManeuverCheckSuggestion? PreviewSuggestion => _review?.Suggestion;
     public string Preview => _review?.Summary ?? "";
     public bool Busy { get; private set; }
 
@@ -87,13 +88,13 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
                 _stage = Reviewing ? Stage.Enter : Stage.Prepare;
                 _review = null;
                 break;
-            case "append" when Reviewing && _review?.Note is { } note:
-                if (!_append(note))
+            case "append" when Reviewing && _review?.Note != null:
+                if (!_append(_review))
                 {
                     Message = "Die Notiz reicht über 400 Zeichen hinaus. Kürze die bisherige Notiz oder die Eingabe.";
                     break;
                 }
-                Message = "Gegenprobe in die Notiz übernommen. Ergebnis auswählen und separat speichern.";
+                Message = "Gegenprobe übernommen. Vorschlag prüfen und Ergebnis separat speichern.";
                 Close();
                 break;
             case "cancel": Close(); break;

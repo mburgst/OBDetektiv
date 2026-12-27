@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Gegenproben auswerten** · Der Prüfplan aktualisiert den Ergebnisvorschlag bereits in der Vorschau. Bei einer zusätzlichen Messreihe oder einem manuellen Wertepaar zeigt er die entscheidenden Differenzen und Vergleichsschwellen. Zurückgehen oder Abbrechen stellt den vorherigen Vorschlag wieder her. Die CLI liefert die Einschätzung unter `review.suggestion`.
+
 - **Gezielte Messung** · Fehlen Messwerte, zeigt der Prüfplan die benötigten Kanäle, Einheiten und Betriebszustände. Eine zusätzliche JSON-Aufnahme kann direkt geprüft werden. Unabhängige Messwerte und Vergleichsbedingungen lassen sich paarweise dokumentieren. Erst nach deiner Prüfung wird die Gegenprobe als Notiz zum Ergebnis gespeichert. Die CLI unterstützt `history visit-capture`.
 
 - **Messwerte im Prüfplan** · Für den aktuellen Schritt schlagen Desktop und CLI ein Ergebnis vor und zeigen Messwertdifferenzen, Schwellen und fehlende Belege. Im Desktop füllt **Vorschlag übernehmen** die Auswahl aus. Erst beim Speichern ändert sich der Prüfplan.
