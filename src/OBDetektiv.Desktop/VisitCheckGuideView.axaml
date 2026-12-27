@@ -32,6 +32,11 @@
           </WrapPanel>
         </StackPanel>
       </Border>
+      <ContentControl Content="{Binding Capture}" IsVisible="{Binding HasCapture}" HorizontalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate><local:VisitMeasurementCaptureView/></DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
       <TextBlock Text="Dein Prüfergebnis · manuell, ungeprüft" FontWeight="SemiBold"/>
       <TextBox Text="{Binding Note,Mode=TwoWay}" MaxLength="400" PlaceholderText="Optionale Notiz zu diesem Schritt"
                AutomationProperties.Name="Notiz im Prüfplan"/>

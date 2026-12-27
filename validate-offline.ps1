@@ -204,6 +204,8 @@ $plan = $recorded.finding.plan
 if ($plan.currentStep -ne 2 -or $plan.completed.Count -ne 1 -or $plan.completed[0].outcome -ne 'contradicts' -or
     $plan.completed[0].causeId -ne $firstCause.id -or $plan.remaining[0].causeId -ne $suggestion.causeId -or
     $plan.suggestion.causeId -ne $suggestion.causeId -or $plan.remaining.Count -ne ($plan.total - 1)) { throw 'Saved check did not advance the plan.' }
+$capture = @('history','visit-capture','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-capture-stale' ($cli + $capture + @($review.reviewId,'--manual','12','12','Test')) 1
 Invoke-OfflineCheck 'visit-check-stale' ($cli + $record + @($review.reviewId,'supports')) 1
 Invoke-OfflineCheck 'visit-check-reopen' ($cli + $recurrences)
 $reopened = Read-Utf8File (Join-Path $logDir 'visit-check-reopen.stdout.txt') | ConvertFrom-Json

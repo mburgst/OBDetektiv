@@ -25,6 +25,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     IReadOnlyList<ManeuverRecording> Recordings, int OutsideWindow, int WithoutData, int Incompatible,
     int Overlapping, IReadOnlyList<RecurringManeuverFinding> Findings)
 {
+    internal string? RecordedVehicle { get; init; }
     public string? ReviewId { get; init; }
     public const int WindowSize = 32;
     public const string Limitation = "Auch die erste Messreihe kann abweichen. Wiederholungen sind keine " +
@@ -109,7 +110,8 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
         var findings = tracks.Values.SelectMany(t => t.Findings(recordings.Count - 1))
             .OrderByDescending(f => f.Hits.Count).ThenBy(f => f.Opposite).ThenBy(f => f.Reference.FirstFrame)
             .ThenBy(f => f.MetricId, StringComparer.Ordinal).ToArray();
-        return new(acrossProfile, anchor.Origin, source, recordings, outsideWindow, withoutData, incompatible, overlapping, findings);
+        return new(acrossProfile, anchor.Origin, source, recordings, outsideWindow, withoutData, incompatible, overlapping, findings)
+            { RecordedVehicle = vehicle };
     }
 
     // The one-to-one matcher contributes at most one observation per recording and reference section.

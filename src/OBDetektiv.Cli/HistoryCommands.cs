@@ -11,8 +11,33 @@ internal static class HistoryCommands
     private const string RecurrenceSyntax =
         "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]";
 
+    private const string CaptureSyntax =
+        "history visit-capture PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID (--recording FILE | --manual FIRST SECOND CONTEXT)";
+
     private const string CheckSyntax =
         "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
+
+    private static object Capture(HistoryStore store, List<string> args)
+    {
+        bool profile = args.Count > 4 && args[4] == "--profile";
+        int next = profile ? 5 : 4;
+        if (args.Count < next + 5) throw new ArgumentException(CaptureSyntax);
+        int number = int.Parse(args[next], CultureInfo.InvariantCulture);
+        var report = store.ReviewVisitManeuvers(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile);
+        if (number < 1 || number > report.Findings.Count || args[next + 2] != report.ReviewId ||
+            report.Findings[number - 1].Plan.Capture is not { } plan || plan.CauseId != args[next + 1])
+            throw new InvalidOperationException("Messauftrag nicht aktuell. Bitte den Vergleich erneut öffnen.");
+
+        var review = args[next + 3] switch
+        {
+            "--recording" when args.Count == next + 5 && plan.Kind == ManeuverCaptureKind.Recording =>
+                ManeuverCaptureReview.Inspect(report, number, Telemetry.Load(args[next + 4])),
+            "--manual" when args.Count == next + 7 && plan.Kind != ManeuverCaptureKind.Recording =>
+                ManeuverCaptureReview.Manual(plan, args[next + 4], args[next + 5], args[next + 6]),
+            _ => throw new ArgumentException(CaptureSyntax)
+        };
+        return new { report.ReviewId, number, plan.CauseId, review };
+    }
 
     private static object RecordCheck(HistoryStore store, List<string> args)
     {
@@ -146,7 +171,7 @@ internal static class HistoryCommands
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
                     ManeuverSyntax,
-                    RecurrenceSyntax, CheckSyntax,
+                    RecurrenceSyntax, CaptureSyntax, CheckSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -187,6 +212,7 @@ internal static class HistoryCommands
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
             case "compare-visit": return CompareVisit(store, a);
             case "visit-recurrences": return Recurrences(store, a);
+            case "visit-capture": return Capture(store, a);
             case "visit-check": return RecordCheck(store, a);
             case "restore-visit":
                 Count(7);

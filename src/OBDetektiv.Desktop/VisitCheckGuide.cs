@@ -13,9 +13,15 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         public override string ToString() => Label;
     }
 
-    internal VisitCheckGuide(RecurringManeuverFinding finding, Action<VisitCheckGuide> submit)
+    internal VisitCheckGuide(ManeuverRecurrence report, int number, Action<VisitCheckGuide> submit)
     {
+        var finding = report.Findings[number - 1];
         Plan = finding.Plan;
+        if (Plan.Capture is { } plan)
+        {
+            Capture = new(plan, report, number, AppendNote);
+            Capture.PropertyChanged += (_, _) => PropertyChanged?.Invoke(this, new(nameof(CanSubmit)));
+        }
         Recommendation = finding.Recommendation;
         Current = finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
         var suggestedAnswer = Answers.SingleOrDefault(a => a.Outcome == Plan.Suggestion?.Outcome);
@@ -44,7 +50,19 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string SuggestionEvidence => Plan.Suggestion?.Evidence ?? "";
     public ICommand UseSuggestionCommand { get; }
     public ICommand SubmitCommand { get; }
+    public VisitMeasurementCapture? Capture { get; }
+    public bool HasCapture => Capture != null;
     public string Note { get; set; } = "";
+
+    private bool AppendNote(string observation)
+    {
+        if (Note?.Contains(observation, StringComparison.Ordinal) == true) return true;
+        string combined = string.IsNullOrWhiteSpace(Note) ? observation : $"{Note} · {observation}";
+        if (combined.Length > ManeuverCheckResult.MaxNoteLength) return false;
+        Note = combined;
+        PropertyChanged?.Invoke(this, new(nameof(Note)));
+        return true;
+    }
     public IReadOnlyList<Answer> Answers { get; } =
     [
         new(CheckOutcome.Supports, "Stützt die Ursache"),
@@ -64,5 +82,5 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         }
     }
 
-    public bool CanSubmit => HasStep && SelectedAnswer != null;
+    public bool CanSubmit => HasStep && Capture?.Active != true && SelectedAnswer != null;
 }

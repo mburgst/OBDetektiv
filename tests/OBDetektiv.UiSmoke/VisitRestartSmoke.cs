@@ -438,6 +438,10 @@ internal static class VisitRestartSmoke
                 "a fresh decision is required for each distinct recommended cause");
             var note = view.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Optionale Notiz zu diesem Schritt");
             note.Text = "Prüfung " + step;
+            Dispatcher.UIThread.RunJobs();
+            if (guide.Current!.Id == "measurement")
+                CheckMeasurementCapture(view, guide, guide.Capture!, note);
+            var expectedNote = guide.Note;
             var use = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == guide.UseSuggestionCommand);
             Check(use.IsEffectivelyVisible && guide.Plan.Suggestion?.CauseId == guide.Current!.Id &&
                 view.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == guide.SuggestionEvidence && t.IsEffectivelyVisible),
@@ -445,7 +449,7 @@ internal static class VisitRestartSmoke
             guide.UseSuggestionCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Check(Equals(answers.SelectedItem, guide.SelectedAnswer) && guide.SelectedAnswer?.Outcome == guide.Plan.Suggestion!.Outcome &&
-                guide.Note == "Prüfung " + step && !review.SavingCheck && review.Guide == guide && guide.Current!.Result == null,
+                guide.Note == expectedNote && !review.SavingCheck && review.Guide == guide && guide.Current!.Result == null,
                 "accepting a suggestion just fills the answer and preserves the note");
             answers.SelectedIndex = (answers.SelectedIndex + 1) % guide.Answers.Count;
             Dispatcher.UIThread.RunJobs();
@@ -457,7 +461,7 @@ internal static class VisitRestartSmoke
             Dispatcher.UIThread.RunJobs();
             Check(review.IsGuided && review.Guide!.Plan.Completed.Count == step &&
                 review.Causes.Single(c => c.Cause.Id == guide.Current!.Id).Cause.Result is { } result &&
-                result.Note == "Prüfung " + step && result.Outcome == selected,
+                result.Note == expectedNote && result.Outcome == selected,
                 "a saved result advances one step, retaining the note on the correct cause");
             if (step == 1)
             {
@@ -468,7 +472,7 @@ internal static class VisitRestartSmoke
                 Check(!review.SavingCheck && review.Guide!.Plan.CurrentStep == 2, "stale step cannot submit twice");
             }
         }
-        Check(review.Guide is { HasStep: false, CanSubmit: false, HasPreview: false, Plan.CurrentStep: null, Plan.Suggestion: null, SuggestionLabel: "" } &&
+        Check(review.Guide is { HasStep: false, CanSubmit: false, HasPreview: false, Plan.CurrentStep: null, Plan.Suggestion: null, Capture: null, SuggestionLabel: "" } &&
             review.Recommendation?.CauseId == null, "completion requires new evidence and prevents further submissions");
         GuideMode(false);
         Check(review.GuideLabel == "Prüfplan ansehen", "completed plan is available for review");
@@ -481,6 +485,54 @@ internal static class VisitRestartSmoke
         Check(review.Guide!.Plan.CurrentStep == 1 && review.Guide.Current?.Id == first.Current?.Id &&
             review.Guide.Plan.Suggestion == first.Plan.Suggestion && review.Guide.SelectedAnswer == null,
             "clearing results in the list rebuilds the plan");
+    }
+
+    private static void CheckMeasurementCapture(VisitCheckGuideView view, VisitCheckGuide guide,
+        VisitMeasurementCapture capture, TextBox note)
+    {
+        void Navigate(string action)
+        {
+            var button = view.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.Command == capture.NavigateCommand && b.CommandParameter as string == action);
+            Check(button.IsEffectivelyVisible, $"measurement action {action} available");
+            button.Command!.Execute(action);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Check(capture.Plan.Kind == ManeuverCaptureKind.Pair && capture.Plan.Unit == "g/s",
+            "the independent air measurement carries its expected unit");
+        Navigate("begin");
+        Navigate("enter");
+        Navigate("review");
+        Check(capture.Entering && capture.Message.Length > 0 && !guide.CanSubmit,
+            "incomplete measurements never advance the capture");
+        var form = view.GetVisualDescendants().OfType<VisitMeasurementCaptureView>().Single();
+        var fields = form.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible).ToArray();
+        fields[0].Text = "60,5";
+        fields[1].Text = "62";
+        fields[2].Text = "Prüfstand · Zeit unbekannt";
+        Dispatcher.UIThread.RunJobs();
+        Navigate("review");
+        Check(capture.Reviewing && capture.Preview.Contains("62 g/s") && guide.SelectedAnswer == null,
+            "pair entry previews both values before the user decides");
+        Navigate("back");
+        Check(capture.Entering && capture.First == "60,5" && capture.Preview == "", "back retains editable readings");
+        Navigate("review");
+        string previous = note.Text!;
+        note.Text = new string('x', 390);
+        Dispatcher.UIThread.RunJobs();
+        Navigate("append");
+        Check(capture.Reviewing && note.Text!.Length == 390, "appending never truncates an existing note");
+        note.Text = previous;
+        Dispatcher.UIThread.RunJobs();
+        Navigate("append");
+        Check(!capture.Active && note.Text!.StartsWith(previous, StringComparison.Ordinal) &&
+            note.Text!.Contains("Prüfstand") && !guide.CanSubmit && guide.Current!.Result == null,
+            "appending keeps the original note, requires a decision and saves nothing");
+        Navigate("begin");
+        Navigate("cancel");
+        Check(!capture.Active && capture.First == "" && note.Text!.Contains("Prüfstand"),
+            "cancelling another draft leaves the reviewed note intact");
     }
 
     private static void Interrupt(MainViewModel vm)

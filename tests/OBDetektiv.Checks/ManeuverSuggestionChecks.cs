@@ -9,33 +9,34 @@ internal static class ManeuverSuggestionChecks
             "", "", "", "", null, "", null, null, null, null);
         var template = Telemetry.MakeDemo(1);
 
+        VisitSnapshot Row(Func<int, int, Dictionary<string, double?>> readings, int row, int sections, bool? paired = null)
+        {
+            var frames = new List<TelemetryFrame>();
+            for (int section = 0; section < sections; section++)
+            {
+                var data = readings(row, section);
+                for (int i = 0; i < 6; i++)
+                {
+                    var time = visit.Started.AddMinutes(row).AddSeconds(section * 15 + i);
+                    var values = ObdMode01.Live(true).Where(p => data.ContainsKey(p.Key)).Select(p =>
+                        new Measurement(p.Key, p.Label, p.Unit, data[p.Key], data[p.Key] == null ? "no-response" : "ok")
+                        {
+                            ReceivedUtc = paired == null || data[p.Key] == null ? null :
+                                p.Key == "baro" && paired == false ? time.AddMilliseconds(-1) : time
+                        }).ToArray();
+                    frames.Add(new(time, values));
+                }
+            }
+            var recording = template with { Source = paired == null ? ElmLive.SimulationSource : ElmLive.Source, Frames = frames };
+            Telemetry.Validate(recording);
+            return visit with { Recording = new(Guid.NewGuid(), recording) };
+        }
+
         ManeuverRecurrence Compare(Func<int, int, Dictionary<string, double?>> readings, int rows = 3,
             int sections = 1, bool? paired = null)
         {
-            VisitSnapshot Row(int row)
-            {
-                var frames = new List<TelemetryFrame>();
-                for (int section = 0; section < sections; section++)
-                {
-                    var data = readings(row, section);
-                    for (int i = 0; i < 6; i++)
-                    {
-                        var time = visit.Started.AddMinutes(row).AddSeconds(section * 15 + i);
-                        var values = ObdMode01.Live(true).Where(p => data.ContainsKey(p.Key)).Select(p =>
-                            new Measurement(p.Key, p.Label, p.Unit, data[p.Key], data[p.Key] == null ? "no-response" : "ok")
-                            {
-                                ReceivedUtc = paired == null || data[p.Key] == null ? null :
-                                    p.Key == "baro" && paired == false ? time.AddMilliseconds(-1) : time
-                            }).ToArray();
-                        frames.Add(new(time, values));
-                    }
-                }
-                var recording = template with { Source = paired == null ? ElmLive.SimulationSource : ElmLive.Source, Frames = frames };
-                Telemetry.Validate(recording);
-                return visit with { Recording = new(Guid.NewGuid(), recording) };
-            }
             return ManeuverRecurrence.Analyze(visit, false, 0,
-                Enumerable.Range(0, rows).Select(i => ((long)i + 1, Row(i))));
+                Enumerable.Range(0, rows).Select(i => ((long)i + 1, Row(readings, i, sections, paired))));
         }
 
         static Dictionary<string, double?> Drive() => new()
@@ -180,5 +181,81 @@ internal static class ManeuverSuggestionChecks
             check(s.Outcome == CheckOutcome.Inconclusive && s.Reason.Contains(word) &&
                 s.Evidence.Contains(ObdMode01.Find(id)!.Unit), $"Missing external evidence for {cause} is explicit");
         }
+
+        var gap = Compare(Air);
+        int number = gap.Findings.Select((f, i) => (f.MetricId, Number: i + 1)).Single(x => x.MetricId == "map").Number;
+        var request = gap.Findings[number - 1].Plan.Capture!;
+        check(request is { CauseId: "air-path", Kind: ManeuverCaptureKind.Recording, Extended: true } &&
+            request.Channels.Select(c => c.Id).SequenceEqual(["map", "maf", "baro", "speed", "rpm", "load", "coolant"]) &&
+            pressure.Plan.Capture == null && inconsistent.Findings.Single(f => f.MetricId == "map").Plan.Capture == null,
+            "Missing lower-load sections trigger a focused request, complete or conflicting measurements alone do not");
+        check(incomplete.Findings.Single(f => f.MetricId == "map").Plan.Capture!.Channels
+                .Any(c => c.Id == "ambient" && c.Missing) &&
+            WithCommand(null).Findings.Single(f => f.MetricId == "maf").Plan.Capture!.Channels
+                .Any(c => c.Id == "egr-cmd" && c.Missing),
+            "A missing condition or AGR command is named explicitly, with the channels required to check it");
+
+        var basic = Enumerable.Range(0, 3).Select(i =>
+        {
+            var row = Row(Air, i, 1);
+            var frames = row.Recording!.Value.Frames.Select(f => f with
+            {
+                Values = f.Values.Where(m => m.Id is not ("baro" or "egr-cmd"))
+                    .Select(m => m with { Quality = "synthetic" }).ToArray()
+            }).ToArray();
+            return ((long)i + 1, row with { Recording = new(Guid.NewGuid(), template with { Frames = frames }) });
+        });
+        var demo = ManeuverRecurrence.Analyze(visit, false, 0, basic);
+        check(demo.Findings.All(f => f.Plan.Capture is { Kind: ManeuverCaptureKind.Context, Extended: false } c &&
+            c.Channels.Any(x => x.Id == "baro" && x.Missing)) && demo.Findings.Count == 2,
+            "Base-only recordings ask for an independent observation instead of an impossible extended recording");
+        var candidate = Row(Air, 4, 2).Recording!.Value;
+        ManeuverCaptureReview Inspect(TelemetryRecording recording) => ManeuverCaptureReview.Inspect(gap, number, recording);
+        var ready = Inspect(candidate);
+        check(ready is { Complete: true, Note.Length: > 0 and <= 400 } && ready.Note.Contains("simulation-elm") &&
+            ready.Summary.Contains("140 kPa") && ready.Summary.Contains("Geringere Last") &&
+            request.Channels.All(c => ready.Note.Contains(c.Id + "=")) &&
+            gap.Findings[number - 1].Plan.Completed.Count == 0,
+            "A separate recording with both expected sections can be reviewed without changing the saved comparison");
+        check(!Inspect(candidate with { Source = ElmLive.Source }).Complete &&
+            !Inspect(candidate with { Vehicle = "Other vehicle" }).Complete &&
+            !Inspect(candidate with { Stop = new("map", "timeout") }).Complete &&
+            !Inspect(Row(Air, 2, 2).Recording!.Value).Complete,
+            "A foreign vehicle or source, interrupted recording or repeated time window cannot supply a countercheck");
+        check(Inspect(Row(Air, 5, 1).Recording!.Value) is { Complete: false, Note: null } partialReview &&
+            partialReview.Summary.Contains("Geringere Last"), "The missing second maneuver remains an explicit open requirement");
+        foreach (double? bad in new double?[] { null, 300 })
+        {
+            var damaged = candidate.Frames.Select((f, i) => i != 7 ? f : f with
+            {
+                Values = f.Values.Select(m => m.Id != "baro" ? m :
+                    m with { Value = bad, Quality = bad == null ? "unsupported" : "ok" }).ToArray()
+            }).ToArray();
+            var review = Inspect(candidate with { Frames = damaged });
+            check(!review.Complete && review.Note == null && review.Summary.Contains(bad == null ? "unsupported" : "Messbereich"),
+                $"One unsupported or invalid sample cannot be silently averaged into a complete measurement ({bad})");
+        }
+        var wrong = Row((r, s) =>
+        {
+            var d = Air(r, s);
+            d["speed"] = 20;
+            return d;
+        }, 5, 2);
+        check(!Inspect(wrong.Recording!.Value).Complete, "A different speed profile cannot replace the requested maneuver");
+
+        var manual = limited.Findings.Single(f => f.MetricId == "rail").Plan.Capture!;
+        check(manual is { Kind: ManeuverCaptureKind.Pair, Unit: "bar" } &&
+            ManeuverCaptureReview.Manual(manual, "600,5", "590.2", "Extern · Zeit unbekannt") is
+                { Complete: true, Note: { } note } && note.Contains("bar") && note.Contains("Zeit unbekannt") &&
+            !ManeuverCaptureReview.Manual(manual, "NaN", "590", "X").Complete &&
+            !ManeuverCaptureReview.Manual(manual, "-1", "590", "X").Complete &&
+            !ManeuverCaptureReview.Manual(manual, "600", "", "X").Complete &&
+            !ManeuverCaptureReview.Manual(manual, "600", "590", " ").Complete,
+            "The manual pair keeps its unit and provenance and rejects missing or invalid values");
+        var conditions = limited.Findings.Single(f => f.MetricId == "coolant").Plan.Capture!;
+        check(conditions.Kind == ManeuverCaptureKind.Context &&
+            !ManeuverCaptureReview.Manual(conditions, "A", "B", "X\nY").Complete &&
+            ManeuverCaptureReview.Manual(conditions, "A", "B", "X").Complete,
+            "Context notes require both recordings and a one-line source");
     }
 }

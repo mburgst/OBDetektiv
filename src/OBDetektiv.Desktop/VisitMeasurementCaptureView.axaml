@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OBDetektiv.Desktop" x:Class="OBDetektiv.Desktop.VisitMeasurementCaptureView"
+             x:DataType="local:VisitMeasurementCapture" x:CompileBindings="True">
+  <Border Padding="12" Background="#1EDEA044" CornerRadius="6">
+    <StackPanel Spacing="6" IsEnabled="{Binding !Busy}">
+      <TextBlock Text="{Binding Heading}" Classes="muted"/>
+      <TextBlock Text="{Binding Plan.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <Button Content="Messung vorbereiten" Command="{Binding NavigateCommand}" CommandParameter="begin"
+              IsVisible="{Binding !Active}"/>
+      <StackPanel IsVisible="{Binding Active}" Spacing="6">
+        <TextBlock Text="{Binding Plan.Instructions}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Target}" IsVisible="{Binding HasTarget}" TextWrapping="Wrap" Classes="muted"/>
+        <TextBlock Text="{Binding Channels}" IsVisible="{Binding HasChannels}" TextWrapping="Wrap"/>
+        <StackPanel IsVisible="{Binding Preparing}" Spacing="6">
+          <TextBlock Text="Nur im sicheren Stand vorbereiten, bedienen und auswerten. Während der Fahrt nichts bedienen. Der Prüfplan startet keine Fahrzeugabfrage."
+                     TextWrapping="Wrap"/>
+          <StackPanel IsVisible="{Binding Recording}" Spacing="5">
+            <TextBlock Text="Je Abschnitt mindestens drei vollständige Messrahmen über mindestens zwei Sekunden. Keine Lücke über fünf Sekunden."
+                       TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding RecordingHint}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Content="Zur Erfassung" Command="{Binding NavigateCommand}" CommandParameter="enter"/>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding Entering}" Spacing="6">
+          <StackPanel IsVisible="{Binding Recording}" Spacing="5">
+            <TextBlock Text="{Binding Source}" TextWrapping="Wrap"/>
+            <TextBlock Text="Eine separat erfasste Messreihe unter „Live-Daten“ mit „JSON speichern“ sichern. Hier die Datei zur Prüfung auswählen."
+                       TextWrapping="Wrap"/>
+            <Button Content="Messreihe prüfen …" Click="PickRecording"/>
+          </StackPanel>
+          <StackPanel IsVisible="{Binding !Recording}" Spacing="5">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
+              <TextBlock Text="{Binding FirstLabel}" TextWrapping="Wrap"/>
+              <TextBlock Grid.Column="1" Text="{Binding SecondLabel}" TextWrapping="Wrap"/>
+              <TextBox Grid.Row="1" Text="{Binding First,Mode=TwoWay}" MaxLength="90" AutomationProperties.Name="{Binding FirstLabel}"/>
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Second,Mode=TwoWay}" MaxLength="90"
+                       AutomationProperties.Name="{Binding SecondLabel}"/>
+            </Grid>
+            <TextBlock Text="Quelle, Messpunkt und Messzeit der Gegenprobe" TextWrapping="Wrap"/>
+            <TextBox Text="{Binding Context,Mode=TwoWay}" MaxLength="90" PlaceholderText="Fehlende Zeit als unbekannt kennzeichnen"
+                     AutomationProperties.Name="Quelle und Zeitbezug"/>
+            <Button Content="Angaben prüfen" Command="{Binding NavigateCommand}" CommandParameter="review"/>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding Reviewing}" Spacing="6">
+          <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+          <TextBlock Text="Die Gegenprobe bleibt getrennt von den bisherigen Messreihen. Prüfe die Angaben und entscheide selbst über das Ergebnis."
+                     TextWrapping="Wrap"/>
+          <Button Content="In die Notiz übernehmen" Command="{Binding NavigateCommand}" CommandParameter="append"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Zurück" Command="{Binding NavigateCommand}" CommandParameter="back" IsVisible="{Binding !Preparing}"/>
+          <Button Content="Erfassung abbrechen" Command="{Binding NavigateCommand}" CommandParameter="cancel"/>
+        </StackPanel>
+      </StackPanel>
+      <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" Classes="muted"/>
+    </StackPanel>
+  </Border>
+</UserControl>

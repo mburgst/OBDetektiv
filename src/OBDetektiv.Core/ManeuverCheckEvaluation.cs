@@ -15,6 +15,8 @@ internal sealed class ManeuverCheckEvaluation
     private readonly ManeuverSample[] _samples;
     private readonly ManeuverSignals _signals;
     private string _control = "";
+    private ManeuverSignals? _controlSignals;
+    private bool _missingSection;
 
     private ManeuverCheckEvaluation(RecurringManeuverFinding finding)
     {
@@ -23,11 +25,12 @@ internal sealed class ManeuverCheckEvaluation
         _signals = new(_samples.Select(s => s.Match).ToArray());
     }
 
-    internal static ManeuverCheckSuggestion For(RecurringManeuverFinding finding, string cause)
+    internal static (ManeuverCheckSuggestion Suggestion, ManeuverCapturePlan? Capture) For(
+        RecurringManeuverFinding finding, string cause)
     {
         var test = new ManeuverCheckEvaluation(finding);
         if (test._samples.Length != finding.Hits.Count || test._samples.Length < 2)
-            return new(cause, Inconclusive, "Vergleichbare Abschnittswerte fehlen.", finding.Label);
+            return (new(cause, Inconclusive, "Vergleichbare Abschnittswerte fehlen.", finding.Label), null);
 
         test._signals.Read(finding.MetricId);
         var (outcome, reason) = test.Assess(cause);
@@ -36,7 +39,31 @@ internal sealed class ManeuverCheckEvaluation
             (outcome, reason) = (Inconclusive, "Weitere Vergleiche zeigen kein einheitliches Muster. Gegenbefunde prüfen.");
         string evidence = $"{finding.Hits.Count} Treffer gegenüber der ersten Aufnahme\n" +
             test._signals.Evidence + test._control;
-        return new(cause, outcome, reason, evidence);
+        var capture = outcome == Inconclusive ? test.Capture(cause) : null;
+        return (new(cause, outcome, reason, evidence), capture);
+    }
+
+    private ManeuverCapturePlan? Capture(string cause)
+    {
+        var missing = _signals.Missing.Concat(_controlSignals?.Missing ?? []).ToHashSet();
+        if (cause is "air-path" or "air-control" or "fuel-demand" or "egr-control" or "reference")
+        {
+            missing.UnionWith(_signals.MissingContext);
+            if (_controlSignals != null) missing.UnionWith(_controlSignals.MissingContext);
+        }
+        var plan = ManeuverCapturePlan.For(_finding, cause, missing, _missingSection);
+        if (plan is not { Kind: ManeuverCaptureKind.Recording }) return plan;
+        if (plan.Extended && !Telemetry.SupportsExtended(_samples[0].Source))
+            return plan.Independent("Die bisherige Quelle ist auf Basiswerte begrenzt.");
+        if (missing.Any(id => _signals.Unsupported(id) || _controlSignals?.Unsupported(id) == true))
+            return plan.Independent("Ein benötigter Kanal wurde als nicht unterstützt gemeldet.");
+        return plan;
+    }
+
+    private (CheckOutcome, string) MissingSection(string reason)
+    {
+        _missingSection = true;
+        return (Inconclusive, reason);
     }
 
     private (CheckOutcome, string) Assess(string cause)
@@ -119,10 +146,10 @@ internal sealed class ManeuverCheckEvaluation
         var air = _signals.Read("maf");
         var ambient = _signals.Read("baro");
         if (_samples.Any(s => !s.LowerLoad.Any()))
-            return (Inconclusive, "Für die Gegenprobe fehlt bei mindestens einem Treffer dasselbe Manöver mit geringerer Last und gleicher Temperaturklasse.");
+            return MissingSection("Für die Gegenprobe fehlt bei mindestens einem Treffer dasselbe Manöver mit geringerer Last und gleicher Temperaturklasse.");
 
         var lower = _samples.SelectMany(s => s.LowerLoad).ToArray();
-        var control = new ManeuverSignals(lower);
+        var control = _controlSignals = new ManeuverSignals(lower);
         var map = control.Read("map");
         var maf = control.Read("maf");
         var baro = control.Read("baro");
@@ -172,9 +199,9 @@ internal sealed class ManeuverCheckEvaluation
     {
         if (_finding.Reference is not { Motion: DrivingMotion.Idle, Temperature: EngineTemperatureState.Warm } ||
             _samples.Any(s => s.WarmDrive.Count == 0))
-            return (Inconclusive, "Für die Gegenprobe werden warmer Leerlauf und Fahrt unter Last in denselben Aufnahmen benötigt.");
+            return MissingSection("Für die Gegenprobe werden warmer Leerlauf und Fahrt unter Last in denselben Aufnahmen benötigt.");
         var driving = _samples.SelectMany(s => s.WarmDrive).ToArray();
-        var control = new ManeuverSignals(driving);
+        var control = _controlSignals = new ManeuverSignals(driving);
         var shift = control.Read("fuel-rate");
         _control = $"\nWarme Fahrt unter Last · {driving.Length} Abschnittspaare\n{control.Evidence}";
         if (ChangedContext || driving.Any(ContextDiffers) || shift != Stable)
@@ -191,10 +218,10 @@ internal sealed class ManeuverCheckEvaluation
     {
         var baro = environment ? _signals.Read("baro") : Unknown;
         if (_samples.Any(s => s.EngineOff.Count == 0))
-            return (Inconclusive, "Es fehlen passende Abschnitte mit 0 1/min für den Druckabgleich.");
+            return MissingSection("Es fehlen passende Abschnitte mit 0 1/min für den Druckabgleich.");
         var checks = _samples.SelectMany(s => s.EngineOff).ToArray();
         if (checks.Any(c => c.Reference == null || c.Candidate == null))
-            return (Inconclusive, "Bei 0 1/min fehlen gültige Saugrohr- und Umgebungsdruckpaare mit bestätigter gleicher Antwortzeit.");
+            return MissingSection("Bei 0 1/min fehlen gültige Saugrohr- und Umgebungsdruckpaare mit bestätigter gleicher Antwortzeit.");
 
         var reference = checks.Select(c => c.Reference!).ToArray();
         var other = checks.Select(c => c.Candidate!).ToArray();
@@ -235,11 +262,11 @@ internal sealed class ManeuverCheckEvaluation
                 return (Inconclusive, "Die Treffer sind untereinander nicht ausreichend ähnlich.");
         }
         if (_finding.Unassessed > 0)
-            return (Inconclusive, "Mindestens ein passender Abschnitt enthält keine auswertbare Vergleichsmessung.");
+            return MissingSection("Mindestens ein passender Abschnitt enthält keine auswertbare Vergleichsmessung.");
         if (_finding.BelowThreshold > 0)
             return (Inconclusive, "Weitere Aufnahmen ähneln der ersten. Diese hebt sich nicht eindeutig vom Rest ab.");
         if (_samples.Length < 3)
-            return (Inconclusive, "Die beiden Treffer ähneln sich. Eine weitere vergleichbare Aufnahme zur Gegenprobe fehlt.");
+            return MissingSection("Die beiden Treffer ähneln sich. Eine weitere vergleichbare Aufnahme zur Gegenprobe fehlt.");
         return (Supports, "Mindestens drei Treffer stimmen untereinander überein und weichen von der ersten Aufnahme ab. Referenz unabhängig gegenprüfen.");
     }
 }

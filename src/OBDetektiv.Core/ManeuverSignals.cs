@@ -9,6 +9,13 @@ internal sealed class ManeuverSignals(IReadOnlyList<ManeuverMatch> sections)
 {
     private readonly Dictionary<string, SignalShift> _shifts = [];
     private readonly List<string> _details = [];
+    internal IEnumerable<string> Missing => _shifts.Where(s => s.Value == SignalShift.Unknown).Select(s => s.Key);
+    internal IEnumerable<string> MissingContext => sections.SelectMany(p => p.Metrics)
+        .Where(m => m.Id is ("ambient" or "baro") && m.Assessment?.Level == FindingLevel.NotAssessable)
+        .Select(m => m.Id);
+    internal bool Unsupported(string id) => sections.Any(p => p.Metrics.Any(m => m.Id == id &&
+        (m.Before?.Qualities.Contains("unsupported") == true || m.After?.Qualities.Contains("unsupported") == true)));
+
     internal string Evidence => string.Join("\n", _details);
 
     internal SignalShift Read(string id)

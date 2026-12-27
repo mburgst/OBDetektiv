@@ -84,6 +84,15 @@ The overview exposes `recordedChecks` and `totalChecks` per finding. A numbered 
 
 For the current step, `finding.plan.suggestion` contains `causeId`, `source` (`recording-comparison`), `outcome` (`supports`, `contradicts` or `inconclusive`), `reason` and `evidence`. The latter two are German display text with the interpretation, measured differences, units and any gaps. Use the structured outcome for integration. The suggestion is null when no step remains. It is recomputed from the same matched recording sections and is never stored automatically. Accepting it as a manual check requires the usual explicit `visit-check` request. It cannot provide independent corroboration of its own measurements.
 
+A missing measurement can produce `finding.plan.capture` for the current cause. The plan includes `kind` (`recording`, `pair` or `context`), `title`, `instructions` and the required inputs. Recording plans include `channels` with identifiers, labels, units and a missing flag. The `extended` flag identifies plans requiring optional channels. Pair and context plans supply `firstLabel`, `secondLabel` and the unit where applicable. A completed plan has no capture request.
+
+```text
+history visit-capture PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID --recording FILE
+history visit-capture PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID --manual FIRST SECOND CONTEXT
+```
+
+Use a separate local telemetry JSON with the same vehicle label and source, outside all existing recording windows. Enter manual pairs in the displayed unit, without unit suffixes. Include the source and time context in the third field. The command checks the review token and expected input kind. A valid request returns `review.complete`, `review.summary` and a proposed `review.note` only when complete. Inspect the result even on exit code zero. No recording, note or outcome is written. Keep the original file separately. After reviewing the evidence, include the note in an explicit `visit-check` request, respecting the 400-character limit. Manual arguments may remain in local shell history.
+
 For a guided workflow, read the first entry in `remaining`. Look up its `causeId` in `hypotheses` to see the interpretation. After checking the evidence, submit that ID and the current `reviewId` via `visit-check`. Read the updated plan from the response before continuing. Only the first pending item is selected by the recommendation. Later entries preview the remaining rank order. Corrections can reorder it. When `currentStep` is null, `remaining` is empty and the recommendation describes what additional evidence is needed. Use the same numbered comparison to resume after restarting. The plan is derived from the recorded results and requires no separate storage.
 
 ### Recording a manual check (schema 5)

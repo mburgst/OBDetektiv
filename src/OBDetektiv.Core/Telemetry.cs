@@ -114,6 +114,9 @@ public static class Telemetry
             }
         }
     }
+    internal static bool SupportsExtended(string source) =>
+        source is ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source;
+
     public static void Validate(TelemetryRecording r)
     {
         if (r.Schema != "autodiag.telemetry.v1" || string.IsNullOrWhiteSpace(r.Vehicle) ||
@@ -125,7 +128,7 @@ public static class Telemetry
             ObdMode01.Find(stop.Metric) == null || stop.Reason is not ("interrupted" or "deadline" or "timeout" or
                 "incomplete" or "invalid" or "unsupported" or "no-data" or "missing" or "pending" or "rejected")))
             throw new InvalidDataException("Ungültiger Abbruchgrund der Messung.");
-        bool extended = r.Source is ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source;
+        bool extended = SupportsExtended(r.Source);
         int maxValues = ObdMode01.Live(extended).Count;
         var seen = new HashSet<string>(maxValues, StringComparer.Ordinal);
         var previous = DateTimeOffset.MinValue;

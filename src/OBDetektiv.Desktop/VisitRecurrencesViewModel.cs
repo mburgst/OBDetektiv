@@ -133,7 +133,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
 
     private void SubmitGuide(VisitCheckGuide guide)
     {
-        if (IsGuided && guide == Guide && guide.Current is { } cause && guide.SelectedAnswer is { } answer)
+        if (IsGuided && guide == Guide && guide.CanSubmit && guide.Current is { } cause && guide.SelectedAnswer is { } answer)
             _ = SaveCheckAsync(cause, answer.Outcome, guide.Note);
     }
 
@@ -240,7 +240,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         // Release the old selection before Avalonia reconciles the replacement list.
         _selectedCause = null;
         Notify(nameof(SelectedCause));
-        Guide = choice == null ? null : new VisitCheckGuide(choice.Finding, SubmitGuide);
+        Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide);
         Notify(nameof(Guide));
         Notify(nameof(GuideLabel));
         Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];

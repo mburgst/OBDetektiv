@@ -1,17 +1,23 @@
 namespace OBDetektiv.Core;
 
 // Keep section summaries shared by all findings for this match. Never retain the recording or its frames.
-internal sealed record ManeuverSample(ManeuverMatch Match, IEnumerable<ManeuverMatch> LowerLoad,
+internal sealed record ManeuverSample(string Source, ManeuverMatch Match, IEnumerable<ManeuverMatch> LowerLoad,
     IReadOnlyList<ManeuverMatch> WarmDrive, IReadOnlyList<PressureCheck> EngineOff)
 {
+    internal static bool LowerDrive(ManeuverSection s) =>
+        s.Motion is DrivingMotion.Steady or DrivingMotion.Accelerating &&
+        s.LoadBand is OperatingState.LowLoad or OperatingState.PartLoad;
+
+    internal static bool WarmLoadedDrive(ManeuverSection s) =>
+        s.Motion is DrivingMotion.Steady or DrivingMotion.Accelerating &&
+        s.Temperature == EngineTemperatureState.Warm && s.LoadBand is OperatingState.PartLoad or OperatingState.HighLoad;
+
     internal static IEnumerable<ManeuverSample> Collect(TelemetryRecording reference, TelemetryRecording candidate,
         IReadOnlyList<ManeuverMatch> pairs)
     {
-        var driving = pairs.Where(p => p.Before!.Motion is DrivingMotion.Steady or DrivingMotion.Accelerating);
-        var lower = driving.Where(p => p.Before!.LoadBand is OperatingState.LowLoad or OperatingState.PartLoad)
+        var lower = pairs.Where(p => LowerDrive(p.Before!))
             .ToLookup(p => (p.Before!.Motion, p.Before.Temperature));
-        var warm = driving.Where(p => p.Before!.Temperature == EngineTemperatureState.Warm &&
-            p.Before.LoadBand is OperatingState.PartLoad or OperatingState.HighLoad).ToArray();
+        var warm = pairs.Where(p => WarmLoadedDrive(p.Before!)).ToArray();
         var stopped = pairs.Where(p => p.Before!.Motion == DrivingMotion.Stationary)
             .ToDictionary(p => p.Before!.FirstFrame, p => new PressureCheck(
                 Offset(reference, p.Before!), Offset(candidate, p.After!)));
@@ -19,7 +25,7 @@ internal sealed record ManeuverSample(ManeuverMatch Match, IEnumerable<ManeuverM
         foreach (var pair in pairs)
         {
             var section = pair.Before!;
-            yield return new(pair, lower[(section.Motion, section.Temperature)], warm,
+            yield return new(candidate.Source, pair, lower[(section.Motion, section.Temperature)], warm,
                 stopped.TryGetValue(section.FirstFrame, out var current) ? [current] : allStops);
         }
     }

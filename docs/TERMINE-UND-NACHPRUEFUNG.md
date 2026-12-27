@@ -179,6 +179,20 @@ Weitere Prüfungen beziehen je nach Fragestellung etwa die AGR-Anforderung, die 
 
 Fehlen Angaben wie Raildruck-Sollwert, Standzeit oder eine unabhängige Batteriespannung, zeigt die App die verfügbaren Messwerte und nennt die offene Frage. **Unklar** ist ein möglicher Eintrag. Du kannst den Schritt auch offen lassen. Die Vorschau selbst ändert keine Rangfolge. Ein gespeichertes Ergebnis bleibt deine manuelle, ungeprüfte Einschätzung. Derselbe Messwert liefert durch Übernahme keinen zweiten unabhängigen Beleg.
 
+#### Gezielte Messung erfassen
+
+Wenn für den offenen Prüfschritt Messwerte, eine Vergleichsphase oder unabhängige Angaben fehlen, erscheint unter dem Ergebnisvorschlag **Gezielte Messung vorgeschlagen**. Ein uneinheitlicher Befund allein löst keine Messanforderung aus.
+
+1. Wähle **Messung vorbereiten**. Lies die benötigten Bedingungen und Einheiten. Bei einer Messreihe siehst du die benötigten Kanäle und den Referenzzustand. Für die Luftwegprüfung müssen beispielsweise das Manöver bei hoher Last und dieselbe Bewegung mit geringerer Last in einer Aufnahme vorkommen.
+2. Wähle **Zur Erfassung**. Mit **Messreihe prüfen** öffnest du eine separate lokale OBDetektiv-Aufzeichnung im JSON-Format. Alternativ fragt die App je nach Prüfschritt nach einem Wertepaar mit fester Einheit oder nach Angaben zur ersten und zur weiteren Aufnahme. Gib bei manueller Erfassung auch Quelle, Messpunkt und Zeitbezug an. Kennzeichne eine unbekannte Zeit als unbekannt. Mit **Angaben prüfen** gelangst du zur Vorschau.
+3. Prüfe die Gegenprobe. **Zurück** ermöglicht Korrekturen. **In die Notiz übernehmen** ergänzt den Entwurf beim aktuellen Prüfschritt. Entscheide anschließend selbst über das Ergebnis und speichere es. Wenn die Notiz mit dem Zusatz länger als 400 Zeichen wäre, bleibt die Eingabe zur Korrektur offen.
+
+**Aufzeichnung** · Der Prüfplan startet keine Fahrzeugabfrage und erteilt keine Freigabe. Verwende eine zeitlich getrennte Messreihe mit gleicher Fahrzeugangabe und Quelle. Bereite eine gegebenenfalls separat freigegebene passive ELM-Aufnahme im sicheren Stand unter **Live-Daten** vor. Für zusätzliche Kanäle ist **Erweiterte Werte mitlesen** erforderlich. Während der Fahrt nichts bedienen. Erst wieder im Stand auswerten und über **JSON speichern** sichern. Nicht unterstützte Kanäle nicht blind erneut anfragen. Wenn die Quelle auf Basiswerte begrenzt ist oder einen benötigten Kanal als nicht unterstützt meldet, bittet der Prüfplan um dokumentierte Werte aus einer unabhängigen Quelle. Liegen diese nicht vor, bleibt die Frage offen.
+
+**Prüfumfang** · Die App prüft die zugehörigen Abschnitte auf vollständige, gültige Messkanäle. Für das Referenzmanöver gelten dieselben Zuordnungsfenster wie beim Vergleich. Fehlende Abschnitte, Zeitüberschneidungen und abgebrochene Aufnahmen verhindern die Übernahme. Die Zusammenfassung enthält Quelle, Messzeit und Abschnittsmittelwerte. Der Prüfplan ergänzt keine historischen Messwerte und speichert die zusätzliche Datei nicht im Termin. Behalte das Original für spätere Nachprüfungen. Auch bei einer vollständigen Gegenprobe bleibt der ursprüngliche Ergebnisvorschlag auf die ursprünglichen Aufnahmen bezogen.
+
+**Speichern** · Entwürfe sind an den aktuellen Schritt gebunden. Beim Wechsel von Termin, Vergleich oder Messgröße gehen ungespeicherte Eingaben verloren. Wenn du eine neue Messreihe unter **Live-Daten** erfasst, kann sich der aktive Termin ändern. Öffne anschließend den gewünschten Vergleich erneut. Nur die ausdrücklich gespeicherte Notiz mit dem manuellen Ergebnis bleibt erhalten.
+
 #### Nächster Prüfschritt
 
 Unter der Rangliste zeigt OBDetektiv die nächste Prüfung mit einer kurzen Begründung an. Nach dem Speichern bleibt die bearbeitete Ursache ausgewählt. Wenn die Empfehlung eine andere Ursache betrifft, wechselt **Ursache auswählen** zu deren Prüfschritt und Auswertung. Der Wechsel speichert kein Ergebnis. Gib die Notiz erst bei der passenden Ursache ein.

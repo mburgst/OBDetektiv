@@ -6,6 +6,7 @@ public sealed record ManeuverCheckPlan(
     IReadOnlyList<ManeuverPlanStep> Completed, IReadOnlyList<ManeuverPlanStep> Remaining)
 {
     public ManeuverCheckSuggestion? Suggestion { get; init; }
+    public ManeuverCapturePlan? Capture { get; init; }
     public int Total => Completed.Count + Remaining.Count;
     public int? CurrentStep => Remaining.Count == 0 ? null : Completed.Count + 1;
 
@@ -19,9 +20,11 @@ public sealed record ManeuverCheckPlan(
             .OrderByDescending(h => h.Id == next);
 
         static ManeuverPlanStep Step(ManeuverHypothesis h) => new(h.Id, h.Title, h.NextCheck, h.Result?.Outcome);
+        var evaluation = next == null ? default : ManeuverCheckEvaluation.For(finding, next);
         return new(completed.Select(Step).ToArray(), remaining.Select(Step).ToArray())
         {
-            Suggestion = next == null ? null : ManeuverCheckEvaluation.For(finding, next)
+            Suggestion = evaluation.Suggestion,
+            Capture = evaluation.Capture
         };
     }
 }

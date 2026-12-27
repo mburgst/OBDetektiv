@@ -92,7 +92,7 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
     // Generic comparison windows. The relative distances rank candidates, not faults.
     internal static bool Comparable(ManeuverSection a, ManeuverSection b) => double.IsFinite(Distance(a, b));
 
-    private static double Distance(ManeuverSection a, ManeuverSection b)
+    internal static double Distance(ManeuverSection a, ManeuverSection b)
     {
         if (a.Motion != b.Motion || a.Temperature != b.Temperature || a.LoadBand != b.LoadBand)
             return double.PositiveInfinity;
@@ -108,7 +108,7 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
     }
 
     // Never compare means over different subsets of a section. Preserve the reason for gaps.
-    private static ManeuverValue? Measure(TelemetryRecording recording, ManeuverSection? section, string id)
+    internal static ManeuverValue? Measure(TelemetryRecording recording, ManeuverSection? section, string id)
     {
         if (section == null) return null;
         int absent = 0;
