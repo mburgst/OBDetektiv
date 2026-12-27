@@ -44,10 +44,63 @@ internal static class MeasurementCaptureChecks
         return report;
     }
 
+    private static void CountercheckNavigation(ManeuverRecurrence report, int number, Action<bool, string> check)
+    {
+        var finding = report.Findings[number - 1];
+        var answered = finding.Hypotheses.Select(h =>
+            h.WithResult(new(CheckOutcome.Inconclusive, "Original note", DateTimeOffset.UnixEpoch))).ToArray();
+        var finished = report with { Findings = [finding with { Hypotheses = answered }] };
+        int visits = 0;
+        ManeuverCountercheck? opened = null;
+        void Navigate(VisitCheckGuide owner, ManeuverCountercheck? review)
+        {
+            visits++;
+            opened = review;
+        }
+        void NoSave(VisitCheckGuide _) => throw new Exception("Navigation cannot submit a decision");
+        var guide = new VisitCheckGuide(finished, 1, NoSave, Navigate);
+        var first = guide.Countercheck;
+        check(guide.HasOtherCounterchecks && guide.CanOpenCountercheck && !guide.HasStep &&
+            first != null, "counterchecks-after-finishing-all-causes");
+        for (int i = 0; i < guide.Plan.Counterchecks.Count; i++)
+        {
+            check(guide.Countercheck == guide.Plan.Counterchecks[i] &&
+                guide.CountercheckHeading.Contains($"{i + 1} von {guide.Plan.Counterchecks.Count}"),
+                $"countercheck-current-page-{i}");
+            guide.CountercheckCommand.Execute("next");
+        }
+        check(guide.Countercheck == first, "countercheck-next-wraps-once");
+        guide.Note = "pending";
+        guide.CountercheckCommand.Execute("open");
+        guide.Note = "";
+        guide.SelectedAnswer = guide.Answers[0];
+        guide.CountercheckCommand.Execute("open");
+        check(visits == 0 && !guide.CanOpenCountercheck, "pending-answer-or-note-blocks-navigation");
+        guide.SelectedAnswer = null;
+        guide.CountercheckCommand.Execute("open");
+        check(visits == 1 && opened == first, "countercheck-open-dispatches-selected-cause");
+        var pair = guide.Plan.Counterchecks.Single(c => c.CauseId == "rail-control");
+        var review = new VisitCheckGuide(finished, 1, NoSave, Navigate, pair);
+        check(review.Reviewing && !review.HasSuggestion && !review.HasFurtherCheck && review.Note == "Original note" &&
+            !review.CanSubmit, "countercheck-keeps-note-without-copying-prior-choice");
+        review.SelectedAnswer = review.Answers.Single(a => a.Outcome == CheckOutcome.Inconclusive);
+        check(review.HasFurtherCheck && review.FurtherCheck.Contains("Raildruck"), "countercheck-follow-up-for-unknown-pair");
+        review.Capture!.NavigateCommand.Execute("begin");
+        review.CountercheckCommand.Execute("open");
+        review.CountercheckCommand.Execute("next");
+        review.CountercheckCommand.Execute("return");
+        check(visits == 1 && !review.CanNavigate && !review.CanSubmit, "active-capture-cannot-leave-review");
+        review.Capture.NavigateCommand.Execute("cancel");
+        review.CountercheckCommand.Execute("return");
+        check(visits == 2 && opened == null && review.Current?.Result?.Note == "Original note",
+            "countercheck-return-does-not-submit-the-draft");
+    }
+
     internal static void Verify(string root, Action<bool, string> check)
     {
         var report = Create(root);
         int Number(string id) => report.Findings.Select(f => f.MetricId).ToList().IndexOf(id) + 1;
+        CountercheckNavigation(report, Number("rail"), check);
         var guide = new VisitCheckGuide(report, Number("map"),
             _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
         var draft = guide.Capture!;

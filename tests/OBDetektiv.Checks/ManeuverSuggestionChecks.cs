@@ -806,6 +806,7 @@ internal static class ManeuverSuggestionChecks
         check(rejected.Counterchecks.Any(c => c is { Trigger: CountercheckTrigger.Unexplained, CauseId: "reference" }),
             "Excluding every candidate leaves the reference to be checked");
         var rail = limited.Findings.Single(f => f.MetricId == "rail");
+        ManeuverBoundaryChecks.Counterchecks(rail, check);
         var pair = Answer(rail, "rail-control", CheckOutcome.Inconclusive).Plan.CaptureFor("rail-control")!;
         check(ManeuverCaptureReview.Manual(pair, "600", "600", "Test").FurtherCheck?.Contains("Raildruck") == true &&
             ManeuverCaptureReview.Manual(pair, "600", "400", "Test").FurtherCheck == null &&

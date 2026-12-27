@@ -159,6 +159,42 @@ internal static class ManeuverBoundaryChecks
                 "No ambient reference from ambiguous stops, divergent pairs or missing barometer history");
     }
 
+    internal static void Counterchecks(RecurringManeuverFinding rail, Action<bool, string> check)
+    {
+        foreach (var (id, word) in new[]
+        {
+            ("air-path", "Last"), ("air-control", "AGR"), ("egr-control", "Luftmasse"),
+            ("fuel-demand", "Leerlauf"), ("pressure-reference", "Umgebungsdruck"),
+            ("boost-control", "Druckbezug"), ("rail-control", "Raildruck"), ("supply", "Batterie"),
+            ("charge", "Ruhezeit"), ("idle", "Klimabetrieb"), ("cooling", "Kaltstarts"),
+            ("stand-time", "Standzeit"), ("thermal", "Standzeit"), ("mixture", "Bank"),
+            ("reference", "Aufnahme"), ("conditions", "Einflussgröße"), ("measurement", "unabhängigen")
+        })
+            check(ManeuverCountercheck.StepFor(id, "Signal").Contains(word),
+                $"An independent countercheck for {id} identifies the relevant control ({word})");
+
+        var original = rail.Hypotheses.Single(h => h.Id == "rail-control");
+        ManeuverCountercheck? Review(CauseSupport initial, CheckOutcome decision, bool mixed = false)
+        {
+            var hypothesis = new ManeuverHypothesis(original.Id, initial, original.Title, original.Reason,
+                original.NextCheck, original.Interpretation);
+            var answered = hypothesis.WithResult(new(decision, "private", DateTimeOffset.UnixEpoch));
+            var finding = rail with { Hypotheses = [answered], Notices = mixed ? 1 : 0 };
+            return ManeuverCountercheck.For(finding).SingleOrDefault();
+        }
+
+        check(Review(CauseSupport.Corroborated, CheckOutcome.Contradicts)?.Trigger == CountercheckTrigger.Conflict &&
+            Review(CauseSupport.Weakened, CheckOutcome.Supports)?.Trigger == CountercheckTrigger.Conflict,
+            "An indeterminate rail test retains contradictory supporting and weakening measurements");
+        check(Review(CauseSupport.Weakened, CheckOutcome.Contradicts) == null &&
+            Review(CauseSupport.Corroborated, CheckOutcome.Supports) == null,
+            "A consistent single decision cannot invent a competing explanation");
+        check(Review(CauseSupport.Open, CheckOutcome.Inconclusive, true) is
+            { Trigger: CountercheckTrigger.MixedEvidence } mixed && mixed.Reason.Contains("nicht einheitlich") &&
+            Review(CauseSupport.Weakened, CheckOutcome.Supports, true)?.Trigger == CountercheckTrigger.Conflict,
+            "Mixed readings take precedence over a generic gap but remain secondary to a direct conflict");
+    }
+
     internal static void Manual(ManeuverCapturePlan plan, Action<bool, string> check)
     {
         ManeuverCaptureReview Pair(string unit, string a, string b) =>
