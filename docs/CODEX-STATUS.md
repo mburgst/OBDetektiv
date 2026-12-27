@@ -1409,3 +1409,27 @@ Alle Vorgänge blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installier
 ### Offen
 
 Vergleichbarkeit und Schwellen an unabhängig markierten privaten Aufnahmen prüfen. Den manuellen Windows-Klicktest mit realen Bedienabläufen ergänzen. Alle Prüfungen blieben lokal. Kein Adapter-, Treiber- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 27.12.2026 · Gezielte Gegenproben bei unklaren und widersprüchlichen Ergebnissen
+
+### Prüfplan
+
+- Der Diagnosekern leitet optionale Gegenproben für die jeweilige Auffälligkeit aus den gespeicherten Entscheidungen und der Messauswertung ab. Vorrang haben Widersprüche bei derselben Ursache. Uneinheitliche Messreihen, unklare Ergebnisse, mehrere gestützte Erklärungen und eine ungeklärte Referenz nach Ausschluss aller Vorschläge bleiben unterscheidbar. Unterschiedliche Antworten zu verschiedenen Ursachen sind für sich kein Widerspruch.
+- Der Prüfplan zeigt die jeweilige Vergleichsaufgabe und den Anlass. Eine Gegenprobe öffnet die zugehörige Ursache auch nach Abschluss aller regulären Schritte. Die bestehende Erfassung prüft die Messwerte. Die vorherige Notiz bleibt editierbar, die neue Entscheidung ist offen. Die Aktualisierung ersetzt genau ein manuelles Ergebnis. Abbrechen, Blättern und Vorschauen ändern keine gespeicherten Daten.
+- Bei einer unklaren neuen Messung oder einer vom Messvorschlag abweichenden Auswahl zeigt der Desktop bereits vor dem Speichern einen Hinweis. Nach erneutem Öffnen stehen für die Auswertung die ursprünglichen Aufnahmen und die gespeicherten Ergebnisse zur Verfügung. Freitext und zusätzliche Messdateien liefern keine verdeckten Stimmen. Speicherformat, reguläre Reihenfolge und Fortschrittszählung bleiben erhalten.
+- Die CLI liefert im nummerierten Vergleich `finding.plan.counterchecks` sowie fallweise `finding.plan.furtherCheck` und `review.furtherCheck`. `history visit-capture` akzeptiert auch den aktuellen Auftrag einer vorgeschlagenen Gegenprobe. Die bisherige Vergleichskennung schützt weiterhin vor veralteten Eingaben.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` baute die sieben Projekte ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 185 Prozessprüfungen, darunter das Prüfprogramm mit 6.429 erfolgreichen C#-Prüfungen, 2.373 UI-Prüfungen und elf Neustartphasen. Die Versionshistorie prüft auch den Wechsel zwischen Gegenproben, Abbruch und Aktualisierung eines abgeschlossenen Schritts.
+- In einer getrennten temporären C#-Prüfung bestanden 99 gezielte Prüfungen und 2.560 Kombinationen aus offenen und gespeicherten Ergebnissen, davon 1.912 offene und 648 abgeschlossene Pläne. Geprüft wurden auch die eindeutige Zuordnung von Gegenproben zu bearbeiteten Ursachen, das Angebot für jede unklare Entscheidung und die Trennung von privaten Notizen. Coverlet mit dem Filter `[OBDetektiv.Core]*ManeuverCountercheck*` erfasste in diesem Lauf 56 von 56 ausführbaren Zeilen und 84 von 84 Zweigen der neuen Klasse. Das ist eine gezielte Messung.
+- Avalonia Headless in heller und dunkler Darstellung mit einer simulierten Luftwegprüfung. Nach einem gespeicherten **Unklar** blieb die erste Notiz erhalten. Ein fehlender Abschnitt mit geringerer Last blockierte die Übernahme. Die vollständige Gegenprobe erlaubte die Aktualisierung auf **Stützt die Ursache**. Genau ein Ergebnis blieb erfasst. Die sechs Terminversionen blieben erhalten.
+- Separate CLI-Prozesse auf einer temporären SQLite-Kopie prüften Gegenproben für eine bereits beantwortete Ursache, eine abgelehnte veraltete Kennung und das Verschwinden des Vorschlags nach der Korrektur. Ein vollständig bearbeiteter Plan bot vier weitere Gegenproben für vier unklare Ergebnisse an. Ein uneindeutiges Druckpaar lieferte einen weiteren Hinweis. `PRAGMA integrity_check` meldete `ok`.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale ReadyToRun-App. Bei `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leerem Profil und hoher paralleler Systemlast lagen Fenster und Navigation im Median bei 4.580 und 5.612 ms. Das Maximum lag bei 8.692 und 13.187 ms. Alle drei Starts schlossen sauber. Die Navigation überschritt in diesem Lauf jeweils fünf Sekunden. Bei niedriger Systemlast erneut messen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Die Datei-Hashes der 13 geänderten Programm- und Testdateien einschließlich des Offline-Skripts entsprachen dem getesteten Stand.
+
+### Offen
+
+Unabhängig markierte reale Aufnahmen zur Prüfung der Zuordnung und Vergleichsschwellen heranziehen. Die manuellen Klicktests 12t und 12u mit realen Bedienabläufen ergänzen. Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.

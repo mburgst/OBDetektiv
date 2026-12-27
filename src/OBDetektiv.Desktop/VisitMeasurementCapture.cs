@@ -69,6 +69,7 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
     public string Second { get; set; } = "";
     public string Context { get; set; } = "";
     public string Message { get; private set; } = "";
+    public string? FurtherCheck => _review?.FurtherCheck;
     public ManeuverCheckSuggestion? PreviewSuggestion => _review?.Suggestion;
     public string Preview => _review?.Summary ?? "";
     public bool Busy { get; private set; }
@@ -111,7 +112,7 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
         try
         {
             if (await pick() is not { } path) return;
-            Show(await Task.Run(() => ManeuverCaptureReview.Inspect(_report, _number, Telemetry.Load(path))));
+            Show(await Task.Run(() => ManeuverCaptureReview.Inspect(_report, _number, Telemetry.Load(path), Plan.CauseId)));
         }
         catch (Exception ex) { Message = "Messreihe nicht übernommen · " + ex.Message; }
         finally

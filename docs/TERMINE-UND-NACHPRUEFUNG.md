@@ -201,6 +201,22 @@ Wenn für den offenen Prüfschritt Messwerte, eine Vergleichsphase oder unabhän
 
 **Speichern** · Entwürfe sind an den aktuellen Schritt gebunden. Beim Wechsel von Termin, Vergleich oder Messgröße gehen ungespeicherte Eingaben verloren. Wenn du eine neue Messreihe unter **Live-Daten** erfasst, kann sich der aktive Termin ändern. Öffne anschließend den gewünschten Vergleich erneut. Nur die ausdrücklich gespeicherte Notiz mit dem manuellen Ergebnis bleibt erhalten.
 
+#### Unklare und widersprüchliche Ergebnisse nachprüfen
+
+Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetektiv zeigt zusätzlich eine **Gezielte Gegenprobe** mit Ursache, Anlass und Vergleichsaufgabe an. Das gilt auch bei einem vollständig bearbeiteten Plan. Die Vorschläge werden nach jeder Korrektur und beim erneuten Öffnen des Vergleichs neu berechnet.
+
+- **Widerspruch** · Eine manuelle Einschätzung und die Messauswertung derselben Ursache deuten in verschiedene Richtungen. Auch gegenläufige starke Messhinweise werden benannt. Diese Gegenproben erscheinen zuerst.
+- **Uneinheitliche Messreihen** · Bei einer Richtungsumkehr oder uneinheitlicher Bestätigung prüfst du die betroffenen Verläufe getrennt. Eine einzelne weitere Aufnahme kann einen Widerspruch offenlassen.
+- **Mehrere Erklärungen** · Werden mehrere Ursachen gestützt, hilft ein getrennter Vergleich. Die Ursachen können gleichzeitig zutreffen. Wenn alle Ergebnisse dagegen sprechen, prüfe die Referenz mit einer weiteren unabhängigen Aufnahme.
+
+Mit **Weitere Gegenprobe** blätterst du durch die Vorschläge. Schließe eine laufende Eingabe zuerst ab. Wähle **Gegenprobe öffnen**, um die betreffende Ursache und ihre bisherige Notiz aufzurufen. Die Auswahl für das neue Ergebnis ist leer. Mit **Messung vorbereiten** öffnest du die passende Erfassung. Die gleichen Anforderungen an Quelle, Fahrzeug, Zeiträume und Messqualität gelten weiterhin.
+
+**Beispiel** · Die Luftwegprüfung blieb unklar. Wähle eine weitere Aufnahme mit derselben Bewegung, ähnlichem Umgebungsdruck und zwei Laststufen. Vergleiche Druck und Luftmasse je Laststufe mit der ersten Aufnahme. So lässt sich unterscheiden, ob die Abweichung auf hohe Last begrenzt ist.
+
+**Ergebnis aktualisieren** ersetzt die bisherige Einschätzung und Notiz für diese Ursache. Der Prüfplan zählt sie weiterhin einmal. Über **Ohne Änderung zurück zum Prüfplan** verwirfst du den Entwurf. Eine laufende Erfassung musst du vorher abschließen oder abbrechen.
+
+Wenn eine Gegenprobe unklar bleibt oder deine Auswahl der angezeigten Messauswertung widerspricht, erscheint bereits vor dem Speichern ein weiterer Hinweis. Eine zusätzliche Messdatei und ihr Vorschlag bleiben Teil der Vorschau. Nach dem Speichern beruhen die Gegenproben auf den ursprünglichen Vergleichsaufnahmen und deinen gespeicherten Ergebnissen. Die App wertet den Text deiner Notizen dafür nicht aus.
+
 #### Nächster Prüfschritt
 
 Unter der Rangliste zeigt OBDetektiv die nächste Prüfung mit einer kurzen Begründung an. Nach dem Speichern bleibt die bearbeitete Ursache ausgewählt. Wenn die Empfehlung eine andere Ursache betrifft, wechselt **Ursache auswählen** zu deren Prüfschritt und Auswertung. Der Wechsel speichert kein Ergebnis. Gib die Notiz erst bei der passenden Ursache ein.

@@ -455,6 +455,8 @@ internal static class VisitRestartSmoke
             Dispatcher.UIThread.RunJobs();
             Check(save.IsEffectivelyEnabled && guide.CanSubmit && guide.SelectedAnswer!.Outcome != guide.Suggestion!.Outcome,
                 "the user can override the proposal before submitting");
+            if (guide.Suggestion!.Outcome != CheckOutcome.Inconclusive)
+                Check(guide.HasFurtherCheck, "an unclear or opposing decision suggests a countercheck before saving");
             var selected = guide.SelectedAnswer!.Outcome;
             guide.SubmitCommand.Execute(null);
             WaitUntil(() => !review.SavingCheck, "advance guide");
@@ -476,6 +478,54 @@ internal static class VisitRestartSmoke
             review.Recommendation?.CauseId == null, "completion requires new evidence and prevents further submissions");
         GuideMode(false);
         Check(review.GuideLabel == "Prüfplan ansehen", "completed plan is available for review");
+        // Make an unresolved result explicit even when all regular steps have been answered.
+        review.SelectedCause = review.Causes.Single(c => c.Cause.Id == "measurement");
+        review.CheckNote = "Gegenprobe offen";
+        review.RecordCheckCommand.Execute("inconclusive");
+        WaitUntil(() => !review.SavingCheck, "save unresolved check");
+        GuideMode(true);
+        var completed = review.Guide!;
+        Check(!completed.HasStep && completed.HasCounterchecks, "counterchecks are offered after completion");
+
+        void Navigate(VisitCheckGuide guide, string action)
+        {
+            var button = summary.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.Command == guide.CountercheckCommand && b.CommandParameter as string == action);
+            Check(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, "countercheck navigation " + action);
+            button.Command!.Execute(action);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        void OpenMeasurement()
+        {
+            var plan = review.Guide!;
+            for (int i = 0; i < plan.Plan.Counterchecks.Count && plan.Countercheck?.CauseId != "measurement"; i++)
+                Navigate(plan, "next");
+            Check(plan.Countercheck?.CauseId == "measurement" && summary.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.IsEffectivelyVisible && t.Text == plan.Countercheck!.Step), "a targeted comparison is visible");
+            Navigate(plan, "open");
+        }
+        OpenMeasurement();
+        var draft = review.Guide!;
+        Check(draft.Reviewing && draft.Current?.Id == "measurement" && draft.Note == "Gegenprobe offen" &&
+            draft.SelectedAnswer == null && !draft.CanSubmit && draft.Capture?.Plan.Kind == ManeuverCaptureKind.Pair,
+            "a countercheck opens the matching capture and preserves the previous note without prefilling an answer");
+        draft.Note = "Entwurf";
+        Navigate(draft, "return");
+        Check(!review.Guide!.Reviewing && review.Guide.Plan.Completed.Count == visited.Count,
+            "cancelling the draft keeps all completed steps");
+        OpenMeasurement();
+        var retry = review.Guide!;
+        Check(retry.Note == "Gegenprobe offen", "a cancelled note does not leak into a later countercheck");
+        retry.SelectedAnswer = retry.Answers.Single(a => a.Outcome == CheckOutcome.Contradicts);
+        retry.SubmitCommand.Execute(null);
+        WaitUntil(() => !review.SavingCheck, "replace one result");
+        Dispatcher.UIThread.RunJobs();
+        Check(!review.Guide!.Reviewing && review.Guide.Plan.Completed.Count == visited.Count &&
+            review.Guide.Plan.Completed.Single(c => c.CauseId == "measurement").Outcome == CheckOutcome.Contradicts &&
+            review.Guide.Plan.Counterchecks.All(c => c.CauseId != "measurement"),
+            "a resolved countercheck replaces the decision and does not add another step");
+        GuideMode(false);
         foreach (var id in visited)
         {
             review.SelectedCause = review.Causes.Single(c => c.Cause.Id == id);

@@ -6,6 +6,14 @@ namespace OBDetektiv.Core;
 public sealed record ManeuverCaptureReview(bool Complete, string Summary, string? Note = null)
 {
     public ManeuverCheckSuggestion? Suggestion { get; init; }
+    public string? FurtherCheck { get; init; }
+
+    private static ManeuverCaptureReview Reviewed(ManeuverCapturePlan plan, string summary, string note,
+        ManeuverCheckSuggestion suggestion) => new(true, summary, note)
+    {
+        Suggestion = suggestion,
+        FurtherCheck = suggestion.Outcome == CheckOutcome.Inconclusive ? plan.FurtherCheck : null
+    };
 
     public static ManeuverCaptureReview Manual(ManeuverCapturePlan plan, string first, string second, string context)
     {
@@ -31,17 +39,19 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         suggestion ??= new(plan.CauseId, CheckOutcome.Inconclusive,
             "Die Angaben bitte selbst beurteilen. Für eine automatische Bewertung fehlen vergleichbare Messwerte.",
             "Manuelle Angaben · ungeprüft") { Source = "manual-unverified" };
-        return new(true, note, note) { Suggestion = suggestion };
+        return Reviewed(plan, note, note, suggestion);
     }
 
     private static bool TryValue(string text, out decimal value) => decimal.TryParse(text.Replace(',', '.'),
         NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
 
-    public static ManeuverCaptureReview Inspect(ManeuverRecurrence report, int number, TelemetryRecording recording)
+    public static ManeuverCaptureReview Inspect(ManeuverRecurrence report, int number, TelemetryRecording recording,
+        string? causeId = null)
     {
         if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
         var finding = report.Findings[number - 1];
-        if (finding.Plan.Capture is not { Kind: ManeuverCaptureKind.Recording } plan)
+        var check = finding.Plan;
+        if ((causeId == null ? check.Capture : check.CaptureFor(causeId)) is not { Kind: ManeuverCaptureKind.Recording } plan)
             throw new InvalidOperationException("Der aktuelle Prüfschritt erwartet keine Messreihe.");
 
         Telemetry.Validate(recording);
@@ -117,10 +127,8 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         }
         string summary = string.Join("\n", lines);
         if (measurements.Count != tasks.Count) return new(false, summary);
-        return new(true, summary, string.Join(" · ", notes))
-        {
-            Suggestion = Evaluate(report, finding, plan.CauseId, measurements)
-        };
+        return Reviewed(plan, summary, string.Join(" · ", notes),
+            Evaluate(report, finding, plan.CauseId, measurements));
     }
 
     private static ManeuverCheckSuggestion Evaluate(ManeuverRecurrence report, RecurringManeuverFinding finding,

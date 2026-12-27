@@ -621,5 +621,65 @@ internal static class ManeuverSuggestionChecks
         check(ManeuverCaptureReview.Manual(conditions, "90 °C", "40 °C", "X").Suggestion?.Outcome == CheckOutcome.Inconclusive &&
             ManeuverCaptureReview.Manual(manual, "NaN", "590", "X").Suggestion == null,
             "Notes cannot vote and invalid readings cannot produce an adjusted result");
+
+        CheckCounterchecks(check, joint, inconsistent, candidate, limited);
+    }
+
+    private static void CheckCounterchecks(Action<bool, string> check, ManeuverRecurrence joint,
+        ManeuverRecurrence inconsistent, TelemetryRecording candidate, ManeuverRecurrence limited)
+    {
+        static RecurringManeuverFinding Answer(RecurringManeuverFinding finding, string id, CheckOutcome? outcome)
+        {
+            var results = finding.Hypotheses.Select(h => h.Id != id ? h : h.WithResult(outcome == null ? null :
+                new(outcome.Value, "private note", DateTimeOffset.UnixEpoch)));
+            return finding with { Hypotheses = ManeuverHypothesis.RankBySupport(results) };
+        }
+
+        var air = joint.Findings.Single(f => f.MetricId == "map");
+        var unclear = Answer(air, "air-path", CheckOutcome.Inconclusive);
+        var plan = unclear.Plan;
+        check(air.Plan.Counterchecks.Count == 0 && plan.Counterchecks is
+            [{ CauseId: "air-path", Trigger: CountercheckTrigger.Inconclusive, Capture.Kind: ManeuverCaptureKind.Recording }] &&
+            plan.Counterchecks[0].Step.Contains("Last") && !plan.Counterchecks[0].Reason.Contains("private note") &&
+            plan.Completed.Count == 1 && plan.Remaining.All(h => h.CauseId != "air-path"),
+            "A targeted recheck stays separate from pending causes and never copies a private note");
+        var review = ManeuverCaptureReview.Inspect(joint with { Findings = [unclear] }, 1, candidate, "air-path");
+        check(review.Suggestion is { Outcome: CheckOutcome.Supports, CauseId: "air-path" } &&
+            review.FurtherCheck == null && unclear.Plan.Completed.Single().Outcome == CheckOutcome.Inconclusive &&
+            plan.CaptureFor("other") == null, "Reassessing a completed cause leaves its stored outcome untouched");
+        var conflict = Answer(air, "air-path", CheckOutcome.Contradicts);
+        var two = Answer(conflict, "measurement", CheckOutcome.Inconclusive).Plan;
+        check(two.Counterchecks is [{ CauseId: "air-path", Trigger: CountercheckTrigger.Conflict },
+                { CauseId: "measurement", Trigger: CountercheckTrigger.Inconclusive, Capture.Kind: ManeuverCaptureKind.Pair }] &&
+            two.Counterchecks[0].Reason.Contains("Messreihen") &&
+            Answer(conflict, "air-path", CheckOutcome.Supports).Plan.Counterchecks.Count == 0 &&
+            Answer(conflict, "air-path", null).Plan.Counterchecks.Count == 0,
+            "A same-cause conflict takes priority and disappears when corrected or cleared");
+        var supports = Answer(air, "air-path", CheckOutcome.Supports);
+        check(Answer(supports, "conditions", CheckOutcome.Contradicts).Plan.Counterchecks.Count == 0 &&
+            Answer(air, "conditions", CheckOutcome.Supports).Plan.Counterchecks.Single().Trigger == CountercheckTrigger.Conflict,
+            "Opposite answers on different causes are not a conflict, a result against the measured conditions is");
+        var alternatives = Answer(supports, "reference", CheckOutcome.Supports);
+        check(alternatives.Plan.Counterchecks.Count == 2 &&
+            alternatives.Plan.Counterchecks.All(c => c.Trigger == CountercheckTrigger.Alternatives),
+            "Competing supported alternatives invite separate controls without claiming a contradiction");
+        var mixed = inconsistent.Findings.Single(f => f.MetricId == "map");
+        check(mixed.Plan.FurtherCheck != null &&
+            Answer(mixed, "air-path", CheckOutcome.Supports).Plan.Counterchecks.Single().Trigger == CountercheckTrigger.MixedEvidence,
+            "Contrary recording directions are visible before and after the first decision");
+        var finished = air.Hypotheses.Aggregate(air, (f, h) => Answer(f, h.Id, CheckOutcome.Inconclusive)).Plan;
+        check(finished.CurrentStep == null && finished.Counterchecks.Count == finished.Total &&
+            finished.Counterchecks.Select(c => c.CauseId).Distinct().Count() == finished.Total &&
+            finished.Counterchecks.All(c => c.Capture?.CauseId == c.CauseId && c.Interpretation.Length > 0),
+            "Every unresolved cause has one independent, actionable countercheck even after completion");
+        var rejected = air.Hypotheses.Aggregate(air, (f, h) => Answer(f, h.Id, CheckOutcome.Contradicts)).Plan;
+        check(rejected.Counterchecks.Any(c => c is { Trigger: CountercheckTrigger.Unexplained, CauseId: "reference" }),
+            "Excluding every candidate leaves the reference to be checked");
+        var rail = limited.Findings.Single(f => f.MetricId == "rail");
+        var pair = Answer(rail, "rail-control", CheckOutcome.Inconclusive).Plan.CaptureFor("rail-control")!;
+        check(ManeuverCaptureReview.Manual(pair, "600", "600", "Test").FurtherCheck?.Contains("Raildruck") == true &&
+            ManeuverCaptureReview.Manual(pair, "600", "400", "Test").FurtherCheck == null &&
+            ManeuverCaptureReview.Manual(pair, "invalid", "400", "Test").FurtherCheck == null,
+            "Only a complete but inconclusive pair suggests another targeted observation");
     }
 }

@@ -95,6 +95,14 @@ Use a separate local telemetry JSON with the same vehicle label and source, outs
 
 For a guided workflow, read the first entry in `remaining`. Look up its `causeId` in `hypotheses` to see the interpretation. After checking the evidence, submit that ID and the current `reviewId` via `visit-check`. Read the updated plan from the response before continuing. Only the first pending item is selected by the recommendation. Later entries preview the remaining rank order. Corrections can reorder it. When `currentStep` is null, `remaining` is empty and the recommendation describes what additional evidence is needed. Use the same numbered comparison to resume after restarting. The plan is derived from the recorded results and requires no separate storage.
 
+### Counterchecks for ambiguous or conflicting results
+
+For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. A `conflict` with measurement evidence takes priority over `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
+
+Use the countercheck's `causeId` and the latest `reviewId` with the same `visit-capture` syntax. Only the current request and captures listed for completed causes can be reviewed. An inconclusive review may include `review.furtherCheck` with the next comparison to make. The current regular step may also supply `finding.plan.furtherCheck` when measurements remain ambiguous. Display these hints without parsing notes or updating stored results.
+
+A confirmed `visit-check` for that cause replaces its previous outcome and note. A countercheck does not add a vote or change the total number of steps. Re-read the plan after saving. A resolved countercheck can disappear. Follow-ups are derived from the original recording comparisons and the stored manual decisions. The extra capture is transient.
+
 ### Recording a manual check (schema 5)
 
 ```text

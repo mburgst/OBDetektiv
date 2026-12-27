@@ -4,8 +4,7 @@ using OBDetektiv.Core;
 
 namespace OBDetektiv.Desktop;
 
-// One instance per displayed finding. A successful save replaces it, so the next
-// question always starts with an empty note and requires a fresh decision.
+// One draft per regular step or optional countercheck. Only an explicit save changes the plan.
 public sealed class VisitCheckGuide : INotifyPropertyChanged
 {
     public sealed record Answer(CheckOutcome Outcome, string Label)
@@ -15,18 +14,38 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
 
     private ManeuverCaptureReview? _accepted;
     private bool _usingSuggestion;
+    private readonly string _channel;
+    private int _countercheckIndex;
 
-    internal VisitCheckGuide(ManeuverRecurrence report, int number, Action<VisitCheckGuide> submit)
+    internal VisitCheckGuide(ManeuverRecurrence report, int number, Action<VisitCheckGuide> submit,
+        Action<VisitCheckGuide, ManeuverCountercheck?> navigate, ManeuverCountercheck? review = null)
     {
         var finding = report.Findings[number - 1];
         Plan = finding.Plan;
-        if (Plan.Capture is { } plan)
+        Reviewing = review != null;
+        _channel = finding.Label;
+        if ((review == null ? Plan.Capture : review.Capture) is { } plan)
         {
             Capture = new(plan, report, number, ApplyObservation);
             Capture.PropertyChanged += (_, _) => RefreshSuggestion();
         }
-        Recommendation = finding.Recommendation;
+        Recommendation = review == null ? finding.Recommendation
+            : new(review.CauseId, review.Title, review.Step, review.Reason);
         Current = finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
+        Note = Current?.Result?.Note ?? "";
+        CountercheckCommand = new ActionCommand(action =>
+        {
+            switch (action)
+            {
+                case "open" when CanOpenCountercheck: navigate(this, Countercheck); break;
+                case "return" when Reviewing && Capture?.Active != true: navigate(this, null); break;
+                case "next" when HasOtherCounterchecks:
+                    _countercheckIndex = (_countercheckIndex + 1) % Plan.Counterchecks.Count;
+                    PropertyChanged?.Invoke(this, new(nameof(Countercheck)));
+                    PropertyChanged?.Invoke(this, new(nameof(CountercheckHeading)));
+                    break;
+            }
+        });
         UseSuggestionCommand = new ActionCommand(_ =>
         {
             if (!CanUseSuggestion) return;
@@ -45,13 +64,39 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string Interpretation => Current?.Interpretation ?? "";
     public string Results { get; }
     public string Preview { get; }
+    public ICommand CountercheckCommand { get; }
+    public bool Reviewing { get; }
+    public bool HasCounterchecks => !Reviewing && Plan.Counterchecks.Count > 0;
+    public bool HasOtherCounterchecks => HasCounterchecks && Plan.Counterchecks.Count > 1;
+    public ManeuverCountercheck? Countercheck => HasCounterchecks ? Plan.Counterchecks[_countercheckIndex] : null;
+    public string CountercheckHeading => $"Gezielte Gegenprobe · {_countercheckIndex + 1} von {Plan.Counterchecks.Count}";
+    public bool CanNavigate => Capture?.Active != true;
+    public bool CanOpenCountercheck => HasCounterchecks && CanNavigate && SelectedAnswer == null && Note.Length == 0;
     public bool HasStep => Current != null;
     public bool HasResults => Plan.Completed.Count > 0;
-    public bool HasPreview => Plan.Remaining.Count > 1;
+    public bool HasPreview => !Reviewing && Plan.Remaining.Count > 1;
     public string Progress => $"{Plan.Completed.Count} von {Plan.Total} Ergebnissen erfasst";
-    public string Heading => Plan.CurrentStep is int step ? $"Schritt {step} von {Plan.Total}" : "Alle Ergebnisse erfasst";
-    public string SubmitLabel => HasPreview ? "Speichern und weiter" : "Speichern und auswerten";
-    public ManeuverCheckSuggestion? Suggestion => Capture?.PreviewSuggestion ?? _accepted?.Suggestion ?? Plan.Suggestion;
+    public string Heading => Reviewing ? $"Gegenprobe · bisher {HypothesisChoice.DescribeOutcome(Current?.Result?.Outcome)}"
+        : Plan.CurrentStep is int step ? $"Schritt {step} von {Plan.Total}" : "Alle Ergebnisse erfasst";
+    public string SubmitLabel => Reviewing ? "Ergebnis aktualisieren" : HasPreview ? "Speichern und weiter" : "Speichern und auswerten";
+    public ManeuverCheckSuggestion? Suggestion => Capture?.PreviewSuggestion ?? _accepted?.Suggestion ?? (Reviewing ? null : Plan.Suggestion);
+    public bool HasSuggestion => Suggestion != null;
+    public string FurtherCheck
+    {
+        get
+        {
+            if (Capture?.Reviewing == true) return Capture.FurtherCheck ?? "";
+            if (Current != null && SelectedAnswer is { Outcome: var choice })
+            {
+                if (choice == CheckOutcome.Inconclusive) return ManeuverCountercheck.StepFor(Current.Id, _channel);
+                if (Suggestion is { Outcome: not CheckOutcome.Inconclusive } proposed && choice != proposed.Outcome)
+                    return "Deine Auswahl widerspricht dem Messvorschlag. " + ManeuverCountercheck.StepFor(Current.Id, _channel);
+            }
+            if (_accepted != null) return _accepted.FurtherCheck ?? "";
+            return Reviewing ? "" : Plan.FurtherCheck ?? "";
+        }
+    }
+    public bool HasFurtherCheck => FurtherCheck.Length > 0;
     private Answer? SuggestedAnswer => Answers.SingleOrDefault(a => a.Outcome == Suggestion?.Outcome);
     public bool CanUseSuggestion => Capture?.Active != true && Suggestion != null;
     public string SuggestionLabel => SuggestedAnswer == null ? "" : Capture?.Reviewing == true
@@ -72,6 +117,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         set
         {
             field = value ?? "";
+            PropertyChanged?.Invoke(this, new(nameof(CanOpenCountercheck)));
             if (_accepted?.Note is not { } text || field.Contains(text, StringComparison.Ordinal)) return;
             _accepted = null;
             ClearPrefill();
@@ -99,6 +145,10 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
 
     private void RefreshSuggestion()
     {
+        PropertyChanged?.Invoke(this, new(nameof(CanOpenCountercheck)));
+        PropertyChanged?.Invoke(this, new(nameof(CanNavigate)));
+        PropertyChanged?.Invoke(this, new(nameof(HasSuggestion)));
+        RefreshFurtherCheck();
         PropertyChanged?.Invoke(this, new(nameof(Suggestion)));
         PropertyChanged?.Invoke(this, new(nameof(SuggestionLabel)));
         PropertyChanged?.Invoke(this, new(nameof(SuggestionReason)));
@@ -106,6 +156,12 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new(nameof(SuggestionHint)));
         PropertyChanged?.Invoke(this, new(nameof(CanUseSuggestion)));
         PropertyChanged?.Invoke(this, new(nameof(CanSubmit)));
+    }
+
+    private void RefreshFurtherCheck()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(FurtherCheck)));
+        PropertyChanged?.Invoke(this, new(nameof(HasFurtherCheck)));
     }
 
     public IReadOnlyList<Answer> Answers { get; } =
@@ -123,6 +179,8 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             if (field == value) return;
             _usingSuggestion = false;
             field = value;
+            RefreshFurtherCheck();
+            PropertyChanged?.Invoke(this, new(nameof(CanOpenCountercheck)));
             PropertyChanged?.Invoke(this, new(nameof(SelectedAnswer)));
             PropertyChanged?.Invoke(this, new(nameof(CanSubmit)));
         }

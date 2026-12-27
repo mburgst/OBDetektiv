@@ -7,6 +7,12 @@ public sealed record ManeuverCheckPlan(
 {
     public ManeuverCheckSuggestion? Suggestion { get; init; }
     public ManeuverCapturePlan? Capture { get; init; }
+    public IReadOnlyList<ManeuverCountercheck> Counterchecks { get; init; } = [];
+    public string? FurtherCheck { get; init; }
+
+    public ManeuverCapturePlan? CaptureFor(string causeId) => Capture?.CauseId == causeId ? Capture
+        : Counterchecks.FirstOrDefault(c => c.CauseId == causeId)?.Capture;
+
     public int Total => Completed.Count + Remaining.Count;
     public int? CurrentStep => Remaining.Count == 0 ? null : Completed.Count + 1;
 
@@ -24,7 +30,11 @@ public sealed record ManeuverCheckPlan(
         return new(completed.Select(Step).ToArray(), remaining.Select(Step).ToArray())
         {
             Suggestion = evaluation.Suggestion,
-            Capture = evaluation.Capture
+            Capture = evaluation.Capture,
+            Counterchecks = ManeuverCountercheck.For(finding),
+            FurtherCheck = next != null && evaluation.Suggestion?.Outcome == CheckOutcome.Inconclusive &&
+                (evaluation.Capture == null || finding.Conflicting)
+                ? ManeuverCountercheck.StepFor(next, finding.Label) : null
         };
     }
 }

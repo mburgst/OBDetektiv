@@ -7,6 +7,7 @@ public sealed record ManeuverCaptureChannel(string Id, string Label, string Unit
 public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kind, string Title, string Instructions,
     IReadOnlyList<ManeuverCaptureChannel> Channels, string FirstLabel = "", string SecondLabel = "", string Unit = "")
 {
+    internal string? FurtherCheck { get; init; }
     internal ManeuverPairCheck? PairCheck { get; init; }
     public bool Extended => Kind == ManeuverCaptureKind.Recording &&
         Channels.Any(c => ObdMode01.Extra.Any(p => p.Key == c.Id));
@@ -65,6 +66,10 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
                 "Warmen Leerlauf und warme Fahrt mit mittlerer oder hoher Last in derselben Aufnahme dokumentieren.", "fuel-rate"),
             "reference" when gap => Recording("Weitere Vergleichsaufnahme erfassen",
                 "Eine zeitlich getrennte Aufnahme mit einem zum Referenzabschnitt passenden Manöver wählen.", metric),
+            "conditions" when missingSection && metric is "map" or "maf" or "egr-error" =>
+                Recording("Betriebsbedingungen unabhängig abgleichen",
+                    "Ein weiteres Referenzmanöver mit ähnlicher Drehzahl und Last und den zugehörigen Begleitwerten wählen.",
+                    metric, metric == "egr-error" ? "egr-cmd" : "baro"),
             "conditions" when missing.Count > 0 => Recording("Vergleichsbedingungen nachmessen",
                 "Die fehlenden Begleitwerte im selben Manöver wie die Auffälligkeit vollständig aufzeichnen.", metric),
             "conditions" when metric is "coolant" or "iat" or "oil" => Context("Standzeit, Außentemperatur und Zeit seit Motorstart je Aufnahme angeben."),

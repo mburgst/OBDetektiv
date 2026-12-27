@@ -26,7 +26,7 @@ internal sealed class ManeuverCheckEvaluation
     }
 
     internal static (ManeuverCheckSuggestion Suggestion, ManeuverCapturePlan? Capture) For(
-        RecurringManeuverFinding finding, string cause)
+        RecurringManeuverFinding finding, string cause, bool countercheck = false)
     {
         var test = new ManeuverCheckEvaluation(finding);
         if (test._samples.Length != finding.Hits.Count || test._samples.Length < 2)
@@ -38,7 +38,7 @@ internal sealed class ManeuverCheckEvaluation
             (outcome, reason) = (Inconclusive, "Weitere Vergleiche zeigen kein einheitliches Muster. Gegenbefunde prüfen.");
         string evidence = $"{finding.Hits.Count} Treffer gegenüber der ersten Aufnahme\n" +
             test._signals.Evidence + test._control;
-        var capture = outcome == Inconclusive ? test.Capture(cause) : null;
+        var capture = countercheck || outcome == Inconclusive ? test.Capture(cause, countercheck) : null;
         return (new(cause, outcome, reason, evidence), capture);
     }
 
@@ -82,7 +82,7 @@ internal sealed class ManeuverCheckEvaluation
         return result;
     }
 
-    private ManeuverCapturePlan? Capture(string cause)
+    private ManeuverCapturePlan? Capture(string cause, bool countercheck)
     {
         var missing = _signals.Missing.Concat(_controlSignals?.Missing ?? []).ToHashSet();
         if (cause is "air-path" or "air-control" or "fuel-demand" or "egr-control" or "reference")
@@ -90,7 +90,9 @@ internal sealed class ManeuverCheckEvaluation
             missing.UnionWith(_signals.MissingContext);
             if (_controlSignals != null) missing.UnionWith(_controlSignals.MissingContext);
         }
-        var plan = ManeuverCapturePlan.For(_finding, cause, missing, _missingSection);
+        var plan = ManeuverCapturePlan.For(_finding, cause, missing, _missingSection || countercheck);
+        if (plan == null) return null;
+        plan = plan with { FurtherCheck = ManeuverCountercheck.StepFor(cause, _finding.Label) };
         if (plan is not { Kind: ManeuverCaptureKind.Recording }) return plan;
         if (plan.Extended && !Telemetry.SupportsExtended(_samples[0].Source))
             return plan.Independent("Die bisherige Quelle ist auf Basiswerte begrenzt.");

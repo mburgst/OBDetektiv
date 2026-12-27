@@ -25,13 +25,13 @@ internal static class HistoryCommands
         int number = int.Parse(args[next], CultureInfo.InvariantCulture);
         var report = store.ReviewVisitManeuvers(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile);
         if (number < 1 || number > report.Findings.Count || args[next + 2] != report.ReviewId ||
-            report.Findings[number - 1].Plan.Capture is not { } plan || plan.CauseId != args[next + 1])
+            report.Findings[number - 1].Plan.CaptureFor(args[next + 1]) is not { } plan)
             throw new InvalidOperationException("Messauftrag nicht aktuell. Bitte den Vergleich erneut öffnen.");
 
         var review = args[next + 3] switch
         {
             "--recording" when args.Count == next + 5 && plan.Kind == ManeuverCaptureKind.Recording =>
-                ManeuverCaptureReview.Inspect(report, number, Telemetry.Load(args[next + 4])),
+                ManeuverCaptureReview.Inspect(report, number, Telemetry.Load(args[next + 4]), plan.CauseId),
             "--manual" when args.Count == next + 7 && plan.Kind != ManeuverCaptureKind.Recording =>
                 ManeuverCaptureReview.Manual(plan, args[next + 4], args[next + 5], args[next + 6]),
             _ => throw new ArgumentException(CaptureSyntax)

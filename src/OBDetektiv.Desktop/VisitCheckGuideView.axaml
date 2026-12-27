@@ -1,7 +1,32 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:OBDetektiv.Core"
              xmlns:local="using:OBDetektiv.Desktop"
              x:Class="OBDetektiv.Desktop.VisitCheckGuideView" x:DataType="local:VisitCheckGuide" x:CompileBindings="True">
   <StackPanel Spacing="10">
+    <Border IsVisible="{Binding HasCounterchecks}" Padding="12" Background="#20E9A43A" CornerRadius="6">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold"/>
+        <ContentControl Content="{Binding Countercheck}" HorizontalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="core:ManeuverCountercheck">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Step}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <WrapPanel>
+          <Button Content="Gegenprobe öffnen" Command="{Binding CountercheckCommand}" CommandParameter="open"
+                  IsEnabled="{Binding CanOpenCountercheck}" Margin="0,0,8,0"/>
+          <Button Content="Weitere Gegenprobe" Command="{Binding CountercheckCommand}" CommandParameter="next"
+                  IsVisible="{Binding HasOtherCounterchecks}"/>
+        </WrapPanel>
+        <TextBlock Text="Schließe zunächst die laufende Eingabe ab oder leere den Entwurf." Classes="muted"
+                   IsVisible="{Binding !CanOpenCountercheck}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
     <Border Padding="14" Background="#2453CDBB" CornerRadius="6">
       <StackPanel Spacing="7">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -19,8 +44,14 @@
         </StackPanel>
       </StackPanel>
     </Border>
+    <StackPanel IsVisible="{Binding Reviewing}" Spacing="5">
+      <TextBlock Text="Du prüfst ein vorhandenes Ergebnis. Erst beim Aktualisieren ersetzt du es und die zugehörige Notiz."
+                 TextWrapping="Wrap" Classes="muted"/>
+      <Button Content="Ohne Änderung zurück zum Prüfplan" Command="{Binding CountercheckCommand}"
+              CommandParameter="return" IsEnabled="{Binding CanNavigate}"/>
+    </StackPanel>
     <StackPanel IsVisible="{Binding HasStep}" Spacing="7">
-      <Border Padding="12" Background="#187D9BCD" CornerRadius="6">
+      <Border IsVisible="{Binding HasSuggestion}" Padding="12" Background="#187D9BCD" CornerRadius="6">
         <StackPanel Spacing="6">
           <TextBlock Text="{Binding SuggestionLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding SuggestionReason}" TextWrapping="Wrap"/>
@@ -32,6 +63,10 @@
           </WrapPanel>
         </StackPanel>
       </Border>
+      <StackPanel IsVisible="{Binding HasFurtherCheck}" Spacing="3">
+        <TextBlock Text="Weitere Gegenprobe" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding FurtherCheck}" TextWrapping="Wrap"/>
+      </StackPanel>
       <ContentControl Content="{Binding Capture}" IsVisible="{Binding HasCapture}" HorizontalContentAlignment="Stretch">
         <ContentControl.ContentTemplate>
           <DataTemplate><local:VisitMeasurementCaptureView/></DataTemplate>

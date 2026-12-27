@@ -67,7 +67,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     public string Counterevidence => Selected?.Finding.Counterevidence ?? "";
     public string Evidence { get; private set; } = "";
     public IReadOnlyList<HypothesisChoice> Causes { get; private set; } = [];
-    public ManeuverRecommendation? Recommendation => Guide?.Recommendation;
+    public ManeuverRecommendation? Recommendation => Selected?.Finding.Recommendation;
     public ICommand SelectRecommendationCommand { get; }
     public bool CanSelectRecommendation => Recommendation?.CauseId != null && SelectedCause?.IsRecommended != true;
 
@@ -129,6 +129,14 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             case "clear" when CanResetCheck: _ = SaveCheckAsync(cause, null, ""); break;
             default: CheckMessage = "Bitte ein gültiges Ergebnis wählen."; break;
         }
+    }
+
+    private void NavigateCountercheck(VisitCheckGuide guide, ManeuverCountercheck? check)
+    {
+        if (!IsGuided || SavingCheck || guide != Guide || Selected == null || _report == null) return;
+        Guide = new(_report, Selected.Number, SubmitGuide, NavigateCountercheck, check);
+        CheckMessage = "";
+        Notify(nameof(Guide));
     }
 
     private void SubmitGuide(VisitCheckGuide guide)
@@ -240,7 +248,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         // Release the old selection before Avalonia reconciles the replacement list.
         _selectedCause = null;
         Notify(nameof(SelectedCause));
-        Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide);
+        Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide, NavigateCountercheck);
         Notify(nameof(Guide));
         Notify(nameof(GuideLabel));
         Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Gezielt nachprüfen** · Bei unklaren oder widersprüchlichen Ergebnissen schlägt der Prüfplan weitere Gegenproben vor. Du siehst den Anlass, die Messaufgabe und die passende Erfassung. Du kannst einen abgeschlossenen Schritt erneut prüfen und sein Ergebnis nach Bestätigung ersetzen. Die CLI unterstützt dieselben Gegenproben.
+
 - **Gegenproben auswerten** · Der Prüfplan aktualisiert den Ergebnisvorschlag bereits in der Vorschau. Bei einer zusätzlichen Messreihe oder einem manuellen Wertepaar zeigt er die entscheidenden Differenzen und Vergleichsschwellen. Zurückgehen oder Abbrechen stellt den vorherigen Vorschlag wieder her. Die CLI liefert die Einschätzung unter `review.suggestion`.
 
 - **Gezielte Messung** · Fehlen Messwerte, zeigt der Prüfplan die benötigten Kanäle, Einheiten und Betriebszustände. Eine zusätzliche JSON-Aufnahme kann direkt geprüft werden. Unabhängige Messwerte und Vergleichsbedingungen lassen sich paarweise dokumentieren. Erst nach deiner Prüfung wird die Gegenprobe als Notiz zum Ergebnis gespeichert. Die CLI unterstützt `history visit-capture`.
