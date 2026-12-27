@@ -553,6 +553,15 @@ internal static class VisitRestartSmoke
         OpenMeasurement();
         var retry = review.Guide!;
         Check(retry.Settings.Limit.Minutes == 15 && retry.Note == "Gegenprobe offen", "a cancelled note does not leak into a later countercheck");
+        // Events queued by the cancelled page must not navigate or submit the replacement.
+        draft.SelectedAnswer = draft.Answers.Single(a => a.Outcome == CheckOutcome.Supports);
+        Check(draft.CanSubmit, "the stale draft would be eligible on its own page");
+        draft.CountercheckCommand.Execute("return");
+        draft.SubmitCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check(review.Guide == retry && !review.SavingCheck && retry.SelectedAnswer == null &&
+            retry.Current?.Result?.Outcome == CheckOutcome.Inconclusive,
+            "late navigation and submit from the cancelled countercheck cannot replace the active draft");
         retry.SelectedAnswer = retry.Answers.Single(a => a.Outcome == CheckOutcome.Contradicts);
         retry.SubmitCommand.Execute(null);
         WaitUntil(() => !review.SavingCheck, "replace one result");

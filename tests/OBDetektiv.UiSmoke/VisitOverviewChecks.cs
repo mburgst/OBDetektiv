@@ -6,6 +6,11 @@ internal static partial class OfflineWorkflows
     private static void VisitOverview(MainViewModel vm,string dir,Action<bool,string,string> check)
     {
         ManeuverViewChecks.Run(check);
+        var originalStatus = vm.WorkshopCopyStatus;
+        bool attempted = false;
+        Dispatch(async () => await vm.CopyWorkshopTextAsync(_ => { attempted = true; return Task.CompletedTask; }));
+        check(!attempted && vm.WorkshopCopyStatus == originalStatus,
+            "empty-visit-cannot-copy-a-workshop-note", vm.WorkshopCopyStatus);
         check(vm.WorkshopText()==null && vm.StepFaultsState.Contains("offen") &&
             vm.StepLiveState.Contains("offen") && vm.StepReportState.Contains("offen") &&
             vm.StepAdapterState.Contains("offen"),"empty-overview",vm.VisitContents);

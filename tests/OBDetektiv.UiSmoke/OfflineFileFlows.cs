@@ -227,6 +227,9 @@ internal static partial class OfflineWorkflows
                 .CreateDelegate<EventHandler<RoutedEventArgs>>(window);
             Dispatch(()=>handler(new Button { Tag=tag },new RoutedEventArgs(Button.ClickEvent)));
         }
+        int openPage = vm.Page;
+        Tagged("Jump", "missing-section");
+        check(vm.Page == openPage, "unknown-section-does-not-switch-pages", vm.Page.ToString());
         Click("SimulateGraDirect");
         Tagged("SimulateGraDirect","16");
         check(vm.GraFaultRows.Single().Title.StartsWith("16") && vm.GraModuleStatus.StartsWith("SIMULATION"),
