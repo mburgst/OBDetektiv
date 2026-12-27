@@ -20,6 +20,18 @@ internal static partial class OfflineWorkflows
         public string Capabilities = "";
         public int Calls;
         public Action? OnInspect, OnRun;
+        public readonly TaskCompletionSource<GatewayRehearsalReport> Gateway = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken GatewayToken;
+        public string GatewayArchitecture = "";
+        public int Rehearsals;
+        public Task<GatewayRehearsalReport> RehearseGatewayAsync(string path, string architecture, CancellationToken token)
+        {
+            Rehearsals++;
+            GatewayArchitecture = architecture;
+            GatewayToken = token;
+            return Gateway.Task;
+        }
+
         public Task<WorkerStartup> InspectAsync(string path, string architecture, CancellationToken token,
             bool requireElm, bool requireEcuBinding)
         {
@@ -49,6 +61,47 @@ internal static partial class OfflineWorkflows
             OnRun?.Invoke();
             if (Error != null) throw Error;
             return Task.FromResult(Next);
+        }
+    }
+
+    private static void GatewayResponses(Driver driver, string root, Action<bool, string, string> check)
+    {
+        var run = Guid.NewGuid();
+        var receipt = GatewayRehearsal.Simulate(run, "ok");
+        var report = GatewayRehearsal.Review(ReportJson.Serialize(receipt), run, receipt.Architecture.ToLowerInvariant(), "ok");
+        check(report.Complete && !report.LiveAllowed && !report.RouteConfirmed, "gateway-report-is-synthetic", report.Detail);
+
+        foreach (var outcome in new[] { "complete", "cancel", "shutdown" })
+        {
+            var client = new ScriptedWorker();
+            var view = new MainViewModel(client) { WorkerRoot = root, SelectedDriver = driver };
+            Dispatch(async () =>
+            {
+                var inFlight = view.RehearseGateway();
+                check(view.GatewayLabBusy && view.HardwareBusy && view.CanCancelHardware &&
+                    client.Rehearsals == 1 && client.GatewayArchitecture == driver.Architecture,
+                    "gateway-respects-selected-architecture-" + outcome, view.FirstIdStatus);
+                await view.RehearseGateway();
+                check(client.Rehearsals == 1, "gateway-suppresses-reentry-" + outcome, view.FirstIdStatus);
+                if (outcome != "complete")
+                {
+                    view.RequestHardwareCancellation();
+                    check(client.GatewayToken.IsCancellationRequested && !view.CanCancelHardware &&
+                        view.GatewayLabBusy && view.HardwareBusy, "gateway-awaits-confirmed-exit-" + outcome, view.HardwareOperationInfo);
+                }
+                if (outcome == "shutdown")
+                    client.Gateway.SetException(new WorkerTerminationException("synthetic termination", new IOException()));
+                else
+                    client.Gateway.SetResult(report);
+                await inFlight;
+            });
+            bool shown = outcome == "complete";
+            check(!view.GatewayLabBusy && !view.HardwareBusy && !view.CanCancelHardware && !view.CanConfirmStationary &&
+                view.HardwareLocked == (outcome == "shutdown") && view.HardwareOperationInfo == view.FirstIdStatus &&
+                view.FirstIdStatus.Contains("Frames") == shown && view.FirstIdStatus.Contains(outcome switch
+                {
+                    "cancel" => "Abgebrochen", "shutdown" => "synthetic termination", _ => "Kein Zugriff"
+                }) && client.Calls == 0, "gateway-only-displays-completed-rehearsal-" + outcome, view.FirstIdStatus);
         }
     }
 
@@ -524,6 +577,7 @@ internal static partial class OfflineWorkflows
         check(client.Calls==0 && vm.ElmStatus.Contains("fehlt"),"missing-executable",vm.ElmStatus);
         // Keep the entire J2534 flow on the same in-memory client. No library exists at this path.
         var driver = new Driver("synthetic-id","Synthetic","Fixture","x64","04.04",Path.Combine(root,"nonexistent.dll"),true,"x64");
+        GatewayResponses(driver, folder.FullName, check);
         string hash = new string('B',64);
         var inspection = new DriverInspectionResult("offline-driver-inspection",driver.Id,"04.04","x64","x64",true,hash,true,true,"fixture")
         {

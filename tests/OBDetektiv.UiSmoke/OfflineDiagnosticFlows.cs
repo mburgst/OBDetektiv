@@ -118,6 +118,25 @@ internal static partial class OfflineWorkflows
                 && vm.GraDetails.Length > 0 && vm.GraRows.Length > 0 == vm.HasGraTracks, "gra-" + i, vm.GraStatus);
             if (vm.HasGraTracks) Run(vm.ShowGraCommand);
         }
+        var example = GraCycleLab.Example("same", "A");
+        vm.GraDefinitions = "";
+        vm.GraPath = Save(dir, "without-catalog.json", example.Capture);
+        Run(vm.GraImportCommand);
+        Run(vm.ShowGraCommand);
+        check(vm.HasGraTracks && vm.GraEcus.Contains("ohne Katalog") && !vm.CanPackCycle &&
+            vm.GraRows.All(r => r.Before == "?" && r.During == "?" && r.After == "?"),
+            "missing-catalog-cannot-supply-decoded-phases", vm.GraStatus);
+        var unsupported = example.Capture with
+        {
+            Sequences = example.Capture.Sequences.Select(s => s with
+            { Phases = [s.Phases[0], new(s.Phases[1].Milliseconds, "unsupported", null), s.Phases[2]] }).ToArray()
+        };
+        vm.GraDefinitions = Save(dir, "unsupported-catalog.json", example.Catalog);
+        vm.GraPath = Save(dir, "unsupported-phases.json", unsupported);
+        Run(vm.GraImportCommand);
+        check(vm.HasGraTracks && vm.GraRows.All(r => r.During == "n. unterst." && r.State == "unvollständig"),
+            "unsupported-phase-is-not-timeout-or-off", vm.GraStatus);
+        vm.GraDefinitions = "";
         vm.GraResponder = "invalid";
         vm.GraVersion = "1";
         vm.GraPart = "demo";

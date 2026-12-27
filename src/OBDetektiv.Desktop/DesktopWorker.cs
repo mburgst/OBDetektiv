@@ -2,10 +2,11 @@ using OBDetektiv.J2534;
 
 namespace OBDetektiv.Desktop;
 
-// Both operations belong to one immutable client. A view model cannot switch from
+// All operations belong to one immutable client. A view model cannot switch from
 // simulated responses to an executable between a status check and a request.
 internal interface IDesktopWorker
 {
+    Task<GatewayRehearsalReport> RehearseGatewayAsync(string path, string architecture, CancellationToken token);
     Task<WorkerStartup> InspectAsync(string path, string architecture, CancellationToken token, bool requireElm, bool requireEcuBinding);
     Task CheckAsync(string path, string architecture, CancellationToken token,
         bool requireElm = false, bool requireEcuBinding = false, bool requireElmFaults = false,
@@ -16,6 +17,9 @@ internal interface IDesktopWorker
 
 internal sealed class DesktopWorker : IDesktopWorker
 {
+    public Task<GatewayRehearsalReport> RehearseGatewayAsync(string path, string architecture, CancellationToken token) =>
+        GatewayRehearsal.RunAsync(path, architecture, "ok", token);
+
     public Task<WorkerStartup> InspectAsync(string path, string architecture, CancellationToken token,
         bool requireElm, bool requireEcuBinding) =>
         WorkerCompatibility.InspectAsync(path, architecture, token, requireElm, requireEcuBinding);

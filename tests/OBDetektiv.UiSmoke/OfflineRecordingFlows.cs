@@ -194,6 +194,10 @@ internal static partial class OfflineWorkflows
         vm.CandidateScanInput = null!;
         check(vm.ReferenceScanInput == "" && vm.CandidateScanInput == "", "empty-reference-inputs", "");
         Run(vm.ReferenceResetCommand);
+        var referenceText = vm.ReferenceScanInput;
+        var candidateText = vm.CandidateScanInput;
+        vm.ReferenceScanInput = referenceText;
+        vm.CandidateScanInput = candidateText;
         check(vm.ReferenceScanInput.Contains("carport") && vm.CandidateScanInput.Contains("autodiag"), "reference-templates", "");
         foreach (var topic in vm.ReferencePlanTopics)
         {

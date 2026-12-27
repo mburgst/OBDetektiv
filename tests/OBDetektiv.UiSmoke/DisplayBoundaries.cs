@@ -63,6 +63,10 @@ internal static partial class OfflineWorkflows
         check(!vm.DossierReady && vm.DossierReferenceChoices.Count==0 && !vm.DossierCanBindVehicle,
             "absent-case-cannot-bind-profile", vm.DossierStatus);
 
+        vm.RecoveryEnabled = true;
+        vm.RecoveryEnabled = true;
+        check(vm.RecoveryStatus.Contains("wartet auf erste"), "recovery-needs-an-accepted-case", vm.RecoveryStatus);
+        vm.RecoveryEnabled = false;
         var input = new VisitReportInput(DateTimeOffset.Now, "Demo", "", null, false, null, null);
         ReportBoundaries(input, check);
         var empty = new VisitAnalysisViewModel(input, null);
