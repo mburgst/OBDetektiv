@@ -33,6 +33,31 @@ public sealed partial class HistoryStore
     public IReadOnlyList<VisitChange> CompareVisitVersions(Guid id, string? profileId, long earlier, long later) =>
         InspectVisitVersions(id, profileId, earlier, later).Summary;
 
+    public ManeuverRecurrence ReviewVisitManeuvers(Guid id, string? profileId, bool acrossProfile = false,
+        long? expectedRevision = null, CancellationToken cancellation = default)
+    {
+        if (acrossProfile && profileId == null)
+            throw new InvalidOperationException("Bitte zuerst ein Fahrzeugprofil wählen.");
+        var anchor = LoadVisit(id, profileId, expectedRevision);
+        var indices = acrossProfile ? Visits(profileId) : VisitVersions(id, profileId);
+        var others = indices.Where(v => v.Id != id || !acrossProfile && v.Revision < anchor.Index.Revision)
+            .OrderByDescending(v => v.SavedUtc).ThenByDescending(v => v.Revision).ThenBy(v => v.Id).ToArray();
+        var selected = others.Take(ManeuverRecurrence.WindowSize - 1).Append(anchor.Index)
+            .OrderBy(v => v.SavedUtc).ThenBy(v => v.Revision).ThenBy(v => v.Id);
+        return ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
+            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation);
+
+        IEnumerable<(long, VisitSnapshot)> Read()
+        {
+            foreach (var index in selected)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var stored = index == anchor.Index ? anchor : LoadVisit(index.Id, profileId, index.Revision);
+                yield return (index.Revision, stored.Snapshot);
+            }
+        }
+    }
+
     public VisitComparison InspectVisitVersions(Guid id, string? profileId, long earlier, long later,
         VisitTimeBasis basis = VisitTimeBasis.Elapsed)
     {

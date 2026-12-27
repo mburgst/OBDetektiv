@@ -26,6 +26,7 @@ public sealed partial class MainViewModel
         private set
         {
             if (_versionHistory == value) return;
+            _versionHistory?.Recurrences.Cancel();
             _versionHistory = value;
             Notify();
             Notify(nameof(ShowingVisitVersions));

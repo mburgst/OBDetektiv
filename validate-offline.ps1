@@ -164,6 +164,18 @@ if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.thr
 }
 Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
 Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
+$seriesId = Read-Utf8File (Join-Path $visitRoot 'recurrence.id')
+$recurrences = @('history','visit-recurrences','-',$seriesId,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-recurrences' ($cli + $recurrences)
+$review = Read-Utf8File (Join-Path $logDir 'visit-recurrences.stdout.txt') | ConvertFrom-Json
+$pressureFinding = @($review.findings | Where-Object metricId -eq 'map')
+if ($review.count -ne 2 -or $review.recordings.Count -ne 4 -or $pressureFinding.Count -ne 1 -or
+    $pressureFinding[0].hits -ne 2 -or $pressureFinding[0].belowThreshold -ne 1) { throw 'Expected two recurring changes.' }
+Invoke-OfflineCheck 'visit-recurrence-detail' ($cli + $recurrences + @([string]$pressureFinding[0].number))
+$detail = (Read-Utf8File (Join-Path $logDir 'visit-recurrence-detail.stdout.txt') | ConvertFrom-Json).finding
+if ($detail.hits[1].difference -ne 120 -or !$detail.possibleCause -or !$detail.nextCheck) { throw 'Missing evidence or next check.' }
+Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
+Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

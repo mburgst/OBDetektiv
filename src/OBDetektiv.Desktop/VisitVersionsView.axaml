@@ -9,6 +9,45 @@
                       IsVisible="{Binding HasEarlier}"/>
         <Button Grid.Column="2" Content="Schließen" Command="{Binding $parent[Window].DataContext.CloseVisitVersionsCommand}"/>
       </Grid>
+      <Expander DataContext="{Binding Recurrences}" IsVisible="{Binding Available}" Header="{Binding Heading}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Auswertung der Terminversionen unabhängig von der Auswahl für den Einzelvergleich."
+                     TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !AcrossProfile}"/>
+          <CheckBox Content="Fahrzeugprofil vergleichen · letzter Stand je Termin"
+                    IsVisible="{Binding CanUseProfile}" IsChecked="{Binding AcrossProfile,Mode=TwoWay}"/>
+          <TextBlock Text="{Binding Status}" TextWrapping="Wrap"/>
+          <StackPanel IsVisible="{Binding HasFindings}" Spacing="8">
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected,Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" AutomationProperties.Name="Wiederkehrende Auffälligkeit auswählen">
+              <ComboBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <ContentControl Content="{Binding Selected}" HorizontalContentAlignment="Stretch">
+              <ContentControl.ContentTemplate>
+                <DataTemplate>
+                  <Border Padding="12,9" CornerRadius="5" Background="#28E59723">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="Mögliche Ursache" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Finding.PossibleCause}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Einordnung und Gegenbefunde" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                      <TextBlock Text="{Binding Finding.Counterevidence}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Nächster Prüfschritt" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                      <TextBlock Text="{Binding Finding.NextCheck}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <TextBlock Text="Treffer und Abweichungen zur Referenz" FontWeight="SemiBold"/>
+            <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
+              <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+          </StackPanel>
+          <TextBlock Text="{Binding Limitation}" Classes="muted" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Expander>
       <StackPanel Spacing="8" IsVisible="{Binding HasEarlier}">
         <Grid ColumnDefinitions="124,*" ColumnSpacing="8">
           <TextBlock Text="Speicherstand" VerticalAlignment="Center"/>

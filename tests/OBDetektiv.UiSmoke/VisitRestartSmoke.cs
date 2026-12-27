@@ -329,6 +329,29 @@ internal static class VisitRestartSmoke
         WaitUntil(() => history.Table.Alignment.Contains("5 Zeitpaare"), "return to elapsed comparison");
         Check(store.LoadVisit(saved.Id, null).Index == index && !vm.HasPendingVisitChanges,
             "time alignment never writes a new visit version");
+        vm.CloseVisitVersionsCommand.Execute(null);
+        var changed = ElmLiveLab.Run("drive-boost-ok").Result.Recording!;
+        foreach (int hour in new[] { 2, 3 })
+        {
+            var frames = changed.Frames.Select(f => f with { CapturedAt = f.CapturedAt.AddHours(hour) }).ToArray();
+            index = store.SaveVisit(original with { Recording = new(Guid.NewGuid(), changed with { Frames = frames }) }, index.Revision);
+        }
+        vm.HistoryRefreshCommand.Execute(null);
+        vm.SelectedSavedVisit = vm.SavedVisits.Single(v => v.Id == saved.Id);
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var review = vm.VersionHistory!.Recurrences;
+        WaitUntil(() => review.HasFindings, "automatic recurrence review");
+        var summary = window.GetVisualDescendants().OfType<Expander>().Single(e => e.DataContext == review);
+        summary.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        review.Selected = review.Choices.Single(c => c.Finding.MetricId == "map");
+        Dispatcher.UIThread.RunJobs();
+        Check(review.Choices.Count == 2 && review.Evidence.Contains("+120 kPa") &&
+            review.Evidence.Contains("Schwelle 20 kPa") && !review.CanUseProfile &&
+            summary.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == review.Selected.Finding.PossibleCause && t.IsEffectivelyVisible) &&
+            store.LoadVisit(saved.Id, null).Index == index, "recurring pressure and airflow findings show their evidence read-only");
+        File.WriteAllText(AppPaths.Combine("recurrence.id"), saved.Id.ToString());
     }
 
     private static void Interrupt(MainViewModel vm)

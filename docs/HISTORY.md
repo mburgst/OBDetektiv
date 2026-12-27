@@ -58,6 +58,16 @@ The overview also reports `abnormalPairs` and `noticeOnlyPairs`. Each section li
 
 An `abnormal` result requires the mean and median differences to meet the same threshold in the same direction. A `notice` identifies a possible confounder or inconsistent evidence. A `normal` result means both differences are below the screening threshold. A `notAssessable` result leaves the question open. Unpaired segments have no assessment. The [screening rules](TERMINE-UND-NACHPRUEFUNG.md#auffällige-unterschiede-einordnen) describe changes between saved observations and cannot establish a failed part or verify a repair.
 
+### Recurring maneuver findings
+
+```text
+history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]
+```
+
+By default the review uses up to 32 recent saved versions of the visit. With `--profile`, it takes the current version of the specified visit and the latest version of up to 31 other recently saved visits for the same assigned profile. Unassigned visits cannot be combined. The review is read-only and independent of the two-version selector. It excludes incompatible sources and vehicle labels, empty recordings and overlapping capture intervals. The first usable recording in save order is the common reference. Its capture time is retained.
+
+For each reference segment, the same channel must cross the comparison threshold in the same direction in two or more other recordings. Context notices, incomplete readings and sections without a match count separately. The overview includes the source list, exclusions, signed direction, counts, possible explanations, counterevidence and next checks. Append a one-based finding number for the individual hits. Each hit's `recording` refers to `recordings[].number`. For example, `history visit-recurrences PROFILE VISIT_ID --profile 1` returns the first finding across visits. The overview's `assessed` count includes both directions, observations below threshold and notices. It excludes unassessed channels and unmatched maneuvers. Differences are relative to the reference, with thresholds in the channel unit or percentage points. The reference itself may be atypical. Counts do not establish probability, independent repetitions or a component diagnosis.
+
 ### Restoring a saved version
 
 For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.

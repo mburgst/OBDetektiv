@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Wiederkehrende Auffälligkeiten** · Die Versionshistorie erkennt gleichgerichtete Abweichungen beim selben Referenzmanöver in mehreren Messreihen. Sie zeigt mögliche Ursachen, Gegenbefunde, Treffer und nächste Prüfschritte. Optional lassen sich die letzten Stände mehrerer Termine desselben Profils vergleichen. Die CLI unterstützt `history visit-recurrences`.
+
 - **GRA-Zyklen** · Wird die Bestätigung während der Dateiauswahl zurückgezogen oder der Entwurf ersetzt, schreibt der Desktop die alte Datei nicht mehr. Eine neue Bestätigung bleibt für den aktuellen Entwurf erhalten.
 - **Offline-Prüfung** · Zusätzliche Desktop-Tests prüfen unter anderem Terminwechsel während eines Exports, Abbrüche während der CSV-Prüfung, Messlücken in Diagrammen, beschädigte lokale Verläufe und ausbleibende oder widersprüchliche Antworten des Diagnoseprozesses.
 

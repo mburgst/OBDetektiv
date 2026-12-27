@@ -1196,3 +1196,22 @@ Offen bleiben 378 Desktop-Verzweigungen gegenüber vorher 1.044 und 2.094 Verzwe
 ### Weiter offen
 
 Offene Desktop-Fälle betreffen unter anderem den nativen Start des Desktop-Prozesses, Fehlerpfade der Gateway-Simulation sowie plattformspezifische Fenster- und Zwischenablagefehler. Nicht alle offenen Zweige setzen Hardware voraus. Generierter Code ist in den Summen enthalten. Weder Treiber noch Adapter oder Fahrzeug wurden geöffnet. Kein Push und keine Veröffentlichung der Preview.
+
+## 27.12.2026 · Wiederkehrende Auffälligkeiten und mögliche Ursachen
+
+Die Versionshistorie prüft beim Öffnen ab drei Ständen die gespeicherten Messreihen. Auf Wunsch betrachtet sie pro Termin desselben Fahrzeugprofils jeweils den letzten Stand. `history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]` verwendet dieselbe Auswertung. Der Vergleich bleibt lokal und lesend. Er ändert weder das Datenbankschema noch die Auswahl des Einzelvergleichs.
+
+Die erste nutzbare Aufzeichnung in Speicherreihenfolge ist die Referenz. Zwei weitere zeitlich getrennte Messreihen müssen beim gleichen Referenzmanöver dieselbe Messgröße in dieselbe Richtung auffällig zeigen. Die vorhandenen Regeln für Zuordnung, Mittelwert und Median gelten weiter. Die Übersicht trennt Gegenrichtung, Werte unter der Schwelle, Hinweise, offene Messungen und fehlende Manöver. Bei wiederholt abweichenden Betriebsbedingungen oder widersprüchlicher Luftmasse wird die Vermutung eines eingeschränkten Luftwegs zurückgestellt.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File tools/check-nuget.ps1` für sieben Projekte. Keine neuen Abhängigkeiten.
+- `pwsh -NoProfile -File ./validate-offline.ps1` in einer isolierten Kopie von `0d0cbc8` mit den hashgleichen Änderungen an Quellcode, Tests und Prüfsystem. Alle 173 Schritte bestanden, einschließlich Build ohne Warnungen und Fehler, 5.689 C#-Prüfungen, 2.082 UI-Prüfungen, elf Neustartphasen und vier neuer CLI-Prüfungen. Eine Zwischenfassung änderte den Parameternamen bei unbekannten Manövern. Der bestehende UI-Test erkannte dies. Der Name `match` blieb im endgültigen Code erhalten.
+- Separater Avalonia-Test mit temporärer Datenbank, sechs Ständen, zwei weiteren Terminen und wechselnden Abtastraten. Saugrohrdruck und Luftmasse lagen in drei von vier Vergleichen niedriger. Die Notizkopie zählte nicht mit. Beim Profilvergleich mit anderer Referenz lagen beide Werte zweimal höher. Wechsel von Messgröße und Umfang, schnelle Wechsel, Darstellung in hellem und dunklem Design und CLI-Details geprüft.
+- Zusätzlicher synthetischer Test des Kerns mit 32 Reihen zu je 3.600 Rahmen und 120 Abschnitten pro Reihe. Je Abschnitt und Messgröße blieben 15 niedrigere und 16 höhere Vergleiche getrennt. Auch der Abbruch zwischen Aufzeichnungen funktionierte.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 1 -Verbose` mit leerem Profil. Beim korrigierten Stand erschien das Fenster nach 2,946 s, die Navigation war nach 3,646 s bereit. Ein vorheriger Lauf unter höherer Last brauchte 4,889 s und 5,646 s. Beide endeten regulär. Die Einzelmessungen erlauben keine Leistungszusage.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:q` im Arbeitsverzeichnis ohne Warnungen und Fehler. Die lokale Release-CLI bestätigte beide Auswertungen und die Profildetails. `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Höchstens 32 Stände einschließlich des gewählten Termins werden geprüft. Identische oder überlappende Aufnahmezeiten werden nur einmal berücksichtigt. Eine ungewöhnliche Referenz kann mehrere Treffer erklären. Als Nächstes die Zuordnung und die Prüfhypothesen an unabhängig markierten Aufnahmen prüfen. Der manuelle Windows-Klicktest und die Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.

@@ -23,6 +23,7 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
         _history = history;
         _versions = versions;
         Current = current;
+        Recurrences = new(history, current);
         _later = current;
         Earlier = versions.Skip(1).ToArray();
         Selected = Earlier.FirstOrDefault();
@@ -32,6 +33,7 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
     private void Notify(string name) => PropertyChanged?.Invoke(this, new(name));
 
     public VisitIndex Current { get; }
+    public VisitRecurrencesViewModel Recurrences { get; }
     public IReadOnlyList<VisitIndex> Earlier { get; }
     public IReadOnlyList<VisitIndex> LaterChoices { get; private set; } = [];
     public bool HasEarlier => Earlier.Count > 0;

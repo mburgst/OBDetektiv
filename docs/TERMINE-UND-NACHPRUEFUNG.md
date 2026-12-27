@@ -99,6 +99,22 @@ Der Vergleich prüft jedes zugeordnete Paar automatisch. Beim Öffnen siehst du 
 
 Bei 0 Umdrehungen entfallen die Regeln für Drehzahl, Luftmasse, Kraftstoffdurchfluss, Raildruck, AGR und Gemischkorrektur. Eine höhere oder niedrigere Zahl ist keine automatische Verbesserung oder Verschlechterung. Prüfe, ob die Abweichung in weiteren vergleichbaren Paaren auftritt. Druck über Umgebung lässt sich aus einem Unterschied zweier absoluter Saugrohrdrücke allein nicht bestimmen.
 
+### Wiederkehrende Auffälligkeiten
+
+Öffne unter **Berichte & Replay** die **Versionshistorie**. Ab drei Speicherständen prüft OBDetektiv die Messreihen des geöffneten Termins automatisch. Klappe **Wiederkehrende Auffälligkeiten** auf und wähle ein Muster aus. Die Auswahl der beiden Stände im Einzelvergleich beeinflusst diese Übersicht nicht.
+
+Für getrennt importierte Messreihen wähle **Fahrzeugprofil vergleichen · letzter Stand je Termin**. Die App verwendet dann für jeden Termin des Profils nur den letzten gespeicherten Stand. Der geöffnete Termin ist in der Auswahl enthalten. Ohne Profil gibt es keinen terminübergreifenden Vergleich. Der Wechsel ändert keine gespeicherten Daten.
+
+**Was zählt als Wiederholung?** Die erste nutzbare Messreihe in Speicherreihenfolge dient als Referenz. Die App sucht ihre Manöver in jeder weiteren Aufzeichnung mit denselben [Vergleichsregeln](#fahrmanöver-und-betriebszustände-vergleichen). Für ein Muster muss dieselbe Messgröße beim selben Referenzabschnitt in mindestens zwei weiteren Aufzeichnungen [auffällig](#auffällige-unterschiede-einordnen) sein und jeweils in dieselbe Richtung abweichen. Mehrere Abschnitte einer einzigen Fahrt erfüllen diese Anforderung nicht.
+
+**Beispiel** · Der absolute Saugrohrdruck beträgt bei einer Beschleunigung unter hoher Last in der Referenz 183 kPa. Drei spätere Aufzeichnungen mit vergleichbarem Verlauf zeigen 142, 179 und 146 kPa. Wenn die Mediane die Änderung bestätigen, sind zwei von drei Vergleichen auffällig. Der Vergleich mit 179 kPa zählt als Gegenbefund unter der Schwelle. Ist zugleich die Luftmasse in beiden auffälligen Abschnitten deutlich niedriger, kommt ein eingeschränkter Luftweg als Erklärung infrage. Gegenläufige Luftmasse spricht gegen diese einfache Erklärung. Fallen bei jedem Treffer auch die Betriebs- oder Umgebungsbedingungen auf, hebt die App zuerst diese Unterschiede hervor. Ein Vergleich mit passendem Umgebungsdruck und ähnlichem Lastverlauf kann die Möglichkeiten eingrenzen.
+
+**Wie lese ich die Zahlen?** Der Nenner umfasst die auswertbaren Paare einschließlich Hinweisen, Gegenrichtung und Werten unter der Schwelle. Messlücken und fehlende Manöver stehen separat. Die Trefferliste nennt Stand, Aufnahmebeginn, Rahmen, Vergleichsschwelle und die Differenzen der Mittelwerte und Mediane zur Referenz. Im Profilvergleich steht zusätzlich die Kurz-ID des Termins daneben.
+
+Die App prüft höchstens 32 gespeicherte Stände. Im Profilmodus sind dies der geöffnete Termin und bis zu 31 zuletzt gespeicherte weitere Termine. Die Übersicht weist auf ausgelassene Stände hin. Herkunft, Messquelle und beide Fahrzeugangaben müssen zusammenpassen. Aufnahmen mit gleichen oder überlappenden Zeiträumen zählen nur einmal. Damit erzeugen Notizänderungen, automatische Sicherungen und Wiederherstellungen keine zusätzlichen Treffer. Das gilt auch für simulierte Beispiele mit denselben Zeitstempeln.
+
+Die Referenz kann selbst abweichen. Die Trefferzahl gibt keine Wahrscheinlichkeit an. Wiederholte Unterschiede begründen eine Prüfhypothese. Sie bestätigen weder die Fahrzeugidentität noch die Unabhängigkeit der Messfahrten oder eine bestimmte Fehlerursache.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

@@ -80,7 +80,13 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
     private static string Describe(ManeuverMatch match)
     {
         var section = match.Before ?? match.After!;
-        string motion = section.Motion switch
+        string side = match.Paired ? "" : match.Before == null ? "nur rechts · " : "nur links · ";
+        return $"{side}{DescribeState(section)} · Rahmen {Range(match.Before)} ↔ {Range(match.After)}";
+    }
+
+    internal static string DescribeState(ManeuverSection match)
+    {
+        string motion = match.Motion switch
         {
             DrivingMotion.Stationary => "Stand bei 0 1/min",
             DrivingMotion.Idle => "Leerlauf",
@@ -90,13 +96,13 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
             DrivingMotion.Slowing => "Verzögerung",
             _ => throw new ArgumentOutOfRangeException(nameof(match))
         };
-        string load = section.LoadBand switch
+        string load = match.LoadBand switch
         {
             OperatingState.LowLoad => "wenig Last",
             OperatingState.HighLoad => "hohe Last",
             _ => "mittlere Last"
         };
-        string temperature = section.Temperature switch
+        string temperature = match.Temperature switch
         {
             EngineTemperatureState.Cold => "kalt",
             EngineTemperatureState.WarmingUp => "Warmlauf",
@@ -104,8 +110,7 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
             EngineTemperatureState.Hot => "heiß",
             _ => "Temperatur offen"
         };
-        string side = match.Paired ? "" : match.Before == null ? "nur rechts · " : "nur links · ";
-        return $"{side}{motion} · {load} · {temperature} · Rahmen {Range(match.Before)} ↔ {Range(match.After)}";
+        return $"{motion} · {load} · {temperature}";
     }
 
     private static string Range(ManeuverSection? s) => s == null ? "–" : $"{s.FirstFrame}–{s.LastFrame}";
@@ -141,9 +146,11 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
         if (finding == null || finding.Level == FindingLevel.Normal) return "";
         if (finding.Level == FindingLevel.NotAssessable) return "Bewertung offen";
         string level = finding.Level == FindingLevel.Abnormal ? "Auffällig" : "Hinweis";
-        string thresholdUnit = unit == "%" ? "%-Pkt." : unit;
-        return $"{level} · Schwelle {finding.Threshold:0.###} {thresholdUnit} · Mediandifferenz {Delta(finding.MedianDifference, unit)}";
+        return $"{level} · {Threshold(finding.Threshold, unit)} · Mediandifferenz {Delta(finding.MedianDifference, unit)}";
     }
+
+    internal static string Threshold(double? value, string unit) =>
+        $"Schwelle {value:0.###} {(unit == "%" ? "%-Pkt." : unit)}";
 
     private static string Reading(ManeuverValue? value, string unit)
     {
@@ -154,7 +161,7 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
         return $"{value.Valid}/{value.Total} Werte · {string.Join(", ", value.Qualities)}{absent}";
     }
 
-    private static string Delta(double? difference, string unit)
+    internal static string Delta(double? difference, string unit)
     {
         if (difference is not double value) return "–";
         if (unit == "%") unit = "%-Pkt.";

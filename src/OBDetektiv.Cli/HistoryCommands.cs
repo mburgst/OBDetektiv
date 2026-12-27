@@ -8,6 +8,31 @@ internal static class HistoryCommands
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--align elapsed|utc|position] [--details | --series PAGE [--paired]]";
     private const string ManeuverSyntax =
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER --maneuvers [NUMBER]";
+    private const string RecurrenceSyntax =
+        "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]";
+
+    private static object Recurrences(HistoryStore store, List<string> args)
+    {
+        bool profile = args.Count > 4 && args[4] == "--profile";
+        int next = profile ? 5 : 4;
+        if (args.Count < next || args.Count > next + 1) throw new ArgumentException(RecurrenceSyntax);
+        int? number = args.Count == next ? null : int.Parse(args[next], CultureInfo.InvariantCulture);
+        var report = store.ReviewVisitManeuvers(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile);
+        if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
+        return new
+        {
+            report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
+            report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
+            count = report.Findings.Count, number,
+            finding = number is int index ? report.Findings[index - 1] : null,
+            findings = number != null ? null : report.Findings.Select((f, i) => new
+            {
+                number = i + 1, f.MetricId, f.Label, f.Unit, f.Higher, f.Reference.FirstFrame, f.Reference.LastFrame,
+                hits = f.Hits.Count, f.Assessed, f.Opposite, f.BelowThreshold, f.Notices, f.Unassessed, f.WithoutMatch,
+                f.PossibleCause, f.Counterevidence, f.NextCheck
+            })
+        };
+    }
 
     private static object CompareVisit(HistoryStore store, List<string> args)
     {
@@ -92,6 +117,7 @@ internal static class HistoryCommands
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
                     ManeuverSyntax,
+                    RecurrenceSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -131,6 +157,7 @@ internal static class HistoryCommands
                 return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
             case "compare-visit": return CompareVisit(store, a);
+            case "visit-recurrences": return Recurrences(store, a);
             case "restore-visit":
                 Count(7);
                 if (a[6] != "--confirm") throw new ArgumentException("--confirm erforderlich");

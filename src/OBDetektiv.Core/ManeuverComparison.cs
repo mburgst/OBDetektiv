@@ -34,6 +34,13 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
         if (!compatible) return new(before.Source, after.Source, false, null, null, []);
         var left = ManeuverDetector.Find(before, out int unknownBefore);
         var right = ManeuverDetector.Find(after, out int unknownAfter);
+        return new(before.Source, after.Source, true, unknownBefore, unknownAfter,
+            Match(before, left, after, right, includeSingles: true));
+    }
+
+    internal static IReadOnlyList<ManeuverMatch> Match(TelemetryRecording before, IReadOnlyList<ManeuverSection> left,
+        TelemetryRecording after, IReadOnlyList<ManeuverSection> right, bool includeSingles)
+    {
         var used = new bool[right.Count];
         var matches = new List<ManeuverMatch>();
         var singles = new List<ManeuverMatch>();
@@ -53,16 +60,20 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
                 distance = candidate;
                 if (distance == 0) break;
             }
-            if (best < 0) singles.Add(Describe(section, null));
+            if (best < 0)
+            {
+                if (includeSingles) singles.Add(Describe(section, null));
+            }
             else
             {
                 used[best] = true;
                 matches.Add(Describe(section, right[best]));
             }
         }
+        if (!includeSingles) return matches;
         for (int i = 0; i < right.Count; i++)
             if (!used[i]) singles.Add(Describe(null, right[i]));
-        return new(before.Source, after.Source, true, unknownBefore, unknownAfter, [.. matches, .. singles]);
+        return [.. matches, .. singles];
 
         ManeuverMatch Describe(ManeuverSection? a, ManeuverSection? b)
         {
