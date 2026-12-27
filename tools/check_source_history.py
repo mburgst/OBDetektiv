@@ -3,6 +3,7 @@
 No network, checkout or changes to the Git database. Review every reachable blob,
 including deleted files. A clean result cannot certify rights or authorship.
 """
+import hashlib
 import re
 import subprocess
 from collections import Counter
@@ -36,9 +37,16 @@ def findings(data, path=b""):
         yield "credential indicator"
     if HOME.search(raw):
         yield "absolute user path"
-    # This one synthetic VIN is the masking fixture in two regression tests.
+    # The report and UI masking tests use the same synthetic value.
     if path in (b"tests/OBDetektiv.Checks/DossierChecks.cs", b"tests/OBDetektiv.UiSmoke/Program.cs"):
         raw = raw.replace(b"WVWZZZ1K" + b"Z6W000001", b"[fixture]")
+    # The visit comparison uses a different example. Recognize one reviewed declaration
+    # only in that test. Never exempt its value elsewhere, even in the same source file.
+    if path == b"tests/OBDetektiv.Checks/VisitVersionChecks.cs":
+        declaration = re.search(rb'(?m)^[ \t]*(const string vin = "[A-Z0-9]{17}";)\r?$', raw)
+        if declaration and hashlib.sha256(declaration[1]).hexdigest() == (
+                "86dadea86f40cc94d3dc08fd8efd5f27ec38f6a07202ef4a6705348ab2b50413"):
+            raw = raw[:declaration.start(1)] + b"[fixture]" + raw[declaration.end(1):]
     if VIN.search(raw):
         yield "VIN-like string"
 

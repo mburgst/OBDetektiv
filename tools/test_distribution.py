@@ -1,6 +1,7 @@
 """Regression tests for the history review and the distribution inventory."""
 import copy
 import unittest
+from pathlib import Path
 
 from check_source_history import findings, PRIVATE_FILE
 from distribution_sbom import validate
@@ -13,6 +14,17 @@ class HistoryTests(unittest.TestCase):
         self.assertFalse(list(findings(vin, test)))
         self.assertIn("VIN-like string", findings(vin, b"example.txt"))
         self.assertIn("VIN-like string", findings(vin + b" " + vin[:-1] + b"2", test))
+
+    def test_visit_masking_fixture_is_limited_to_one_declaration(self):
+        path = "tests/OBDetektiv.Checks/VisitVersionChecks.cs"
+        source = (Path(__file__).resolve().parents[1] / path).read_bytes()
+        declaration, = (line.strip() for line in source.splitlines() if b"const string vin =" in line)
+        value = declaration.split(b'"')[1]
+        self.assertFalse(list(findings(source, path.encode())))
+        self.assertIn("VIN-like string", findings(declaration, b"example.txt"))
+        for data in (value, declaration + b"\n" + declaration, declaration + b"\n" + value,
+                     declaration.replace(value, value[:-1] + b"9"), declaration.replace(b"vin", b"other")):
+            self.assertIn("VIN-like string", findings(data, path.encode()))
 
     def test_private_data(self):
         for path in (b"act.db", b"v/vehicle.db-wal", b"raw/a.autodiag-case.json", b"x/backupS/f", b".env.local"):
