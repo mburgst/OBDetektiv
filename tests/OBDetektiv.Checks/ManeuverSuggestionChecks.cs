@@ -708,6 +708,9 @@ internal static class ManeuverSuggestionChecks
             }, 4, 1).Recording!.Value).Outcome == CheckOutcome.Inconclusive,
             "A new peer must also agree with both previous hits before the reference is questioned");
 
+        var noDrive = Reassess(Compare(Fuel, sections: 1), "fuel-rate", "fuel-demand", Row(Fuel, 4, 2).Recording!.Value);
+        check(noDrive.Outcome == CheckOutcome.Inconclusive && noDrive.Reason.Contains("Fahrt unter Last") &&
+            noDrive.Reason.Contains("ersten Aufnahme"), "A new warm drive cannot supply a missing baseline drive");
         var idleGap = ManeuverRecurrence.Analyze(visit, false, 0, [(1, Row(Fuel, 0, 2)), (2, Row(Fuel, 1, 1)), (3, Row(Fuel, 2, 1))]);
         check(Reassess(idleGap, "fuel-rate", "fuel-demand", Row(Fuel, 4, 2).Recording!.Value).Outcome == CheckOutcome.Supports,
             "A stable warm drive can complete an idle fuel comparison");
@@ -740,6 +743,7 @@ internal static class ManeuverSuggestionChecks
             "Manual engine-off pressure uses the same boundary values as recorded pairs");
         var stoppedGap = ManeuverRecurrence.Analyze(visit, false, 0,
             [(1, StoppedRow(0, true)), (2, StoppedRow(1, false)), (3, StoppedRow(2, false))]);
+        ManeuverBoundaryChecks.PressureReference(stoppedGap.Findings.Single(f => f.MetricId == "map"), check);
         check(Pair(stoppedGap, "map", "pressure-reference", "85", "85").Outcome == CheckOutcome.Supports &&
             Pair(stoppedGap, "map", "pressure-reference", "85", "100").Outcome == CheckOutcome.Contradicts &&
             Pair(Stopped(null, false), "map", "pressure-reference", "85", "85").Outcome == CheckOutcome.Inconclusive,

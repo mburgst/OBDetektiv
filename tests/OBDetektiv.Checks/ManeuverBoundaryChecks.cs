@@ -50,6 +50,8 @@ internal static class ManeuverBoundaryChecks
             check(partial.Read("baro") == SignalShift.Unknown && partial.Missing.Contains("baro") &&
                 !partial.Unsupported("baro"), "An absent or unassessed channel is not a confirmed unsupported channel");
         }
+        var unassessed = new ManeuverSignals([Match(valid, valid, assessed: false)]);
+        check(!unassessed.MissingContext.Any(), "An absent assessment cannot assert a missing ambient channel");
         var empty = new ManeuverSignals([]);
         check(empty.Read("baro") == SignalShift.Unknown, "No pressure trend from zero pairs");
         foreach (var reason in new[] { "external-missing", "invalid-response", "no-response", "unsupported" })
@@ -130,6 +132,33 @@ internal static class ManeuverBoundaryChecks
             "Percent differences are points and idle-off readings do not acquire a driving threshold");
     }
 
+    internal static void PressureReference(RecurringManeuverFinding finding, Action<bool, string> check)
+    {
+        var hit = finding.Hits[0];
+        var sample = hit.Sample!;
+        var baro = sample.Match.Metrics.Single(m => m.Id == "baro");
+        ManeuverCaptureReview Review(IReadOnlyList<PressureCheck> stops, params ManeuverMetric[] metrics)
+        {
+            var changed = sample with { EngineOff = stops, Match = sample.Match with { Metrics = metrics } };
+            var input = finding with { Hits = [hit with { Sample = changed }, .. finding.Hits.Skip(1)] };
+            var plan = ManeuverCapturePlan.For(input, "pressure-reference", new HashSet<string>(), true)!;
+            return ManeuverCaptureReview.Manual(plan, "85", "85", "Separate pressure pair");
+        }
+
+        var valid = sample.EngineOff.Single();
+        check(Review([valid], baro).Suggestion?.Outcome == CheckOutcome.Supports,
+            "One close reference pair with a known ambient median allows a directional comparison");
+        foreach (var review in new[]
+        {
+            Review([], baro), Review([valid, valid], baro), Review([valid with { Reference = null }], baro),
+            Review([valid with { Reference = new(-11, -11) }], baro), Review([valid]),
+            Review([valid], baro with { Before = null }), Review([valid], baro with { Before = baro.Before! with { Median = null } })
+        })
+            check(review is { Complete: true, Suggestion.Outcome: CheckOutcome.Inconclusive } &&
+                review.Suggestion.Reason.Contains("ersten Aufnahme"),
+                "No ambient reference from ambiguous stops, divergent pairs or missing barometer history");
+    }
+
     internal static void Manual(ManeuverCapturePlan plan, Action<bool, string> check)
     {
         ManeuverCaptureReview Pair(string unit, string a, string b) =>
@@ -144,6 +173,11 @@ internal static class ManeuverBoundaryChecks
             check(Pair("bar", bad, "1").Note == null && Pair("bar", "1", bad).Note == null,
                 "Invalid manual values cannot create a note on either side");
         check(Pair("bar", new string('1', 20), new string('2', 20)).Complete, "Twenty digits still fit both inputs");
+        var detached = System.Text.Json.JsonSerializer.Deserialize<ManeuverCapturePlan>(
+            ReportJson.Serialize(plan), ReportJson.Options)!;
+        check(ManeuverCaptureReview.Manual(detached, "600", "590", "Externe Messung") is
+            { Complete: true, Suggestion: { Outcome: CheckOutcome.Inconclusive, Source: "manual-unverified" } },
+            "A reloaded public plan cannot recreate internal comparison evidence");
         var context = plan with { Kind = ManeuverCaptureKind.Context };
         string full = new('X', 90);
         var exact = ManeuverCaptureReview.Manual(context, full, full, full);
