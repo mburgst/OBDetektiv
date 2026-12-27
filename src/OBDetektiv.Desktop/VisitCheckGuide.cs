@@ -1,0 +1,61 @@
+using System.ComponentModel;
+using System.Windows.Input;
+using OBDetektiv.Core;
+
+namespace OBDetektiv.Desktop;
+
+// One instance per displayed finding. A successful save replaces it, so the next
+// question always starts with an empty note and requires a fresh decision.
+public sealed class VisitCheckGuide : INotifyPropertyChanged
+{
+    public sealed record Answer(CheckOutcome Outcome, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    internal VisitCheckGuide(RecurringManeuverFinding finding, Action<VisitCheckGuide> submit)
+    {
+        Plan = finding.Plan;
+        Recommendation = finding.Recommendation;
+        Current = finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
+        SubmitCommand = new ActionCommand(_ => submit(this));
+        Results = string.Join("\n", Plan.Completed.Select(s => $"{HypothesisChoice.DescribeOutcome(s.Outcome)} · {s.Title}"));
+        Preview = string.Join("\n", Plan.Remaining.Skip(1).Select((s, i) => $"{Plan.Completed.Count + i + 2}. {s.Title}"));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public ManeuverCheckPlan Plan { get; }
+    public ManeuverRecommendation Recommendation { get; }
+    public ManeuverHypothesis? Current { get; }
+    public string Interpretation => Current?.Interpretation ?? "";
+    public string Results { get; }
+    public string Preview { get; }
+    public bool HasStep => Current != null;
+    public bool HasResults => Plan.Completed.Count > 0;
+    public bool HasPreview => Plan.Remaining.Count > 1;
+    public string Progress => $"{Plan.Completed.Count} von {Plan.Total} Ergebnissen erfasst";
+    public string Heading => Plan.CurrentStep is int step ? $"Schritt {step} von {Plan.Total}" : "Alle Ergebnisse erfasst";
+    public string SubmitLabel => HasPreview ? "Speichern und weiter" : "Speichern und auswerten";
+    public ICommand SubmitCommand { get; }
+    public string Note { get; set; } = "";
+    public IReadOnlyList<Answer> Answers { get; } =
+    [
+        new(CheckOutcome.Supports, "Stützt die Ursache"),
+        new(CheckOutcome.Contradicts, "Spricht dagegen"),
+        new(CheckOutcome.Inconclusive, "Unklar")
+    ];
+
+    public Answer? SelectedAnswer
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new(nameof(SelectedAnswer)));
+            PropertyChanged?.Invoke(this, new(nameof(CanSubmit)));
+        }
+    }
+
+    public bool CanSubmit => HasStep && SelectedAnswer != null;
+}

@@ -406,7 +406,68 @@ internal static class VisitRestartSmoke
         Check(review.SelectedCause?.Cause == originalCause && !review.CanResetCheck && note.Text == "" &&
             review.Recommendation?.CauseId == originalCause.Id && !selectNext.IsVisible &&
             store.LoadVisit(saved.Id, null).Index == index, "reset removes the result without a visit write");
+        CheckGuide(summary, review);
+        Check(store.LoadVisit(saved.Id, null).Index == index && !vm.HasPendingVisitChanges,
+            "the guide changes checks only, never the active visit");
         File.WriteAllText(AppPaths.Combine("recurrence.id"), saved.Id.ToString());
+    }
+
+    private static void CheckGuide(Expander summary, VisitRecurrencesViewModel review)
+    {
+        var toggle = summary.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
+            .Single(b => b.Content as string == "Prüfplan starten");
+        void GuideMode(bool active)
+        {
+            toggle.IsChecked = active;
+            Dispatcher.UIThread.RunJobs();
+            Check(review.IsGuided == active, "the plan can be entered and paused");
+        }
+
+        GuideMode(true);
+        var first = review.Guide!;
+        var visited = new HashSet<string>();
+        for (int step = 1; step <= first.Plan.Total; step++)
+        {
+            var guide = review.Guide!;
+            var view = summary.GetVisualDescendants().OfType<VisitCheckGuideView>().Single();
+            var answers = view.GetVisualDescendants().OfType<ComboBox>().Single();
+            var save = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == guide.SubmitCommand);
+            Check(view.IsEffectivelyVisible && !save.IsEffectivelyEnabled && answers.SelectedItem == null &&
+                guide.Plan.CurrentStep == step && guide.Current != null && visited.Add(guide.Current.Id) &&
+                guide.Current.Id == review.Recommendation!.CauseId && guide.Note == "",
+                "a fresh decision is required for each distinct recommended cause");
+            var note = view.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Optionale Notiz zu diesem Schritt");
+            note.Text = "Prüfung " + step;
+            answers.SelectedIndex = (step - 1) % guide.Answers.Count;
+            Dispatcher.UIThread.RunJobs();
+            Check(save.IsEffectivelyEnabled && guide.CanSubmit, "an explicit outcome enables saving");
+            guide.SubmitCommand.Execute(null);
+            WaitUntil(() => !review.SavingCheck, "advance guide");
+            Dispatcher.UIThread.RunJobs();
+            Check(review.IsGuided && review.Guide!.Plan.Completed.Count == step &&
+                review.Causes.Single(c => c.Cause.Id == guide.Current!.Id).Cause.Result?.Note == "Prüfung " + step,
+                "a saved result advances one step, retaining the note on the correct cause");
+            if (step == 1)
+            {
+                GuideMode(false);
+                Check(review.GuideLabel == "Prüfplan fortsetzen", "the paused plan offers to continue");
+                GuideMode(true);
+                first.SubmitCommand.Execute(null);
+                Check(!review.SavingCheck && review.Guide!.Plan.CurrentStep == 2, "stale step cannot submit twice");
+            }
+        }
+        Check(review.Guide is { HasStep: false, CanSubmit: false, HasPreview: false, Plan.CurrentStep: null } &&
+            review.Recommendation?.CauseId == null, "completion requires new evidence and prevents further submissions");
+        GuideMode(false);
+        Check(review.GuideLabel == "Prüfplan ansehen", "completed plan is available for review");
+        foreach (var id in visited)
+        {
+            review.SelectedCause = review.Causes.Single(c => c.Cause.Id == id);
+            review.RecordCheckCommand.Execute("clear");
+            WaitUntil(() => !review.SavingCheck, "reopen manual check");
+        }
+        Check(review.Guide!.Plan.CurrentStep == 1 && review.Guide.Current?.Id == first.Current?.Id,
+            "clearing results in the list rebuilds the plan");
     }
 
     private static void Interrupt(MainViewModel vm)

@@ -25,68 +25,81 @@
                 <DataTemplate><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <TextBlock Text="Mögliche Ursachen nach Plausibilität" FontWeight="SemiBold"/>
-            <TextBlock Text="Ursache auswählen, um den Prüfschritt zu sehen. Gleicher Rang bedeutet gleiche Beleglage."
-                       Classes="muted" TextWrapping="Wrap"/>
-            <ListBox ItemsSource="{Binding Causes}" SelectedItem="{Binding SelectedCause,Mode=TwoWay}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutomationProperties.Name="Ursache nach Plausibilität auswählen">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <Grid ColumnDefinitions="186,*,Auto" ColumnSpacing="10">
-                    <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Cause.Title}" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Outcome}" FontWeight="SemiBold"/>
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <Border DataContext="{Binding Recommendation}" Background="#2453CDBB" CornerRadius="5" Padding="12,9">
-              <StackPanel Spacing="4">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBlock Text="{Binding Title, StringFormat='Nächster Prüfschritt · {0}'}"
-                             TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                  <Button Grid.Column="1" DataContext="{Binding $parent[Expander].DataContext}"
-                          Content="Ursache auswählen" Command="{Binding SelectRecommendationCommand}"
-                          IsVisible="{Binding CanSelectRecommendation}"/>
-                </Grid>
-                <TextBlock Text="{Binding Step}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Classes="muted"/>
-              </StackPanel>
-            </Border>
-            <ContentControl Content="{Binding SelectedCause}" HorizontalContentAlignment="Stretch">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <ToggleButton Content="{Binding GuideLabel}" IsChecked="{Binding IsGuided,Mode=TwoWay}"
+                            AutomationProperties.Name="Geführter Prüfplan"/>
+              <TextBlock Grid.Column="1" DataContext="{Binding Guide}" Text="{Binding Progress}"
+                         VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </Grid>
+            <ContentControl Content="{Binding Guide}" IsVisible="{Binding IsGuided}" HorizontalContentAlignment="Stretch">
               <ContentControl.ContentTemplate>
-                <DataTemplate>
-                  <Border Padding="12,9" CornerRadius="5" Background="#28E59723">
-                    <StackPanel Spacing="4">
-                      <TextBlock Text="{Binding Cause.Title, StringFormat='Ausgewählt · {0}'}" FontWeight="SemiBold"
-                                 TextWrapping="Wrap" IsVisible="{Binding !IsRecommended}"/>
-                      <TextBlock Text="{Binding ResultInfo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                      <TextBlock Text="Einordnung der Messwerte" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                      <TextBlock Text="{Binding Cause.Reason}" TextWrapping="Wrap"/>
-                      <StackPanel IsVisible="{Binding !IsRecommended}" Spacing="4">
-                        <TextBlock Text="Prüfschritt zur Auswahl" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                        <TextBlock Text="{Binding Cause.NextCheck}" TextWrapping="Wrap"/>
-                      </StackPanel>
-                      <TextBlock Text="Was das Ergebnis bedeutet" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                      <TextBlock Text="{Binding Cause.Interpretation}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
+                <DataTemplate><local:VisitCheckGuideView/></DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
-            <TextBlock Text="Prüfergebnis erfassen · manuell, ungeprüft" FontWeight="SemiBold"/>
-            <TextBox Text="{Binding CheckNote,Mode=TwoWay}" MaxLength="400"
-                     PlaceholderText="Optionale Notiz zum Prüfschritt" AutomationProperties.Name="Notiz zum Prüfergebnis"/>
-            <TextBlock Text="Ein Klick speichert das Ergebnis und die Notiz für die ausgewählte Ursache."
-                       TextWrapping="Wrap" Classes="muted"/>
-            <WrapPanel>
-              <Button Content="Stützt die Ursache" Command="{Binding RecordCheckCommand}" CommandParameter="supports" Margin="0,0,6,4"/>
-              <Button Content="Spricht dagegen" Command="{Binding RecordCheckCommand}" CommandParameter="contradicts" Margin="0,0,6,4"/>
-              <Button Content="Unklar" Command="{Binding RecordCheckCommand}" CommandParameter="inconclusive" Margin="0,0,6,4"/>
-              <Button Content="Ergebnis zurücksetzen" Command="{Binding RecordCheckCommand}" CommandParameter="clear"
-                      IsEnabled="{Binding CanResetCheck}" Margin="0,0,0,4"/>
-            </WrapPanel>
+            <StackPanel IsVisible="{Binding !IsGuided}" Spacing="8">
+              <TextBlock Text="Mögliche Ursachen nach Plausibilität" FontWeight="SemiBold"/>
+              <TextBlock Text="Ursache auswählen, um den Prüfschritt zu sehen. Gleicher Rang bedeutet gleiche Beleglage."
+                         Classes="muted" TextWrapping="Wrap"/>
+              <ListBox ItemsSource="{Binding Causes}" SelectedItem="{Binding SelectedCause,Mode=TwoWay}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       AutomationProperties.Name="Ursache nach Plausibilität auswählen">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="186,*,Auto" ColumnSpacing="10">
+                      <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Cause.Title}" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Outcome}" FontWeight="SemiBold"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Border DataContext="{Binding Recommendation}" Background="#2453CDBB" CornerRadius="5" Padding="12,9">
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Title, StringFormat='Nächster Prüfschritt · {0}'}"
+                               TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" DataContext="{Binding $parent[Expander].DataContext}"
+                            Content="Ursache auswählen" Command="{Binding SelectRecommendationCommand}"
+                            IsVisible="{Binding CanSelectRecommendation}"/>
+                  </Grid>
+                  <TextBlock Text="{Binding Step}" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" Classes="muted"/>
+                </StackPanel>
+              </Border>
+              <ContentControl Content="{Binding SelectedCause}" HorizontalContentAlignment="Stretch">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate>
+                    <Border Padding="12,9" CornerRadius="5" Background="#28E59723">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Cause.Title, StringFormat='Ausgewählt · {0}'}" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" IsVisible="{Binding !IsRecommended}"/>
+                        <TextBlock Text="{Binding ResultInfo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="Einordnung der Messwerte" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding Cause.Reason}" TextWrapping="Wrap"/>
+                        <StackPanel IsVisible="{Binding !IsRecommended}" Spacing="4">
+                          <TextBlock Text="Prüfschritt zur Auswahl" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                          <TextBlock Text="{Binding Cause.NextCheck}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBlock Text="Was das Ergebnis bedeutet" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding Cause.Interpretation}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+              <TextBlock Text="Prüfergebnis erfassen · manuell, ungeprüft" FontWeight="SemiBold"/>
+              <TextBox Text="{Binding CheckNote,Mode=TwoWay}" MaxLength="400"
+                       PlaceholderText="Optionale Notiz zum Prüfschritt" AutomationProperties.Name="Notiz zum Prüfergebnis"/>
+              <TextBlock Text="Ein Klick speichert das Ergebnis und die Notiz für die ausgewählte Ursache."
+                         TextWrapping="Wrap" Classes="muted"/>
+              <WrapPanel>
+                <Button Content="Stützt die Ursache" Command="{Binding RecordCheckCommand}" CommandParameter="supports" Margin="0,0,6,4"/>
+                <Button Content="Spricht dagegen" Command="{Binding RecordCheckCommand}" CommandParameter="contradicts" Margin="0,0,6,4"/>
+                <Button Content="Unklar" Command="{Binding RecordCheckCommand}" CommandParameter="inconclusive" Margin="0,0,6,4"/>
+                <Button Content="Ergebnis zurücksetzen" Command="{Binding RecordCheckCommand}" CommandParameter="clear"
+                        IsEnabled="{Binding CanResetCheck}" Margin="0,0,0,4"/>
+              </WrapPanel>
+            </StackPanel>
             <TextBlock Text="{Binding CheckMessage}" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock Text="Einordnung und Gegenbefunde" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding Counterevidence}" TextWrapping="Wrap"/>

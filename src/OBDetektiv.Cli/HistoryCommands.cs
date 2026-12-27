@@ -57,7 +57,7 @@ internal static class HistoryCommands
                 number = i + 1, f.MetricId, f.Label, f.Unit, f.Higher, f.Reference.FirstFrame, f.Reference.LastFrame,
                 hits = f.Hits.Count, f.Assessed, f.Opposite, f.BelowThreshold, f.Notices, f.Unassessed, f.WithoutMatch,
                 f.PossibleCause, f.Counterevidence, f.NextCheck, f.Recommendation,
-                recordedChecks = f.Hypotheses.Count(h => h.Result != null),
+                recordedChecks = f.Hypotheses.Count(h => h.Result != null), totalChecks = f.Hypotheses.Count,
                 leadingCauses = f.Hypotheses.Where(h => h.Rank == 1).Select(h => new { h.Id, h.Title, h.Support })
             })
         };

@@ -51,12 +51,17 @@ internal static class ManeuverCheckResultChecks
             next == new HistoryStore(store.DatabasePath).ReviewVisitManeuvers(id, null).Findings[number - 1].Recommendation &&
             corrected.Findings.Single(f => f.MetricId == "maf").Recommendation.CauseId == "air-path",
             "An edit and a restart preserve the open alternative without affecting a different channel");
+        var resumedPlan = new HistoryStore(store.DatabasePath).ReviewVisitManeuvers(id, null).Findings[number - 1].Plan;
+        check(resumedPlan.CurrentStep == 3 && resumedPlan.Completed.Count == 2 &&
+            resumedPlan.Remaining[0].CauseId == next.CauseId && resumedPlan.Completed.SequenceEqual(corrected.Findings[number - 1].Plan.Completed),
+            "Corrections do not advance the plan twice and restart resumes with the same cause");
         var open = Record(corrected, "reference", CheckOutcome.Inconclusive);
         check(Cause(open, "reference") is { Support: CauseSupport.Compatible, Result.Outcome: CheckOutcome.Inconclusive },
             "An inconclusive result has no effect on the measured support");
         var reset = Record(Record(open, "reference", null), "air-path", null);
         check(reset.Findings[number - 1].Hypotheses.SequenceEqual(initial.Findings[number - 1].Hypotheses) &&
-            reset.Findings[number - 1].Recommendation == initial.Findings[number - 1].Recommendation,
+            reset.Findings[number - 1].Recommendation == initial.Findings[number - 1].Recommendation &&
+            reset.Findings[number - 1].Plan.Remaining.SequenceEqual(initial.Findings[number - 1].Plan.Remaining),
             "Reset restores original ranks, reasons and next steps");
 
         var saved = Record(reset, "reference", CheckOutcome.Supports);

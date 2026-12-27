@@ -12,7 +12,8 @@ public sealed class HypothesisChoice(ManeuverHypothesis cause, bool isRecommende
     public ManeuverHypothesis Cause { get; } = cause;
     public bool IsRecommended { get; } = isRecommended;
     public string Rank => $"Rang {Cause.Rank} · {Describe(Cause.Support)}";
-    public string Outcome => Cause.Result?.Outcome switch
+    public string Outcome => DescribeOutcome(Cause.Result?.Outcome);
+    internal static string DescribeOutcome(CheckOutcome? outcome) => outcome switch
     {
         CheckOutcome.Supports => "Stützt",
         CheckOutcome.Contradicts => "Dagegen",
@@ -48,7 +49,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     {
         _history = history;
         _current = current;
-        RecordCheckCommand = new ActionCommand(action => _ = SaveCheckAsync(action as string));
+        RecordCheckCommand = new ActionCommand(RecordCheck);
         SelectRecommendationCommand = new ActionCommand(_ => SelectedCause = Causes.FirstOrDefault(c => c.IsRecommended));
         if (Available) _ = RefreshAsync();
     }
@@ -66,7 +67,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     public string Counterevidence => Selected?.Finding.Counterevidence ?? "";
     public string Evidence { get; private set; } = "";
     public IReadOnlyList<HypothesisChoice> Causes { get; private set; } = [];
-    public ManeuverRecommendation? Recommendation { get; private set; }
+    public ManeuverRecommendation? Recommendation => Guide?.Recommendation;
     public ICommand SelectRecommendationCommand { get; }
     public bool CanSelectRecommendation => Recommendation?.CauseId != null && SelectedCause?.IsRecommended != true;
 
@@ -86,6 +87,27 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         }
     }
 
+    public VisitCheckGuide? Guide { get; private set; }
+    public string GuideLabel => IsGuided ? "Zur Ursachenliste" : Guide switch
+    {
+        { HasStep: false } => "Prüfplan ansehen",
+        { HasResults: true } => "Prüfplan fortsetzen",
+        _ => "Prüfplan starten"
+    };
+
+    public bool IsGuided
+    {
+        get;
+        set
+        {
+            if (SavingCheck || field == value || (value && Guide == null)) return;
+            field = value;
+            CheckMessage = "";
+            Notify(nameof(IsGuided));
+            Notify(nameof(GuideLabel));
+        }
+    }
+
     public ICommand RecordCheckCommand { get; }
     public string CheckNote { get; set; } = "";
     public bool CanResetCheck => SelectedCause?.Cause.Result != null;
@@ -96,22 +118,31 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         private set { field = value; Notify(nameof(CheckMessage)); }
     } = "";
 
-    private async Task SaveCheckAsync(string? action)
+    private void RecordCheck(object? action)
     {
-        if (SavingCheck || Selected is not { } choice || SelectedCause is not { Cause: var cause } ||
-            _report?.ReviewId is not { } reviewId) return;
+        if (IsGuided || SelectedCause is not { Cause: var cause }) return;
+        switch (action)
+        {
+            case "supports": _ = SaveCheckAsync(cause, CheckOutcome.Supports, CheckNote); break;
+            case "contradicts": _ = SaveCheckAsync(cause, CheckOutcome.Contradicts, CheckNote); break;
+            case "inconclusive": _ = SaveCheckAsync(cause, CheckOutcome.Inconclusive, CheckNote); break;
+            case "clear" when CanResetCheck: _ = SaveCheckAsync(cause, null, ""); break;
+            default: CheckMessage = "Bitte ein gültiges Ergebnis wählen."; break;
+        }
+    }
+
+    private void SubmitGuide(VisitCheckGuide guide)
+    {
+        if (IsGuided && guide == Guide && guide.Current is { } cause && guide.SelectedAnswer is { } answer)
+            _ = SaveCheckAsync(cause, answer.Outcome, guide.Note);
+    }
+
+    private async Task SaveCheckAsync(ManeuverHypothesis cause, CheckOutcome? outcome, string note)
+    {
+        if (SavingCheck || Selected is not { } choice || _report?.ReviewId is not { } reviewId) return;
         try
         {
-            CheckOutcome? outcome = action switch
-            {
-                "supports" => CheckOutcome.Supports,
-                "contradicts" => CheckOutcome.Contradicts,
-                "inconclusive" => CheckOutcome.Inconclusive,
-                "clear" when CanResetCheck => null,
-                _ => throw new InvalidOperationException("Bitte ein gültiges Ergebnis wählen.")
-            };
             bool profile = AcrossProfile;
-            string note = outcome == null ? "" : CheckNote;
             SavingCheck = true;
             Notify(nameof(SavingCheck));
             CheckMessage = "Prüfergebnis wird gespeichert …";
@@ -121,7 +152,9 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             var saved = Causes.Single(c => c.Cause.Id == cause.Id);
             SelectedCause = saved;
             string status = outcome == null ? "Zurückgesetzt" : "Ergebnis gespeichert";
-            CheckMessage = $"{status} · vorher Rang {cause.Rank}, jetzt Rang {saved.Cause.Rank}.";
+            CheckMessage = IsGuided
+                ? $"{status} · {cause.Title} · {saved.Outcome}"
+                : $"{status} · vorher Rang {cause.Rank}, jetzt Rang {saved.Cause.Rank}.";
         }
         catch (Exception ex) { CheckMessage = "Nicht gespeichert · " + ex.Message; }
         finally
@@ -136,7 +169,8 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         get => _acrossProfile;
         set
         {
-            if (value == _acrossProfile || !CanUseProfile) return;
+            if (SavingCheck || value == _acrossProfile || !CanUseProfile) return;
+            IsGuided = false;
             _acrossProfile = value;
             Notify(nameof(AcrossProfile));
             _ = RefreshAsync();
@@ -148,7 +182,8 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         get => _selected;
         set
         {
-            if (value == null || value == _selected || !Choices.Contains(value)) return;
+            if (SavingCheck || value == null || value == _selected || !Choices.Contains(value)) return;
+            IsGuided = false;
             Select(value);
         }
     }
@@ -205,7 +240,9 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         // Release the old selection before Avalonia reconciles the replacement list.
         _selectedCause = null;
         Notify(nameof(SelectedCause));
-        Recommendation = choice?.Finding.Recommendation;
+        Guide = choice == null ? null : new VisitCheckGuide(choice.Finding, SubmitGuide);
+        Notify(nameof(Guide));
+        Notify(nameof(GuideLabel));
         Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];
         Notify(nameof(Recommendation));
         Notify(nameof(CanSelectRecommendation));

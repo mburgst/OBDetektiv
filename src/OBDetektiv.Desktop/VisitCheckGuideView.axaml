@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OBDetektiv.Desktop"
+             x:Class="OBDetektiv.Desktop.VisitCheckGuideView" x:DataType="local:VisitCheckGuide" x:CompileBindings="True">
+  <StackPanel Spacing="10">
+    <Border Padding="14" Background="#2453CDBB" CornerRadius="6">
+      <StackPanel Spacing="7">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
+          <ProgressBar Grid.Column="1" Height="6" VerticalAlignment="Center"
+                       Maximum="{Binding Plan.Total}" Value="{Binding Plan.Completed.Count}"
+                       AutomationProperties.Name="Erfasste Prüfergebnisse"/>
+        </Grid>
+        <TextBlock Text="{Binding Recommendation.Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Recommendation.Step}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Recommendation.Reason}" TextWrapping="Wrap" Classes="muted"/>
+        <StackPanel IsVisible="{Binding HasStep}" Spacing="5">
+          <TextBlock Text="So ordnest du das Ergebnis ein" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Interpretation}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <StackPanel IsVisible="{Binding HasStep}" Spacing="7">
+      <TextBlock Text="Dein Prüfergebnis · manuell, ungeprüft" FontWeight="SemiBold"/>
+      <TextBox Text="{Binding Note,Mode=TwoWay}" MaxLength="400" PlaceholderText="Optionale Notiz zu diesem Schritt"
+               AutomationProperties.Name="Notiz im Prüfplan"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <ComboBox ItemsSource="{Binding Answers}" SelectedItem="{Binding SelectedAnswer,Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" PlaceholderText="Ergebnis auswählen"
+                  AutomationProperties.Name="Ergebnis im Prüfplan"/>
+        <Button Grid.Column="1" Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}"
+                IsEnabled="{Binding CanSubmit}" Classes="stepbtn"/>
+      </Grid>
+    </StackPanel>
+    <StackPanel IsVisible="{Binding HasPreview}" Spacing="4">
+      <TextBlock Text="Danach · vorläufige Reihenfolge" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel IsVisible="{Binding HasResults}" Spacing="4">
+      <TextBlock Text="Bisherige Ergebnisse · manuell, ungeprüft" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Results}" TextWrapping="Wrap"/>
+      <TextBlock Text="Zum Korrigieren oder Zurücksetzen zurück zur Ursachenliste." TextWrapping="Wrap" Classes="muted"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
