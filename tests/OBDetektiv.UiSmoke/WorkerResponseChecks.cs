@@ -109,6 +109,19 @@ internal static partial class OfflineWorkflows
             vm.StandIndex=invalid;
             check(vm.StandIndex==original,"ignore-unused-stand-index",vm.StandResult);
         }
+        foreach (bool fatal in new[] { false,true })
+        {
+            Reset(false);
+            client.Error=fatal ? new WorkerTerminationException("synthetic termination",new IOException())
+                : new IOException("synthetic inspection failure");
+            Run(vm.TestStartupCommand);
+            check(vm.HardwareLocked==fatal && !vm.HardwareBusy && client.Calls==0 && vm.StartupText.Contains("fehlgeschlagen"),
+                "startup-failure-lock-"+fatal,vm.StartupText);
+        }
+        Reset(false);
+        Run(vm.TestStartupCommand);
+        check(!vm.HardwareLocked && !vm.HardwareBusy && client.Calls==0 && vm.StartupText.Contains("synthetic"),
+            "compatible-status-without-operation",vm.StartupText);
         client.OnInspect = vm.RequestHardwareCancellation;
         Run(vm.TestStartupCommand);
         check(vm.StartupText.Contains("abgebrochen") && !vm.HardwareBusy && client.Calls==0,"status-cancel-no-request",vm.StartupText);
@@ -153,6 +166,10 @@ internal static partial class OfflineWorkflows
         check(vm.ElmAccent==Avalonia.Media.Brushes.Orange && !vm.ConfirmStationary,
             "low-demo-shows-stop-without-consent",vm.ElmStatus);
 
+        Reset(false);
+        Send(vm.ElmLiveDiscoverCommand,Reply(Array.Empty<ElmPort>()),"elm-ports","elm");
+        check(vm.ElmMode && vm.ElmPorts.Count==0 && vm.ElmLiveStatus==vm.ElmStatus,
+            "empty-discovery-keeps-port-unselected",vm.ElmLiveStatus);
         var normal = Adapter(ElmFaultLab.Run("multi").Result.Trace.Adapter);
         Ports();
         vm.ElmConsent=true;
@@ -188,6 +205,8 @@ internal static partial class OfflineWorkflows
             Reset(true);
             Ports();
             vm.ElmFaultMode=true;
+            vm.VehicleHistoryAutoSave=true;
+            vm.FaultHistoryRoot=()=>Path.Combine(root,"synthetic-fault-history-"+faultId);
             vm.Page=4;
             vm.ElmFaultConsent=true;
             var t = ElmFaultLab.Run(faultId).Result.Trace;
@@ -206,6 +225,9 @@ internal static partial class OfflineWorkflows
             {
                 check(vm.StandardFaultSummary.Contains("ELM327") && vm.Report.FaultHeadline.Contains("Gelesen") &&
                     vm.Report.FaultCards.Count==(faultId=="multi"?4:0),"time-and-source-"+faultId,vm.StandardFaultSummary);
+                check(vm.FaultHistoryHeadline.Contains("zweite Lesung") &&
+                    vm.FaultHistoryHeadline.Contains("kein Code")== (faultId=="empty"),
+                    "single-reading-"+faultId,vm.FaultHistoryHeadline);
                 vm.FaultQuery="P0133";
                 check(vm.FilteredStandardFaults.Count==(faultId=="multi"?1:0),"filter-confirmed-"+faultId,vm.StandardFaultSummary);
                 vm.FaultQuery=null!;
@@ -256,6 +278,12 @@ internal static partial class OfflineWorkflows
                 "worker-recording-metric-summary",vm.TelemetrySource+" "+vm.MetricSummary);
             check(client.Last.Contains(ElmLive.DriveConsent)==save && client.Last.Contains("--extended-values") &&
                 !vm.ElmLiveConsent && vm.TelemetryStatus.Contains("10 Messungen"),"live-options-"+save,vm.ElmLiveStatus);
+            vm.TimelineVisit=vm.ActiveVisit.Id.ToString("N");
+            check(vm.TimelineRows.Count==3,"timeline-data-battery-and-recording",vm.TimelineVisit);
+            vm.TimelineModule="Adapter";
+            check(vm.TimelineRows.Count==1,"timeline-filter-battery-only",vm.TimelineVisit);
+            vm.TimelineModule="";
+            vm.TimelineVisit="";
             // Combine only observations from the same synthetic session. A later failed read
             // must keep its own warning and never replace the earlier complete reading.
             void ReadMemory(string scenario)
@@ -279,6 +307,25 @@ internal static partial class OfflineWorkflows
             check(vm.ThermostatInputInfo==before && vm.ActiveVisit.LastAttempt.Contains("früheren Lesung"),
                 "keep-prior-complete-memory-"+save,vm.ThermostatInputInfo+vm.ActiveVisit.LastAttempt);
         }
+        Reset(true);
+        Ports();
+        vm.VehicleHistoryAutoSave=true;
+        vm.FaultHistoryRoot=()=>throw new IOException("synthetic storage problem");
+        vm.ElmFaultMode=true;
+        vm.ElmFaultConsent=true;
+        var unsaved=ElmFaultLab.Run("multi").Result.Trace;
+        Send(vm.ElmFaultCommand,Reply(unsaved with {
+            Adapter=Adapter(unsaved.Adapter), Exchanges=unsaved.Exchanges.Select(Stamp).ToArray()
+        }),"_elm-faults-worker","faults");
+        check(vm.FaultHistoryStatus.Contains("Nicht im Verlauf") && vm.Report.FaultCards.Count==4,
+            "history-write-failure-keeps-current-reading",vm.FaultHistoryStatus);
+        Run(vm.FaultHistorySimulateCommand);
+        check(vm.FaultHistoryHeadline.StartsWith("SIMULATION"),"fault-timeline-is-simulated",vm.FaultHistoryHeadline);
+        vm.EvaluateFaultHistory();
+        check(!vm.HasFaultHistory && vm.FaultHistoryStatus.Contains("nicht auswertbar") && vm.FaultHistoryHeadline=="",
+            "history-read-error-clears-old-timeline",vm.FaultHistoryStatus);
+        vm.FaultHistoryProfileChanged();
+        check(vm.FaultHistoryStatus.Contains("nicht lesbar"),"failed-count-is-not-empty",vm.FaultHistoryStatus);
         foreach (var kind in new[] { "battery","data","live","faults" })
         {
             Reset(true);
@@ -320,6 +367,21 @@ internal static partial class OfflineWorkflows
                 vm.ElmFaultsSimulateCommand.Execute(null);
                 check(vm.ElmExample==original && vm.SelectedElmPort is null && vm.ElmFaultSnapshot==null,
                     "busy-blocks-adapter-demo",vm.ElmStatus);
+                var options=(vm.ElmLiveSamples,vm.ElmLiveInterval,vm.ElmLiveDrive);
+                vm.ApplyDtcCheck("thermostat-stand");
+                vm.SelectedDriver=null;
+                foreach(var command in new[] {vm.ElmLiveDiscoverCommand,vm.ElmLiveSimulateCommand,vm.TestStartupCommand,
+                    vm.ThermostatPresetCommand,vm.ThermostatDrivePresetCommand,vm.ThermostatSimulateOkCommand,
+                    vm.ClearProfileCommand,vm.LiveStartCommand,vm.LiveLoadCommand,vm.SaveRouteTraceCommand,
+                    vm.ReviewLastJournalCommand,vm.ReviewProbeEvidenceCommand,vm.VehicleDataSimulateCommand,
+                    vm.BatterySimulateCommand,vm.StandDemoCommand,vm.ClearSupplyCommand,
+                    vm.VehicleHistoryEvaluateCommand,vm.VehicleHistorySimulateCommand,
+                    vm.FaultHistoryEvaluateCommand,vm.FaultHistorySimulateCommand})
+                    command.Execute(null);
+                check(options==(vm.ElmLiveSamples,vm.ElmLiveInterval,vm.ElmLiveDrive) &&
+                    vm.CurrentRecording is null && vm.VehicleData is null && vm.BatteryCurve.Count==0 &&
+                    !vm.HasStandResult && !vm.HasVehicleHistory && !vm.HasFaultHistory,
+                    "pending-operation-rejects-presets-and-demos",vm.HardwareOperationInfo);
                 vm.ConnectionIndex=0;
                 vm.WorkerRoot="not-an-available-worker";
                 vm.HistoryVehicle=null;
@@ -370,6 +432,7 @@ internal static partial class OfflineWorkflows
             check(vm.StandHint.Contains("statisch prüfen"),"hint-before-static-inspection",vm.StandHint);
             Send(vm.DriverCheckCommand,Reply(inspection),"driver-check","bound");
             check(vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"preparation-needs-explicit-consent",vm.PreflightText);
+            check(vm.StandHint.Contains("Adapterprobe"), "prepared-probe-prompt",vm.StandHint);
             vm.ConfirmHardware=true;
         }
         void Probe()
@@ -517,6 +580,7 @@ internal static partial class OfflineWorkflows
         check(!vm.CanConfirmProbe && !vm.CanConfirmStationary,"deselection-revokes-bound-data","");
         // Use the fake worker's response and the real desktop file handlers.
         Probe();
+        check(vm.SupplySummary.Length>0 && vm.CanQueryRoute,"supply-after-probe",vm.SupplySummary);
         var exportWindow = new MainWindow { DataContext=vm };
         try
         {

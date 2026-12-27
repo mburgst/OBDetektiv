@@ -202,6 +202,24 @@ internal static partial class OfflineWorkflows
         check(vm.FirstIdRows.Single().Module.StartsWith("16"), "dialog-identity", vm.FirstIdStatus);
         Click("DemoGraModules");
         Click("ClearGraModules");
+        Click("OpenGraModules");
+        Click("OpenGraModules",TestPicker.NonLocalItem);
+        check(vm.GraFaultRows.Count==0 && vm.GraModuleStatus.Contains("Lokale Datei"),"reject-unmapped-module",vm.GraModuleStatus);
+        void Tagged(string name,string tag)
+        {
+            var handler=typeof(MainWindow).GetMethod(name+"_Click",BindingFlags.Instance|BindingFlags.NonPublic)!
+                .CreateDelegate<EventHandler<RoutedEventArgs>>(window);
+            Dispatch(()=>handler(new Button { Tag=tag },new RoutedEventArgs(Button.ClickEvent)));
+        }
+        Click("SimulateGraDirect");
+        Tagged("SimulateGraDirect","16");
+        check(vm.GraFaultRows.Single().Title.StartsWith("16") && vm.GraModuleStatus.StartsWith("SIMULATION"),
+            "direct-demo-from-module-button",vm.GraModuleStatus);
+        SmokeApp.Picker.Select(Save(dir,"gra-direct.json",GraDirectLab.Sample("03")));
+        Tagged("OpenGraModules","direct");
+        SmokeApp.Picker.Select();
+        check(vm.GraFaultRows.Single().Title.StartsWith("03") && vm.GraModuleStatus.Contains("Offline"),
+            "open-direct-gra-fixture",vm.GraModuleStatus);
         Click("OpenGraModules", Example("gra-module-faults-demo.json"));
         check(vm.GraFaultRows.Count > 0, "dialog-modules", vm.GraModuleStatus);
         Click("OpenAdapter");
@@ -216,9 +234,29 @@ internal static partial class OfflineWorkflows
         Click("OpenElmFaults");
         Run(vm.ElmFaultsSimulateCommand);
         Export("SaveElmFaults");
+        // Use only the test platform's in-memory clipboard, never the system clipboard.
+        if (window.Clipboard?.GetType().Assembly == typeof(Avalonia.Headless.HeadlessUnitTestSession).Assembly)
+        {
+            Click("CopyWorkshopText");
+            check(vm.WorkshopCopyStatus.Contains("kopiert"),"copy-simulated-workshop-note",vm.WorkshopCopyStatus);
+            Click("CopyVisitSummary");
+            check(vm.VisitStatus.Contains("kopiert"),"copy-simulated-visit-summary",vm.VisitStatus);
+        }
         NonLocal("SaveElmFaults",()=>vm.ElmFileStatus);
         Run(vm.VehicleDataSimulateCommand);
         Click("CompareVehicleData", Export("SaveVehicleData"));
+        Click("SaveVehicleData");
+        Click("CompareVehicleData");
+        var oldData = vm.VehicleData;
+        var abandoned = Path.Combine(dir,"stale-data.json");
+        SmokeApp.Picker.BeforeSave = () => Run(vm.VehicleDataSimulateCommand);
+        Click("SaveVehicleData",abandoned);
+        check(!ReferenceEquals(oldData,vm.VehicleData) && !File.Exists(abandoned),
+            "abandon-stale-vehicle-snapshot",vm.VehicleFileStatus);
+        SmokeApp.Picker.BeforeOpen = () => Run(vm.VehicleDataSimulateCommand);
+        Click("CompareVehicleData",Path.Combine(dir,"SaveVehicleData.json"));
+        check(vm.VehicleDataComparison.Count==0 && vm.VehicleFileStatus=="",
+            "no-comparison-after-snapshot-changed",vm.VehicleFileStatus);
         NonLocal("SaveVehicleData",()=>vm.VehicleFileStatus);
         NonLocal("CompareVehicleData",()=>vm.VehicleFileStatus);
         Run(vm.VehicleHistorySimulateCommand);

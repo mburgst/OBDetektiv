@@ -12,7 +12,7 @@ internal static partial class OfflineWorkflows
         foreach (var test in new Action<MainViewModel, string, Action<bool, string, string>>[] {
             Archive, Measurements, Diagnosis, Identity, Modules, StationaryLog, AdapterRecordings, Presets, Events, ManualSignals, ReferenceFiles,
             Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations,
-            SimulationSelections, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview
+            SimulationSelections, InventoryAndGra, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview
         })
         {
             var directory = Directory.CreateDirectory(Path.Combine(root, test.Method.Name)).FullName;

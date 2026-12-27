@@ -3,8 +3,62 @@ using OBDetektiv.Desktop;
 
 internal static partial class OfflineWorkflows
 {
+    private static void InventoryAndGra(MainViewModel vm,string dir,Action<bool,string,string> check)
+    {
+        vm.InventoryInput=null!;
+        vm.InventoryInput=vm.InventoryInput;
+        vm.InventoryFileStatus("aborted");
+        check(vm.InventoryInput=="" && vm.InventoryStatus.Contains("Keine ausgewertete"),
+            "inventory-without-observations",vm.InventoryStatus);
+        Run(vm.InventoryDemoCommand);
+        var all=vm.InventoryRows.Count;
+        vm.ModuleSearch="no-such-module-xyz";
+        vm.ModuleSearch=vm.ModuleSearch;
+        check(vm.InventoryRows.Count==0 && vm.InventoryCountText.Contains("Keine passenden"),
+            "empty-inventory-filter",vm.InventoryCountText);
+        vm.ModuleSearch=" 01 ";
+        check(vm.InventoryRows.Count<all && vm.InventoryRows.Any(r=>r.Address=="01"),
+            "module-search-trims-query",vm.InventoryCountText);
+        vm.ModuleSearch=null!;
+        check(vm.ModuleSearch=="" && vm.InventoryRows.Count==all,
+            "clear-inventory-filter",vm.InventoryCountText);
+        string previous=vm.HistoryReferenceTopic;
+        vm.HistoryReferenceTopic=vm.HistoryReferenceTopics.First(t=>t!=previous);
+        vm.HistoryReferenceTopic=vm.HistoryReferenceTopic;
+        check(vm.HistoryResult.Contains("Diagnosefokus geändert"),"topic-invalidates-plan",vm.HistoryResult);
+        foreach (int invalid in new[]{-1,vm.GraScenarios.Length,vm.GraIndex}) vm.GraIndex=invalid;
+        check(vm.GraIndex==0,"ignore-invalid-gra-choice",vm.GraStatus);
+        for(int i=0;i<vm.GraScenarios.Length;i++)
+        {
+            vm.GraIndex=i;
+            Run(vm.GraSimulateCommand);
+            check(vm.HasGra && vm.GraDetails.Length>0 && vm.GraEcus.Length>0 && vm.HasGraTracks==(vm.GraRows.Length>0) &&
+                !vm.CanConfirmStationary, "gra-presentation-"+i,vm.GraStatus);
+        }
+        if (vm.HasGraTracks)
+        {
+            Run(vm.ShowGraCommand);
+            check(vm.Page==8 && vm.MonitorRows.Length>0, "show-selected-simulation",vm.MonitorStatus);
+        }
+    }
+
     private static void IdleCommands(MainViewModel vm,string dir,Action<bool,string,string> check)
     {
+        Run(vm.InspectDriverFileCommand);
+        check(!vm.CanInspectDriverFile && vm.DriverFileStatus.StartsWith("Noch keine"),"no-binary-no-inspection",vm.DriverFileStatus);
+        // Only a missing file and a few synthetic bytes, no driver, registry or native load.
+        var fixture=Path.Combine(dir,"truncated.bin");
+        vm.DriverFilePath=fixture;
+        vm.DriverFilePath=fixture;
+        Dispatch(()=>Run(vm.InspectDriverFileCommand));
+        check(vm.DriverFileStatus.Contains("fehlt") && !vm.CanConfirmProbe,"missing-binary",vm.DriverFileStatus);
+        File.WriteAllBytes(fixture,[0x4D,0x5A,0,0]);
+        Dispatch(()=>Run(vm.InspectDriverFileCommand));
+        check(vm.DriverFileStatus.Contains("fehlgeschlagen") && !vm.CanConfirmProbe,"truncated-binary",vm.DriverFileStatus);
+        vm.DriverFilePath="bad\0path";
+        Dispatch(()=>Run(vm.InspectDriverFileCommand));
+        check(vm.DriverFileStatus.StartsWith("Dateiprüfung fehlgeschlagen") && vm.SelectedDriver==null,
+            "invalid-static-path",vm.DriverFileStatus);
         vm.NavigationQuery = "GD101";
         var connection = vm.NavigationChoices.Single(c=>c.Index==4);
         vm.NavigationQuery = "no-such-page-xyz";
@@ -194,6 +248,29 @@ internal static partial class OfflineWorkflows
         Run(vm.SignalAnalyzeCommand);
         check(vm.SignalResult.StartsWith("Fehler"),"reject-malformed-signal",vm.SignalResult);
 
+        int metric=vm.MetricIndex, interval=vm.DemoInterval;
+        vm.MetricIndex=-1;
+        vm.MetricIndex=vm.Metrics.Count;
+        vm.DemoInterval=-1;
+        vm.DemoInterval=interval;
+        check(vm.MetricIndex==metric && vm.DemoInterval==interval,"invalid-plot-choices-ignored",vm.MetricKey);
+        vm.TelemetryPath=Path.Combine(dir,"absent.json");
+        Run(vm.LiveReplayCommand);
+        foreach (var export in new[]{vm.LiveSaveCommand,vm.LiveCsvCommand})
+        {
+            Run(export);
+            check(vm.TelemetryStatus.Contains("Keine Daten") && !File.Exists(vm.TelemetryPath) &&
+                !File.Exists(Path.ChangeExtension(vm.TelemetryPath,".csv")), "no-empty-telemetry-export",vm.TelemetryStatus);
+        }
+        var gearbox=vm.DossierDraftGearbox;
+        vm.DossierDraftGearbox=gearbox;
+        vm.DossierDraftGearbox="unknown-transmission";
+        vm.DossierSignalDraft=null!;
+        vm.DossierSignalDraft="";
+        Run(vm.DossierPreviewSignalEditCommand);
+        Run(vm.DossierApplySignalEditCommand);
+        check(!vm.DossierCanApplySignalEdit && !vm.DossierReady && vm.DossierDraftGearbox==gearbox &&
+            vm.DossierSignalDraft=="","unavailable-editor-never-applies",vm.DossierSignalEditText);
         Run(vm.ReviewCommand);
         Run(vm.AgentTelemetryCommand);
         check(vm.ReviewText.Contains("Keine Aufzeichnung") && vm.AgentResult.Contains("Keine Aufzeichnung"),
@@ -229,6 +306,59 @@ internal static partial class OfflineWorkflows
         Run(vm.DossierAnnotateCommand);
         check(vm.DossierStatus.Contains("Prüfschritt auswählen") && vm.DossierNoteText=="" &&
             vm.DossierDisposition=="reviewed","annotate-needs-step",vm.DossierStatus);
+        vm.TelemetryPath=Path.Combine(dir,"synthetic-copy.json");
+        Run(vm.LiveSaveCommand);
+        check(Telemetry.Load(vm.TelemetryPath).Frames.Count==181 && vm.TelemetryStatus.Contains("JSON gespeichert"),
+            "save-visible-recording",vm.TelemetryStatus);
+        Run(vm.LiveCsvCommand);
+        var csv=File.ReadAllLines(Path.ChangeExtension(vm.TelemetryPath,".csv"));
+        var recording=vm.CurrentRecording!;
+        check(vm.TelemetryStatus.Contains("CSV gespeichert") && csv[0]=="source;timestamp;id;unit;value;quality;receivedUtc" &&
+            csv.Length==1+recording.Frames.Sum(frame=>frame.Values.Count) &&
+            csv.Skip(1).All(line=>line.StartsWith("simulation;") && line.Split(';').Length==7),
+            "export-csv-one-line-per-value",vm.TelemetryStatus);
+        vm.TimelineModule=null!;
+        vm.TimelineSource=null!;
+        vm.TimelineVisit=vm.ActiveVisit.Id.ToString("N");
+        check(vm.TimelineRows.Count==1, "timeline-current-import",vm.TimelineVisit);
+        vm.TimelineVisit=null!;
+        var current=vm.ActiveVisit;
+        vm.SelectedVisit=null;
+        vm.ActiveVisit=null!;
+        vm.ActiveVisit=current;
+        vm.SelectedVisit=new VisitSession(profile:null);
+        vm.ActiveVisit=new VisitSession(new OBDetektiv.History.VehicleProfile(Guid.NewGuid().ToString("N"),
+            "other", "Demo", "TDI", 2010, "unknown", DateTimeOffset.UtcNow));
+        check(ReferenceEquals(vm.ActiveVisit,current), "stale-or-unrelated-visit-is-not-opened",vm.VisitHeading);
+        vm.ThermostatAmbient="8";
+        vm.ThermostatAmbient=vm.ThermostatAmbient;
+        vm.ThermostatAmbient=null!;
+        vm.ApplyDtcCheck(null);
+        check(vm.ThermostatAmbient=="" && vm.ThermostatInputInfo.Length>0, "clear-manual-temperature",vm.ThermostatInputInfo);
+        Run(vm.NewVisitCommand);
+        vm.SelectedVisit=current;
+        check(vm.CurrentRecording!=null && vm.ActiveVisit.Id==current.Id,"return-to-original-import",vm.VisitHeading);
+        Run(vm.NewVisitCommand);
+        Run(vm.ElmLiveSimulateCommand,"unknown-example");
+        check(vm.ElmLiveStatus.Contains("SIMULATION") && vm.ElmLiveSupport.Contains("Unterstützt") &&
+            vm.TelemetrySource.StartsWith("SIMULATION"),"unknown-demo-falls-back-to-simulation",vm.ElmLiveStatus);
+        vm.VehicleLabel="UI synthetic lab";
+        vm.VehicleYear="2010";
+        Run(vm.HistoryAddVehicleCommand);
+        Run(vm.HistorySaveTelemetryCommand);
+        check(!vm.HistoryTelemetrySelected && vm.HistoryResult.Contains("Keine Messwerte"),
+            "do-not-archive-empty-visit",vm.HistoryResult);
+        vm.TelemetryPath=Path.Combine(dir,"synthetic-copy.json");
+        Run(vm.LiveLoadCommand);
+        Run(vm.HistorySaveTelemetryCommand);
+        check(vm.HistoryTelemetrySelected,"save-manual-history-snapshot",vm.HistoryResult);
+        Run(vm.AgentHistoryCommand);
+        check(vm.AgentSource.StartsWith("Historisch") && vm.AgentNext.Length>0,
+            "history-advice-keeps-acquisition-time",vm.AgentResult);
+        vm.HistoryAfter=null;
+        Run(vm.FaultCaseHistoryCommand);
+        check(!vm.FaultCaseReady && vm.FaultCaseStatus.Contains("Spätere Fehlersitzung"),
+            "comparison-needs-second-archived-reading",vm.FaultCaseStatus);
         Dispatch(async()=>await vm.FlushVisitsForCloseAsync());
     }
 
