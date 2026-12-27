@@ -64,6 +64,26 @@ internal static class GraCycleChecks
         var trimmed=GraCycles.Create(withoutColumn.Capture,b.Catalog,null,"trim","unknown",null);
         check(trimmed.Catalog.Signals.Count==6 && trimmed.Catalog.Signals.All(d=>d.Ecu.Module=="01"),
             "Private cycle omits unrelated definitions");
+        // With identical ECU identities a missing binding still blocks the affected signal.
+        var missingDefinition = b with { Catalog = b.Catalog with { Signals = b.Catalog.Signals.Where(d => d.Id != "01.set").ToArray() } };
+        foreach (var review in new[] { GraCycles.Compare(a, missingDefinition), GraCycles.Compare(missingDefinition, a) })
+            check(review is { Blocked: 1, Same: 11, Changed: 0 } &&
+                review.Rows.Single(row => row.State == "blocked") is { Step: "set", ChangedPhases.Length: 0 },
+                "Neither direction turns a missing definition into a signal difference");
+
+        // Both brake channels stay inactive. They agree within the cycle but differ from the earlier pair.
+        var normal = GraCycleLab.Example("same", "B");
+        var brake = normal.Capture.Sequences.Single(s => s.Bindings.Length == 2);
+        var idle = brake with { Phases = [brake.Phases[0], brake.Phases[1] with { Reply = brake.Phases[0].Reply }, brake.Phases[2]] };
+        var stationary = normal with { Capture = normal.Capture with
+            { Sequences = normal.Capture.Sequences.Select(s => s == brake ? idle : s).ToArray() } };
+        var difference = GraCycles.Compare(a, stationary);
+        check(difference is { Changed: 2, Blocked: 0, B.BrakeDifferences.Length: 0 } &&
+            difference.NextCheck.Contains("Bremssignal unterscheidet") && difference.Rows.Take(2).All(r =>
+                r.Step.StartsWith("brake-") && r.ChangedPhases is ["during"]),
+            "Agreement within one brake pair does not hide a change between ignition cycles");
+        check(!GraCycleLab.Passed("unknown", difference), "An unknown comparison fixture cannot pass");
+
         var seq=b.Capture.Sequences;
         var set=seq.Single(s=>s.Module=="01" && s.Bindings[0].Step=="set");
         GraCycle ReplaceSet(GraSequence replacement) => b with {Capture=b.Capture with
@@ -100,7 +120,16 @@ internal static class GraCycleChecks
                 {Ecu=d.Ecu with {Protocol="uds"},Validation="unverified",ResponsePrefixHex="62ABCD",PayloadBytes=4,Offset=3}).ToArray()};
             return GraCycles.Create(capture,catalog,id,source.Context.CycleId,"unknown",null);
         }
+        Reject(() => GraCycles.Review(a with { Context = null! }), "missing context");
+        Reject(() => GraCycles.Review(a with { Capture = null! }), "missing recording");
+        Reject(() => GraCycles.Review(a with { Context = a.Context with { SupplyVolts = 40.01m } }), "implausible supply");
+        foreach (var invalid in new[] { new string('a', 49), "suffix ", "a\tb" })
+            Reject(() => GraCycles.Review(a with { Context = a.Context with { CycleId = invalid } }), "invalid cycle label");
+
         var x=Local(a,profile);
+        var session = OBDetektiv.J2534.StandSessions.Create(profile, x.Context.CycleId, null, "unknown", "unknown", "none", "", null, null);
+        Reject(() => OBDetektiv.J2534.StandSessions.Review(session with { Gra = Local(a, Guid.NewGuid().ToString("N")) }),
+            "valid recording assigned to a different profile in the stand log");
         var y=Local(b,profile);
         check(GraCycles.Compare(x,y) is {Source:"offline-unverified",Changed:1,Same:11},"Matching unverified profiles stay unverified");
         Reject(()=>Local(a,""),"missing profile");
