@@ -18,6 +18,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         Plan = finding.Plan;
         Recommendation = finding.Recommendation;
         Current = finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
+        var suggestedAnswer = Answers.SingleOrDefault(a => a.Outcome == Plan.Suggestion?.Outcome);
+        SuggestionLabel = suggestedAnswer == null ? "" : $"Vorschlag · {suggestedAnswer.Label}";
+        UseSuggestionCommand = new ActionCommand(_ => SelectedAnswer = suggestedAnswer);
         SubmitCommand = new ActionCommand(_ => submit(this));
         Results = string.Join("\n", Plan.Completed.Select(s => $"{HypothesisChoice.DescribeOutcome(s.Outcome)} · {s.Title}"));
         Preview = string.Join("\n", Plan.Remaining.Skip(1).Select((s, i) => $"{Plan.Completed.Count + i + 2}. {s.Title}"));
@@ -36,6 +39,10 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string Progress => $"{Plan.Completed.Count} von {Plan.Total} Ergebnissen erfasst";
     public string Heading => Plan.CurrentStep is int step ? $"Schritt {step} von {Plan.Total}" : "Alle Ergebnisse erfasst";
     public string SubmitLabel => HasPreview ? "Speichern und weiter" : "Speichern und auswerten";
+    public string SuggestionLabel { get; }
+    public string SuggestionReason => Plan.Suggestion?.Reason ?? "";
+    public string SuggestionEvidence => Plan.Suggestion?.Evidence ?? "";
+    public ICommand UseSuggestionCommand { get; }
     public ICommand SubmitCommand { get; }
     public string Note { get; set; } = "";
     public IReadOnlyList<Answer> Answers { get; } =

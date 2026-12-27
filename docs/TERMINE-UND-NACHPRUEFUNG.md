@@ -157,13 +157,27 @@ Pro Ursache und Vergleich gilt die letzte Eingabe. Zum Korrigieren die Notiz än
 
 1. Wähle unter **Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** die Messgröße, den Abschnitt und die Richtung der Abweichung. Für einen Vergleich mehrerer Termine aktiviere vorher **Fahrzeugprofil vergleichen**.
 2. Wähle **Prüfplan starten**. Der Plan erklärt die aktuelle Prüfung, den Grund für die Auswahl und die Bedeutung des Ergebnisses. Die Vorschau zeigt, was nach aktuellem Stand folgen würde.
-3. Prüfe die vorhandenen Daten. Gib bei Bedarf eine Notiz ein und wähle **Stützt die Ursache**, **Spricht dagegen** oder **Unklar**. Wenn die erforderlichen Daten fehlen, bleibt die Frage offen.
+3. Prüfe den Vorschlag und die Messwerte darunter. Mit **Vorschlag übernehmen** füllst du die Auswahl aus. Du kannst sie ändern oder direkt **Stützt die Ursache**, **Spricht dagegen** oder **Unklar** wählen. Ergänze bei Bedarf eine Notiz.
 4. Mit **Speichern und weiter** übernimmst du den Befund. OBDetektiv bewertet die Ursachen neu und öffnet direkt die nächste sinnvolle Prüfung. Diese kann von der Vorschau abweichen. Jeder Schritt erfordert eine neue Auswahl.
 5. Beim letzten Schritt zeigt **Speichern und auswerten** die bisherigen Ergebnisse und eine Empfehlung für zusätzliche Belege. Ein vollständiger Plan bedeutet, dass zu jeder Ursache eine Eingabe vorliegt. Die Ursache des Fehlers kann weiterhin offen sein.
 
 **Unterbrechen und korrigieren** · Mit **Zur Ursachenliste** kannst du den Plan verlassen und Einträge wie oben beschrieben ändern oder zurücksetzen. Beim Ändern ersetzt du den bisherigen Befund. Beim Zurücksetzen wird die Prüfung wieder offen. **Unklar** zählt als erfasst. Eine Korrektur oder ein zusätzlicher Befund in der Ursachenliste passt den Plan ebenfalls an.
 
 **Fortsetzen** · Beim erneuten Öffnen desselben Vergleichs zeigt **Prüfplan fortsetzen** den nächsten offenen Schritt. Ein vollständig bearbeiteter Plan lässt sich mit **Prüfplan ansehen** prüfen. Nur gespeicherte Ergebnisse und Notizen bleiben nach dem Schließen erhalten. Ein Wechsel der Messgröße oder des Vergleichsmodus beendet die Führung. Die App startet keine Messung.
+
+#### Messwerte im Prüfplan
+
+OBDetektiv wertet die passenden Abschnitte der gespeicherten Aufnahmen für den aktuellen Schritt aus. **Δ** bezeichnet die Änderung gegenüber der ersten Aufnahme. Bei mehreren Treffern zeigt die App die Spanne der Änderungen. Die Vergleichsschwellen dienen der Orientierung. Mittelwert und Median müssen die Änderung gemeinsam tragen. Auch eine wiederholte Abweichung kann mehrere Ursachen haben.
+
+Beispiel für den Luftweg bei hoher Last
+
+- In zwei Aufnahmen sinken der absolute Saugrohrdruck um 40 kPa und die Luftmasse um 20 g/s. Der Umgebungsdruck bleibt ähnlich. Bei geringerer Last bleiben beide Kanäle im gleichen Fahrmanöver und in derselben Temperaturklasse unter der Vergleichsschwelle. Das ergibt **Stützt die Ursache**.
+- Sinken beide Werte auch bei geringerer Last, schlägt die App **Spricht dagegen** vor. Der Unterschied beschränkt sich dann nicht auf hohe Last.
+- Fehlt die Gegenprobe in einer der Aufnahmen oder lassen sich die Druckwerte nicht vergleichen, erscheint **Unklar**. Fehlende Werte zählen nie als Null.
+
+Weitere Prüfungen beziehen je nach Fragestellung etwa die AGR-Anforderung, die Luftmasse oder den Durchfluss im warmen Leerlauf und unter Last ein. Für den Druckabgleich bei 0 1/min müssen beide Druckwerte in jedem benötigten Rahmen dieselbe bekannte Antwortzeit haben. Zum Prüfen einer ungewöhnlichen ersten Aufnahme vergleicht die App die Treffer zusätzlich direkt miteinander. Erst mindestens drei untereinander ähnliche Treffer ohne gegenteiligen Befund stützen diesen Verdacht. Die Unabhängigkeit der Aufnahmen ist damit nicht belegt.
+
+Fehlen Angaben wie Raildruck-Sollwert, Standzeit oder eine unabhängige Batteriespannung, zeigt die App die verfügbaren Messwerte und nennt die offene Frage. **Unklar** ist ein möglicher Eintrag. Du kannst den Schritt auch offen lassen. Die Vorschau selbst ändert keine Rangfolge. Ein gespeichertes Ergebnis bleibt deine manuelle, ungeprüfte Einschätzung. Derselbe Messwert liefert durch Übernahme keinen zweiten unabhängigen Beleg.
 
 #### Nächster Prüfschritt
 
