@@ -103,7 +103,8 @@ internal static class HistoryCommands
         if (value == "none") return sources;
         foreach (var name in value.Split(','))
         {
-            if (!Enum.TryParse<CountercheckSource>(name, true, out var source) ||
+            // TryParse also accepts arbitrary numeric bit masks, including negative values.
+            if (!Enum.TryParse<CountercheckSource>(name, true, out var source) || !Enum.IsDefined(source) ||
                 source is CountercheckSource.None or CountercheckSource.All || sources.HasFlag(source) ||
                 name != source.ToString().ToLowerInvariant()) throw new ArgumentException(ResourceSyntax);
             sources |= source;

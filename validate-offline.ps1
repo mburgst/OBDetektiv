@@ -320,6 +320,29 @@ $unchanged = Read-Utf8File (Join-Path $logDir 'visit-recurrences-unchanged.stdou
 if ($unchanged.reviewId -ne $review.reviewId -or @($unchanged.findings | Where-Object recordedChecks -ne 0).Count) {
     throw 'Rejected edits must not change any manual result.'
 }
+# A valid token makes this a real write if a malformed option were silently accepted.
+$editWithOptions = @('history','visit-check','-',$seriesId,$metric,'--db',$visitDb)
+Invoke-OfflineCheck 'countercheck-reject-numeric-source' ($cli + $editWithOptions + @(
+    '--available','64',$firstCause.id,$unchanged.reviewId,'inconclusive')) 1
+Invoke-OfflineCheck 'countercheck-note-as-text' ($cli + $editWithOptions + @(
+    '--minutes','1','--available','none',$firstCause.id,$unchanged.reviewId,'inconclusive','--minutes'))
+$withNote = Read-Utf8File (Join-Path $logDir 'countercheck-note-as-text.stdout.txt') | ConvertFrom-Json
+$item = $withNote.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($item.result.note -cne '--minutes' -or $withNote.finding.plan.recommendedCountercheckId -or
+    !$withNote.finding.plan.counterchecks[0].deferredReason) { throw 'Decision note and options must be independent.' }
+Invoke-OfflineCheck 'countercheck-all-sources' ($cli + $resources + @(
+    '--available','basic,extended,pressure,target,independent,context','--minutes','1440'))
+$allSources = Read-Utf8File (Join-Path $logDir 'countercheck-all-sources.stdout.txt') | ConvertFrom-Json
+if ($allSources.reviewId -ne $withNote.reviewId -or $allSources.finding.plan.recommendedCountercheckId -ne $firstCause.id) {
+    throw 'All sources and the maximum time must restore the recommendation without changing the saved note.'
+}
+Invoke-OfflineCheck 'countercheck-defaults' ($cli + $resources)
+$defaults = Read-Utf8File (Join-Path $logDir 'countercheck-defaults.stdout.txt') | ConvertFrom-Json
+if ($defaults.reviewId -ne $withNote.reviewId -or $null -ne $defaults.finding.resources.minutes -or
+    $defaults.finding.plan.recommendedCountercheckId -ne $firstCause.id) { throw 'The filter must not persist.' }
+Invoke-OfflineCheck 'countercheck-clear-note' ($cli + $record + @($withNote.reviewId,'clear'))
+$reset = Read-Utf8File (Join-Path $logDir 'countercheck-clear-note.stdout.txt') | ConvertFrom-Json
+if ($reset.reviewId -ne $review.reviewId -or $reset.finding.plan.completed.Count) { throw 'Review not restored.' }
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

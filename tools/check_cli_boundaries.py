@@ -119,6 +119,17 @@ def run(work):
            refuse="InvalidDataException")
     invoke(*manual, "1", "reference", "review", "supports", "a\tb", refuse="InvalidDataException")
     recurrent = [*telemetry, "visit-recurrences"]
+    # Invalid budget options must be rejected before attempting to open a review.
+    for options in (
+        ("--minutes",), ("--available",), ("--minutes", "1441"), ("--minutes", "+1"),
+        ("--minutes", "1.5"), ("--minutes", "1", "--minutes", "2"),
+        ("--available", "basic", "--available", "extended"),
+        ("--available", "all"), ("--available", "none,context"), ("--available", "basic,basic"),
+        ("--available", "basic,"), ("--available", "Basic"), ("--available", "1"),
+        ("--available", "64"), ("--available", "-1"), ("--available", "basic,64"),
+    ):
+        invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", *options, refuse="ArgumentException")
+    invoke(*manual, "1", "--available", "64", "reference", "review", "supports", refuse="ArgumentException")
     invoke(*recurrent, "-", refuse="ArgumentException")
     invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", "extra", refuse="ArgumentException")
     invoke(*recurrent, vehicle_id, profile_id, "--profile", "abc", refuse="FormatException")
