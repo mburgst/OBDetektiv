@@ -91,8 +91,9 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
 
     private async Task SaveCheckAsync(string? action)
     {
+        var original = _report;
         if (SavingCheck || Selected is not { } choice || SelectedCause is not { Cause: var cause } ||
-            _report?.ReviewId is not { } reviewId) return;
+            original?.ReviewId is not { } reviewId) return;
         try
         {
             CheckOutcome? outcome = action switch
@@ -110,13 +111,18 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             CheckMessage = "Prüfergebnis wird gespeichert …";
             var report = await Task.Run(() => _history.SetManeuverCheck(
                 _current.Id, _current.ProfileId, profile, reviewId, choice.Number, cause.Id, outcome, note));
+            // The save belongs to the original comparison. A scope change starts its own refresh.
+            if (!ReferenceEquals(original, _report)) return;
             Show(report, Describe(report), choice.Number);
             var saved = Causes.Single(c => c.Cause.Id == cause.Id);
             SelectedCause = saved;
             string status = outcome == null ? "Zurückgesetzt" : "Ergebnis gespeichert";
             CheckMessage = $"{status} · vorher Rang {cause.Rank}, jetzt Rang {saved.Cause.Rank}.";
         }
-        catch (Exception ex) { CheckMessage = "Nicht gespeichert · " + ex.Message; }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(original, _report)) CheckMessage = "Nicht gespeichert · " + ex.Message;
+        }
         finally
         {
             SavingCheck = false;
@@ -200,7 +206,15 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         Notify(nameof(SelectedCause));
         Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h)).ToArray() ?? [];
         Notify(nameof(Causes));
-        SelectedCause = Causes.FirstOrDefault();
+        if (Causes.FirstOrDefault() is { } first)
+            SelectedCause = first;
+        else
+        {
+            CheckNote = "";
+            CheckMessage = "";
+            Notify(nameof(CheckNote));
+            Notify(nameof(CanResetCheck));
+        }
         Notify(nameof(Selected));
         Notify(nameof(Counterevidence));
         Notify(nameof(Evidence));

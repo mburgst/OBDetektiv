@@ -44,6 +44,7 @@ try
         probe.Show(); Pump();
         Check(sink.Errors.Count > 0, "binding-error-sink-works");
         probe.Close(); sink.Errors.Clear();
+        OfflineWorkflows.UnreadableHistory(dataRoot, Check);
         var window = new MainWindow { Width = 1366, Height = 900 };
         window.Show();
         Pump();
@@ -158,6 +159,8 @@ try
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 
         vm.LanguageIndex = 1; vm.ThemeIndex = 1; Pump();
+        Check(vm.ShellProgress == "Demo test progress" && vm.ShellAdapter.Contains("over USB") &&
+            vm.ShellAdapterHint.Contains("requires confirmation"), "english-shell-confirms-reads");
         Check(vm.NavOverview == "Overview", "language-english", vm.NavOverview);
         var shownButtons = window.GetLogicalDescendants().OfType<Button>().Select(b => b.Content?.ToString()).ToList();
         Check(shownButtons.Contains("Expert view: off"), "language-english-header-button");
@@ -167,6 +170,8 @@ try
         WalkTabs("expert-en-light", window, tabs, vm, expert: true);
         vm.ExpertMode = false;
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
+        Check(vm.ShellProgress == "Demo-Prüffortschritt" && vm.ShellAdapter.Contains("über USB") &&
+            vm.ShellAdapterHint.Contains("Bestätigung"), "german-shell-confirms-reads");
         Check(window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark, "theme-dark");
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));

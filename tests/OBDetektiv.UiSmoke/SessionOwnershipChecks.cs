@@ -5,6 +5,135 @@ using static VisitRestartSmoke;
 
 internal static partial class OfflineWorkflows
 {
+    internal static void UnreadableHistory(string root, Action<bool, string, string> check)
+    {
+        var path = HistoryStore.DefaultPath;
+        if (!AppPaths.IsOverridden || AppPaths.Root != root || Path.GetDirectoryName(path) != root)
+            throw new InvalidOperationException("The startup check requires a fresh, private history folder.");
+        using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+            file.Write("synthetic invalid SQLite file"u8);
+        try
+        {
+            var vm = new MainViewModel();
+            Run(vm.HistoryRefreshCommand);
+            check(vm.VisitStorageMessage.Contains("Fahrzeugprofile nicht verfügbar") &&
+                vm.HistoryResult.StartsWith("Fehler") && vm.HistoryVehicle == null,
+                "unreadable-database-cannot-yield-profiles", vm.HistoryResult);
+            vm.HistoryVehicle = null;
+            check(vm.VisitStorageMessage.Contains("Terminliste nicht verfügbar") && vm.SavedVisits.Count == 0 &&
+                !vm.CanOpenSavedVisit, "unreadable-database-cannot-reuse-earlier-visits", vm.VisitStorageMessage);
+            Run(vm.ShowVisitVersionsCommand);
+            WaitUntil(() => !vm.VisitStorageBusy, "no saved visit");
+            check(vm.VisitStorageMessage.Contains("Versionshistorie nicht verfügbar") && vm.VersionHistory == null &&
+                File.ReadAllText(path) == "synthetic invalid SQLite file",
+                "unavailable-history-is-not-replaced", vm.VisitStorageMessage);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static void ManualProfileResults(VisitRecurrencesViewModel view, HistoryStore store, VisitIndex index,
+        Action<bool, string, string> check)
+    {
+        void Submit(string? action)
+        {
+            view.RecordCheckCommand.Execute(action);
+            WaitUntil(() => !view.SavingCheck, "manual profile check " + action);
+        }
+
+        var id = view.SelectedCause!.Cause.Id;
+        var measured = view.SelectedCause.Cause.MeasurementSupport;
+        check(!view.CanResetCheck && view.SelectedCause.Outcome == "" && view.SelectedCause.ResultInfo.Contains("Noch kein"),
+            "manual-profile-initial", view.SelectedCause.ResultInfo);
+        foreach (var invalid in new string?[] { null, "clear", "confirmed" })
+        {
+            Submit(invalid);
+            check(!view.CanResetCheck && view.CheckMessage.Contains("gültiges Ergebnis"),
+                "manual-profile-invalid-" + (invalid ?? "null"), view.CheckMessage);
+        }
+        foreach (var note in new[] { "one\ntwo", new string('a', 401) })
+        {
+            view.CheckNote = note;
+            Submit("supports");
+            check(!view.CanResetCheck && view.CheckNote == note && view.CheckMessage.Contains("Nicht gespeichert"),
+                "manual-invalid-note-" + note.Length, view.CheckMessage);
+        }
+
+        // Trigger a second action as soon as the first enters the saving state, independent of scheduler speed.
+        int submissions = 0;
+        void Repeat(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(view.SavingCheck) && view.SavingCheck && ++submissions == 1)
+                view.RecordCheckCommand.Execute("contradicts");
+        }
+        view.PropertyChanged += Repeat;
+        view.CheckNote = "  Vergleich Öl · Δ  ";
+        try { Submit("supports"); }
+        finally { view.PropertyChanged -= Repeat; }
+        check(submissions == 1 && view.CanResetCheck && view.SelectedCause?.Outcome == "Stützt" &&
+            view.SelectedCause.Cause.Id == id && view.CheckNote == "Vergleich Öl · Δ" &&
+            view.SelectedCause.ResultInfo.Contains("Manuell · ungeprüft") &&
+            view.SelectedCause.ResultInfo.Contains("Messwerte allein") && view.CheckMessage.Contains("vorher Rang"),
+            "manual-repeated-command-cannot-replace-first", view.CheckMessage);
+
+        var stale = new VisitRecurrencesViewModel(store, index) { AcrossProfile = true };
+        WaitUntil(() => stale.HasFindings, "independent profile comparison");
+        stale.SelectedCause = stale.Causes.Single(c => c.Cause.Id == id);
+        check(stale.CanResetCheck && stale.CheckNote == view.CheckNote && stale.SelectedCause?.Outcome == "Stützt",
+            "manual-result-reopened", stale.CheckMessage);
+        view.CheckNote = "Noch unklar";
+        Submit("inconclusive");
+        check(view.SelectedCause?.Outcome == "Unklar" && view.SelectedCause.Cause.Support == measured &&
+            view.SelectedCause.Cause.Result?.Source == "manual-unverified" && view.CanResetCheck,
+            "inconclusive-still-recorded-with-original-weight", view.CheckMessage);
+        stale.RecordCheckCommand.Execute("clear");
+        WaitUntil(() => !stale.SavingCheck, "stale manual reset");
+        var saved = store.ReviewVisitManeuvers(index.Id, index.ProfileId, true);
+        check(stale.CheckMessage.Contains("Nicht gespeichert") && stale.CanResetCheck &&
+            saved.Findings.Single().Hypotheses.Single(h => h.Id == id).Result?.Note == "Noch unklar",
+            "manual-stale-reset-does-not-remove-newer-result", stale.CheckMessage);
+        Submit("contradicts");
+        check(view.SelectedCause?.Outcome == "Dagegen" && view.SelectedCause.Cause.Support == CauseSupport.Weakened &&
+            view.SelectedCause.Cause.MeasurementSupport == measured, "manual-counterevidence-keeps-measurement", view.CheckMessage);
+        Submit("clear");
+        check(view.SelectedCause?.Cause.Support == measured && view.CheckNote == "" && !view.CanResetCheck &&
+            view.CheckMessage.Contains("Zurückgesetzt") && store.LoadVisit(index.Id, index.ProfileId).Index == index,
+            "manual-clear-keeps-visit", view.CheckMessage);
+
+        // A queued scope change can be delivered while persistence completes on a background thread.
+        void LeaveProfile(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (sender is VisitRecurrencesViewModel target && e.PropertyName == nameof(view.CheckMessage) &&
+                target.CheckMessage.Contains("wird gespeichert"))
+                target.AcrossProfile = false;
+        }
+        view.PropertyChanged += LeaveProfile;
+        view.CheckNote = "Profilnotiz";
+        try { Submit("supports"); }
+        finally { view.PropertyChanged -= LeaveProfile; }
+        check(!view.AcrossProfile && !view.HasFindings && view.SelectedCause == null &&
+            view.CheckNote == "" && view.CheckMessage == "" && !view.CanResetCheck,
+            "manual-late-result-must-not-reopen-profile", view.Status + " " + view.CheckMessage);
+        view.AcrossProfile = true;
+        WaitUntil(() => view.HasFindings, "return to profile");
+        view.SelectedCause = view.Causes.Single(c => c.Cause.Id == id);
+        check(view.CheckNote == "Profilnotiz" && view.CanResetCheck, "manual-save-remains-with-original-profile", view.CheckNote);
+        stale.PropertyChanged += LeaveProfile;
+        try
+        {
+            stale.RecordCheckCommand.Execute("clear");
+            WaitUntil(() => !stale.SavingCheck, "scope change on stale save");
+        }
+        finally { stale.PropertyChanged -= LeaveProfile; }
+        saved = store.ReviewVisitManeuvers(index.Id, index.ProfileId, true);
+        check(stale.CheckMessage == "" && stale.CheckNote == "" && !stale.HasFindings &&
+            saved.Findings.Single().Hypotheses.Single(h => h.Id == id).Result?.Note == "Profilnotiz",
+            "manual-stale-error-stays-with-original-profile", stale.CheckMessage);
+        view.AcrossProfile = false;
+        Submit("clear");
+        check(!view.SavingCheck && view.CheckMessage == "" && view.CheckNote == "" && !view.CanResetCheck,
+            "manual-empty-view-has-no-leftover-note-or-status", view.CheckMessage);
+    }
+
     private static void RecurrenceScope(string dir, Action<bool, string, string> check)
     {
         var store = new HistoryStore(Path.Combine(dir, "recurrence.db"));
@@ -72,7 +201,7 @@ internal static partial class OfflineWorkflows
         catch (ArgumentOutOfRangeException) { check(true, "unknown-support-must-not-be-ranked", ""); }
         view.AcrossProfile = true;
         check(view.HasFindings && view.SelectedCause == alternative, "same-scope-keeps-selection", view.Status);
-        view.AcrossProfile = false;
+        ManualProfileResults(view, store, index, check);
 
         // Three independent readings with the same result and three overlapping copies have different meanings.
         var uniform = store.AddVehicle("Uniform", "synthetic", "unknown", 2010, "unknown").Id;
