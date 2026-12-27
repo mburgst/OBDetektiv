@@ -202,6 +202,8 @@ Reject(()=>PlotPresets.Validate(preset with{Primary="unknown"}),"Unknown preset 
 var historyDir=Path.Combine(Path.GetTempPath(),"autodiag-checks-"+Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(historyDir);
 try{
+    OfflineImportBoundaryChecks.Verify(historyDir, Assert);
+    HistoryBoundaryChecks.Run(historyDir, Full(Scenario.Healthy).Report(), Full(Scenario.ResumeFault).Report(), Assert);
     var db=Path.Combine(historyDir,"history.db");var hs=new HistoryStore(db);
     var q=hs.AddVehicle("PRIVATE-OWNER", "Audi Q5 8R", "2.0 TDI",2010,"Unknown");
     var other=hs.AddVehicle("Other", "Vehicle", "Unknown",2005,"Unknown");

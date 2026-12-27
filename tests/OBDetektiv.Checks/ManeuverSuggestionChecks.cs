@@ -503,5 +503,88 @@ internal static class ManeuverSuggestionChecks
             !ManeuverCaptureReview.Manual(conditions, "A", "B", "X\nY").Complete &&
             ManeuverCaptureReview.Manual(conditions, "A", "B", "X").Complete,
             "Context notes require both recordings and a one-line source");
+
+        ManeuverBoundaryChecks.Verify(pressure.Reference, check);
+        ManeuverBoundaryChecks.Manual(manual, check);
+        check(!ManeuverCaptureReview.Manual(request, "1", "2", "Test").Complete,
+            "Manual numbers cannot bypass an outstanding recording task");
+        foreach (int bad in new[] { -1, 0, gap.Findings.Count + 1 })
+        {
+            try { ManeuverCaptureReview.Inspect(gap, bad, candidate); check(false, "Invalid finding index"); }
+            catch (ArgumentOutOfRangeException ex) { check(ex.ParamName == "number", $"Recording review rejects index {bad}"); }
+        }
+        try
+        {
+            ManeuverCaptureReview.Inspect(joint with { Findings = [pressure] }, 1, candidate);
+            check(false, "An already complete comparison cannot request a recording");
+        }
+        catch (InvalidOperationException ex) { check(ex.Message.Contains("keine Messreihe"), "A recording requires a current request"); }
+
+        // Keep only the selected check open, without influencing its measurement evidence.
+        ManeuverRecurrence Focus(ManeuverRecurrence report, string metric, string cause)
+        {
+            var finding = report.Findings.First(f => f.MetricId == metric);
+            var results = finding.Hypotheses.Select(h => h.Id == cause ? h :
+                h.WithResult(new(CheckOutcome.Inconclusive, "", DateTimeOffset.UnixEpoch)));
+            var current = finding with { Hypotheses = ManeuverHypothesis.RankBySupport(results) };
+            if (current.Plan.Suggestion?.CauseId != cause) throw new Exception($"Missing {metric} / {cause}");
+            return report with { Findings = [current] };
+        }
+        var warmRequest = Focus(idleOnly, "fuel-rate", "fuel-demand");
+        TelemetryRecording FuelRow(double coolant, double? driveRate, int count) => Row((_, s) =>
+        {
+            var d = Drive();
+            if (s == 0) { d["speed"] = 0; d["rpm"] = 800; d["load"] = 20; }
+            d["coolant"] = coolant;
+            d["fuel-rate"] = s == 0 ? 1 : driveRate;
+            return d;
+        }, 6, count).Recording!.Value;
+        var warmResult = ManeuverCaptureReview.Inspect(warmRequest, 1, FuelRow(88, 8, 2));
+        check(warmResult.Complete && warmResult.Note!.Contains("fuel-rate=1l/h") && warmResult.Note.Contains("fuel-rate=8l/h"),
+            "A distinct warm idle and loaded drive provide both fuel measurements");
+        foreach (var record in new[] { FuelRow(20, 8, 2), FuelRow(88, null, 2), FuelRow(88, 8, 1), candidate })
+            check(ManeuverCaptureReview.Inspect(warmRequest, 1, record) is { Complete: false, Note: null },
+                "Neither two cold sections nor one valid fuel section can complete the warm comparison");
+        var missingChannel = Inspect(candidate with
+        {
+            Frames = candidate.Frames.Select(f => f with { Values = f.Values.Where(m => m.Id != "baro").ToArray() }).ToArray()
+        });
+        check(!missingChannel.Complete && missingChannel.Summary.Contains("Umgebungsdruck fehlt"),
+            "An absent pressure channel stays distinct from a failed response");
+        var edgeTime = gap.Recordings[^1].End;
+        TelemetryRecording Shift(TimeSpan offset) => candidate with
+        {
+            Frames = candidate.Frames.Select(f => f with { CapturedAt = f.CapturedAt.Add(offset) }).ToArray()
+        };
+        var touch = edgeTime - candidate.Frames[0].CapturedAt;
+        check(!Inspect(Shift(touch)).Complete && Inspect(Shift(touch + TimeSpan.FromTicks(1))).Complete &&
+            Inspect(Shift(gap.Recordings[0].Start - candidate.Frames[^1].CapturedAt - TimeSpan.FromTicks(1))).Complete,
+            "Touching acquisition endpoints overlap, separated earlier or later recordings do not");
+
+        foreach (bool low in new[] { false, true })
+        foreach (int badRow in new[] { 0, 2 })
+        {
+            var visits = Enumerable.Range(0, 3).Select(i =>
+            {
+                var row = Row(Air, i, 2);
+                var recording = row.Recording!.Value;
+                if (i == badRow)
+                    recording = recording with
+                    {
+                        Frames = recording.Frames.Select((f, index) => (index >= 6) != low ? f : f with
+                        {
+                            Values = f.Values.Select(m => m.Id != "baro" ? m :
+                                m with { Value = null, Quality = "unsupported" }).ToArray()
+                        }).ToArray()
+                    };
+                Telemetry.Validate(recording);
+                return ((long)i + 1, row with { Recording = new(Guid.NewGuid(), recording) });
+            });
+            var report = ManeuverRecurrence.Analyze(visit, false, 0, visits);
+            var task = Focus(report, "map", "air-path").Findings.Single().Plan.Capture;
+            check(task is { Kind: ManeuverCaptureKind.Context, Extended: false } &&
+                task.Instructions.Contains("nicht unterstützt") && task.Channels.Any(c => c.Id == "baro" && c.Missing),
+                $"Unsupported barometer in row {badRow}, low load {low}, requires independent evidence");
+        }
     }
 }

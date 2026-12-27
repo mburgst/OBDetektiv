@@ -4,10 +4,67 @@ using System.Runtime.InteropServices;
 
 internal static class GatewayRehearsalChecks
 {
+    private static void Supervision(Action<bool, string> check, string arch)
+    {
+        int launches = 0;
+        WorkerStartup status = new(arch, "J2534", "compatible", 1, "Simulation");
+        GatewayRehearsalReport Run(Func<Guid, WorkerResult> respond, CancellationToken token = default,
+            Func<Task<WorkerStartup>>? inspect = null, string? path = null)
+        {
+            launches = 0;
+            return GatewayRehearsal.SuperviseAsync(path ?? "simulation-only", arch, "ok", token,
+                inspect ?? (() => Task.FromResult(status)), args =>
+                {
+                    launches++;
+                    if (args.Count is not (3 or 4) || args[^1] != "ok" || !Guid.TryParseExact(args[^2], "N", out var id))
+                        throw new Exception("Not a bounded simulation task");
+                    return Task.FromResult(respond(id));
+                }).GetAwaiter().GetResult();
+        }
+        WorkerResult Valid(Guid id) => new(0, ReportJson.Serialize(GatewayRehearsal.Simulate(id, "ok")), "");
+        var completed = Run(Valid, path: Environment.ProcessPath);
+        check(completed is { Complete: true, LiveAllowed: false, RouteConfirmed: false, FramesChecked: 18 } &&
+            launches == 1, "Gateway simulation validates a single response bound to this run");
+        var blocked = Run(Valid, inspect: () => Task.FromResult(status with { State = "incompatible" }));
+        check(blocked.State == "status-incompatible" && launches == 0, "Incompatible status prevents simulated launch");
+        foreach (var (expected, answer) in new (string, Func<Guid, WorkerResult>)[]
+        {
+            ("worker-error", id => Valid(id) with { ExitCode = 1 }),
+            ("worker-error", id => Valid(id) with { Error = "unexpected" }),
+            ("invalid-receipt", _ => Valid(Guid.NewGuid())),
+            ("invalid-receipt", _ => new(0, "{}", "")),
+            ("worker-timeout", _ => throw new TimeoutException()),
+            ("process-error", _ => throw new IOException()),
+            ("process-error", _ => throw new UnauthorizedAccessException()),
+            ("process-error", _ => throw new System.ComponentModel.Win32Exception())
+        })
+        {
+            var stopped = Run(answer);
+            check(stopped.State == expected && !stopped.Complete && stopped.Identity == null &&
+                stopped.DeviceClosed == null && !stopped.LiveAllowed && launches == 1,
+                $"Gateway {expected} retains neither identity nor assumed cleanup and never retries");
+        }
+        using var early = new CancellationTokenSource();
+        var before = Run(Valid, early.Token, () => { early.Cancel(); return Task.FromResult(status); });
+        check(before.State == "cancelled" && launches == 0, "Cancellation during status blocks the simulation");
+        using var late = new CancellationTokenSource();
+        var after = Run(id => { late.Cancel(); return Valid(id); }, late.Token);
+        check(after.State == "cancelled" && launches == 1 && after.Identity == null, "Discard simulated success after cancellation");
+        var termination = new WorkerTerminationException("No exit", new IOException());
+        try { Run(_ => throw termination); check(false, "Unknown termination accepted"); }
+        catch (WorkerTerminationException ex)
+        {
+            check(ReferenceEquals(ex, termination) && launches == 1, "Unconfirmed worker exit reaches the lockout handler unchanged");
+        }
+        try { Run(_ => throw new OperationCanceledException()); check(false, "Unrelated cancellation accepted"); }
+        catch (OperationCanceledException) { check(launches == 1, "Only cancellation of the current token is a local stop"); }
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         void Test(bool ok,string name)=>check(ok,"Gateway rehearsal "+name);
         var arch=RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+        Supervision(check, arch);
         var run=Guid.NewGuid();
         var receipt=GatewayRehearsal.Simulate(run,"ok");
         GatewayRehearsalReport Read(string text)=>GatewayRehearsal.Review(text,run,arch,"ok");

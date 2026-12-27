@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="OBDetektiv.Desktop" />
+    <InternalsVisibleTo Include="OBDetektiv.Checks" />
   </ItemGroup>
 </Project>
