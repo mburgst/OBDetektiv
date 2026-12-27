@@ -88,6 +88,48 @@ internal static class ManeuverBoundaryChecks
         }
     }
 
+    internal static void Pairs(ManeuverSection target, Action<bool, string> check)
+    {
+        ManeuverCheckSuggestion Evaluate(string metric, string cause, bool higher, double first, double second,
+            double? baseline = 100, bool conflict = false, bool stationary = false)
+        {
+            var section = stationary ? target with { Motion = DrivingMotion.Stationary } : target;
+            var pair = new ManeuverPairCheck(metric, section, higher, conflict, baseline);
+            var plan = new ManeuverCapturePlan(cause, ManeuverCaptureKind.Pair, "Demo", "", [],
+                "Referenz", "Vergleich", ObdMode01.Find(metric)!.Unit);
+            var result = pair.Evaluate(plan, first, second);
+            check(result.Source == "manual-unverified" && result.CauseId == cause && result.Evidence.Length > 0,
+                $"Evidence stays manual for {metric} and {cause}");
+            return result;
+        }
+
+        foreach (bool higher in new[] { false, true })
+        {
+            double sign = higher ? 1 : -1;
+            var shifted = 100 + 5 * sign;
+            check(Evaluate("map", "pressure-reference", higher, shifted, shifted).Outcome == CheckOutcome.Supports &&
+                Evaluate("map", "pressure-reference", higher, 100 + sign * 11, 100).Outcome == CheckOutcome.Contradicts &&
+                Evaluate("map", "pressure-reference", higher, shifted, 100).Outcome == CheckOutcome.Inconclusive &&
+                Evaluate("map", "pressure-reference", higher, shifted, shifted, baseline: null).Outcome == CheckOutcome.Inconclusive,
+                $"Ambient pressure must move in the original direction at the inclusive threshold (higher = {higher})");
+            check(Evaluate("map", "measurement", higher, 100 + sign * 11, 100).Outcome == CheckOutcome.Supports &&
+                Evaluate("map", "measurement", higher, 100 - sign * 11, 100).Outcome == CheckOutcome.Inconclusive &&
+                Evaluate("map", "measurement", higher, 100 + sign * 5, 100).Outcome == CheckOutcome.Contradicts,
+                $"Pressure offset is directional and independent of ambient trend (higher = {higher})");
+        }
+        check(Evaluate("map", "pressure-reference", true, 120, 105).Outcome == CheckOutcome.Inconclusive &&
+            Evaluate("map", "measurement", true, 256, 100).Reason.Contains("Vergleichsbereich") &&
+            Evaluate("map", "measurement", false, 80, 100, conflict: true).Reason.Contains("widersprechen"),
+            "Conflicting or out-of-range evidence cannot establish a pressure explanation");
+        check(Evaluate("voltage", "supply", true, 14, 14).Outcome == CheckOutcome.Inconclusive &&
+            Evaluate("voltage", "supply", true, 14, 13).Outcome == CheckOutcome.Inconclusive &&
+            Evaluate("voltage", "supply", false, 13, 14).Outcome == CheckOutcome.Supports,
+            "Only a drop toward the controller supports a supply path issue");
+        check(Evaluate("stft1", "measurement", true, 10, 0).Evidence.Contains("Prozentpunkte") &&
+            Evaluate("maf", "measurement", false, 1, 10, stationary: true).Reason.Contains("Vergleichsschwelle"),
+            "Percent differences are points and idle-off readings do not acquire a driving threshold");
+    }
+
     internal static void Manual(ManeuverCapturePlan plan, Action<bool, string> check)
     {
         ManeuverCaptureReview Pair(string unit, string a, string b) =>

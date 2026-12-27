@@ -5,7 +5,7 @@ namespace OBDetektiv.Core;
 
 public sealed record ManeuverCheckSuggestion(string CauseId, CheckOutcome Outcome, string Reason, string Evidence)
 {
-    public string Source => "recording-comparison";
+    public string Source { get; init; } = "recording-comparison";
 }
 
 // The recommendation chooses the question. Its rank and any manual results must never answer it.
@@ -18,10 +18,10 @@ internal sealed class ManeuverCheckEvaluation
     private ManeuverSignals? _controlSignals;
     private bool _missingSection;
 
-    private ManeuverCheckEvaluation(RecurringManeuverFinding finding)
+    private ManeuverCheckEvaluation(RecurringManeuverFinding finding, ManeuverSample[]? samples = null)
     {
         _finding = finding;
-        _samples = finding.Hits.Select(h => h.Sample).OfType<ManeuverSample>().ToArray();
+        _samples = samples ?? finding.Hits.Select(h => h.Sample).OfType<ManeuverSample>().ToArray();
         _signals = new(_samples.Select(s => s.Match).ToArray());
     }
 
@@ -34,13 +34,52 @@ internal sealed class ManeuverCheckEvaluation
 
         test._signals.Read(finding.MetricId);
         var (outcome, reason) = test.Assess(cause);
-        if (outcome != Inconclusive && (finding.Opposite > 0 || finding.Notices > 0 ||
-            finding.BelowThreshold >= finding.Hits.Count))
+        if (outcome != Inconclusive && finding.Conflicting)
             (outcome, reason) = (Inconclusive, "Weitere Vergleiche zeigen kein einheitliches Muster. Gegenbefunde prüfen.");
         string evidence = $"{finding.Hits.Count} Treffer gegenüber der ersten Aufnahme\n" +
             test._signals.Evidence + test._control;
         var capture = outcome == Inconclusive ? test.Capture(cause) : null;
         return (new(cause, outcome, reason, evidence), capture);
+    }
+
+    // Judge this countercheck on its own. Only the reference check asks whether it agrees with earlier hits.
+    internal static ManeuverCheckSuggestion FromRecording(RecurringManeuverFinding finding, string cause,
+        string source, ManeuverMatch primary, ManeuverMatch? control)
+    {
+        var sample = new ManeuverSample(source, primary,
+            cause == "air-path" && control != null ? [control] : [],
+            cause == "fuel-demand" && control != null ? [control] : [], []);
+        var test = new ManeuverCheckEvaluation(finding, [sample]);
+        var shift = test._signals.Read(finding.MetricId);
+        var (outcome, reason) = test.AssessCapture(cause, shift);
+        string evidence = $"Gegenprobe · {source} gegenüber der ersten Aufnahme\n" + test._signals.Evidence + test._control;
+        return new(cause, outcome, reason, evidence) { Source = "recording-capture" };
+    }
+
+    private (CheckOutcome, string) AssessCapture(string cause, SignalShift shift)
+    {
+        if (_finding.Conflicting)
+            return (Inconclusive, "Die bisherigen Aufnahmen widersprechen einander. Eine einzelne Gegenprobe reicht nicht zur Klärung.");
+        if (shift is Unknown or Mixed)
+            return (Inconclusive, "Mittelwert und Median erlauben keinen eindeutigen Vergleich mit der ersten Aufnahme.");
+        if (cause == "reference" && shift == Stable && !ChangedContext)
+            return (Contradicts, "Die Gegenprobe ähnelt der ersten Aufnahme. Das spricht gegen eine ungewöhnliche Referenz.");
+        if (shift != (_finding.Higher ? Higher : Lower))
+            return (Inconclusive, "Die Gegenprobe bestätigt die ursprüngliche Abweichung nicht in derselben Richtung.");
+        if (cause == "reference")
+        {
+            var peers = _finding.Hits.Select(h => h.Sample!).Append(_samples.Single()).ToArray();
+            return new ManeuverCheckEvaluation(_finding, peers).Reference();
+        }
+
+        var result = Assess(cause);
+        if (_missingSection)
+            return (Inconclusive, cause == "air-path"
+                ? "In der ersten Aufnahme fehlt ein passender Vergleichsabschnitt mit geringerer Last."
+                : "Für den warmen Leerlauf und die Fahrt unter Last fehlen passende Vergleichsabschnitte in der ersten Aufnahme.");
+        if (_signals.Missing.Any() || _controlSignals?.Missing.Any() == true)
+            return (Inconclusive, "Ein benötigter Kanal ist im Vergleich mit der ersten Aufnahme nicht auswertbar. Siehe Messwerte.");
+        return result;
     }
 
     private ManeuverCapturePlan? Capture(string cause)
@@ -116,7 +155,7 @@ internal sealed class ManeuverCheckEvaluation
         if (id is "coolant" or "oil" or "iat")
         {
             if (_signals.Read("ambient") is Higher or Lower)
-                return (Supports, "Die Außentemperatur weicht bei jedem Treffer in dieselbe Richtung ab. Die Standzeit bleibt offen.");
+                return (Supports, "Die Außentemperatur weicht von der ersten Aufnahme ab. Die Standzeit bleibt offen.");
             return (Inconclusive, "Standzeit und Zeit seit Motorstart fehlen für den Temperaturvergleich.");
         }
 
@@ -130,8 +169,8 @@ internal sealed class ManeuverCheckEvaluation
         var shifts = Read([.. channels]);
         if (shifts.Contains(Mixed)) return (Inconclusive, "Die Betriebsbedingungen ändern sich uneinheitlich.");
         if (shifts.Any(s => s is Higher or Lower))
-            return (Supports, "Mindestens eine Vergleichsgröße weicht bei jedem Treffer gleichgerichtet ab. Ihren Einfluss getrennt prüfen.");
-        if (shifts.Contains(Unknown) || _finding.Hits.Any(h => h.ContextChanged))
+            return (Supports, "Mindestens eine Vergleichsgröße weicht von der ersten Aufnahme ab. Ihren Einfluss getrennt prüfen.");
+        if (shifts.Contains(Unknown) || ChangedContext)
             return (Inconclusive, "Die Vergleichsbedingungen lassen sich nicht vollständig abgleichen.");
         if (id is not ("map" or "maf" or "egr-error"))
             return (Inconclusive, "Die erfassten Bedingungen sind ähnlich. Betriebsmodus oder Nebenverbraucher bleiben offen.");
@@ -153,7 +192,7 @@ internal sealed class ManeuverCheckEvaluation
         var map = control.Read("map");
         var maf = control.Read("maf");
         var baro = control.Read("baro");
-        _control = $"\nGeringere Last · {lower.Length} Abschnittspaare\n{control.Evidence}";
+        _control = $"\nGeringere Last · Vergleiche {lower.Length}\n{control.Evidence}";
         if (ChangedContext || ambient != Stable || baro != Stable || lower.Any(ContextDiffers))
             return (Inconclusive, "Umgebungsdruck oder Betriebsbedingungen sind nicht durchgehend vergleichbar.");
         if (pressure != Lower || air != Lower)
@@ -177,8 +216,8 @@ internal sealed class ManeuverCheckEvaluation
         if (command == Stable)
             return (Contradicts, "Die AGR-Anforderung bleibt unter der Vergleichsschwelle. Andere Einflüsse auf die Luftmenge bleiben offen.");
         return air is Higher or Lower
-            ? (Supports, "Luftmasse und AGR-Anforderung ändern sich jeweils wiederholt in derselben Richtung wie beim ersten Treffer.")
-            : (Inconclusive, "Die veränderte AGR-Anforderung geht nicht mit einer wiederholten Änderung der Luftmasse einher.");
+            ? (Supports, "Luftmasse und AGR-Anforderung weichen gemeinsam von der ersten Aufnahme ab.")
+            : (Inconclusive, "Die veränderte AGR-Anforderung geht nicht mit einer deutlichen Änderung der Luftmasse einher.");
     }
 
     private (CheckOutcome, string) Egr()
@@ -189,7 +228,7 @@ internal sealed class ManeuverCheckEvaluation
             return (Inconclusive, "Eine durchgehend ähnliche AGR-Anforderung bei vergleichbaren Bedingungen ist nicht belegt.");
         return air switch
         {
-            Higher or Lower => (Supports, "Bei ähnlicher AGR-Anforderung ändern sich AGR-Abweichung und Luftmasse wiederholt gemeinsam."),
+            Higher or Lower => (Supports, "Bei ähnlicher AGR-Anforderung ändern sich AGR-Abweichung und Luftmasse gemeinsam."),
             Stable => (Contradicts, "Die Luftmasse bestätigt die gemeldete AGR-Abweichung nicht. Rückmeldung getrennt prüfen."),
             _ => (Inconclusive, "Die Luftmasse fehlt oder zeigt kein einheitliches Muster.")
         };
@@ -203,7 +242,7 @@ internal sealed class ManeuverCheckEvaluation
         var driving = _samples.SelectMany(s => s.WarmDrive).ToArray();
         var control = _controlSignals = new ManeuverSignals(driving);
         var shift = control.Read("fuel-rate");
-        _control = $"\nWarme Fahrt unter Last · {driving.Length} Abschnittspaare\n{control.Evidence}";
+        _control = $"\nWarme Fahrt unter Last · Vergleiche {driving.Length}\n{control.Evidence}";
         if (ChangedContext || driving.Any(ContextDiffers) || shift != Stable)
             return (Inconclusive, "Ein auf den Leerlauf begrenzter Mehr- oder Minderverbrauch ist nicht eindeutig belegt.");
         return (Supports, "Nur im warmen Leerlauf weicht der Durchfluss ab. Das passt zu einem Einfluss durch Nebenlasten.");

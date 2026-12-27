@@ -444,17 +444,17 @@ internal static class VisitRestartSmoke
                 CheckMeasurementCapture(view, guide, guide.Capture!, note);
             var expectedNote = guide.Note;
             var use = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == guide.UseSuggestionCommand);
-            Check(use.IsEffectivelyVisible && guide.Plan.Suggestion?.CauseId == guide.Current!.Id &&
+            Check(use.IsEffectivelyVisible && guide.Suggestion?.CauseId == guide.Current!.Id &&
                 view.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == guide.SuggestionEvidence && t.IsEffectivelyVisible),
                 "the suggestion and measured evidence belong to the displayed step");
             guide.UseSuggestionCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            Check(Equals(answers.SelectedItem, guide.SelectedAnswer) && guide.SelectedAnswer?.Outcome == guide.Plan.Suggestion!.Outcome &&
+            Check(Equals(answers.SelectedItem, guide.SelectedAnswer) && guide.SelectedAnswer?.Outcome == guide.Suggestion!.Outcome &&
                 guide.Note == expectedNote && !review.SavingCheck && review.Guide == guide && guide.Current!.Result == null,
                 "accepting a suggestion just fills the answer and preserves the note");
             answers.SelectedIndex = (answers.SelectedIndex + 1) % guide.Answers.Count;
             Dispatcher.UIThread.RunJobs();
-            Check(save.IsEffectivelyEnabled && guide.CanSubmit && guide.SelectedAnswer!.Outcome != guide.Plan.Suggestion!.Outcome,
+            Check(save.IsEffectivelyEnabled && guide.CanSubmit && guide.SelectedAnswer!.Outcome != guide.Suggestion!.Outcome,
                 "the user can override the proposal before submitting");
             var selected = guide.SelectedAnswer!.Outcome;
             guide.SubmitCommand.Execute(null);
@@ -514,11 +514,20 @@ internal static class VisitRestartSmoke
         fields[2].Text = "Prüfstand · Zeit unbekannt";
         Dispatcher.UIThread.RunJobs();
         Navigate("review");
-        Check(capture.Reviewing && capture.Preview.Contains("62 g/s") && guide.SelectedAnswer == null,
-            "pair entry previews both values before the user decides");
+        var use = view.GetVisualDescendants().OfType<Button>().Single(b => b.Command == guide.UseSuggestionCommand);
+        guide.UseSuggestionCommand.Execute(null);
+        Check(capture.Reviewing && capture.Preview.Contains("62 g/s") && guide.SelectedAnswer == null &&
+            !use.IsEffectivelyEnabled && guide.Suggestion is { Outcome: CheckOutcome.Contradicts, Source: "manual-unverified" } &&
+            guide.SuggestionEvidence.Contains("g/s") && view.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t => t.Text == guide.SuggestionLabel && t.IsEffectivelyVisible),
+            "the preview updates the visible suggestion but cannot prefill a provisional result");
         Navigate("back");
-        Check(capture.Entering && capture.First == "60,5" && capture.Preview == "", "back retains editable readings");
+        Check(capture.Entering && capture.First == "60,5" && capture.Preview == "" && guide.Suggestion == guide.Plan.Suggestion,
+            "back retains editable readings and restores the original proposal");
+        fields[0].Text = "85";
+        Dispatcher.UIThread.RunJobs();
         Navigate("review");
+        Check(guide.Suggestion?.Outcome == CheckOutcome.Supports, "the revised pair changes the proposed outcome");
         string previous = note.Text!;
         note.Text = new string('x', 390);
         Dispatcher.UIThread.RunJobs();
@@ -528,12 +537,35 @@ internal static class VisitRestartSmoke
         Dispatcher.UIThread.RunJobs();
         Navigate("append");
         Check(!capture.Active && note.Text!.StartsWith(previous, StringComparison.Ordinal) &&
-            note.Text!.Contains("Prüfstand") && !guide.CanSubmit && guide.Current!.Result == null,
-            "appending keeps the original note, requires a decision and saves nothing");
+            note.Text!.Contains("Prüfstand") && !guide.CanSubmit && guide.Current!.Result == null &&
+            use.IsEffectivelyEnabled && guide.Suggestion?.Outcome == CheckOutcome.Supports,
+            "applying keeps the revised proposal and note, requires a decision and saves nothing");
         Navigate("begin");
+        Navigate("enter");
+        fields[0].Text = fields[1].Text = "60";
+        fields[2].Text = "Zweite Messung";
+        Dispatcher.UIThread.RunJobs();
+        Navigate("review");
+        Check(guide.Suggestion?.Outcome == CheckOutcome.Contradicts, "a second draft replaces only the preview");
         Navigate("cancel");
-        Check(!capture.Active && capture.First == "" && note.Text!.Contains("Prüfstand"),
-            "cancelling another draft leaves the reviewed note intact");
+        Check(!capture.Active && capture.First == "" && note.Text!.Contains("Prüfstand") &&
+            guide.Suggestion?.Outcome == CheckOutcome.Supports, "cancel restores the most recently reviewed proposal");
+        guide.UseSuggestionCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check(guide.SelectedAnswer?.Outcome == CheckOutcome.Supports && guide.CanSubmit, "using the revised proposal prefills it");
+        note.Text = previous;
+        Dispatcher.UIThread.RunJobs();
+        Check(guide.Suggestion == guide.Plan.Suggestion && guide.SelectedAnswer == null && !guide.CanSubmit,
+            "removing the reviewed measurements also discards their prefill");
+        Navigate("begin");
+        Navigate("enter");
+        fields[0].Text = "60";
+        fields[1].Text = "62";
+        fields[2].Text = "Prüfstand";
+        Dispatcher.UIThread.RunJobs();
+        Navigate("review");
+        Navigate("append");
+        Check(guide.Suggestion?.Outcome == CheckOutcome.Contradicts, "a new pair can be applied after removal");
     }
 
     private static void Interrupt(MainViewModel vm)

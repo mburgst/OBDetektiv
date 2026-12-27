@@ -11,7 +11,15 @@ public sealed record ManeuverAssessment(FindingLevel Level, double? Threshold, d
 internal static class ManeuverDiagnostics
 {
     private sealed record Rule(double Minimum, double Fraction, string Interpretation, string NextCheck,
-        bool ContextOnly = false);
+        bool ContextOnly = false)
+    {
+        // Use the same symmetric scale for sections and independent pairs.
+        internal double Threshold(double left, double right) =>
+            Math.Max(Minimum, Fraction * (Math.Abs(left) + Math.Abs(right)) / 2);
+    }
+
+    internal static double? ComparisonThreshold(string id, ManeuverSection section, double left, double right) =>
+        RuleFor(id, section)?.Threshold(left, right);
 
     // Keep original values visible even when outside the representation of the mapped Mode 01 channel.
     internal static bool InRange(string id, double value) => id switch
@@ -58,8 +66,7 @@ internal static class ManeuverDiagnostics
         if (metric.Before?.Median is not double left || metric.After?.Median is not double right)
             return new(FindingLevel.NotAssessable, null, null, "Wert außerhalb des Messbereichs.", "Einheit und Zuordnung prüfen.");
 
-        // A symmetric reference avoids division by zero and gives the same threshold in both directions.
-        double threshold = Math.Max(rule.Minimum, rule.Fraction * (Math.Abs(left) + Math.Abs(right)) / 2);
+        double threshold = rule.Threshold(left, right);
         double medianChange = right - left;
         bool Reaches(double value) => Math.Abs(value) + 1e-9 >= threshold;
         if (!Reaches(change) && !Reaches(medianChange))

@@ -45,14 +45,16 @@ internal static class ManeuverSuggestionChecks
             ["iat"] = 32, ["map"] = 180, ["maf"] = 60, ["baro"] = 100, ["egr-cmd"] = 25
         };
 
-        static ManeuverCheckSuggestion Suggest(ManeuverRecurrence review, string id, string cause)
+        static RecurringManeuverFinding Pending(ManeuverRecurrence review, string id, string cause)
         {
             var finding = review.Findings.First(f => f.MetricId == id);
             var results = finding.Hypotheses.Select(h => h.Id == cause ? h :
                 h.WithResult(new(CheckOutcome.Inconclusive, "private note", DateTimeOffset.UnixEpoch)));
-            var current = finding with { Hypotheses = ManeuverHypothesis.RankBySupport(results) };
-            return current.Plan.Suggestion ?? throw new Exception($"Missing suggestion for {id} / {cause}");
+            return finding with { Hypotheses = ManeuverHypothesis.RankBySupport(results) };
         }
+
+        static ManeuverCheckSuggestion Suggest(ManeuverRecurrence review, string id, string cause) =>
+            Pending(review, id, cause).Plan.Suggestion ?? throw new Exception($"Missing suggestion for {id} / {cause}");
 
         static Dictionary<string, double?> Air(int row, int section)
         {
@@ -115,14 +117,16 @@ internal static class ManeuverSuggestionChecks
             Suggest(unchanged, "egr-error", "egr-control").Outcome == CheckOutcome.Supports,
             "Command changes have different implications for operating conditions, airflow and EGR feedback");
 
-        ManeuverRecurrence Stopped(bool? paired, bool offset) => Compare((r, _) =>
+        static Dictionary<string, double?> Pressure(int r, bool offset)
         {
             var d = Drive();
             d["rpm"] = d["load"] = d["speed"] = 0;
             d["map"] = r == 0 ? 100 : 85;
             d["baro"] = offset ? 100 : d["map"];
             return d;
-        }, paired: paired);
+        }
+        VisitSnapshot StoppedRow(int row, bool paired) => Row((r, _) => Pressure(r, false), row, 1, paired);
+        ManeuverRecurrence Stopped(bool? paired, bool offset) => Compare((r, _) => Pressure(r, offset), paired: paired);
         var same = Stopped(true, false);
         var biased = Stopped(true, true);
         check(Suggest(same, "map", "pressure-reference").Outcome == CheckOutcome.Supports &&
@@ -134,12 +138,13 @@ internal static class ManeuverSuggestionChecks
             Suggest(Stopped(null, true), "map", "measurement").Outcome == CheckOutcome.Inconclusive,
             "Different or unknown individual response times cannot establish a simultaneous pressure check");
 
-        var inconsistent = Compare((r, s) =>
+        static Dictionary<string, double?> Opposite(int r, int s)
         {
             var d = Air(r, s);
             if (r == 3 && s == 0) d["map"] = 220;
             return d;
-        }, rows: 4, sections: 2);
+        }
+        var inconsistent = Compare(Opposite, rows: 4, sections: 2);
         check(Suggest(inconsistent, "map", "air-path").Outcome == CheckOutcome.Inconclusive,
             "An opposite pressure reading prevents a favorable verdict based on same-direction hits alone");
         var incomplete = Compare((r, s) =>
@@ -151,13 +156,14 @@ internal static class ManeuverSuggestionChecks
         check(Suggest(incomplete, "map", "air-path").Outcome == CheckOutcome.Inconclusive,
             "An incomplete reported context channel is not equivalent to stable conditions");
 
-        var fuel = Compare((r, s) =>
+        static Dictionary<string, double?> Fuel(int r, int s)
         {
             var d = Drive();
             if (s == 0) { d["speed"] = 0; d["rpm"] = 800; d["load"] = 20; }
             d["fuel-rate"] = s == 1 ? 8 : r == 0 ? 1 : 1.5;
             return d;
-        }, sections: 2);
+        }
+        var fuel = Compare(Fuel, sections: 2);
         check(Suggest(fuel, "fuel-rate", "fuel-demand").Outcome == CheckOutcome.Supports,
             "Stable loaded sections provide the countercheck for warm idle fuel consumption");
 
@@ -505,9 +511,13 @@ internal static class ManeuverSuggestionChecks
             "Context notes require both recordings and a one-line source");
 
         ManeuverBoundaryChecks.Verify(pressure.Reference, check);
+        ManeuverBoundaryChecks.Pairs(pressure.Reference, check);
         ManeuverBoundaryChecks.Manual(manual, check);
         var referenceTask = Focus(joint, "map", "reference");
         var singleReview = ManeuverCaptureReview.Inspect(referenceTask, 1, Row(Air, 4, 1).Recording!.Value);
+        check(ManeuverCaptureReview.Inspect(referenceTask with { Baseline = [] }, 1, candidate).Suggestion is
+            { Outcome: CheckOutcome.Inconclusive, Source: "recording-capture" } detachedProposal &&
+            detachedProposal.Reason.Contains("nicht vergleichbar"), "A detached reference cannot be reconstructed from a new recording");
         check(singleReview.Complete && singleReview.Note!.Contains("Referenzmanöver") &&
             !singleReview.Summary.Contains("Geringere Last"),
             "A distinct matching section suffices when only the reference needs a countercheck");
@@ -565,10 +575,7 @@ internal static class ManeuverSuggestionChecks
         // Keep only the selected check open, without influencing its measurement evidence.
         ManeuverRecurrence Focus(ManeuverRecurrence report, string metric, string cause)
         {
-            var finding = report.Findings.First(f => f.MetricId == metric);
-            var results = finding.Hypotheses.Select(h => h.Id == cause ? h :
-                h.WithResult(new(CheckOutcome.Inconclusive, "", DateTimeOffset.UnixEpoch)));
-            var current = finding with { Hypotheses = ManeuverHypothesis.RankBySupport(results) };
+            var current = Pending(report, metric, cause);
             if (current.Plan.Suggestion?.CauseId != cause) throw new Exception($"Missing {metric} / {cause}");
             return report with { Findings = [current] };
         }
@@ -628,5 +635,117 @@ internal static class ManeuverSuggestionChecks
                 task.Instructions.Contains("nicht unterstützt") && task.Channels.Any(c => c.Id == "baro" && c.Missing),
                 $"Unsupported barometer in row {badRow}, low load {low}, requires independent evidence");
         }
+
+        check(ready.Suggestion is { Outcome: CheckOutcome.Inconclusive } noControl &&
+            noControl.Reason.Contains("ersten Aufnahme") && noControl.Evidence.Contains("-40 kPa") &&
+            Inspect(Row(Air, 5, 1).Recording!.Value).Suggestion == null,
+            "A complete capture cannot manufacture a missing historical control, a partial capture yields no suggestion");
+
+        // Only the first recording has a lighter-load section. The new one can now supply its counterpart.
+        var baseline = ManeuverRecurrence.Analyze(visit, false, 0,
+            [(1, Row(Air, 0, 2)), (2, Row(Air, 1, 1)), (3, Row(Air, 2, 1))]);
+        ManeuverCheckSuggestion Reassess(ManeuverRecurrence report, string id, string cause, TelemetryRecording data)
+        {
+            var current = Pending(report, id, cause);
+            return ManeuverCaptureReview.Inspect(report with { Findings = [current] }, 1, data).Suggestion!;
+        }
+        var highOnly = Reassess(baseline, "map", "air-path", candidate);
+        check(highOnly is { Outcome: CheckOutcome.Supports, Source: "recording-capture" } &&
+            highOnly.Evidence.Contains("-40 kPa") && highOnly.Evidence.Contains("Geringere Last") &&
+            baseline.Recordings.Count == 3 && baseline.Findings.All(f => f.Plan.Completed.Count == 0 &&
+                f.Plan.Suggestion?.Outcome == CheckOutcome.Inconclusive),
+            "The original unmatched reference is compared at each load without changing the saved plan");
+        TelemetryRecording Control(double baro) => Row((r, s) =>
+        {
+            var d = Air(r, 0);
+            if (s == 1) { d["load"] = 40; d["baro"] = baro; }
+            return d;
+        }, 4, 2).Recording!.Value;
+        check(Reassess(baseline, "map", "air-path", Control(100)).Outcome == CheckOutcome.Contradicts &&
+            Reassess(baseline, "map", "air-path", Control(112)).Outcome == CheckOutcome.Inconclusive,
+            "A loss at both loads changes the proposal, a different pressure context keeps it open");
+
+        var commandGap = WithCommand(null);
+        TelemetryRecording Command(double command, double air = 80) => Row((_, _) =>
+        {
+            var d = Drive();
+            d["maf"] = air;
+            d["egr-cmd"] = command;
+            d["egr-error"] = 14;
+            return d;
+        }, 4, 1).Recording!.Value;
+        check(Reassess(commandGap, "maf", "air-control", Command(45)).Outcome == CheckOutcome.Supports &&
+            Reassess(commandGap, "maf", "air-control", Command(25)).Outcome == CheckOutcome.Contradicts &&
+            Reassess(commandGap, "maf", "air-control", Command(45, 40)).Outcome == CheckOutcome.Inconclusive &&
+            Reassess(commandGap, "egr-error", "egr-control", Command(25)).Outcome == CheckOutcome.Supports &&
+            Reassess(commandGap, "egr-error", "conditions", Command(25)).Outcome == CheckOutcome.Contradicts,
+            "The next check interprets a fresh AGR command in the context of its own cause and direction");
+        var spikeRow = Command(45, 60);
+        var spikes = spikeRow.Frames.Select((f, i) => i >= 2 ? f : f with
+        {
+            Values = f.Values.Select(m => m.Id == "maf" ? m with { Value = 150 } : m).ToArray()
+        }).ToArray();
+        var transient = Reassess(commandGap, "maf", "air-control", spikeRow with { Frames = spikes });
+        check(transient.Outcome == CheckOutcome.Inconclusive && transient.Evidence.Contains("Median 0"),
+            "A mean shift caused by two spikes cannot override a stable median");
+        var missingBaseline = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r == 0) d["egr-cmd"] = null;
+            else d["maf"] = 80;
+            return d;
+        });
+        check(Reassess(missingBaseline, "maf", "air-control", Command(45)).Outcome == CheckOutcome.Inconclusive,
+            "The new command cannot supply the missing reference command");
+
+        check(Reassess(gap, "map", "reference", candidate).Outcome == CheckOutcome.Supports &&
+            Reassess(gap, "map", "reference", Command(25)).Outcome == CheckOutcome.Contradicts &&
+            Reassess(gap, "map", "reference", Row((_, _) =>
+            {
+                var d = Drive();
+                d["map"] = 90;
+                return d;
+            }, 4, 1).Recording!.Value).Outcome == CheckOutcome.Inconclusive,
+            "A new peer must also agree with both previous hits before the reference is questioned");
+
+        var idleGap = ManeuverRecurrence.Analyze(visit, false, 0, [(1, Row(Fuel, 0, 2)), (2, Row(Fuel, 1, 1)), (3, Row(Fuel, 2, 1))]);
+        check(Reassess(idleGap, "fuel-rate", "fuel-demand", Row(Fuel, 4, 2).Recording!.Value).Outcome == CheckOutcome.Supports,
+            "A stable warm drive can complete an idle fuel comparison");
+
+        ManeuverCheckSuggestion Pair(ManeuverRecurrence report, string id, string cause, string first, string second) =>
+            ManeuverCaptureReview.Manual(Pending(report, id, cause).Plan.Capture!, first, second, "Prüfstand").Suggestion!;
+        var opposing = Compare(Opposite, rows: 4);
+        check(Reassess(opposing, "map", "air-path", candidate).Reason.Contains("widersprechen") &&
+            Pair(opposing, "map", "measurement", "70", "100").Outcome == CheckOutcome.Inconclusive,
+            "A single recording or manual pair cannot resolve conflicting earlier observations");
+        check(Pair(limited, "voltage", "supply", "13", "13.1").Outcome == CheckOutcome.Inconclusive,
+            "A close voltage pair leaves charging conditions open");
+
+        var offset = Pair(joint, "maf", "measurement", "40", "60");
+        check(offset is { Outcome: CheckOutcome.Supports, Source: "manual-unverified" } &&
+            offset.Evidence.Contains("-20 g/s") && offset.Evidence.Contains("10 g/s") &&
+            Pair(joint, "maf", "measurement", "60,1", "60.2").Outcome == CheckOutcome.Contradicts &&
+            Pair(joint, "maf", "measurement", "60", "40").Outcome == CheckOutcome.Inconclusive &&
+            Pair(joint, "maf", "measurement", "60", "700").Outcome == CheckOutcome.Inconclusive,
+            "A manual pair uses the correct unit, symmetric threshold, direction and channel range");
+        check(Pair(joint, "maf", "boost-control", "160", "180").Outcome == CheckOutcome.Supports &&
+            Pair(joint, "map", "boost-control", "161", "180").Outcome == CheckOutcome.Contradicts &&
+            Pair(limited, "rail", "rail-control", "600", "400").Outcome == CheckOutcome.Supports &&
+            Pair(limited, "rail", "rail-control", "600", "600").Outcome == CheckOutcome.Inconclusive &&
+            Pair(limited, "voltage", "supply", "13", "13,5").Outcome == CheckOutcome.Supports,
+            "Target and supply pairs keep their own scale and do not rule out a changed demand");
+        check(Pair(joint, "map", "measurement", "89", "100").Outcome == CheckOutcome.Supports &&
+            Pair(joint, "map", "measurement", "90", "100").Outcome == CheckOutcome.Inconclusive &&
+            Pair(joint, "map", "measurement", "95", "100").Outcome == CheckOutcome.Contradicts,
+            "Manual engine-off pressure uses the same boundary values as recorded pairs");
+        var stoppedGap = ManeuverRecurrence.Analyze(visit, false, 0,
+            [(1, StoppedRow(0, true)), (2, StoppedRow(1, false)), (3, StoppedRow(2, false))]);
+        check(Pair(stoppedGap, "map", "pressure-reference", "85", "85").Outcome == CheckOutcome.Supports &&
+            Pair(stoppedGap, "map", "pressure-reference", "85", "100").Outcome == CheckOutcome.Contradicts &&
+            Pair(Stopped(null, false), "map", "pressure-reference", "85", "85").Outcome == CheckOutcome.Inconclusive,
+            "An environmental shift needs a valid pressure reference as well as a matching manual pair");
+        check(ManeuverCaptureReview.Manual(conditions, "90 °C", "40 °C", "X").Suggestion?.Outcome == CheckOutcome.Inconclusive &&
+            ManeuverCaptureReview.Manual(manual, "NaN", "590", "X").Suggestion == null,
+            "Notes cannot vote and invalid readings cannot produce an adjusted result");
     }
 }

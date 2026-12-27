@@ -18,6 +18,7 @@ public sealed record RecurringManeuverFinding(ManeuverSection Reference, string 
     public ManeuverRecommendation Recommendation => ManeuverRecommendation.For(this);
     public string NextCheck => Recommendation.Step;
     public ManeuverCheckPlan Plan => ManeuverCheckPlan.For(this);
+    internal bool Conflicting => Opposite > 0 || Notices > 0 || BelowThreshold >= Hits.Count;
     public int Assessed => Hits.Count + Opposite + BelowThreshold + Notices;
 }
 
@@ -25,6 +26,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     IReadOnlyList<ManeuverRecording> Recordings, int OutsideWindow, int WithoutData, int Incompatible,
     int Overlapping, IReadOnlyList<RecurringManeuverFinding> Findings)
 {
+    internal IReadOnlyList<ManeuverMeasurements> Baseline { get; init; } = [];
     internal string? RecordedVehicle { get; init; }
     public string? ReviewId { get; init; }
     public const int WindowSize = 32;
@@ -45,7 +47,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
         var source = anchor.Recording?.Value.Source;
         var vehicle = anchor.Recording?.Value.Vehicle;
         TelemetryRecording? reference = null;
-        IReadOnlyList<ManeuverSection> referenceSections = [];
+        IReadOnlyList<ManeuverMeasurements> referenceSections = [];
         int withoutData = 0, incompatible = 0, overlapping = 0;
         foreach (var (revision, visit) in versions)
         {
@@ -82,12 +84,12 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
             if (reference == null)
             {
                 reference = recording;
-                referenceSections = sections;
+                referenceSections = sections.Select(s => ManeuverMeasurements.Read(recording, s)).ToArray();
                 source = recording.Source;
                 vehicle = recording.Vehicle;
                 continue;
             }
-            var pairs = ManeuverComparison.Match(reference, referenceSections, recording, sections, includeSingles: false);
+            var pairs = ManeuverComparison.Match(referenceSections, recording, sections, includeSingles: false);
             foreach (var sample in ManeuverSample.Collect(reference, recording, pairs))
             {
                 var pair = sample.Match;
@@ -111,7 +113,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
             .OrderByDescending(f => f.Hits.Count).ThenBy(f => f.Opposite).ThenBy(f => f.Reference.FirstFrame)
             .ThenBy(f => f.MetricId, StringComparer.Ordinal).ToArray();
         return new(acrossProfile, anchor.Origin, source, recordings, outsideWindow, withoutData, incompatible, overlapping, findings)
-            { RecordedVehicle = vehicle };
+            { RecordedVehicle = vehicle, Baseline = referenceSections };
     }
 
     // The one-to-one matcher contributes at most one observation per recording and reference section.

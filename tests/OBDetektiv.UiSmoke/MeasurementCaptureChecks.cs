@@ -111,6 +111,8 @@ internal static class MeasurementCaptureChecks
         check(draft.Entering && draft.Preview == "", "capture-discard-preview");
         Open(() => Task.FromResult<string?>(good));
         Navigate("append");
+        check(guide.Suggestion is { Source: "recording-capture" } && guide.CanUseSuggestion,
+            "capture-after-append-uses-recording-context");
         string note = guide.Note;
         check(!draft.Active && guide.CanSubmit && note.Contains("map=140kPa") && draft.HasMessage &&
             guide.Current!.Result == null, "capture-no-implicit-result");
@@ -120,6 +122,20 @@ internal static class MeasurementCaptureChecks
         Navigate("append");
         check(guide.Note == note && !draft.Active, "capture-append-once");
 
+        var accepted = guide.Suggestion;
+        Navigate("begin");
+        Navigate("enter");
+        Open(() => Task.FromResult<string?>(good));
+        guide.UseSuggestionCommand.Execute(null);
+        check(!guide.CanUseSuggestion && guide.SuggestionLabel.Contains("Vorschau") && guide.SelectedAnswer == guide.Answers[0],
+            "preview-cannot-overwrite-independent-user-choice");
+        Navigate("cancel");
+        check(guide.Suggestion == accepted && guide.Note == note && guide.CanSubmit,
+            "cancelled-replacement-keeps-previous-accepted-evidence");
+        guide.UseSuggestionCommand.Execute(null);
+        guide.Note = "Independent text";
+        check(guide.SelectedAnswer == null && !guide.CanSubmit && guide.Suggestion == guide.Plan.Suggestion,
+            "removing-accepted-evidence-revokes-prefill");
         var pairGuide = new VisitCheckGuide(report, Number("rail"), _ => throw new Exception("Unexpected save"));
         var pair = pairGuide.Capture!;
         pairGuide.Note = null!; // A cleared text binding can return null.

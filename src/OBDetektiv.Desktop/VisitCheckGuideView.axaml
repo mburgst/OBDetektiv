@@ -26,8 +26,8 @@
           <TextBlock Text="{Binding SuggestionReason}" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding SuggestionEvidence}" Classes="muted" TextWrapping="Wrap"/>
           <WrapPanel>
-            <Button Content="Vorschlag übernehmen" Command="{Binding UseSuggestionCommand}" Margin="0,0,10,0"/>
-            <TextBlock Text="Aus den Aufnahmen abgeleitet. Vor dem Speichern prüfen." Classes="muted"
+            <Button Content="Vorschlag übernehmen" Command="{Binding UseSuggestionCommand}" IsEnabled="{Binding CanUseSuggestion}" Margin="0,0,10,0"/>
+            <TextBlock Text="{Binding SuggestionHint}" Classes="muted"
                        VerticalAlignment="Center" TextWrapping="Wrap"/>
           </WrapPanel>
         </StackPanel>

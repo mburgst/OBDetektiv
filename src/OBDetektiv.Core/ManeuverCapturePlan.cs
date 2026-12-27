@@ -7,6 +7,7 @@ public sealed record ManeuverCaptureChannel(string Id, string Label, string Unit
 public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kind, string Title, string Instructions,
     IReadOnlyList<ManeuverCaptureChannel> Channels, string FirstLabel = "", string SecondLabel = "", string Unit = "")
 {
+    internal ManeuverPairCheck? PairCheck { get; init; }
     public bool Extended => Kind == ManeuverCaptureKind.Recording &&
         Channels.Any(c => ObdMode01.Extra.Any(p => p.Key == c.Id));
 
@@ -37,8 +38,13 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
         ManeuverCapturePlan Pair(string title, string instructions, string first, string second, string id)
         {
             var pid = ObdMode01.Find(id)!;
-            return new(cause, ManeuverCaptureKind.Pair, title, instructions,
-                [], first, second, pid.Unit);
+            var sample = finding.Hits[0].Sample!;
+            double? baro = cause == "pressure-reference" && sample.EngineOff is [{ Reference.Close: true }]
+                ? sample.Match.Metrics.FirstOrDefault(m => m.Id == "baro")?.Before?.Median : null;
+            return new(cause, ManeuverCaptureKind.Pair, title, instructions, [], first, second, pid.Unit)
+            {
+                PairCheck = new(id, finding.Reference, finding.Higher, finding.Conflicting, baro)
+            };
         }
 
         ManeuverCapturePlan Context(string instructions) => new(cause, ManeuverCaptureKind.Context,
