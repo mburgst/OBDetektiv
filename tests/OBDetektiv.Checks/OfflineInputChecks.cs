@@ -2,6 +2,48 @@ using OBDetektiv.Core;
 
 internal static class OfflineInputChecks
 {
+    private static void CheckExposure(OfflineDiagnosticPackage package, TelemetryRecording before,
+        TelemetryRecording after, Action<bool, string> check)
+    {
+        static TelemetryRecording Load(TelemetryRecording source, double value) => source with
+        {
+            Frames = source.Frames.Select(f => f with
+            {
+                Values = f.Values.Select(v => v.Id == "load" ? v with { Value = value, Quality = "external-unverified" } : v).ToArray()
+            }).ToArray()
+        };
+        var first = Load(before, 100);
+        var second = Load(after, 90);
+        var partial = first with { Frames = [first.Frames[0], before.Frames[1], first.Frames[2]] };
+        var interrupted = RepairComparison.Compare(package, partial, second).Rules.Single();
+        check(interrupted.Finding == "insufficient-conditions" && interrupted.Conditions.Any(c =>
+            c.State == "unknown" && c.Note.Contains("nicht durchgehend")), "Intermittent load must not clear an earlier event");
+
+        var rule = package.Rules.Single();
+        var loadOnly = rule with { Id = "load-only", Conditions = [new("load", "%", "gt", 95)] };
+        var withLoad = rule with { Id = "high-load", Conditions = [.. rule.Conditions, new("load", "%", "gte", 90)] };
+        var withRpm = rule with { Id = "rpm", Conditions = [.. rule.Conditions,
+            new("rpm", ObdMode01.Find("rpm")!.Unit, "gte", 1000)] };
+        var multiple = RepairComparison.Compare(package with { Rules = [loadOnly, withLoad, withRpm] }, first, second);
+        check(multiple.Rules[0].Conditions is [{ State: "unknown" }] &&
+            multiple.Rules[0].Finding == "insufficient-conditions", "Load alone cannot be its own opportunity criterion");
+        check(multiple.Rules[1].Conditions is [{ State: "covered" }, { Conditions: [{ Minimum: 90, Maximum: 100 }] }] &&
+            multiple.Rules[1].Finding == "not-observed-later", "The 100 percent sample belongs to the last inclusive load band");
+        check(multiple.Rules[2] is { Finding: "insufficient-observation", Conditions.Length: 0 },
+            "A missing RPM channel cannot borrow events from a different rule");
+
+        int runs = OfflineDiagnosticPackages.MaxEvents + 1;
+        var start = before.Frames[0].CapturedAt;
+        var many = before with { Frames = Enumerable.Range(0, runs * 4).Select(i =>
+            (i % 4 == 3 ? after.Frames[0] : before.Frames[0]) with { CapturedAt = start.AddSeconds(i) }).ToArray() };
+        var later = after with { Frames = after.Frames.Select(f => f with
+            { CapturedAt = f.CapturedAt.AddSeconds(runs * 4) }).ToArray() };
+        var truncated = RepairComparison.Compare(package, many, later).Rules.Single();
+        check(truncated.Before.OmittedEvents == 1 && truncated.Finding == "insufficient-conditions" &&
+            truncated.Conditions.Any(c => c.State == "unknown" && c.Note.Contains("gekürzt")),
+            "An omitted event prevents an all-clear despite a fully sampled follow-up");
+    }
+
     // Mutate one field at a time. Each baseline must be accepted before testing invalid variants.
     public static void Run(Action<bool, string> check, OfflineDiagnosticPackage package,
         TelemetryRecording before, TelemetryRecording after)
@@ -93,6 +135,8 @@ internal static class OfflineInputChecks
         };
         check(Finding(WithGap(before), after) == "incomplete-data", "Gap after an observed baseline event");
         check(Finding(before, WithGap(after)) == "incomplete-data", "Gap after a complete follow-up interval");
+
+        CheckExposure(package, before, after, check);
 
         var ui = UiPreferences.Default;
         Invalid<UiPreferences>(UiPreferenceStore.Validate, ui,

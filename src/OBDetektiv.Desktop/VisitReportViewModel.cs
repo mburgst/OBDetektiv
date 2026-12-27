@@ -31,7 +31,12 @@ public sealed class VisitReportViewModel
     public bool PictureHasItems => PictureItems.Count > 0;
     public string PictureEmptyText => PictureHasItems ? "" : Picture.Covered.Count > 0 ? "Nichts, das sofort Aufmerksamkeit braucht." : "Sobald du Fehlerspeicher, Fahrzeugdaten oder Live-Werte liest (oder ein Beispiel ohne Auto lädst), erscheint hier alles in einer Liste, das Dringendste zuerst.";
     public string PictureCoverage => (Picture.Covered.Count > 0 ? "Geprüft: " + string.Join(", ", Picture.Covered) + $". Unauffällig: {Picture.Items.Count(i => i.Level == FindingLevel.Normal)} Prüfpunkte." : "") +
-        (Picture.Priorities.Count > 12 ? $" Weitere {Picture.Priorities.Count - 12} Punkte im Diagnosebericht." : "") +
+        (Picture.Priorities.Count switch
+        {
+            13 => " Ein weiterer Punkt im Diagnosebericht.",
+            var count when count > 13 => $" Weitere {count - 12} Punkte im Diagnosebericht.",
+            _ => ""
+        }) +
         (Picture.Missing.Count > 0 ? (Picture.Covered.Count > 0 ? "\n" : "") + "Noch offen: " + string.Join("; ", Picture.Missing) + "." : "");
 
     private IReadOnlyList<VisitFaultSection>? FaultSections => _input.Faults;

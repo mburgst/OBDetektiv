@@ -4,6 +4,51 @@ using OBDetektiv.Desktop;
 
 internal static partial class OfflineWorkflows
 {
+    private static void ReportBoundaries(VisitReportInput input, Action<bool, string, string> check)
+    {
+        var due = new ServiceItem("Öl & Filter", 10000, null, null, null);
+        var battery = ElmBatteryLab.Run("good").Result;
+        foreach (var state in new[] { ServiceState.Overdue, ServiceState.Soon, ServiceState.Ok, ServiceState.Unknown })
+        {
+            var service = new ServiceDue(due, state, "Offline", null, null);
+            var html = VisitReport.Render(input with { Service = [service] });
+            check(html.Contains("<h2>Wartung") == (state != ServiceState.Unknown) &&
+                html.Contains(System.Net.WebUtility.HtmlEncode(due.Name)) == (state is ServiceState.Overdue or ServiceState.Soon),
+                "service-summary-" + state, ServicePlan.Label(state));
+        }
+
+        // A visible notice may have no specific next step. Do not invent a recommendation.
+        var notice = new LiveFinding("Prüfpunkt", FindingLevel.Notice, "Hinweis", "—", "—");
+        var brief = input with { Battery = battery with { Findings = [notice] } };
+        var briefReport = new VisitReportViewModel(brief, new(brief, null));
+        check(briefReport.PictureItems is [{ LevelText: "beobachten", Next: "" }] &&
+            VisitReport.Render(brief).Contains("Batterie/Start: Hinweis"), "notice-without-follow-up", briefReport.PictureHeadline);
+        var noBattery = input with { Battery = battery with { Findings = [] } };
+        check(!VisitReport.Render(noBattery).Contains("<h2>Batterie- und Starttest"),
+            "empty-test-has-no-battery-verdict", "");
+
+        var codes = Enumerable.Range(300, 13).Select(i => $"P{i:0000}").ToArray();
+        var crowded = input with { Faults = VisitReport.FromCodes(codes) };
+        var report = new VisitReportViewModel(crowded, new(crowded, null));
+        var page = VisitReport.Render(crowded);
+        check(report.PictureItems.Count == 12 && report.PictureCoverage.Contains("Ein weiterer Punkt") &&
+            report.FaultCards.Count == 13 && page.Contains("Weitere 7 Punkte") && codes.All(c => page.Contains(c)),
+            "truncated-priorities-retain-all-codes", report.PictureCoverage);
+        var longer = crowded with { Faults = VisitReport.FromCodes([..codes, "P0313"]) };
+        var shorter = crowded with { Faults = VisitReport.FromCodes(codes[..7]) };
+        check(new VisitReportViewModel(longer, new(longer, null)).PictureCoverage.Contains("Weitere 2 Punkte") &&
+            VisitReport.Render(shorter).Contains("Ein weiterer Punkt"), "overflow-count-uses-singular-or-plural", "");
+        var complete = input with { Battery = battery, Faults = VisitReport.FromCodes([]),
+            Recording = ElmLiveLab.Run("thermostat-ok").Result.Recording, Data = ElmDataLab.Run("diesel").Result.Data };
+        var full = new VisitReportViewModel(complete, new(complete, null));
+        check(!full.PictureCoverage.Contains("Noch offen") && full.FaultHeadline.Contains("kein Code"),
+            "all-areas-observed-with-positive-empty-list", full.PictureCoverage);
+        var mixed = complete with { Data = ElmDataLab.Run("mil-on").Result.Data, DataMatchRecording = false };
+        check(new VisitAnalysisViewModel(mixed, null).FreezeCoverage.Contains("verschiedenen Sitzungen") &&
+            new VisitAnalysisViewModel(mixed with { Data = mixed.Data! with { FreezeFrameDtc = "invalid" } }, null).FreezeCoverage == "",
+            "unrelated-or-invalid-freeze-frames-have-no-exposure-claim", "");
+    }
+
     private static void DisplayBoundaries(MainViewModel vm, string dir, Action<bool,string,string> check)
     {
         check(!vm.DossierReady && !vm.DossierReferenceAvailable && vm.DossierReferenceCaption.StartsWith("Keine") &&
@@ -19,6 +64,7 @@ internal static partial class OfflineWorkflows
             "absent-case-cannot-bind-profile", vm.DossierStatus);
 
         var input = new VisitReportInput(DateTimeOffset.Now, "Demo", "", null, false, null, null);
+        ReportBoundaries(input, check);
         var empty = new VisitAnalysisViewModel(input, null);
         var report = new VisitReportViewModel(input, empty);
         check(!report.HasDtcChecks && !report.HasFaultResult && report.FaultHeadline == "" &&

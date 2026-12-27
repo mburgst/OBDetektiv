@@ -30,6 +30,18 @@ internal static class AdaptiveChecks
             { Values = f.Values.Select(v => v.Id == "load" ? v with { Value = 84 } : v).ToArray() }).ToArray() };
         check(OperatingConditions.FreezeFrame(known, later).State == "covered", "Freeze frame load band is covered");
         check(OperatingConditions.FreezeFrame(known with { CapturedUtc = null }, later).State == "unknown", "No invented order when capture time missing");
+        check(OperatingConditions.FreezeFrame(known, drive).State == "unknown" &&
+            OperatingConditions.FreezeFrame(known with { CapturedUtc = later.Frames[0].CapturedAt }, later).State == "unknown",
+            "A different source or a simultaneous capture leaves temporal attribution open");
+        var load = known.FreezeFrame.Single();
+        foreach (var invalid in new[] { known with { FreezeFrame = [] }, known with { FreezeFrame = [load, load] },
+            known with { FreezeFrame = [load with { Unit = "kPa" }] }, known with { FreezeFrame = [load with { Value = null }] } })
+            check(OperatingConditions.FreezeFrame(invalid, later) is { State: "unknown", Conditions.Length: 0 },
+                "Missing, duplicated, mislabelled or unknown load cannot establish exposure");
+        bool noFrame = false;
+        try { OperatingConditions.FreezeFrame(known with { FreezeFrameDtc = null }, later); }
+        catch (InvalidDataException) { noFrame = true; }
+        check(noFrame, "A missing freeze frame is distinct from unconfirmed operating conditions");
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
         try
         {

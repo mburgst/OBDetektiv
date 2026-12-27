@@ -52,6 +52,22 @@ internal static partial class OfflineWorkflows
             "manual-standard", vm.StandardReviewText);
         vm.StandardConfirmed = "";
         check(!vm.StandardReviewText.Contains("P0128"), "manual-invalidated", "");
+        vm.StandardReadiness = "";
+        vm.StandardConfirmed = "";
+        vm.StandardPending = "47 01 01 28";
+        vm.StandardPermanent = "4A 00";
+        Run(vm.StandardReviewCommand);
+        check(vm.StandardReviewText.Contains("P0128: bestätigt unbekannt") &&
+            vm.StandardReviewText.Contains("pending gemeldet") && vm.StandardReviewText.Contains("permanent nicht in Antwort"),
+            "unknown-and-empty-lists-remain-distinct", vm.StandardReviewText);
+        var preservedOperation = vm.LabOperation;
+        vm.LabOperation = "unknown";
+        vm.LabOperation = null!;
+        vm.LabScenario = null;
+        Run(vm.LabRunCommand);
+        check(vm.LabOperation == preservedOperation && vm.LabResult.Contains("Szenario auswählen"),
+            "detached-virtual-scenario-cannot-run", vm.LabResult);
+        vm.LabScenario = vm.LabScenarios.First();
         foreach (var (index, id, data) in new[] {
             (0, "01", "61 01 00"), (1, "80", "5A 80 01"),
             (2, "00", File.ReadAllText(Example("tp20-synthetic.txt"))), (3, "05", "42 05 00 50") })
@@ -142,6 +158,11 @@ internal static partial class OfflineWorkflows
         vm.HistoryReferenceContext = "Synthetic stationary fixture";
         vm.HistoryInputPath = Save(dir, "manual.json", capture);
         vm.ConfirmHistoryReference = true;
+        var sameKind = vm.HistoryKind;
+        var samePath = vm.HistoryInputPath;
+        vm.HistoryKind = sameKind;
+        vm.HistoryInputPath = samePath;
+        check(vm.ConfirmHistoryReference, "unchanged-reference-keeps-approval", "");
         Run(vm.HistoryImportCommand);
         check(!vm.ConfirmHistoryReference && !vm.HistoryResult.StartsWith("Fehler"), "manual-reference-import", vm.HistoryResult);
         Run(vm.DossierLoadReferencesCommand);

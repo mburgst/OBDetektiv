@@ -186,6 +186,13 @@ internal static partial class OfflineWorkflows
         vm.CandidateScanInput = "{}";
         Run(vm.ReferenceCompareCommand);
         check(vm.CurrentReferenceResult == null && vm.ReferenceRows.Count == 0, "reference-invalid", vm.ReferenceScanStatus);
+        var selectedMode = vm.LegacyMode;
+        vm.LegacyMode = -1;
+        vm.LegacyMode = vm.LegacyModes.Length;
+        check(vm.LegacyMode == selectedMode, "invalid-legacy-index-ignored", "");
+        vm.ReferenceScanInput = null!;
+        vm.CandidateScanInput = null!;
+        check(vm.ReferenceScanInput == "" && vm.CandidateScanInput == "", "empty-reference-inputs", "");
         Run(vm.ReferenceResetCommand);
         check(vm.ReferenceScanInput.Contains("carport") && vm.CandidateScanInput.Contains("autodiag"), "reference-templates", "");
         foreach (var topic in vm.ReferencePlanTopics)

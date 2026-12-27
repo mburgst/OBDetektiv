@@ -205,6 +205,15 @@ internal static partial class OfflineWorkflows
         foreach (var faultId in new[] { "multi","empty","no-route","drop","identity","close" })
         {
             Reset(true);
+            if (faultId is "multi" or "empty" or "drop")
+            {
+                vm.VehicleLabel = null!;
+                check(vm.VehicleLabel == "", "missing-vehicle-label-" + faultId, vm.VehicleLabel);
+                vm.VehicleLabel = "Synthetic history " + faultId;
+                vm.VehicleYear = "2010";
+                Run(vm.HistoryAddVehicleCommand);
+                check(vm.HistoryVehicle != null && vm.HistoryEntries.Count == 0, "fresh-history-" + faultId, vm.HistoryResult);
+            }
             Ports();
             vm.ElmFaultMode=true;
             vm.VehicleHistoryAutoSave=true;
@@ -236,6 +245,15 @@ internal static partial class OfflineWorkflows
                 check(vm.FaultQuery=="","clear-fault-filter",vm.FaultQuery);
             }
             else check(!vm.CanFindElm && vm.StandHint.Length>0,"stopped-fault-read-"+faultId,vm.StandHint);
+            if (faultId is "multi" or "empty" or "drop")
+            {
+                Run(vm.HistorySaveFaultCommand);
+                check(faultId == "drop"
+                    ? vm.HistoryEntries.Count == 0 && vm.HistoryResult.Contains("Keine aktuelle gültige")
+                    : vm.HistoryEntries is [{ Kind: "faults", Source: "unverified-elm-mode03-7E8" } entry] &&
+                        entry.CapturedAt == vm.ElmFaultSnapshot!.CapturedUtc && entry.VehicleId == vm.HistoryVehicle!.Id,
+                    "archive-current-mode03-only-" + faultId, vm.HistoryResult);
+            }
         }
         foreach (bool save in new[] { false,true })
         {

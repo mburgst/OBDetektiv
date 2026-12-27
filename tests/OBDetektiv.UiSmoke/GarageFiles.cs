@@ -81,6 +81,30 @@ internal static partial class OfflineWorkflows
             File.ReadAllText(planPath)=="{broken", "corrupt-service-is-not-a-fresh-plan",vm.ServiceStatus);
         check(vm.BatteryHistoryStatus.Contains("nicht lesbar") && vm.BatteryCurve.Count==0 && vm.BatterySummary=="",
             "corrupt-battery-history-remains-empty",vm.BatteryHistoryStatus);
+        var rowsVm = new MainViewModel();
+        // Use the fixture store to distinguish unsupported fields, unknown times and interrupted monitor series.
+        rowsVm.VehicleHistoryRoot = () => Path.Combine(dir, "gaps");
+        var sparseStore = rowsVm.VehicleHistoryStoreFactory();
+        var samples = VehicleHistoryLab.Series("mode06-drift");
+        var incomplete = samples[1] with { Source = ElmVehicleData.Source, Readiness = null, Values = [], Tests = [] };
+        sparseStore.Add(incomplete);
+        rowsVm.EvaluateVehicleHistory();
+        check(rowsVm.VehicleHistoryRows.Single().Contains("Leuchte —") && rowsVm.VehicleHistoryRows.Single().Contains("— · — seit") &&
+            rowsVm.VehicleHistoryAccent == Brushes.SlateGray, "missing-lamp-is-not-off", string.Join(" / ", rowsVm.VehicleHistoryRows));
+        sparseStore.Add(samples[0] with { Source = ElmVehicleData.Source });
+        sparseStore.Add(samples[2] with { Source = ElmVehicleData.Source });
+        rowsVm.EvaluateVehicleHistory();
+        check(rowsVm.VehicleHistoryTrends.Any(t => t.Contains("→ — →")), "history-trend-visible-gap",
+            string.Join(" / ", rowsVm.VehicleHistoryTrends));
+        rowsVm.VehicleHistoryRoot = () => Path.Combine(dir, "undated");
+        rowsVm.VehicleHistoryStoreFactory().Add(incomplete with { CapturedUtc = null });
+        rowsVm.EvaluateVehicleHistory();
+        check(rowsVm.VehicleHistoryRows.Single().StartsWith("ohne Datum"), "unknown-date-does-not-use-file-time",
+            rowsVm.VehicleHistoryRows.Single());
+        Run(rowsVm.VehicleHistorySimulateCommand);
+        check(rowsVm.VehicleHistoryRows.Count > 0 && rowsVm.VehicleHistoryRows.All(r => r.Contains("(Simulation)")),
+            "all-example-rows-labelled", rowsVm.VehicleHistoryStatus);
+
         vm.VehicleHistoryRoot = () => throw new IOException("Synthetic read failure");
         vm.VehicleHistoryProfileChanged();
         check(!vm.HasVehicleHistory && vm.VehicleHistoryStatus.Contains("nicht lesbar"),

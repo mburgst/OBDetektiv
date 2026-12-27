@@ -118,7 +118,9 @@ public static class VisitReport
                 h.Append("<li class=\"").Append(Css(item.Level)).Append("\"><strong>").Append(E(item.Source + " · " + item.Topic)).Append("</strong><br>")
                  .Append(E(item.Text)).Append(item.NextStep is { Length: > 1 } next ? "<br><i>Nächster Schritt: " + E(next) + "</i>" : "").Append("</li>");
             h.Append("</ol>");
-            if (priorities.Count > 6) h.Append("<p class=\"sub\">").Append(E($"Weitere {priorities.Count - 6} Punkte in den Abschnitten unten.")).Append("</p>");
+            if (priorities.Count > 6)
+                h.Append("<p class=\"sub\">").Append(E(priorities.Count == 7 ? "Ein weiterer Punkt in den Abschnitten unten."
+                    : $"Weitere {priorities.Count - 6} Punkte in den Abschnitten unten.")).Append("</p>");
             h.Append("</section>");
         }
 
