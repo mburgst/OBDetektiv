@@ -153,6 +153,23 @@ Pro Ursache und Vergleich gilt die letzte Eingabe. Zum Korrigieren die Notiz än
 
 **Lokale Speicherung** · Der erste gespeicherte Prüfbefund erweitert die private SQLite-Datenbank auf Schema 5. Ältere Programmstände mit Unterstützung bis Schema 4 können sie danach nicht mehr öffnen. Bei Bedarf vorher eine lokale Sicherung anlegen. Notizen und Ergebnisse liegen unverschlüsselt in der Datenbank und in ihren Sicherungen. Die Eingabe ändert keine Messwerte und erzeugt keinen neuen Terminstand.
 
+#### Nächster Prüfschritt
+
+Unter der Rangliste zeigt OBDetektiv die nächste Prüfung mit einer kurzen Begründung an. Nach dem Speichern bleibt die bearbeitete Ursache ausgewählt. Wenn die Empfehlung eine andere Ursache betrifft, wechselt **Ursache auswählen** zu deren Prüfschritt und Auswertung. Der Wechsel speichert kein Ergebnis. Gib die Notiz erst bei der passenden Ursache ein.
+
+**Beispiel** · Der Luftweg steht auf Rang 1. Du dokumentierst, dass Druck und Luftmasse nur unter hoher Last abweichen, und wählst **Stützt die Ursache**. Der Luftweg kann auf Rang 1 bleiben. Als Gegenprobe kann OBDetektiv jetzt vorschlagen, zwei Treffer mit einer unabhängigen Aufnahme zu vergleichen. So lässt sich prüfen, ob bereits die erste Messreihe ungewöhnlich war.
+
+Ohne Eingabe beginnt OBDetektiv mit dem ersten Vorschlag auf Rang 1. Danach kommen zuerst die bestplatzierten Ursachen ohne Ergebnis infrage. Auch **Unklar** zählt als bereits geprüft. Innerhalb desselben Rangs entscheidet die folgende Reihenfolge, sofern die jeweilige Prüfung noch offen ist.
+
+1. Bei abweichenden Betriebsbedingungen zuerst passende Abschnitte auswählen.
+2. Bei einer manuell gestützten Ursache die Referenzmessung gegenprüfen.
+3. Bei unklarem Ergebnis den Messkanal unabhängig prüfen.
+4. Ansonsten die Reihenfolge der Liste beibehalten.
+
+Sind alle Ursachen bearbeitet, empfiehlt OBDetektiv bei unklaren Ergebnissen zusätzliche Vergleichswerte. Ist kein Ergebnis unklar und wurde mindestens eine Ursache gestützt, folgt eine unabhängige Gegenprobe. Sprechen alle Ergebnisse gegen die Vorschläge, prüfe die Vergleichsgrundlage. **Ergebnis zurücksetzen** bringt die entsprechende Prüfung wieder in die Auswahl.
+
+Die Empfehlung wird für jede Auffälligkeit aus der Rangliste und den aktuell gespeicherten Ergebnissen abgeleitet. Notiztexte werden nicht ausgewertet. Es werden keine Fahrzeugabfragen gestartet.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

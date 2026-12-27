@@ -379,6 +379,24 @@ internal static class VisitRestartSmoke
             WaitUntil(() => !review.SavingCheck, "persist manual result");
             Dispatcher.UIThread.RunJobs();
         }
+        var selectNext = summary.GetVisualDescendants().OfType<Button>().Single(b => b.Command == review.SelectRecommendationCommand);
+        bool Visible(string text) => summary.GetVisualDescendants().OfType<TextBlock>()
+            .Any(t => t.IsEffectivelyVisible && t.Text == text);
+        Check(review.Recommendation?.CauseId == originalCause.Id && !selectNext.IsVisible &&
+            Visible(originalCause.NextCheck), "the first check is already selected");
+        Submit("supports");
+        var recommended = review.Recommendation!;
+        Check(review.SelectedCause?.Cause.Id == originalCause.Id && review.SelectedCause.Cause.Rank == 1 &&
+            recommended.CauseId != originalCause.Id && selectNext.IsEffectivelyVisible &&
+            Visible(recommended.Step) && Visible(recommended.Reason),
+            "support keeps the cause selected while a different check and its rationale are visible");
+        selectNext.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check(review.SelectedCause?.Cause.Id == recommended.CauseId && !selectNext.IsVisible &&
+            note.Text == "" && !review.CanResetCheck && Visible(review.SelectedCause!.Cause.Interpretation),
+            "following the suggestion selects its interpretation without transferring a note");
+        list.SelectedItem = review.Causes.Single(c => c.Cause.Id == originalCause.Id);
+        Dispatcher.UIThread.RunJobs();
         Submit("contradicts");
         Check(review.SelectedCause?.Cause is { Rank: > 1, Result.Note: "Prüfung im Stand" } updated &&
             updated.Id == originalCause.Id && list.SelectedItem == review.SelectedCause &&
@@ -386,6 +404,7 @@ internal static class VisitRestartSmoke
             "manual counterevidence reorders the list while keeping the selected cause");
         Submit("clear");
         Check(review.SelectedCause?.Cause == originalCause && !review.CanResetCheck && note.Text == "" &&
+            review.Recommendation?.CauseId == originalCause.Id && !selectNext.IsVisible &&
             store.LoadVisit(saved.Id, null).Index == index, "reset removes the result without a visit write");
         File.WriteAllText(AppPaths.Combine("recurrence.id"), saved.Id.ToString());
     }

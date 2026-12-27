@@ -1288,3 +1288,24 @@ Der Desktop-Bereich für wiederkehrende Auffälligkeiten (`VisitRecurrencesViewM
 ### Verbleibende Grenzen
 
 Noch offen sind 257 Desktop-Zweige und insgesamt 1.822 Zweige. Die Zähler umfassen auch generierten Code, defensive Abfragen, den nativen Programmstart und Treiberpfade. Als Nächstes gezielt noch erreichbare Fehler bei Prozessabbrüchen und Windows-Fensterereignissen mit isolierten Testprozessen prüfen. Der Avalonia-Test läuft ohne sichtbares Fenster. Kein realer Treiber-, Adapter- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
+
+## 27.12.2026 · Nächster Prüfschritt bei wiederkehrenden Auffälligkeiten
+
+Die Regel in `ManeuverRecommendation` leitet die Empfehlung je Auffälligkeit aus der bestehenden Rangfolge und den aktuellen manuellen Ergebnissen ab. Nach dem ersten Ergebnis werden nur ungeprüfte Ursachen mit dem besten verbleibenden Rang angeboten. Bei Gleichstand haben abweichende Betriebsbedingungen, die Gegenprobe zur Referenz nach einer stützenden Eingabe und die unabhängige Messung nach unklarem Ausgang in dieser Reihenfolge Vorrang, sofern die jeweilige Prüfung offen ist. Anschließend gilt die vorhandene Reihenfolge. Keine Speicherung eines zweiten Bearbeitungsstands und keine Änderung am Datenbankschema.
+
+Unter **Nächster Prüfschritt** nennt die Versionshistorie Ursache, Prüfung und Begründung. **Ursache auswählen** wechselt gezielt zur vorgeschlagenen Zeile. Nach dem letzten Ergebnis empfiehlt die App zusätzliche Vergleichsdaten für offene Fragen, eine unabhängige Gegenprobe oder eine Überprüfung der Vergleichsgrundlage. In `history visit-recurrences` und `history visit-check` enthält `recommendation` dieselbe Entscheidung. `possibleCause` bleibt die erste Erklärung der Rangliste. Das Feld `nextCheck` der Auffälligkeit folgt nun der Empfehlung und kann zu einer anderen Ursache gehören. Die Prüfschritte der einzelnen Hypothesen bleiben erhalten.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File ./tools/check-nuget.ps1` für alle sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Beim ersten Durchlauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` meldete die Neustartphase `create` drei Bindungsfehler bei fehlender Empfehlung. Nach der Korrektur des Datenkontexts bestand die Einzelprüfung mit `--visit-roundtrip create` auf einem frischen Testverzeichnis.
+- Der vollständige Wiederholungslauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 175 Schritte einschließlich 5.910 C#-Prüfungen, 2.290 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfungen für Übersicht, Detail, Speichern, Konflikt, erneutes Öffnen und Zurücksetzen.
+- Separater CLI-Test mit synthetischen Daten und fünf nacheinander empfohlenen Ursachen. Nach einem stützenden Befund blieb der Luftweg auf Rang 1 und die Referenz wurde als Gegenprobe empfohlen. Prüfung aller drei Abschlussfälle, erneutes Öffnen, Zurücksetzen, Trennung von Kanal und Profil sowie unveränderte Terminversion und Datenbankintegrität bestanden.
+- Eine zusätzliche C#-Prüfung der vier Beispielbefunde erfasste 2.560 Kombinationen aus offenen, stützenden, widersprechenden und unklaren Ergebnissen. In 1.912 Fällen war das Ziel eine ungeprüfte Ursache auf dem besten verbleibenden Rang. In 648 Fällen enthielt die Empfehlung einen neuen Vergleich ohne Ursachenkennung. Änderungen von Notiz und Speicherzeit hatten keinen Einfluss.
+- Separater Avalonia-Bedienungstest mit synthetischen Daten im hellen und dunklen Design. Geprüft wurden der Wechsel zur vorgeschlagenen Ursache ohne Übernahme der bisherigen Notiz, das Abarbeiten aller fünf Ursachen mit unklarem Ausgang, der abschließende Hinweis ohne Auswahltaste, Zurücksetzen sowie Wechsel von Messkanal und Vergleichsmodus.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 2 -Verbose` mit leeren Testprofilen unter hoher Last. Fenster nach 8,305 und 3,995 s, Navigation nach 11,628 und 4,894 s. Beide Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde im ersten Lauf überschritten. Nach Abschluss der Offline-Prüfung mit `-Runs 1 -Verbose` erschien das Fenster nach 1,942 s, die Navigation nach 2,670 s. Auch dieser Prozess endete regulär.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Reihenfolge ist eine qualitative Prüfhilfe innerhalb desselben Befunds. Ein manueller Befund bleibt ungeprüft. Die Auswahl der Gegenproben an unabhängig beurteilten Aufnahmen auf ihren diagnostischen Nutzen prüfen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.

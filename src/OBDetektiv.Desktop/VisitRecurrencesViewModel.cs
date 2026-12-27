@@ -7,9 +7,10 @@ namespace OBDetektiv.Desktop;
 
 public sealed record RecurrenceChoice(string Title, RecurringManeuverFinding Finding, int Number = 0);
 
-public sealed class HypothesisChoice(ManeuverHypothesis cause)
+public sealed class HypothesisChoice(ManeuverHypothesis cause, bool isRecommended = false)
 {
     public ManeuverHypothesis Cause { get; } = cause;
+    public bool IsRecommended { get; } = isRecommended;
     public string Rank => $"Rang {Cause.Rank} · {Describe(Cause.Support)}";
     public string Outcome => Cause.Result?.Outcome switch
     {
@@ -48,6 +49,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         _history = history;
         _current = current;
         RecordCheckCommand = new ActionCommand(action => _ = SaveCheckAsync(action as string));
+        SelectRecommendationCommand = new ActionCommand(_ => SelectedCause = Causes.FirstOrDefault(c => c.IsRecommended));
         if (Available) _ = RefreshAsync();
     }
 
@@ -64,6 +66,10 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     public string Counterevidence => Selected?.Finding.Counterevidence ?? "";
     public string Evidence { get; private set; } = "";
     public IReadOnlyList<HypothesisChoice> Causes { get; private set; } = [];
+    public ManeuverRecommendation? Recommendation { get; private set; }
+    public ICommand SelectRecommendationCommand { get; }
+    public bool CanSelectRecommendation => Recommendation?.CauseId != null && SelectedCause?.IsRecommended != true;
+
     public HypothesisChoice? SelectedCause
     {
         get => _selectedCause;
@@ -76,6 +82,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             Notify(nameof(SelectedCause));
             Notify(nameof(CheckNote));
             Notify(nameof(CanResetCheck));
+            Notify(nameof(CanSelectRecommendation));
         }
     }
 
@@ -204,7 +211,10 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         // Release the old selection before Avalonia reconciles the replacement list.
         _selectedCause = null;
         Notify(nameof(SelectedCause));
-        Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h)).ToArray() ?? [];
+        Recommendation = choice?.Finding.Recommendation;
+        Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];
+        Notify(nameof(Recommendation));
+        Notify(nameof(CanSelectRecommendation));
         Notify(nameof(Causes));
         if (Causes.FirstOrDefault() is { } first)
             SelectedCause = first;
