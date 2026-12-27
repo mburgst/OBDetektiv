@@ -70,6 +70,13 @@ internal static partial class OfflineWorkflows
             "simulated-data-summary",vm.StepFaultsState);
         Run(vm.VehicleHistorySimulateCommand);
         check(vm.VisitContents.Contains("✓ Verlauf"),"simulated-history-summary",vm.VisitContents);
+        check(vm.VehicleHistoryRows.Count>0 && vm.VehicleHistoryRows.All(r=>r.Contains("Simulation")) &&
+            vm.VehicleHistoryVerdict.Length>0 && vm.VehicleHistoryFindings.Count>0,"simulation-rows-with-origin",vm.VehicleHistoryStatus);
+        foreach (var (query,wanted) in new[] { ("","allgemeine Codes"),("P0128","P0128"),("xyz123xyz","Kein Code"),("Sensor","Treffer") })
+        {
+            vm.DtcLookup=query;
+            check(vm.DtcLookupResult.Contains(wanted),"diagnostic-code-search-"+query,vm.DtcLookupResult);
+        }
         vm.MarkVisitReportSaved();
         check(vm.StepReportState.Contains("gespeichert um"),"report-save-time",vm.StepReportState);
         Dispatch(async () => await vm.FlushVisitsForCloseAsync());

@@ -11,6 +11,23 @@ internal sealed class TestPicker : IStorageProviderFactory
 {
     private readonly Queue<string> _next = new();
     public int Requests { get; private set; }
+    private string[]? _multiple;
+
+    public void SelectGroup(params string[] paths)
+    {
+        if (_multiple != null || _next.Count != 0) throw new InvalidOperationException("Previous group not consumed.");
+        _multiple=paths;
+    }
+
+    private IReadOnlyList<IStorageFile> ForOpen()
+    {
+        if (_multiple is { } group)
+        {
+            _multiple=null;
+            return group.Select(Selected).ToArray();
+        }
+        return _next.TryDequeue(out var path) ? [Selected(path)] : [];
+    }
     private string Track(string name)
     {
         if (name is "OpenFilePickerAsync" or "SaveFilePickerAsync") Requests++;
@@ -26,8 +43,7 @@ internal sealed class TestPicker : IStorageProviderFactory
     public IStorageProvider CreateProvider(TopLevel topLevel) => PickerProxy.Mock<IStorageProvider>(name => Track(name) switch
     {
         "get_CanOpen" or "get_CanSave" => true,
-        "OpenFilePickerAsync" => Task.FromResult<IReadOnlyList<IStorageFile>>(
-            _next.TryDequeue(out var path) ? [Selected(path)] : []),
+        "OpenFilePickerAsync" => Task.FromResult(ForOpen()),
         "SaveFilePickerAsync" => Task.FromResult(ForSave()),
         _ => throw new NotSupportedException(name)
     });

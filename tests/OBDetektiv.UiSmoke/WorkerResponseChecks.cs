@@ -338,7 +338,6 @@ internal static partial class OfflineWorkflows
         vm.SelectedDriver=null;
         check(!vm.CanConfirmProbe && !vm.CanConfirmStationary,"deselection-revokes-bound-data","");
         // Use the fake worker's response and the real desktop file handlers.
-        Reset(false);
         Probe();
         var exportWindow = new MainWindow { DataContext=vm };
         try
@@ -368,7 +367,20 @@ internal static partial class OfflineWorkflows
                 check(Status().Contains("fehlgeschlagen") && File.ReadAllText(target)=="protected",
                     "no-overwrite-"+handler,Status());
             }
+            Run(vm.CopySeriesCommand);
+            check(!vm.HasLogSnapshot && vm.LogStatus.Contains("Fahrzeugprofil"),"series-without-profile",vm.LogStatus);
+            vm.VehicleLabel="Synthetic supply";
+            vm.VehicleYear="2010";
+            Run(vm.HistoryAddVehicleCommand);
+            check(vm.HistoryVehicle!=null,"series-requires-profile",vm.HistoryResult);
+            check(vm.CanCopySeries && vm.LogSnapshotSummary=="","supply-can-be-frozen",vm.LogSnapshotSummary);
+            Run(vm.CopySeriesCommand);
+            check(vm.HasLogSnapshot && !vm.CanCopySeries && vm.LogSnapshotSummary.Contains("Letzte Probe"),
+                "copied-series-summary",vm.LogStatus+vm.LogSnapshotSummary);
             Run(vm.ClearSupplyCommand);
+            check(vm.LogSnapshotSummary.Contains("Kopie bleibt unverändert"),"clear-keeps-frozen-series",vm.LogSnapshotSummary);
+            Run(vm.RemoveSeriesCommand);
+            check(!vm.HasLogSnapshot && vm.LogSnapshotSummary=="","remove-frozen-series",vm.LogSnapshotSummary);
             int requests=SmokeApp.Picker.Requests;
             foreach (string handler in new[] { "SaveSupply", "SaveProbeResponse" })
             {

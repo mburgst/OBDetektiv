@@ -256,6 +256,11 @@ internal static partial class OfflineWorkflows
             Sheet(supply, "SaveArchiveSheet");
 
             var log = new StandSessionView();
+            Invoke(log,"PickLogFile","supply");
+            Invoke(log,"PickLogFile","supply",voltage);
+            Invoke(log,"PickLogFile","gra",voltage);
+            check(vm.LogSupply==voltage && vm.LogSignals==voltage && !vm.LogConfirmed,"log-files-only-select",vm.LogStatus);
+            Run(vm.LogResetCommand);
             foreach (var slot in new[] { "A", "B" })
                 Invoke(log, "PickLogFile", slot, Save(dir, "log" + slot + ".json", StandSessions.Example(slot)));
             Run(vm.LogReadCommand);
@@ -271,6 +276,15 @@ internal static partial class OfflineWorkflows
             Invoke(log, "SaveLog", null);
             check(vm.HasLogDraft && !vm.LogConfirmed && vm.LogStatus.StartsWith("Speicherfehler"), "stand-save-guard", vm.LogStatus);
             vm.LogConfirmed = true;
+            Invoke(log,"SaveLog",null);
+            check(vm.HasLogDraft && vm.LogConfirmed,"cancel-preserves-log-draft",vm.LogStatus);
+            var outdated=Path.Combine(dir,"stale-log.json");
+            SmokeApp.Picker.BeforeSave=()=>vm.LogNote="new draft";
+            Invoke(log,"SaveLog",null,outdated);
+            check(!File.Exists(outdated) && !vm.LogConfirmed,"edit-revokes-log-confirmation",vm.LogStatus);
+            vm.LogNote="synthetic note";
+            Run(vm.LogPreviewCommand);
+            vm.LogConfirmed=true;
             var saved = Path.Combine(dir, "private-log.json");
             Invoke(log, "SaveLog", null, saved);
             check(vm.HasLogReview && !vm.LogConfirmed && StandSessions.Load(saved).Note == "synthetic note",
@@ -282,6 +296,15 @@ internal static partial class OfflineWorkflows
             Run(vm.LoadCyclesCommand);
             check(vm.MonitorPair, "pick-cycles", vm.MonitorStatus);
             Sheet(cycles, "SaveSheet");
+            Invoke(cycles,"PickSeries",null);
+            check(vm.MonitorPair,"series-cancel-keeps-pair",vm.MonitorStatus);
+            Invoke(cycles,"PickSeries",null,Path.Combine(dir,"A.json"));
+            check(!vm.HasSeries && vm.CycleFileStatus.Length>0,"series-needs-two-cycles",vm.CycleFileStatus);
+            SmokeApp.Picker.SelectGroup(Path.Combine(dir,"A.json"),Path.Combine(dir,"B.json"));
+            Invoke(cycles,"PickSeries",null);
+            check(vm.HasSeries && vm.SeriesSummary.Length>0,"series-dialog-multiple-files",vm.CycleFileStatus);
+            Invoke(cycles,"PickCycle","B");
+            Invoke(cycles,"PickCycle","A");
             Invoke(cycles, "SaveCycle", null);
             check(vm.CycleFileStatus.StartsWith("Nicht gespeichert"), "cycle-save-guard", vm.CycleFileStatus);
             var fixture = GraLab.Example("expected");
@@ -298,10 +321,40 @@ internal static partial class OfflineWorkflows
             vm.CycleVoltage = "12,5";
             vm.CycleReport = 1;
             vm.ConfirmCycle = true;
+            Invoke(cycles,"SaveCycle",null);
+            check(vm.ConfirmCycle,"cancel-cycle-keeps-confirmation",vm.CycleFileStatus);
             var target = Path.Combine(dir, "cycle.json");
             Invoke(cycles, "SaveCycle", null, target);
             check(!vm.ConfirmCycle && GraCycles.Load(target).Context.SupplyVolts == 12.5m,
                 "cycle-file-roundtrip", vm.CycleFileStatus);
+
+            // Exercise the real Avalonia drawing paths for observed, missing and unsupported points.
+            var time=DateTimeOffset.UnixEpoch;
+            var trace=DigitalSignals.BeginManualEntry("resume") with { Samples=[
+                new(0,false,false,"before",time),new(10,false,true,"none",time.AddSeconds(1)),
+                new(20,true,false,"during",time.AddSeconds(2)),new(30,null,null,"none",time.AddSeconds(3)),
+                new(40,null,null,"none",time.AddSeconds(4),true,true),new(50,false,false,"after",time.AddSeconds(5))] };
+            var pedal=trace with { Step="brake-pedal", Samples=trace.Samples.Select(s=>s with
+                { Column=null,ColumnReportedUnsupported=false }).ToArray() };
+            DigitalSignals.Validate(trace);
+            DigitalSignals.Validate(pedal);
+            byte[] Draw(DigitalWindow? view,int width=500,int height=180)
+            {
+                var chart=new DigitalSignalChart { View=view,Width=width,Height=height };
+                host.Content=chart;
+                host.UpdateLayout();
+                using var buffer=new RenderTargetBitmap(new PixelSize(width,height));
+                buffer.Render(chart);
+                using var bytes=new MemoryStream();
+                buffer.Save(bytes,PngBitmapEncoderOptions.Default);
+                return bytes.ToArray();
+            }
+            var series=new DigitalWindow(trace,0,50);
+            var full=Draw(series);
+            check(!full.SequenceEqual(Draw(null)) && !full.SequenceEqual(Draw(new(pedal,0,50))) &&
+                !full.SequenceEqual(Draw(new(trace,10,40))),"digital-lanes-markers-and-window","");
+            check(Draw(series,39,100).SequenceEqual(Draw(null,39,100)) &&
+                Draw(series,100,39).SequenceEqual(Draw(null,100,39)),"small-digital-chart-not-drawn","");
 
             Run(vm.MeasurementDemoCommand);
             vm.MeasurementNote = "fixture marker";
