@@ -194,6 +194,28 @@ internal static partial class OfflineWorkflows
                 !vm.StepLiveState.Contains("Beispiel"),"recording-overview",vm.StepLiveState);
             check(client.Last.Contains(ElmLive.DriveConsent)==save && client.Last.Contains("--extended-values") &&
                 !vm.ElmLiveConsent && vm.TelemetryStatus.Contains("10 Messungen"),"live-options-"+save,vm.ElmLiveStatus);
+            // Combine only observations from the same synthetic session. A later failed read
+            // must keep its own warning and never replace the earlier complete reading.
+            void ReadMemory(string scenario)
+            {
+                Ports();
+                vm.ElmFaultMode=true;
+                vm.ElmFaultConsent=true;
+                var faults=ElmFaultLab.Run(scenario).Result.Trace;
+                Send(vm.ElmFaultCommand,Reply(faults with {
+                    Adapter=Adapter(faults.Adapter),Exchanges=faults.Exchanges.Select(Stamp).ToArray()
+                }),"_elm-faults-worker","faults");
+            }
+            ReadMemory(save ? "multi" : "empty");
+            var before=vm.ThermostatInputInfo;
+            check(before.Contains("Fehlerspeicher vom") && before.Contains("einbezogen:") &&
+                (save ? before.Contains(vm.ElmFaultSnapshot!.Report!.Codes.First()) : before.Contains("keine Codes")),
+                "same-session-thermostat-"+save,before);
+            check(vm.WorkshopText() is { Length: >0 } && vm.VisitContents.Contains("Fehlerspeicher"),
+                "same-session-workshop-"+save,vm.VisitContents);
+            ReadMemory("drop");
+            check(vm.ThermostatInputInfo==before && vm.ActiveVisit.LastAttempt.Contains("früheren Lesung"),
+                "keep-prior-complete-memory-"+save,vm.ThermostatInputInfo+vm.ActiveVisit.LastAttempt);
         }
         foreach (var kind in new[] { "battery","data","live","faults" })
         {
