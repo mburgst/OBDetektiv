@@ -64,12 +64,24 @@ internal static class MeasurementCaptureChecks
             first != null, "counterchecks-after-finishing-all-causes");
         for (int i = 0; i < guide.Plan.Counterchecks.Count; i++)
         {
-            check(guide.Countercheck == guide.Plan.Counterchecks[i] &&
-                guide.CountercheckHeading.Contains($"{i + 1} von {guide.Plan.Counterchecks.Count}"),
+            var item = guide.Plan.Counterchecks[i];
+            bool shared = guide.Plan.Counterchecks.Count(c => c.Priority == item.Priority) > 1;
+            check(guide.Countercheck == item && guide.BrowsingAlternatives == (i > 0) &&
+                guide.CountercheckHeading.Contains(i == 0 ? "empfohlen" : "Weitere") &&
+                guide.CountercheckPosition.Contains($"{i + 1} von {guide.Plan.Counterchecks.Count}") &&
+                guide.CountercheckPosition.Contains($"Priorität {item.Priority}") &&
+                guide.CountercheckPosition.Contains("geteilt") == shared &&
+                guide.Benefit.Contains(item.Benefit.Explanation) &&
+                (item.Benefit.Limitation == null || guide.Benefit.Contains(item.Benefit.Limitation)),
                 $"countercheck-current-page-{i}");
             guide.CountercheckCommand.Execute("next");
         }
         check(guide.Countercheck == first, "countercheck-next-wraps-once");
+        guide.CountercheckCommand.Execute("next");
+        guide.CountercheckCommand.Execute("recommended");
+        guide.CountercheckCommand.Execute("recommended");
+        check(guide.Countercheck == first && first?.CauseId == guide.Plan.RecommendedCountercheckId &&
+            !guide.BrowsingAlternatives && visits == 0, "return-to-recommendation-does-not-open-a-draft");
         guide.Note = "pending";
         guide.CountercheckCommand.Execute("open");
         guide.Note = "";
@@ -158,6 +170,8 @@ internal static class MeasurementCaptureChecks
 
         foreach (string action in new[] { "open", "return", "next", "unknown" })
             guide.CountercheckCommand.Execute(action);
+        check(guide.CountercheckPosition == "" && guide.Benefit == "" && !guide.BrowsingAlternatives,
+            "no-rank-or-prediction-before-an-answer");
         check(!guide.HasCounterchecks && !guide.HasOtherCounterchecks && !guide.CanOpenCountercheck &&
             guide.Countercheck == null && !guide.Reviewing, "no-countercheck-navigation-before-answers");
         guide.SelectedAnswer = guide.Answers[0];
