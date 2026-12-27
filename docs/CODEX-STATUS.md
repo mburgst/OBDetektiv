@@ -964,3 +964,28 @@ Ausgangspunkt war der lokale Stand `b8abffc`. Die [Anleitung zur Wiederherstellu
 ### Grenzen und nächster Schritt
 
 Es bleiben alle abgeschlossenen Stände bis zum Löschen des Termins erhalten. Auch frühere Notizen und Sicherungen bleiben privat und unverschlüsselt. Tastatureingaben können in einer Speicherung zusammengefasst werden. Die nächsten sinnvollen Prüfungen sind die persönliche Abnahme nach [12e und 12f](WINDOWS-KLICKTEST.md), eine Messung mit langer Historie und die Wiederholung der Startmessung auf einem unbelasteten Rechner. Keine realen Treiber, Ports, Adapter oder Fahrzeuge angesprochen. Kein Push oder Release.
+
+## 27.12.2026 · Zwei gespeicherte Stände eines Diagnosetermins vergleichen
+
+Die Arbeit begann auf `beed049`. Der reguläre Windows-Build enthält auch die zwischenzeitlich lokal zusammengeführten Prüfungen aus `d6aa281`. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [CLI-Dokumentation](HISTORY.md) sind aktualisiert.
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** steht der gewählte frühere Stand einem neueren gegenüber. Voreingestellt ist der aktuelle Stand. Auch zwei archivierte Fassungen sind wählbar. Die Tabelle zeigt nur Unterschiede. Sind die Inhalte gleich, meldet sie das ausdrücklich. Der Vergleich lässt den geöffneten Termin und die Datenbank unverändert.
+- Die eigene Avalonia-Ansicht und die CLI verwenden dieselbe Vergleichslogik im Core. Der Speicher liest beide konkreten Standnummern mit der bestehenden Profil- und Inhaltsprüfung. Pro geöffneter Versionshistorie läuft höchstens ein Lesevorgang für Vorschau oder Vergleich. Beim schnellen Auswahlwechsel werden überholte Anfragen vor dem Lesen übersprungen und verspätete Ergebnisse ignoriert. Vergleichen und Wiederherstellen sind getrennte Bedienvorgänge.
+- Der Vergleich berücksichtigt Notizen, Fahrzeugtext, Bedingungen, Erfassungskontexte, Fehlerspeicher, Leseversuche, Messreihen, Szenario-Codes, Fahrzeugdaten und Spannungskurven. Fehlender Befund, nicht gelesene Liste und positive leere Antwort bleiben getrennt. Lange Texte werden nach der VIN-Maskierung rund um die erste Abweichung gekürzt. `history compare-visit` liefert die geänderten Felder, mit `--details` auch potenziell private Inhalte. Keine neue Abhängigkeit oder Schemamigration.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 155 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 4.863 C#-Prüfungen, 1.196 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Die CLI erkannte zwischen Stand 1 und 2 ausschließlich die geänderte Notiz, zwischen Stand 1 und 4 keine Inhaltsänderung. |
+| Abschließende UI-Prüfung | Nach der Begrenzung gleichzeitiger Lesevorgänge erneut `dotnet build tests/OBDetektiv.UiSmoke -c Release --no-restore -m:1` ohne Warnungen und Fehler ausgeführt. Beide Prozesse `versions` und `version-restart` mit isolierter Kopie der Testdaten und die gesamte UI-Suite mit 1.196 Prüfungen erneut bestanden. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1` | Im einzelnen Starttest mit leerem Profil reagierte das Windows-Fenster nach 19,643 s. Die Navigation war nach 21,774 s verfügbar. Das Programm schloss regulär. Das Fünf-Sekunden-Ziel wurde erneut verfehlt. Der Test öffnet die Versionshistorie nicht. |
+| Gezielte Regressionstests | Zwei archivierte Stände, aktueller Stand, identische Inhalte nach Wiederherstellung, falsches Profil, ungültige Reihenfolge, beschädigter Speicherstand, gleich lange Messreihen mit anderen Werten, leere und nicht gelesene Fehlerlisten, VIN-Maskierung, schneller Auswahlwechsel und Schutz vor ungewolltem Wiederherstellen. |
+| Große Messreihen | Zwei archivierte synthetische Fassungen mit jeweils 3.600 Messrahmen, erster Stand 3.088.882 Byte. Die geänderte Notiz und genau ein abweichender Wert im letzten Rahmen wurden erkannt. Ein einzelner Vergleich beider Stände einschließlich Laden dauerte unter paralleler Testlast 4.488 ms. Der aktuelle dritte Stand blieb erhalten. Diese Messung ist keine allgemeine Laufzeitgarantie. |
+| Visueller Avalonia-Test mit isolierten Beispieldaten | Per Mausklick drei Unterschiede bei Notizen, Außentemperatur und Bedingungen angezeigt. Dunkles Design bei 1210 × 1020 und helles Design bei 900 × 650 geprüft. Die geöffnete Notiz blieb unverändert. Nach dem Zurückschalten zur Vorschau war die Wiederherstellung erfolgreich. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden. 19 Seiten, 170 direkt gebundene Befehle im Hauptfenster, 65 Klickhandler und 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Der Vergleich zeigt Änderungen am gespeicherten Inhalt. Er ordnet Messwerte nach ihrer Position im jeweiligen Datensatz und fasst längere Reihen mit einem Beispiel zusammen. Eine zeitliche Zuordnung unabhängiger Messungen oder eine Aussage zum Reparaturerfolg lässt sich daraus nicht ableiten. Für die persönliche Abnahme ist der [Windows-Klicktest 12g](WINDOWS-KLICKTEST.md) ergänzt. Ein Vergleich längerer privater Aufzeichnungen steht aus. Keine reale Treiber- oder Fahrzeugverbindung, keine Veröffentlichung.
