@@ -78,16 +78,71 @@ internal static partial class OfflineWorkflows
             Click(handler);
         Click("OpenExternalCsv", Example("event-synthetic.csv"));
         check(!Directory.EnumerateFiles(dir).Any(), "cancel-open-no-output", "");
+        // A provider can return an item with no filesystem path. The provider below has
+        // no transport. Only the application's local-path validation can handle this URI.
+        void NonLocal(string handler, Func<string> status, string? first=null)
+        {
+            int beforeRequests=SmokeApp.Picker.Requests;
+            if(first==null) Click(handler, TestPicker.NonLocalItem);
+            else Click(handler, first, TestPicker.NonLocalItem);
+            check(SmokeApp.Picker.Requests==beforeRequests+(first==null?1:2) && status().Contains("lokale",StringComparison.OrdinalIgnoreCase),
+                "reject-virtual-item-"+handler+(first==null?"":"-mapping"),status());
+        }
+        NonLocal("OpenReferenceScan",()=>vm.ReferenceScanStatus);
+        NonLocal("OpenWorkerJournal",()=>vm.JournalText);
+        NonLocal("OpenDigital",()=>vm.DigitalStatus);
+        NonLocal("OpenMeasurement",()=>vm.MeasurementStatus);
+        NonLocal("OpenWorkspace",()=>vm.MeasurementStatus);
+        NonLocal("OpenCsvWizard",()=>vm.MeasurementStatus);
+        Click("OpenExternalCsv",TestPicker.NonLocalItem,Example("event-synthetic-mapping.json"));
+        check(vm.MeasurementStatus.Contains("Lokale CSV-Datei"),"reject-virtual-csv",vm.MeasurementStatus);
+        NonLocal("OpenExternalCsv",()=>vm.MeasurementStatus,Example("event-synthetic.csv"));
+        NonLocal("OpenFaultCase",()=>vm.FaultCaseStatus);
+        foreach (var handler in new[]{"OpenWorkflow","ArchiveDossier","OpenDossier","CompareDossier"})
+            NonLocal(handler,()=>vm.DossierStatus);
+        NonLocal("OpenEventPackage",()=>vm.EventStatus);
+        NonLocal("CompareEvents",()=>vm.EventStatus);
+        NonLocal("FirstIdOpen",()=>vm.FirstIdStatus);
+        NonLocal("OpenGraModules",()=>vm.GraModuleStatus);
         Click("OpenReferenceScan", Example("reference-baseline-demo.json"));
         Click("OpenCandidateScan", Example("reference-candidate-demo.json"));
         Run(vm.ReferenceCompareCommand);
         check(vm.CurrentReferenceResult != null, "dialog-scan-pair", vm.ReferenceScanStatus);
         Export("SaveReferenceComparison");
+        NonLocal("SaveReferenceComparison",()=>vm.ReferenceScanStatus);
+        var staleComparison=Path.Combine(dir,"stale-comparison.json");
+        var priorCandidate=vm.CandidateScanInput;
+        SmokeApp.Picker.BeforeSave=()=>vm.CandidateScanInput="";
+        Click("SaveReferenceComparison",staleComparison);
+        check(!File.Exists(staleComparison) && vm.ReferenceScanStatus.Contains("geändert"),
+            "scan-edited-while-saving",vm.ReferenceScanStatus);
+        int pickerCount=SmokeApp.Picker.Requests;
+        Click("SaveReferenceComparison");
+        check(SmokeApp.Picker.Requests==pickerCount && vm.ReferenceScanStatus.Contains("gültigen Vergleich"),
+            "no-export-of-invalidated-scan",vm.ReferenceScanStatus);
+        vm.CandidateScanInput=priorCandidate;
+        Run(vm.ReferenceCompareCommand);
         Click("OpenInventory", Example("inventory-synthetic.json"));
         var inventory = Export("SaveInventory");
+        var inventoryText=vm.InventoryInput;
+        NonLocal("OpenInventory",()=>vm.InventoryStatus);
+        NonLocal("SaveInventory",()=>vm.InventoryStatus);
+        SmokeApp.Picker.Unavailable=true;
+        try
+        {
+            int requests=SmokeApp.Picker.Requests;
+            foreach(string handler in new[]{"OpenInventory","SaveInventory"})
+            {
+                Click(handler);
+                check(requests==SmokeApp.Picker.Requests && vm.InventoryStatus.Contains("nicht verfügbar") &&
+                    vm.InventoryInput==inventoryText,"provider-unavailable-"+handler,vm.InventoryStatus);
+            }
+        }
+        finally { SmokeApp.Picker.Unavailable=false; }
         check(ModuleInventory.Load(inventory).Source == "simulation", "dialog-inventory-synthetic", "");
         Click("OpenDigital", Example("digital-resume-demo.json"));
         var digital = DigitalSignals.Load(Export("SaveDigital"));
+        NonLocal("SaveDigital",()=>vm.DigitalStatus);
         check(digital.Source == "simulation" && digital.Step == "resume", "dialog-digital-source", vm.DigitalStatus);
         Click("OpenExternalCsv", Example("event-synthetic.csv"), Example("event-synthetic-mapping.json"));
         var workspace = Export("SaveWorkspace");
@@ -101,14 +156,19 @@ internal static partial class OfflineWorkflows
         Click("MarkEvents");
         check(vm.MeasurementMarkerRows.Count > 0, "dialog-event-markers", vm.EventStatus);
         Export("SaveEventReview");
+        NonLocal("SaveEventReview",()=>vm.EventStatus);
+        NonLocal("SaveMeasurement",()=>vm.MeasurementStatus);
+        NonLocal("SaveWorkspace",()=>vm.MeasurementStatus);
         Click("OpenFaultCase", Example("fault-case-demo.json"));
         var html = Export("SaveFaultCase", "html");
+        NonLocal("SaveFaultCase",()=>vm.FaultCaseStatus);
         check(File.ReadAllText(html).Contains("<html", StringComparison.OrdinalIgnoreCase), "dialog-html", "");
         Click("OpenDossier", Example("dossier-demo.json"));
         Click("OpenWorkflow", Example("q5-cruise-workflow.json"));
         check(vm.ExportDossier().Workflow != null, "dialog-dossier-workflow", vm.DossierStatus);
         var dossier = Export("SaveDossier");
         Export("SaveDossierHtml", "html");
+        NonLocal("SaveDossier",()=>vm.DossierStatus);
         Click("CompareDossier", dossier);
         check(vm.DossierDiff.Length > 0, "dialog-compare", vm.DossierStatus);
         Click("RemoveWorkflow");
@@ -150,23 +210,45 @@ internal static partial class OfflineWorkflows
         Click("OpenElm", Export("SaveElm"));
         check(vm.HasElmArchive, "dialog-elm-archive", vm.ElmArchiveStatus);
         Export("SaveElmSheet", "html");
+        NonLocal("SaveElm",()=>vm.ElmFileStatus);
+        NonLocal("SaveElmSheet",()=>vm.ElmArchiveStatus);
+        NonLocal("OpenElm",()=>vm.ElmArchiveStatus);
         Click("OpenElmFaults");
         Run(vm.ElmFaultsSimulateCommand);
         Export("SaveElmFaults");
+        NonLocal("SaveElmFaults",()=>vm.ElmFileStatus);
         Run(vm.VehicleDataSimulateCommand);
         Click("CompareVehicleData", Export("SaveVehicleData"));
+        NonLocal("SaveVehicleData",()=>vm.VehicleFileStatus);
+        NonLocal("CompareVehicleData",()=>vm.VehicleFileStatus);
         Run(vm.VehicleHistorySimulateCommand);
         Export("SaveHistoryReport", "html");
+        NonLocal("SaveHistoryReport",()=>vm.VehicleHistoryStatus);
         Run(vm.ElmLiveSimulateCommand, "drive-boost-low");
         vm.ReferenceConditionsText = "synthetic run";
         vm.ReferenceReasonText = "synthetic comparison";
         Click("CompareReferenceDrive", Export("SaveReferenceDrive"));
         check(vm.ReferenceStatus.Length > 0, "dialog-reference-drive", vm.ReferenceStatus);
         Export("SaveVisitReport", "html");
+        NonLocal("SaveVisitReport",()=>vm.VisitStatus);
+        NonLocal("CompareThermostat",()=>vm.ThermostatCompareHeadline);
+        NonLocal("SaveReferenceDrive",()=>vm.ReferenceStatus);
+        NonLocal("CompareReferenceDrive",()=>vm.ReferenceStatus);
+        NonLocal("ExportLocalData",()=>vm.LocalDataStatus);
+        NonLocal("SaveVehicleFile",()=>vm.VehicleDossierStatus);
         var archive = Export("ExportLocalData", "zip");
         using (var zip = System.IO.Compression.ZipFile.OpenRead(archive))
             check(zip.Entries.All(e => e.FullName.EndsWith(".json")), "history-export-scope", "");
         Click("SavePreferences");
+        var normalSize = (vm.Preferences.Width, vm.Preferences.Height);
+        try
+        {
+            window.WindowState = WindowState.Maximized;
+            Click("SavePreferences");
+            check((vm.Preferences.Width,vm.Preferences.Height) == normalSize,
+                "maximized-preserves-restore-size",vm.PreferenceStatus);
+        }
+        finally { window.WindowState = WindowState.Normal; }
         // A report snapshots the visit before awaiting the picker. Edits made while
         // choosing a path must remain unsaved and absent from the older export.
         var stale = Path.Combine(dir,"previous-edit.html");
@@ -178,6 +260,26 @@ internal static partial class OfflineWorkflows
         check(rendered.Contains("initial-dialog-note") && !rendered.Contains("later-dialog-note") &&
             vm.VisitNotes=="later-dialog-note" && !vm.VisitStatus.Contains(stale),
             "report-save-preserves-later-edits",vm.VisitStatus);
+        var active = vm.ActiveVisit;
+        var referencePath = Path.Combine(dir, "replacement.json");
+        void SwitchVisit() => Run(vm.NewVisitCommand);
+        SmokeApp.Picker.BeforeSave = SwitchVisit;
+        Click("SaveReferenceDrive",referencePath);
+        check(active != vm.ActiveVisit && !File.Exists(referencePath) && vm.ReferenceStatus=="",
+            "reference-save-interrupted-by-new-visit",vm.ReferenceStatus);
+        Click("CompareReferenceDrive");
+        check(vm.ReferenceStatus.Contains("Messung laden"), "comparison-needs-measurements",vm.ReferenceStatus);
+        vm.ActiveVisit = active;
+        SmokeApp.Picker.BeforeOpen = SwitchVisit;
+        Click("CompareReferenceDrive",Path.Combine(dir,"SaveReferenceDrive.json"));
+        check(active != vm.ActiveVisit && vm.ReferenceStatus=="", "comparison-skips-new-visit",vm.ReferenceStatus);
+        vm.ActiveVisit = active;
+        SmokeApp.Picker.BeforeSave = SwitchVisit;
+        var oldReport = Path.Combine(dir,"report-before-switch.html");
+        Click("SaveVisitReport",oldReport);
+        check(active != vm.ActiveVisit && File.ReadAllText(oldReport).Contains("later-dialog-note") &&
+            vm.VisitNotes == "" && !vm.VisitStatus.Contains(oldReport), "export-does-not-mark-new-visit-saved",vm.VisitStatus);
+        vm.ActiveVisit = active;
         vm.VisitNotes = notes;
         Export("SaveVehicleFile","html");
         var beforeBadInventory = vm.InventoryInput;
@@ -250,12 +352,17 @@ internal static partial class OfflineWorkflows
             }
 
             var supply = new SupplyReplayView();
+            Invoke(supply,"PickArchive",null);
+            Invoke(supply,"PickArchive",null,TestPicker.NonLocalItem);
+            check(!vm.HasArchive && vm.ArchiveStatus.Contains("Lokale Datei"),"reject-unmapped-supply",vm.ArchiveStatus);
             var voltage = Save(dir, "series.json", SupplyReplay.Example());
             Invoke(supply, "PickArchive", null, voltage);
             check(vm.HasArchive && vm.ArchivePath == voltage, "pick-archive", vm.ArchiveStatus);
             Sheet(supply, "SaveArchiveSheet");
 
             var log = new StandSessionView();
+            Invoke(log,"PickLogFile","supply",TestPicker.NonLocalItem);
+            check(!vm.HasLogDraft && vm.LogStatus.Contains("Lokale Datei"),"reject-unmapped-log",vm.LogStatus);
             Invoke(log,"PickLogFile","supply");
             Invoke(log,"PickLogFile","supply",voltage);
             Invoke(log,"PickLogFile","gra",voltage);
@@ -278,6 +385,9 @@ internal static partial class OfflineWorkflows
             vm.LogConfirmed = true;
             Invoke(log,"SaveLog",null);
             check(vm.HasLogDraft && vm.LogConfirmed,"cancel-preserves-log-draft",vm.LogStatus);
+            Invoke(log,"SaveLog",null,TestPicker.NonLocalItem);
+            check(vm.HasLogDraft && vm.LogConfirmed && vm.LogStatus.Contains("Lokale Datei"),
+                "unmapped-log-save-keeps-draft",vm.LogStatus);
             var outdated=Path.Combine(dir,"stale-log.json");
             SmokeApp.Picker.BeforeSave=()=>vm.LogNote="new draft";
             Invoke(log,"SaveLog",null,outdated);
@@ -291,6 +401,17 @@ internal static partial class OfflineWorkflows
                 "stand-file-roundtrip", vm.LogStatus);
 
             var cycles = new GraMonitorView();
+            Invoke(cycles,"PickCycle","B",TestPicker.NonLocalItem);
+            check(vm.CycleFileStatus.Contains("Lokale Datei"),"reject-unmapped-cycle",vm.CycleFileStatus);
+            Invoke(cycles,"PickSeries",null,TestPicker.NonLocalItem);
+            check(vm.CycleFileStatus.Contains("Lokale Dateien"),"reject-unmapped-series",vm.CycleFileStatus);
+            var lone=GraCycleLab.Example("set","A");
+            lone=lone with {Context=lone.Context with {SupplyVolts=null,ReportedCruise="unknown"}};
+            vm.CycleA=Save(dir,"single-cycle.json",lone);
+            vm.CycleB="";
+            Run(vm.LoadCyclesCommand);
+            check(vm.HasMonitor && !vm.MonitorPair && vm.MonitorContext.Contains("Spannung offen") &&
+                vm.MonitorRows.All(r=>r.FirstSpan==3),"show-lone-cycle",vm.MonitorStatus);
             foreach (var slot in new[] { "A", "B" })
                 Invoke(cycles, "PickCycle", slot, Save(dir, slot + ".json", GraCycleLab.Example("set", slot)));
             Run(vm.LoadCyclesCommand);
@@ -314,6 +435,15 @@ internal static partial class OfflineWorkflows
             Run(vm.ShowGraCommand);
             check(vm.CanPackCycle, "synthetic-cycle-source", vm.GraStatus);
             vm.CycleId = "standalone";
+            foreach(var (index,reported) in new[]{ (0,"unknown"),(1,"working"),(2,"failed") })
+            {
+                vm.CycleReport=index;
+                vm.CycleVoltage=" ";
+                vm.ConfirmCycle=true;
+                var context=vm.PrepareCycle().Context;
+                check(context.ReportedCruise==reported && context.SupplyVolts==null,
+                    "cycle-without-voltage-"+reported,vm.CycleFileStatus);
+            }
             vm.CycleVoltage = "not a voltage";
             vm.ConfirmCycle = true;
             Invoke(cycles, "SaveCycle", null);
@@ -323,6 +453,25 @@ internal static partial class OfflineWorkflows
             vm.ConfirmCycle = true;
             Invoke(cycles,"SaveCycle",null);
             check(vm.ConfirmCycle,"cancel-cycle-keeps-confirmation",vm.CycleFileStatus);
+            Invoke(cycles,"SaveCycle",null,TestPicker.NonLocalItem);
+            check(vm.ConfirmCycle && vm.CycleFileStatus.Contains("Lokale Datei"),"reject-unmapped-cycle-save",vm.CycleFileStatus);
+            var staleCycle=Path.Combine(dir,"stale-cycle.json");
+            SmokeApp.Picker.BeforeSave=()=>vm.CycleId="changed";
+            Invoke(cycles,"SaveCycle",null,staleCycle);
+            check(!vm.ConfirmCycle && !File.Exists(staleCycle),"cycle-revocation-during-picker",vm.CycleFileStatus);
+            vm.CycleId="standalone";
+            vm.ConfirmCycle=true;
+            SmokeApp.Picker.BeforeSave=()=>{vm.CycleVoltage="12.3"; vm.ConfirmCycle=true;};
+            var replaced=Path.Combine(dir,"replaced-cycle.json");
+            Invoke(cycles,"SaveCycle",null,replaced);
+            check(vm.ConfirmCycle && !File.Exists(replaced),"cycle-new-confirmation-does-not-authorize-old-file",vm.CycleFileStatus);
+            vm.CycleVoltage="12,5";
+            vm.ConfirmCycle=true;
+            var detachedPath = Path.Combine(dir,"previous-model.json");
+            SmokeApp.Picker.BeforeSave = () => cycles.DataContext = null;
+            try { Invoke(cycles, "SaveCycle", null, detachedPath); }
+            finally { cycles.DataContext = vm; }
+            check(!File.Exists(detachedPath) && vm.ConfirmCycle, "detached-cycle-keeps-approval-in-original-model",vm.CycleFileStatus);
             var target = Path.Combine(dir, "cycle.json");
             Invoke(cycles, "SaveCycle", null, target);
             check(!vm.ConfirmCycle && GraCycles.Load(target).Context.SupplyVolts == 12.5m,
@@ -413,6 +562,9 @@ internal static partial class OfflineWorkflows
                     check(accept.IsEnabled && save.IsEnabled, "csv-iso-ready-" + id, Text());
                     Press("Zuordnung speichern");
                     check(!result.IsCompleted && accept.IsEnabled, "csv-cancel-save-" + id, "");
+                    SmokeApp.Picker.Select(TestPicker.NonLocalItem);
+                    Press("Zuordnung speichern");
+                    check(Text().Contains("nicht gespeichert") && accept.IsEnabled,"csv-virtual-save-"+id,Text());
                     var file = Path.Combine(dir, "mapping-" + id + ".json");
                     SmokeApp.Picker.Select(file);
                     Press("Zuordnung speichern");
@@ -439,6 +591,67 @@ internal static partial class OfflineWorkflows
             }
             finally { if (dialog.IsVisible) dialog.Close(); }
         }
+
+        // A close can arrive while a CSV mapping's destination is still being selected.
+        var closing = new CsvImportDialog(iso);
+        var cancelled = closing.ShowDialog<TelemetryRecording?>(owner);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var controls = closing.GetLogicalDescendants().OfType<Button>().ToList();
+            void Press(string caption) => Dispatch(() => controls.Single(b => b.Content as string == caption)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+            Press("Vollständig prüfen");
+            var mappingPath = Path.Combine(dir, "after-close.json");
+            SmokeApp.Picker.BeforeSave = () => closing.Close(null);
+            SmokeApp.Picker.Select(mappingPath);
+            Press("Zuordnung speichern");
+            SmokeApp.Picker.Select();
+            check(cancelled.IsCompletedSuccessfully && cancelled.Result == null && !File.Exists(mappingPath),
+                "csv-close-during-mapping-picker", "");
+        }
+        finally { if (closing.IsVisible) closing.Close(); }
+
+        // Go through the owner as well. Cancellation preserves the previous workspace.
+        var vm = (MainViewModel)owner.DataContext!;
+        var open = typeof(MainWindow).GetMethod("OpenCsvWizard_Click", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<EventHandler<RoutedEventArgs>>(owner);
+        var path = Path.Combine(dir, "wizard.csv");
+        File.WriteAllText(path, iso);
+        Run(vm.MeasurementDemoCommand);
+        var previous = vm.MeasurementSource;
+        foreach (bool import in new[] { false, true })
+        {
+            var launch = new Button();
+            SmokeApp.Picker.Select(path);
+            Dispatch(() =>
+            {
+                open(launch, new RoutedEventArgs(Button.ClickEvent));
+                VisitRestartSmoke.WaitUntil(() => owner.OwnedWindows.OfType<CsvImportDialog>().Any(), "CSV wizard");
+                var wizard = owner.OwnedWindows.OfType<CsvImportDialog>().Single();
+                try
+                {
+                    check(!launch.IsEnabled && vm.MeasurementSource == previous, "csv-pending-keeps-snapshot", vm.MeasurementStatus);
+                    void Press(string title) => Dispatch(() =>
+                    {
+                        var button = wizard.GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == title);
+                        if (!button.IsEnabled) throw new InvalidOperationException(title);
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
+                    if (import) Press("Vollständig prüfen");
+                    Press(import ? "Messwerte übernehmen" : "Abbrechen");
+                }
+                finally { if (wizard.IsVisible) wizard.Close(); }
+            });
+            SmokeApp.Picker.Select();
+            check(launch.IsEnabled && (import ? vm.MeasurementSource.Contains(ExternalMeasurements.Source) &&
+                vm.MeasurementSource.Contains("2 Messrahmen") : vm.MeasurementSource == previous),
+                "csv-owner-"+(import ? "accepted" : "cancelled"), vm.MeasurementSource + vm.MeasurementStatus);
+        }
+        var frames = vm.ExportWorkspace().Recording.Frames;
+        check(frames.Select(f => f.Values.Single(v => v.Id == "rpm").Value).SequenceEqual(new double?[] {760.5, 800.5}) &&
+            frames[1].CapturedAt - frames[0].CapturedAt == TimeSpan.FromSeconds(1),
+            "csv-owner-preserves-decimals-and-offset-time", vm.MeasurementSource);
     }
 
     private static void CsvWizard(MainWindow owner, Action<bool, string, string> check)

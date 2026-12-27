@@ -141,6 +141,8 @@ internal static partial class OfflineWorkflows
         Run(vm.DossierAttachReferenceCommand);
         check(vm.DossierHasReference && vm.ExportDossier().ReferenceSnapshot != null && !vm.CanConfirmStationary,
             "reference-grants-no-access", vm.DossierStatus);
+        check(vm.DossierReferenceCaption.StartsWith("Zugeordnet") && vm.DossierReferenceText.Length>0 &&
+            vm.DossierVehicleProfileText.Contains(profile.Id), "case-presents-bound-reference",vm.DossierReferenceCaption);
         vm.DossierDefinitionPath = Example("definitions-demo.json");
         Run(vm.DossierCheckDefinitionsCommand);
         check(vm.DossierDefinitionStatus.Contains("unbestätigtes Profil") && !vm.CanQueryRoute,

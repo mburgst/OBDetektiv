@@ -52,7 +52,9 @@ public sealed partial class MainViewModel
     private MonitorTrack? _selectedTrack;
     private (GraCapture Capture, DefinitionCatalog Catalog)? _singleInput;
     private int _cycleDemo, _cycleReport;
-    private bool _attentionOnly, _confirmCycle;
+    private bool _attentionOnly;
+    // Each confirmation belongs to just one draft, even if a later edit is confirmed again.
+    internal object? CycleConfirmation { get; private set; }
     private string _cycleA="",_cycleB="",_cycleId="",_cycleVoltage="",_cycleFileStatus="";
     public string[] CycleExamples { get; }=GraCycleLab.Cases.Select(c=>c.Label).ToArray();
     public string[] CycleReports { get; }=["GRA unbekannt","GRA funktionierte","GRA ausgefallen"];
@@ -62,7 +64,16 @@ public sealed partial class MainViewModel
     public int CycleReport { get=>_cycleReport; set { _cycleReport=value; Notify(); ConfirmCycle=false; } }
     public string CycleId { get=>_cycleId; set { _cycleId=value; Notify(); ConfirmCycle=false; } }
     public string CycleVoltage { get=>_cycleVoltage; set { _cycleVoltage=value; Notify(); ConfirmCycle=false; } }
-    public bool ConfirmCycle { get=>_confirmCycle; set { _confirmCycle=value; Notify(); CycleFileStatus=""; } }
+    public bool ConfirmCycle
+    {
+        get => CycleConfirmation != null;
+        set
+        {
+            CycleConfirmation = value ? CycleConfirmation ?? new object() : null;
+            Notify();
+            CycleFileStatus="";
+        }
+    }
     public string CycleFileStatus { get=>_cycleFileStatus; set { _cycleFileStatus=value; Notify(); } }
     public bool CanPackCycle=>_singleInput!=null;
     public string CycleTarget=>_singleInput?.Capture.Source=="simulation"?"Simulation ohne Profil":HistoryReferenceTarget;

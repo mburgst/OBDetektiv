@@ -11,7 +11,7 @@ internal static partial class OfflineWorkflows
             throw new InvalidOperationException("The private UI fixture must be isolated.");
         foreach (var test in new Action<MainViewModel, string, Action<bool, string, string>>[] {
             Archive, Measurements, Diagnosis, Identity, Modules, StationaryLog, AdapterRecordings, Presets, Events, ManualSignals, ReferenceFiles,
-            Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitOverview
+            Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations, VisitOverview
         })
         {
             var directory = Directory.CreateDirectory(Path.Combine(root, test.Method.Name)).FullName;

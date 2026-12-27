@@ -11,6 +11,8 @@ internal sealed class TestPicker : IStorageProviderFactory
 {
     private readonly Queue<string> _next = new();
     public int Requests { get; private set; }
+    internal const string NonLocalItem = "fixture://picker/virtual.json";
+    internal bool Unavailable { get; set; }
     private string[]? _multiple;
 
     public void SelectGroup(params string[] paths)
@@ -19,8 +21,12 @@ internal sealed class TestPicker : IStorageProviderFactory
         _multiple=paths;
     }
 
+    public Action? BeforeOpen { get; set; }
     private IReadOnlyList<IStorageFile> ForOpen()
     {
+        var onOpen = BeforeOpen;
+        BeforeOpen = null;
+        onOpen?.Invoke();
         if (_multiple is { } group)
         {
             _multiple=null;
@@ -42,7 +48,7 @@ internal sealed class TestPicker : IStorageProviderFactory
 
     public IStorageProvider CreateProvider(TopLevel topLevel) => PickerProxy.Mock<IStorageProvider>(name => Track(name) switch
     {
-        "get_CanOpen" or "get_CanSave" => true,
+        "get_CanOpen" or "get_CanSave" => !Unavailable,
         "OpenFilePickerAsync" => Task.FromResult(ForOpen()),
         "SaveFilePickerAsync" => Task.FromResult(ForSave()),
         _ => throw new NotSupportedException(name)
@@ -52,6 +58,7 @@ internal sealed class TestPicker : IStorageProviderFactory
     private IStorageFile? ForSave()
     {
         if (!_next.TryDequeue(out var path)) return null;
+        if (path == NonLocalItem && AppPaths.IsOverridden) return Selected(path);
         if (!AppPaths.IsOverridden || !Path.GetFullPath(path).StartsWith(AppPaths.Root + Path.DirectorySeparatorChar))
             throw new InvalidOperationException("Cannot save outside the temporary UI fixture.");
         var onSave = BeforeSave;

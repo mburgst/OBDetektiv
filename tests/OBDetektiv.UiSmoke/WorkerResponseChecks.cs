@@ -101,6 +101,14 @@ internal static partial class OfflineWorkflows
             vm.VehicleDataCommand,vm.BatteryCommand,vm.ProbeCommand,vm.RouteCommand,vm.ReadDtcCommand,vm.SnapshotCommand,vm.DriverCheckCommand })
             Run(command);
         check(client.Calls==0 && !vm.HardwareBusy,"no-selection-no-request","");
+        check(vm.FilteredStandardFaults.Count==0 && vm.StandardFaultSummary.Contains("Keine Aussage") &&
+            vm.StandHint.Contains("schließen") && vm.SupplySummary=="","stand-no-hardware-evidence",vm.StandHint);
+        foreach (var invalid in new[]{-1,vm.StandExamples.Length,vm.StandIndex})
+        {
+            int original=vm.StandIndex;
+            vm.StandIndex=invalid;
+            check(vm.StandIndex==original,"ignore-unused-stand-index",vm.StandResult);
+        }
         client.OnInspect = vm.RequestHardwareCancellation;
         Run(vm.TestStartupCommand);
         check(vm.StartupText.Contains("abgebrochen") && !vm.HardwareBusy && client.Calls==0,"status-cancel-no-request",vm.StartupText);
@@ -127,11 +135,31 @@ internal static partial class OfflineWorkflows
             check(vm.ElmPorts.Count==0 && !vm.CanConfirmElm && vm.SelectedElmPort==null,"invalid-discovery",vm.ElmStatus);
         }
 
+        vm.ConnectionIndex = 99;
+        vm.SelectedElmPort = port;
+        check(vm.ElmMode && vm.SelectedElmPort is null && !vm.CanConfirmElm, "reject-undiscovered-port",vm.ElmStatus);
+        vm.ElmExample = vm.ElmExamples.Single(s=>s.Id=="normal");
+        Run(vm.ElmSimulateCommand);
+        var selected = vm.ElmExample;
+        vm.ElmExample = selected;
+        vm.ElmExample = null!;
+        vm.ElmExample = selected with { Id = "missing" };
+        check(vm.ElmExample == selected && vm.ElmSource.StartsWith("SIMULATION") &&
+            vm.ElmAccent == Avalonia.Media.Brushes.Turquoise,"preserve-valid-adapter-example",vm.ElmSource);
+        vm.ElmExample = vm.ElmExamples.Single(s=>s.Id=="low");
+        check(vm.ElmSource=="KEINE MESSUNG" && vm.ElmVoltage=="—" && vm.ElmStatus.Contains("erneut starten"),
+            "scenario-change-discards-previous-reading",vm.ElmStatus);
+        Run(vm.ElmSimulateCommand);
+        check(vm.ElmAccent==Avalonia.Media.Brushes.Orange && !vm.ConfirmStationary,
+            "low-demo-shows-stop-without-consent",vm.ElmStatus);
+
         var normal = Adapter(ElmFaultLab.Run("multi").Result.Trace.Adapter);
         Ports();
         vm.ElmConsent=true;
         Send(vm.ElmReadCommand,Reply(normal),"_elm-worker","elm");
         check(vm.SelectedElmPort==null && !vm.CanReadElm && vm.ElmVoltage.Contains("V"),"supply-consumes-selection",vm.ElmStatus);
+        check(vm.StepAdapterState.Contains("geprüft") && vm.ElmSource.Contains("COM97") && vm.ElmSource.EndsWith("UTC") && vm.ElmAccent==Avalonia.Media.Brushes.Turquoise,
+            "adapter-test-shows-acquisition-time",vm.ElmSource);
         Ports();
         vm.ElmConsent=true;
         Send(vm.ElmReadCommand,Reply(normal with { Port="COM96" }),"_elm-worker","elm");
@@ -142,11 +170,25 @@ internal static partial class OfflineWorkflows
         Send(vm.ElmReadCommand,Reply(normal with { Closed=false }),"_elm-worker","elm");
         check(vm.HardwareLocked,"close-unconfirmed-locks",vm.ElmStatus);
 
+        foreach (var scenario in new[] { "low", "missing", "silent", "busy", "invalid" })
+        {
+            Reset(true);
+            Ports();
+            vm.ElmConsent=true;
+            var adapter = Adapter(ElmLab.Run(scenario).Result);
+            Send(vm.ElmReadCommand,Reply(adapter),"_elm-worker","elm");
+            check(vm.StepAdapterState.Contains(adapter.Opened ? "geprüft" : "nicht erreicht"),
+                "adapter-availability-"+scenario,vm.StepAdapterState);
+            check(vm.ElmSource.Contains(port.Port) && vm.ElmSource.EndsWith("UTC") == (adapter.IdentityUtc != null) &&
+                vm.ElmAccent == Avalonia.Media.Brushes.Orange && !vm.CanReadElm && !vm.ElmConsent &&
+                vm.ElmStatus==adapter.Advice, "adapter-stopped-"+scenario,vm.ElmStatus);
+        }
         foreach (var faultId in new[] { "multi","empty","no-route","drop","identity","close" })
         {
             Reset(true);
             Ports();
             vm.ElmFaultMode=true;
+            vm.Page=4;
             vm.ElmFaultConsent=true;
             var t = ElmFaultLab.Run(faultId).Result.Trace;
             var wire = t with { Adapter=Adapter(t.Adapter),Exchanges=t.Exchanges.Select(Stamp).ToArray() };
@@ -157,6 +199,19 @@ internal static partial class OfflineWorkflows
                     "empty" => vm.ElmFaultSnapshot?.Report?.Codes.Count==0,
                     _ => vm.ElmFaultSnapshot?.Report is null && vm.RealFaultText.Contains("Keine Aussage") }),
                 "diagnostic-result-"+faultId,vm.ElmStatus);
+            check(vm.ElmSource.Contains(port.Port) && vm.ElmSource.Contains("experimentell") &&
+                (vm.ElmFaultSnapshot?.Report != null ? vm.Page==3 : vm.ElmAccent==Avalonia.Media.Brushes.Orange),
+                "fault-source-and-next-step-"+faultId,vm.ElmSource);
+            if(faultId is "multi" or "empty")
+            {
+                check(vm.StandardFaultSummary.Contains("ELM327") && vm.Report.FaultHeadline.Contains("Gelesen") &&
+                    vm.Report.FaultCards.Count==(faultId=="multi"?4:0),"time-and-source-"+faultId,vm.StandardFaultSummary);
+                vm.FaultQuery="P0133";
+                check(vm.FilteredStandardFaults.Count==(faultId=="multi"?1:0),"filter-confirmed-"+faultId,vm.StandardFaultSummary);
+                vm.FaultQuery=null!;
+                check(vm.FaultQuery=="","clear-fault-filter",vm.FaultQuery);
+            }
+            else check(!vm.CanFindElm && vm.StandHint.Length>0,"stopped-fault-read-"+faultId,vm.StandHint);
         }
         foreach (bool save in new[] { false,true })
         {
@@ -171,6 +226,8 @@ internal static partial class OfflineWorkflows
             Send(vm.VehicleDataCommand,Reply(dataTrace),"_elm-data-worker","data");
             check(vm.StepFaultsState.Contains("Fahrzeugdaten") && !vm.StepFaultsState.Contains("Beispiel") &&
                 vm.VisitContents.Contains("✓ Fahrzeugdaten"),"timestamped-data-overview",vm.StepFaultsState);
+            check(vm.VehicleDataValues.Count>0 && vm.VehicleDataExtra.Contains("Bordprüfungen") &&
+                vm.VehicleDataExtra.Contains("Test"), "worker-data-details",vm.VehicleDataExtra);
             check(vm.HasVehicleData && vm.VehicleData?.FreezeFrameDtc=="P0128" && !vm.VehicleDataConsent,
                 "data-valid-"+save,vm.VehicleDataStatus);
             Ports();
@@ -178,6 +235,8 @@ internal static partial class OfflineWorkflows
             var b=ElmBatteryLab.Run("good").Result.Trace;
             var series = b with { Adapter=Adapter(b.Adapter), Samples=b.Samples.Select(s => s with { Exchange=Time(s.Exchange) }).ToArray() };
             Send(vm.BatteryCommand,Reply(series),"_elm-battery-worker","data");
+            check(vm.BatteryCurve.Count>0 && vm.BatterySummary.Contains("min") && vm.BatterySummary.Contains("max"),
+                "battery-curve-with-limits",vm.BatterySummary);
             check(!vm.BatteryConsent && vm.BatteryFindings.Count>0 && vm.BatteryHistoryStatus.Contains(save ? "abgelegt" : "aus"),
                 "battery-history-"+save,vm.BatteryHistoryStatus);
             Ports();
@@ -192,6 +251,9 @@ internal static partial class OfflineWorkflows
             Send(vm.ElmLiveCommand,Reply(live),"_elm-live-worker","extended");
             check(vm.StepLiveState.Contains("Messung, 10 Werte") && vm.VisitContents.Contains("✓ Live-Messung") &&
                 !vm.StepLiveState.Contains("Beispiel"),"recording-overview",vm.StepLiveState);
+            vm.MetricIndex = vm.Metrics.ToList().FindIndex(p=>p.Key=="rpm");
+            check(vm.TelemetrySource.StartsWith("FAHRZEUG") && vm.LatestValues.Count>0 && vm.MetricSummary.Contains("Max"),
+                "worker-recording-metric-summary",vm.TelemetrySource+" "+vm.MetricSummary);
             check(client.Last.Contains(ElmLive.DriveConsent)==save && client.Last.Contains("--extended-values") &&
                 !vm.ElmLiveConsent && vm.TelemetryStatus.Contains("10 Messungen"),"live-options-"+save,vm.ElmLiveStatus);
             // Combine only observations from the same synthetic session. A later failed read
@@ -237,6 +299,43 @@ internal static partial class OfflineWorkflows
         client.Error=new WorkerTerminationException("synthetic termination",new IOException());
         Run(vm.ElmDiscoverCommand);
         check(vm.HardwareLocked && !vm.HardwareBusy,"unconfirmed-termination-locks",vm.HardwareOperationInfo);
+        check(vm.StandHint.Contains("Stopp"),"locked-adapter-hint",vm.StandHint);
+        var attempts=client.Calls;
+        foreach(var blocked in new[]{vm.RouteCommand,vm.SnapshotCommand,vm.ReadDtcCommand,vm.ProbeCommand,vm.DriverCheckCommand})
+            Run(blocked);
+        check(client.Calls==attempts && vm.HardwareLocked,"locked-client-refuses-further-requests",vm.HardwareOperationInfo);
+        Reset(true);
+        var busyWindow=new MainWindow {DataContext=vm};
+        busyWindow.Show();
+        try
+        {
+            var current=vm.ActiveVisit;
+            client.OnRun=()=>
+            {
+                client.OnRun=null;
+                check(vm.HardwareBusy && vm.StandHint.Contains("läuft"),"pending-explains-lock",vm.StandHint);
+                var original = vm.ElmExample;
+                vm.ElmExample = vm.ElmExamples.Last();
+                vm.SelectedElmPort = port;
+                vm.ElmFaultsSimulateCommand.Execute(null);
+                check(vm.ElmExample==original && vm.SelectedElmPort is null && vm.ElmFaultSnapshot==null,
+                    "busy-blocks-adapter-demo",vm.ElmStatus);
+                vm.ConnectionIndex=0;
+                vm.WorkerRoot="not-an-available-worker";
+                vm.HistoryVehicle=null;
+                vm.ElmFaultMode=true;
+                foreach(var blocked in new[]{vm.SaveVisitCommand,vm.NewVisitCommand,vm.HistoryRefreshCommand,
+                    vm.DriverCheckCommand,vm.ProbeCommand,vm.RouteCommand,vm.SnapshotCommand,vm.ReadDtcCommand})
+                    blocked.Execute(null);
+                busyWindow.Close();
+                check(busyWindow.IsVisible && vm.HardwareBusy && !vm.CanCancelHardware &&
+                    vm.ActiveVisit==current && vm.WorkerRoot==folder.FullName && vm.ElmMode && !vm.ElmFaultMode,
+                    "busy-close-cancels-and-keeps-window",vm.HardwareOperationInfo);
+            };
+            Send(vm.ElmDiscoverCommand,Reply(new[]{port}),"elm-ports","elm");
+            check(vm.ElmPorts.Count==0 && client.Calls==1 && !vm.HardwareBusy,"cancel-discards-late-port",vm.HardwareOperationInfo);
+        }
+        finally { if(busyWindow.IsVisible) VisitRestartSmoke.CloseAndWait(busyWindow); }
 
         // A missing file must stop before contacting even the test client.
         Reset(true);
@@ -268,6 +367,7 @@ internal static partial class OfflineWorkflows
         {
             Reset(false);
             vm.SelectedDriver=driver;
+            check(vm.StandHint.Contains("statisch prüfen"),"hint-before-static-inspection",vm.StandHint);
             Send(vm.DriverCheckCommand,Reply(inspection),"driver-check","bound");
             check(vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"preparation-needs-explicit-consent",vm.PreflightText);
             vm.ConfirmHardware=true;
@@ -322,6 +422,54 @@ internal static partial class OfflineWorkflows
             Send(vm.ProbeCommand,invalid,"_probe-worker","bound");
             check(!vm.CanConfirmStationary && !vm.CanQueryRoute && !vm.ConfirmHardware,"invalid-probe-blocks-route",vm.ProbeStatus);
         }
+        // The zero-length marker is only a precondition for our in-memory worker.
+        // Removing it between steps must also invalidate any previous authorisation.
+        foreach (var stage in new[] { "probe","route","snapshot","faults" })
+        {
+            switch (stage)
+            {
+                case "probe": Prepare(); break;
+                case "route": Probe(); break;
+                case "snapshot": Route(); break;
+                default: Snapshot(); break;
+            }
+            int count = client.Calls;
+            var hidden = marker + ".unavailable";
+            File.Move(marker,hidden);
+            try
+            {
+                Run(stage switch { "probe" => vm.ProbeCommand, "route" => vm.RouteCommand,
+                    "snapshot" => vm.SnapshotCommand, _ => vm.ReadDtcCommand });
+            }
+            finally { File.Move(hidden,marker); }
+            check(client.Calls==count && !vm.CanStartProbe && !vm.CanConfirmStationary &&
+                !vm.ConfirmStationary && !vm.ConfirmHardware, "worker-missing-before-"+stage, vm.EcuStatus);
+        }
+        Route();
+        vm.RouteTracePath = Path.Combine(root,"trace-roundtrip.json");
+        var priorTrace = vm.RouteTraceText;
+        Run(vm.SaveRouteTraceCommand);
+        check(File.Exists(vm.RouteTracePath) && vm.RouteTraceStatus.Contains("gespeichert"),
+            "reviewed-trace-saved",vm.RouteTraceStatus);
+        Run(vm.SaveRouteTraceCommand);
+        check(vm.RouteTraceStatus.StartsWith("Speichern fehlgeschlagen"),"trace-refuses-overwrite",vm.RouteTraceStatus);
+        Reset(false);
+        vm.RouteTracePath = Path.Combine(root,"trace-roundtrip.json");
+        Run(vm.LoadRouteTraceCommand);
+        check(vm.RouteTraceStatus.StartsWith("Offline-Import") && vm.RouteTraceText==priorTrace &&
+            !vm.CanConfirmStationary && !vm.CanQuerySnapshot, "imported-trace-never-grants-consent",vm.RouteTraceStatus);
+        foreach (bool timedOut in new[] { true,false })
+        {
+            Probe();
+            var terminal = timedOut ? RouteEventKind.Deadline : RouteEventKind.FinalReply;
+            var stopped = RouteCheck.Interpret(timedOut ? null : Convert.FromHexString("7F0111"),route.Source) with {
+                Timeline = new("autodiag.route-timeline.v1",[new(1,RouteEventKind.WriteAccepted),new(2,terminal)],0,3)
+            };
+            Send(vm.RouteCommand,Reply(stopped),"_route-worker","bound");
+            check(vm.StandHint.Contains("Stopp bei PID 00") && !vm.CanConfirmStationary &&
+                vm.EcuStatus.Contains(stopped.Outcome) && vm.EcuStatus.Contains(stopped.ResponseHex ?? "Rohdaten: keine"),
+                "negative-or-missing-route-"+stopped.Outcome,vm.EcuStatus);
+        }
         foreach (var invalid in new[] { Reply(route with { Source="offline-unverified" }),Reply(route with { Timeline=null }),
             Reply(route with { ResponseHex="4100" }),new(0,"null",""),new(1,"","failed") })
         {
@@ -352,6 +500,8 @@ internal static partial class OfflineWorkflows
             Send(vm.ReadDtcCommand,Reply(valid),"_fault-worker","bound");
             check(!vm.CanConfirmStationary && !vm.ConfirmStationary &&
                 vm.RealFaultText.Contains(valid==empty ? "Positive Antwort ohne" : "P0128"),"confirmed-list-or-positive-empty",vm.RealFaultText);
+            check(vm.StandHint.Contains("abgeschlossen") && vm.StandardFaultSummary.Contains("J2534") &&
+                vm.FilteredStandardFaults.Count==(valid==empty ? 0 : 1),"bound-stand-summary",vm.StandHint);
         }
         Prepare();
         vm.RecordNextProbe=true;
@@ -379,6 +529,8 @@ internal static partial class OfflineWorkflows
                 string Status() => handler=="SaveSupply" ? vm.SupplyFileStatus : vm.ProbeResponseFileStatus;
                 SaveTo();
                 check(!File.Exists(target) && Status().Length==0, "cancel-"+handler,Status());
+                SaveTo(TestPicker.NonLocalItem);
+                check(Status().Contains("Lokale Datei") && !File.Exists(target),"unmapped-"+handler,Status());
                 SaveTo(target);
                 string json = File.ReadAllText(target);
                 check(Status().Contains("gespeichert") && (handler=="SaveSupply"
@@ -396,6 +548,13 @@ internal static partial class OfflineWorkflows
             Run(vm.HistoryAddVehicleCommand);
             check(vm.HistoryVehicle!=null,"series-requires-profile",vm.HistoryResult);
             check(vm.CanCopySeries && vm.LogSnapshotSummary=="","supply-can-be-frozen",vm.LogSnapshotSummary);
+            Run(vm.CopySeriesCommand);
+            var savedProfile=vm.HistoryVehicle;
+            vm.HistoryVehicle=savedProfile;
+            check(vm.HasLogSnapshot,"unchanged-profile-preserves-copy",vm.LogStatus);
+            vm.HistoryVehicle=null;
+            check(!vm.HasLogSnapshot && vm.LogStatus.Contains("Profil gewechselt"),"profile-change-clears-copy",vm.LogStatus);
+            vm.HistoryVehicle=savedProfile;
             Run(vm.CopySeriesCommand);
             check(vm.HasLogSnapshot && !vm.CanCopySeries && vm.LogSnapshotSummary.Contains("Letzte Probe"),
                 "copied-series-summary",vm.LogStatus+vm.LogSnapshotSummary);

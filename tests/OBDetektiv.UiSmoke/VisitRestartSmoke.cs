@@ -404,7 +404,9 @@ internal static class VisitRestartSmoke
         vm.ActiveVisit.Reason = new string('x', 241);
         vm.VisitNotes = "Noch zu retten";
         window.Close();
+        window.Close();
         WaitUntil(() => window.OwnedWindows.Count > 0, "failed close warning");
+        Check(window.OwnedWindows.Count == 1, "repeated close shows only one discard prompt");
         Check(window.IsVisible && vm.VisitSaveWarning.Length > 0 && vm.ActiveVisit.IsDirty &&
             store.LoadVisit(id, null).Snapshot.Notes == "Vor Prozessabbruch", "failed write preserves last commit");
         window.OwnedWindows.Single().Close(false);
@@ -489,7 +491,7 @@ internal static class VisitRestartSmoke
         Check(vm.VisitStorageMessage.Length == 0 || vm.VisitStorageMessage.StartsWith("Bereits geöffnet"), vm.VisitStorageMessage);
     }
 
-    private static void WaitUntil(Func<bool> done, string detail)
+    internal static void WaitUntil(Func<bool> done, string detail)
     {
         var watch = Stopwatch.StartNew();
         while (!done() && watch.Elapsed < TimeSpan.FromSeconds(30))

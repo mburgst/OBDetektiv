@@ -49,17 +49,20 @@ public partial class GraMonitorView : UserControl
     private async void SaveCycle(object? sender,RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm || TopLevel.GetTopLevel(this) is not {} top)return;
+        var confirmation=vm.CycleConfirmation;
+        bool StillCurrent() => ReferenceEquals(DataContext,vm) && ReferenceEquals(confirmation,vm.CycleConfirmation);
         try
         {
             var cycle=vm.PrepareCycle();
             var file=await top.StorageProvider.SaveFilePickerAsync(new(){Title="Neue private Zyklusdatei",
                 SuggestedFileName="OBDetektiv-Zyklus.json",DefaultExtension="json",FileTypeChoices=[Json]});
-            if(file==null)return;
+            if(file==null || !StillCurrent())return;
             var path=file.TryGetLocalPath()??throw new InvalidOperationException("Lokale Datei erforderlich.");
             await Task.Run(()=>GraCycles.SaveNew(cycle,path));
+            if(!StillCurrent())return;
             vm.ConfirmCycle=false;
             vm.CycleFileStatus="Zyklus "+cycle.Context.CycleId+" als neue Datei gespeichert.";
         }
-        catch(Exception ex){vm.CycleFileStatus="Nicht gespeichert · "+ex.Message;}
+        catch(Exception ex){if(StillCurrent())vm.CycleFileStatus="Nicht gespeichert · "+ex.Message;}
     }
 }

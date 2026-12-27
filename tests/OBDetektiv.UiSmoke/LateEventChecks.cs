@@ -25,7 +25,7 @@ internal static partial class OfflineWorkflows
             "FirstIdDemo", "FirstIdSupply", "FirstIdReset", "TpDemo", "CanDemo", "GatewayTrace", "TpOpen", "FirstIdOpen",
             "SaveVehicleFile", "OpenGraModules", "DemoGraModules", "SimulateGraDirect", "ClearGraModules", "ExportLocalData",
             "SaveReferenceDrive", "CompareReferenceDrive", "CompareThermostat", "SaveVehicleData", "CompareVehicleData",
-            "SaveHistoryReport"
+            "SaveHistoryReport", "SaveVisitReport", "CopyVisitSummary", "CopyWorkshopText", "Jump"
         ];
         foreach (var name in actions)
         {
@@ -37,6 +37,33 @@ internal static partial class OfflineWorkflows
             check(SmokeApp.Picker.Requests == requests && closed.DataContext is null && !closed.IsVisible &&
                 !model.HardwareBusy && model.ElmFaultMode == mode, "detached-" + name, "");
         }
+
+        // Queued commands can also outlive a page while the window and its model stay alive.
+        (Control Page, string[] Actions)[] pages = [
+            (new GraMonitorView(), ["PickSeries","PickCycle","SaveCycle","SaveSheet"]),
+            (new StandSessionView(), ["PickLogFile","SaveLog","SaveLogSheet"]),
+            (new SupplyReplayView(), ["PickArchive","SaveArchiveSheet"])
+        ];
+        var detached = new MainViewModel();
+        foreach (var (page,handlers) in pages)
+        {
+            foreach (var name in handlers)
+            {
+                var method = page.GetType().GetMethod(name,BindingFlags.NonPublic | BindingFlags.Instance)
+                    ?? throw new MissingMethodException(name);
+                var click = method.CreateDelegate<EventHandler<RoutedEventArgs>>(page);
+                page.DataContext = null;
+                Dispatch(() => click(new Button(), new RoutedEventArgs(Button.ClickEvent)));
+                page.DataContext = detached;
+                Dispatch(() => click(page, new RoutedEventArgs(Button.ClickEvent)));
+                Dispatch(() => click(new Button(), new RoutedEventArgs(Button.ClickEvent)));
+                check(SmokeApp.Picker.Requests == requests && !detached.HasLogSnapshot &&
+                    detached.MonitorComparison is null && detached.ArchivedSupply is null, "detached-page-"+name, "");
+            }
+        }
+        var unavailable = TestSheetDialog.Save(pages[0].Page, "unused", () => throw new InvalidOperationException());
+        check(unavailable.IsCompletedSuccessfully && unavailable.Result.Contains("Kein Dateidialog"),
+            "detached-page-does-not-render", "");
 
         // Deliver actual demo/replay timer callbacks on the UI thread, without manipulating the capture clock.
         var vm = new MainViewModel { TelemetryPath = Path.Combine(root, "ticks.json"), ColdDemo = true };
