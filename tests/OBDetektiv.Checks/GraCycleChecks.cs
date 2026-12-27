@@ -131,6 +131,13 @@ internal static class GraCycleChecks
         Reject(() => OBDetektiv.J2534.StandSessions.Review(session with { Gra = Local(a, Guid.NewGuid().ToString("N")) }),
             "valid recording assigned to a different profile in the stand log");
         var y=Local(b,profile);
+        Reject(() => GraCycleSeries.Build([a]), "single cycle as a series");
+        Reject(() => GraCycleSeries.Build(Enumerable.Repeat(a, GraCycleSeries.Limit + 1).ToArray()), "oversized series");
+        Reject(() => GraCycleSeries.Build([x, b]), "mixed sources in a series");
+        Reject(() => GraCycleSeries.Build([x, Local(b, Guid.NewGuid().ToString("N"))]), "mixed vehicle profiles in a series");
+        check(GraCycleSeries.Build([x, y]) is { Source: "offline-unverified", Cycles.Length: 2 } localSeries &&
+            localSeries.ProfileId == profile && localSeries.Summary.Contains("Keine Ursache belegt"),
+            "A consistent external series retains profile and evidential limits");
         check(GraCycles.Compare(x,y) is {Source:"offline-unverified",Changed:1,Same:11},"Matching unverified profiles stay unverified");
         Reject(()=>Local(a,""),"missing profile");
         Reject(()=>GraCycles.Compare(x,b),"mixed sources");

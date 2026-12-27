@@ -755,6 +755,8 @@ internal static class ManeuverSuggestionChecks
         CheckCounterchecks(check, joint, inconsistent, candidate, limited);
         CountercheckPriorityChecks.Run(check, pressure, gap.Findings[number - 1],
             limited.Findings.Single(f => f.MetricId == "rail"));
+        CountercheckPriorityChecks.ReferenceControls(check, pressure,
+            fuel.Findings.Single(f => f.MetricId == "fuel-rate"), stoppedGap.Findings.Single(f => f.MetricId == "map"));
         CountercheckPriorityChecks.MissingEvidence(check, noSamples,
             idleOnly.Findings.Single(f => f.MetricId == "fuel-rate"),
             Stopped(null, false).Findings.Single(f => f.MetricId == "map"));

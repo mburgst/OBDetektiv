@@ -72,6 +72,7 @@ public static class ElmBatteryTest
             string msg = a.Voltage is { } v ? $"Erste Spannung {v.ToString("0.00", CultureInfo.GetCultureInfo("de-DE"))} V außerhalb 11,8–15,5 V. Batterie zuerst laden, dann den Test wiederholen." : a.Advice;
             return new(trace, a.State, msg, [], [], source);
         }
+        if (trace.Samples.Length == 0) throw new InvalidDataException("Batteriemessung fehlt nach erfolgreicher Adapterprüfung.");
         var points = new List<BatteryPoint>();
         long previous = 0;
         DateTimeOffset? previousUtc = a.VoltageUtc;
@@ -89,7 +90,12 @@ public static class ElmBatteryTest
             else
             {
                 if (i != trace.Samples.Length - 1) throw new InvalidDataException("Messwerte nach Stopp.");
-                state = s.Exchange.Outcome == "received" ? "invalid" : s.Exchange.Hex.Length == 0 ? "timeout" : s.Exchange.Outcome;
+                state = s.Exchange switch
+                {
+                    { Outcome: "incomplete", Hex.Length: 0 } => "timeout",
+                    { Outcome: "incomplete" or "interrupted" } => s.Exchange.Outcome,
+                    _ => "invalid"
+                };
                 message = $"Stopp nach {points.Count} Messungen ({state}). Bis dahin gemessene Werte sind ausgewertet.";
             }
         }

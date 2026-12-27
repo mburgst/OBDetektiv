@@ -209,6 +209,7 @@ internal static class ElmLinkChecks
         check(Battery(battery).Points.Count == b.Samples.Length && batteryLink.Closes == 1, "Fake clock drives all battery samples");
         var one = battery.Samples[0];
         foreach (var trace in new[] { battery with { Seconds = 14 }, battery with { Samples = [null!] },
+            battery with { Samples = [] },
             battery with { Samples = [one with { Ms = -1 }] }, battery with { Samples = [one with { Ms = 999999 }] },
             battery with { Samples = [one with { Exchange = one.Exchange with { ReceivedUtc = utc.AddDays(-1) } }] },
             battery with { Samples = [one with { Exchange = one.Exchange with { ReceivedUtc = utc.ToOffset(TimeSpan.FromHours(1)) } }] },

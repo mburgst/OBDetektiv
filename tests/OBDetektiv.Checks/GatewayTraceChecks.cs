@@ -63,6 +63,24 @@ internal static class GatewayTraceChecks
                 frames[7] with {Direction="tx",CanId=frames[4].CanId,Hex="B1"},..frames[^2..]];
             Reject(negative,state);
             Test(Read(negative).Services.Single().NegativeCode==Convert.ToInt32(code,16),"NRC "+code);
+
+            var first = negative.ToArray();
+            first[4] = first[4] with { Hex = "10 00 02 1A 9B" };
+            var identity = Tp20GatewayTrace.Parse(ReportJson.Serialize(c with
+                { Schema = Tp20GatewayTrace.FirstSchema, Frames = first }));
+            Test(identity.State == state && identity.ChannelClosed && identity.PartCandidate == null &&
+                identity.FirstService == "1A 9B" && !identity.RouteConfirmed, "identity first " + state);
+
+            // Replace one reply with a terminal single-frame negative, retaining its receive sequence.
+            foreach (var (index, pci, ack, service) in new[] { (34, "16", "B7", "1A 9B"), (47, "1E", "BF", "1A 91") })
+            {
+                Tp20Frame[] stopped = [..frames[..index], frames[index] with { Hex = pci + " 00 03 7F 1A " + code },
+                    frames[index + 1] with { Direction = "tx", CanId = frames[4].CanId, Hex = ack }, ..frames[^2..]];
+                Reject(stopped, state);
+                var last = Read(stopped).Services[^1];
+                Test(last.Request == service && last.NegativeCode == Convert.ToInt32(code, 16),
+                    "later " + service + " retains " + state);
+            }
         }
         Test(Read([..frames[..30],..frames[^2..]]) is {State:"record-only",PartCandidate:null,Pairs.Length:3},
             "no identity without second service");

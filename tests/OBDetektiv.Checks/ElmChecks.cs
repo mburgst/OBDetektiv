@@ -13,6 +13,11 @@ internal static class ElmChecks
             try{action();}catch(InvalidDataException){check(true,reason);return;}
             throw new Exception(reason);
         }
+        Invalid(() => ElmFaults.DecodeCanPayload([], "7E8"), "Missing CAN frame");
+        Invalid(() => ElmFaults.DecodeCanPayload(["7E8 01 43"], "7E"), "Short expected CAN identifier");
+        Invalid(() => ElmFaults.DecodeCanPayload(["7E8 01 43"], "7EX"), "Non-hexadecimal expected CAN identifier");
+        Invalid(() => ElmVehicleData.Decode(new("0902", "received", "", null)), "Unsupported information request");
+        InterruptedChecks(check);
         foreach (var example in ElmLab.Scenarios)
         {
             var run = ElmLab.Run(example.Id);
@@ -135,11 +140,33 @@ internal static class ElmChecks
             {State:"communication-error",Identity:not null,Voltage:null,Closed:false,Stop:true},"ELM combined read and release failure survives replay");
     }
 
-    private sealed class Fixture : IElmLink
+    private static void InterruptedChecks(Action<bool, string> check)
+    {
+        foreach (Exception failure in new Exception[]
+            { new IOException(), new TimeoutException(), new InvalidOperationException(), new UnauthorizedAccessException() })
+        {
+            var battery = new Fixture { Interrupt = failure };
+            var series = ElmBatteryTest.Run(battery, "DEMO", ElmBatteryTest.MinSeconds, simulation: true);
+            check(series.Samples is [_, { Exchange: { Outcome: "interrupted", Hex: "", ReceivedUtc: null } }] &&
+                ElmBatteryTest.ReviewSimulation(series) is { State: "interrupted", Points: [{ Volts: 12.5 }] } &&
+                battery.CloseCount == 1 && battery.Commands.Count == 4,
+                $"Battery read interrupted by {failure.GetType().Name} keeps only the preceding sample");
+
+            var snapshot = new Fixture { Interrupt = failure };
+            var trace = ElmVehicleData.Run(snapshot, "DEMO", simulation: true);
+            check(trace.Setup is [{ Outcome: "interrupted", ReceivedUtc: null }] && trace.Requests.Length == 0 &&
+                ElmVehicleData.ReviewSimulation(trace) is { State: "interrupted", Data: null } &&
+                snapshot.CloseCount == 1 && snapshot.Commands.Count == 2,
+                $"Snapshot interrupted by {failure.GetType().Name} stops before acquiring data");
+        }
+    }
+
+    private sealed class Fixture : IElmDataLink
     {
         public string Initial { get; init; } = "";
         public string Id { get; init; } = "ATI\rELM327 v1.3a\r\r>";
         public string Volts { get; init; } = "12.50V\r>";
+        public Exception? Interrupt { get; init; }
         public bool BreakVoltage { get; init; }
         public bool BreakClose { get; init; }
         public long Milliseconds { get; private set; }
@@ -156,9 +183,12 @@ internal static class ElmChecks
             _next = Milliseconds + 10;
             return b;
         }
+        public void Send(ElmFaultStep step) => throw Interrupt ?? new Exception("Unexpected setup");
+        public void SendCommand(string command) => throw new Exception("Unexpected data request");
         public void Send(ElmRequest command)
         {
             Commands.Add(command);
+            if (Commands.Count == 4 && Interrupt != null) throw Interrupt;
             if (command == ElmRequest.ReadVoltage && BreakVoltage) throw new IOException();
             _queue = new(Encoding.ASCII.GetBytes(command == ElmRequest.Identify ? Id : Volts));
         }

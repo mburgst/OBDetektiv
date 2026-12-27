@@ -542,6 +542,30 @@ try{
     try{HistoryBackup.Copy(bad,Path.Combine(backupDir,"bad-copy.db"));throw new Exception("Corrupt DB accepted");}catch(Microsoft.Data.Sqlite.SqliteException){Console.WriteLine("PASS: Corrupt backup rejected");}
     Assert(!File.Exists(Path.Combine(backupDir,"bad-copy.db")),"Corrupt backup never published");
     var logs=Path.Combine(backupDir,"logs");Assert(OperationalLog.Append(logs,OperationCategory.AdapterProbe,OperationOutcome.TimedOut,42),"Operational metadata written");
+    foreach (var (category, outcome, duration) in new[]
+    {
+        ((OperationCategory)99, OperationOutcome.Completed, 0),
+        (OperationCategory.OtherWorker, (OperationOutcome)99, 0),
+        (OperationCategory.OtherWorker, OperationOutcome.Completed, -1)
+    })
+    {
+        try
+        {
+            OperationalLog.Append(logs, category, outcome, duration);
+            throw new Exception("Invalid log metadata accepted");
+        }
+        catch (ArgumentOutOfRangeException) { Assert(true, "Invalid operation metadata cannot add a log entry"); }
+    }
+    var fullLogs = Path.Combine(backupDir, "full-logs");
+    Directory.CreateDirectory(fullLogs);
+    var day = DateTime.UtcNow.Date;
+    foreach (var date in new[] { day, day.AddDays(1) })
+    {
+        using var limitFile = File.Create(Path.Combine(fullLogs, $"operations-{date:yyyyMMdd}.jsonl"));
+        limitFile.SetLength(1024 * 1024);
+    }
+    Assert(!OperationalLog.Append(fullLogs, OperationCategory.OtherWorker, OperationOutcome.Completed, 1) &&
+        Directory.GetFiles(fullLogs).All(f => new FileInfo(f).Length == 1024 * 1024), "A full daily log remains unchanged");
     var log=File.ReadAllText(Directory.GetFiles(logs).Single());using var doc9=System.Text.Json.JsonDocument.Parse(log);
     Assert(doc9.RootElement.EnumerateObject().Count()==5&&!log.Contains("private-name")&&!log.Contains("private-note"),"Strict operational metadata fields");
 }finally{Directory.Delete(backupDir,true);}
@@ -889,6 +913,16 @@ Assert(InvestigationPlan.Review(noted).Documented.Single(i=>i.Step.Id=="primary/
 Assert(InvestigationPlan.Review(merged).Pending.All(i=>i.Step.Id!="primary/transfer-resume"),"New evidence removes obsolete recommendation");
 Assert(InvestigationPlan.Review(DiagnosticDossier.NewTelemetry("coolant",external,"unknown")).PrimarySource==ExternalMeasurements.Source,"Investigation retains external primary source");
 Reject(()=>InvestigationPlan.FromCase(dossierReview,HypothesisWorkbench.Review(merged)),"Cross-revision links rejected");
+{
+    var currentCase = HypothesisWorkbench.EvaluateWithAcquisition(dossierDemo);
+    var updatedCase = HypothesisWorkbench.EvaluateWithAcquisition(merged);
+    Reject(() => NextInvestigation.FromCase(dossierReview, updatedCase.Hypotheses, investigation, currentCase.Acquisition),
+        "The next investigation cannot reuse hypotheses from another revision");
+    Reject(() => NextInvestigation.FromCase(dossierReview, currentCase.Hypotheses, InvestigationPlan.Review(merged), currentCase.Acquisition),
+        "The next investigation cannot reuse a plan from another revision");
+    Reject(() => NextInvestigation.FromCase(dossierReview, currentCase.Hypotheses, investigation, updatedCase.Acquisition),
+        "The next investigation cannot reuse acquisition advice from another revision");
+}
 Console.WriteLine("CSV wizard and investigation graph checks added.");
 
 // Closed virtual vehicle: exercise the actual dossier and qualitative hypothesis engine.
@@ -938,6 +972,9 @@ Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(stoppedAfter
 Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 25)).Rules.Single().Finding == "insufficient-conditions", "No comparable load is not repair verification");
 Assert(RepairComparison.Compare(eventPackage, loadBefore, repairAfter).Rules.Single().Finding == "insufficient-conditions", "Unknown load keeps recheck open");
 Assert(RepairComparison.Compare(eventPackage, loadBefore, UnderLoad(repairAfter, 82)).Rules.Single().Interpretation.Contains("Unter diesen Bedingungen"), "Comparable load supports limited nonrecurrence only");
+Assert(repairReport.Rules.Single().Interpretation.Contains("Lastvergleich offen") &&
+    RepairComparison.Compare(eventPackage, loadBefore, repairAfter).Rules.Single().Interpretation.Contains("Nachprüfung offen"),
+    "Both insufficient conditions and a later absence leave the repair check open");
 Assert(repairReport.Rules.Single().Finding=="not-observed-later"&&repairReport.Rules.Single().Before.MatchingSamplePercent==100&&repairReport.Rules.Single().After.MatchingSamplePercent==0,"Observed change, not repair verdict");
 Assert(RepairComparison.Compare(eventPackage,repairBefore,EventRecording(EventFrame(10,85))).Rules.Single().Finding=="insufficient-observation","Short capture cannot establish nonrecurrence");
 Assert(RepairComparison.Compare(eventPackage,repairBefore,EventRecording(EventFrame(10,85),EventFrame(11,null),EventFrame(12,85))).Rules.Single().Finding=="insufficient-observation","Unknown breaks opportunity");
@@ -1788,6 +1825,7 @@ Console.WriteLine("Dossier reference checks passed.");
     var withOldEditNote=DiagnosticDossier.Annotate(initialEdit,reviewBeforeEdit.EvidenceRevision,reviewBeforeEdit.NextUnreviewed!.Id,"blocked","Synthetic note");
 
     var reformatted=withOldEditNote.Signals!.Replace("\n","\r\n").Replace("resume;01;?;?;?\r\n","");
+    Reject(()=>DossierSignalEdits.Preview(withOldEditNote,reformatted,"other"),"Unknown gearbox cannot reclassify a manual draft");
     var unchangedDraft=DossierSignalEdits.Preview(withOldEditNote,reformatted);
     Assert(!unchangedDraft.Review.HasChanges&&ReferenceEquals(unchangedDraft.Updated,withOldEditNote)&&
         unchangedDraft.Review.RetainedDigitalSteps.Count==2,"Formatting and omission of a wholly unknown row preserve the case revision and digital captures");
@@ -1859,7 +1897,17 @@ Console.WriteLine("Dossier signal editing checks passed.");
     Assert(definitionResult.Modules.Single(x=>x.Address=="03") is {State:"identity-not-observed",ReferenceState:"reference-no-response"}&&
         definitionResult.Modules.Single(x=>x.Address=="02") is {State:"identity-incomplete",ReferenceState:"reference-response"},"Silence and incomplete identity are separate match outcomes");
     Assert(definitionResult.SyntheticProfilesExcluded==1&&definitionResult.Modules.SelectMany(x=>x.Candidates).All(d=>d.Id!="test-synthetic"),"Synthetic profile with matching identity text stays outside the manual comparison");
+    foreach (var unusable in new[]
+    {
+        ReferenceScans.Demo(true),
+        moduleReference with { Modules = [new("01", "not-tested", "unknown")] }
+    })
+        Reject(() => DiagnosticDossier.Review(matchedDossier with
+            { ReferenceSnapshot = new(referenceId, testProfile, unusable) }),
+            "A manual case cannot treat a simulated or untested module as an independent observation");
     var syntheticOnly=DossierDefinitionMatching.Review(matchedDossier,matchCatalog with{Signals=[synthetic]});
+    Assert(DossierDefinitionMatching.Summary(syntheticOnly).Contains("Kein Profil für dieses Modul"),
+        "Summary never promotes a synthetic profile to a manual match");
     Assert(syntheticOnly.Modules.Single(x=>x.Address=="01") is {State:"module-profile-missing",CatalogProfilesForModule:0},"Missing manual module profile remains explicit even when a synthetic profile exists");
     foreach(var wrongIdentity in new[]{engine.Ecu with{PartNumber="test-engine"},engine.Ecu with{Module="1"},engine.Ecu with{Protocol="kwp2000"}})
     {

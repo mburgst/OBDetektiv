@@ -93,6 +93,71 @@ internal static class CountercheckPriorityChecks
             "A manual fallback for unsupported channels needs independent readings");
     }
 
+    internal static void ReferenceControls(Action<bool, string> check, RecurringManeuverFinding pressure,
+        RecurringManeuverFinding fuel, RecurringManeuverFinding stopped)
+    {
+        static ManeuverCountercheck Control(RecurringManeuverFinding f, string id) =>
+            Decide(f, (id, Inconclusive)).Plan.Counterchecks.Single(c => c.CauseId == id);
+
+        try
+        {
+            ManeuverChecks.Mechanism(pressure.Reference, "unknown", higher: false, pairedAir: false);
+            check(false, "Unknown metric selected a mechanism");
+        }
+        catch (ArgumentOutOfRangeException ex) { check(ex.ParamName == "id", "Unknown metric cannot imply a cause"); }
+        var regular = Control(pressure, "measurement").Capture!;
+        var plan = new ManeuverCheckPlan([], []) { Capture = regular };
+        check(plan.Capture != null && plan.CaptureFor(plan.Capture.CauseId) == plan.Capture &&
+            plan.CaptureFor("missing") == null, "A missing cause cannot borrow the regular capture");
+        var independent = Control(stopped, "pressure-reference");
+        check(independent is { Effort: { Source: CountercheckSource.Pressure, Minutes: 5 }, Benefit.Limitation: null } &&
+            independent.Capture?.PairCheck?.ReferenceBaro != null,
+            "An engine-off pair with a known reference remains comparable");
+        var selected = Decide(stopped, ("pressure-reference", Inconclusive));
+        var cause = selected.Hypotheses.Single(h => h.Id == "pressure-reference");
+        var incomplete = independent.Capture! with { PairCheck = null };
+        check(CountercheckBenefit.Assess(selected, cause, incomplete).Limitation?.Contains("Druckpaar") == true,
+            "An absent pair definition does not imply a known reference pressure");
+        check(CountercheckEffort.Estimate(regular with { PairCheck = null }).Source == CountercheckSource.Independent,
+            "Without a specified metric, a pair cannot assume an engine-off pressure source");
+
+        var lower = pressure.ReferenceSections.Single(s => ManeuverSample.LowerDrive(s.Section));
+        var main = pressure.ReferenceSections.Single(s => s.Section == pressure.Reference);
+        var otherMotion = lower.Section.Motion == DrivingMotion.Steady ? DrivingMotion.Accelerating : DrivingMotion.Steady;
+        foreach (var other in new[]
+        {
+            lower with { Section = lower.Section with { Motion = otherMotion } },
+            lower with { Section = lower.Section with { Temperature = EngineTemperatureState.Cold } },
+            lower with { Values = lower.Values.Where(v => v.Key != "maf").ToDictionary() }
+        })
+        {
+            var changed = pressure with { ReferenceSections = [main, other] };
+            check(Control(changed, "air-path").Benefit.Limitation?.Contains("geringerer Last") == true,
+                "Lower load requires matching motion, temperature and complete channels");
+        }
+        var values = main.Values.ToDictionary();
+        values["map"] = values["map"] with { Median = null };
+        check(Control(pressure with { ReferenceSections = [main with { Values = values }, lower] }, "air-path")
+                .Benefit.Limitation?.Contains("gültige Vergleichswerte") == true,
+            "A mean without a usable median cannot establish the reference");
+
+        var drive = fuel.ReferenceSections.Single(s => ManeuverSample.WarmLoadedDrive(s.Section));
+        var idle = fuel.ReferenceSections.Single(s => s.Section == fuel.Reference);
+        var atLimit = Control(fuel with { Resources = new(15, CountercheckSource.Extended) }, "fuel-demand");
+        check(atLimit is { Effort: { Source: CountercheckSource.Extended, Minutes: 15 },
+            Benefit.Limitation: null, DeferredReason: null, Priority: 1 },
+            "A complete warm fuel comparison fits the exact extended-recording budget");
+        foreach (var section in new[] { idle.Section with { Temperature = EngineTemperatureState.Cold }, drive.Section })
+        {
+            var changed = fuel with { Reference = section, ReferenceSections = [idle with { Section = section }, drive] };
+            check(Control(changed, "fuel-demand").Benefit.Limitation?.Contains("warmer Leerlauf") == true,
+                "A valid drive alone does not establish warm idle");
+        }
+        var partial = drive with { Values = drive.Values.Where(v => v.Key != "fuel-rate").ToDictionary() };
+        check(Control(fuel with { ReferenceSections = [idle, partial] }, "fuel-demand").Benefit.Limitation != null,
+            "A loaded drive without a fuel reading is not a control");
+    }
+
     internal static void MissingEvidence(Action<bool, string> check, RecurringManeuverFinding noSamples,
         RecurringManeuverFinding idleOnly, RecurringManeuverFinding unpaired)
     {

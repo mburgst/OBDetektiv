@@ -12,6 +12,67 @@ internal static class OfflineImportBoundaryChecks
             catch (InvalidDataException) { check(true, $"Refused {what}"); }
         }
 
+        void InvalidChoice(Action load, string what)
+        {
+            try { load(); check(false, $"Accepted {what}"); }
+            catch (ArgumentException) { check(true, $"Refused {what}"); }
+        }
+
+        const UdsReadOperation part = UdsReadOperation.PartNumber;
+        foreach (var (nrc, reason) in new (byte, string)[]
+        {
+            (0x11, "Service"), (0x12, "Subfunktion"), (0x21, "keine Wiederholung"),
+            (0x22, "Bedingungen"), (0x31, "Bereichs"), (0x33, "Zugriff verweigert"), (0xEF, "0xEF")
+        })
+        {
+            var negative = UdsRead.Offline(part, $"7F22{nrc:X2}");
+            check(negative.Reply.Kind == UdsReplyKind.Negative && negative.Reply.NegativeCode == nrc &&
+                negative.Reply.Detail.Contains(reason) && negative.Identity == null && negative.Faults == null,
+                $"Negative reply {nrc:X2} preserves the reason without inventing evidence");
+        }
+        check(UdsRead.Classify(part, []).Kind == UdsReplyKind.Invalid &&
+            UdsRead.Classify(part, new byte[4095]).Kind == UdsReplyKind.Unrelated &&
+            UdsRead.Classify(part, new byte[4096]).Kind == UdsReplyKind.Invalid &&
+            UdsRead.Classify(part, [0x7F, 0x22]).Kind == UdsReplyKind.Invalid &&
+            UdsRead.Classify(part, [0x7F, 0x19, 0x31]).Kind == UdsReplyKind.Unrelated,
+            "Incomplete, oversized and unrelated replies stay distinct");
+        Invalid(() => UdsRead.Offline(part, new string('0', 16001)), "oversized offline response");
+        InvalidChoice(() => UdsRead.Request((UdsReadOperation)99), "unknown UDS operation");
+        InvalidChoice(() => UdsRead.ParseOperation("unknown"), "unknown UDS operation name");
+        InvalidChoice(() => UdsRead.Demo((UdsReadOperation)99, "positive"), "unspecified UDS demonstration");
+        InvalidChoice(() => UdsRead.Demo(UdsReadOperation.PartNumber, "unknown"), "unknown UDS scenario");
+        InvalidChoice(() => ElmFaults.Command((ElmFaultStep)99), "unlisted ELM step");
+        InvalidChoice(() => ObdFaults.ParseMode([], 0), "unlisted OBD fault mode");
+        InvalidChoice(() => Gd101IdentityLab.Sample("unknown"), "unlisted identity address");
+        InvalidChoice(() => Gd101IdentityLab.Sample("19", "unknown"), "unlisted identity scenario");
+        InvalidChoice(() => ElmBatteryLab.Run("unknown"), "unknown battery example");
+        Invalid(() => VisitSnapshot.OriginText((VisitOrigin)99), "undefined visit origin");
+        Invalid(() => ObdFaults.HistorySource(ObdFaults.Parse([0x43, 0], "simulation", "7E8")),
+            "a synthetic positive-empty list as experimental history");
+        Invalid(() => FaultObservation.Index([new(DateTimeOffset.UnixEpoch, true, [new("unknown", true, [])])]),
+            "unknown fault list marked as read");
+        foreach (var id in new[] { "other", Guid.Empty.ToString("N"), new string('A', 32) })
+            Invalid(() => ModuleHistory.ReviewForLocalProfile(id, []), "noncanonical local profile");
+
+        foreach (var scenario in new[] { "no-route", "kwp", "wrong-id", "silent", "supply", "negative", "close" })
+        {
+            var observation = Gd101IdentityLab.Run("19", scenario);
+            check(!observation.Complete && !observation.LiveAllowed && observation.Limit.Contains("Offline"),
+                $"Incomplete identity example {scenario} never authorizes a live query");
+        }
+
+        var tp = Path.Combine(root, "independent-tp.json");
+        File.WriteAllText(tp, ReportJson.Serialize(Gd101Tp20Lab.Sample("19")));
+        var report = Gd101Tp20.Load(tp);
+        check(report is { Complete: true, Source: "simulation", LiveAllowed: false,
+            Schema: "autodiag.gd101-tp20-report.v1" } && report.Limit.Contains("Offline"),
+            "A complete TP trace loaded from disk never confirms a vehicle identity");
+        File.WriteAllText(tp, ReportJson.Serialize(new Tp20GatewayCapture(Tp20GatewayObservation.Schema,
+            "manual-unverified", "lab", DateTimeOffset.UnixEpoch, "offline example", "7F1A78")));
+        check(Tp20GatewayObservation.Load(tp) is { Source: "manual-unverified", State: "pending",
+            LiveAllowed: false, Pairs.Length: 0 }, "A pending gateway observation from disk cannot identify a module");
+        Invalid(() => Gd101Tp20.Load(tp), "gateway record as a complete TP dialogue");
+
         string path = Path.Combine(root, "independent-uds.json");
         var trace = new TraceDocument("autodiag.uds-trace.v1", "part", [new(4000, "7F 22 31")]);
         void Save(TraceDocument input) => File.WriteAllText(path, ReportJson.Serialize(input));

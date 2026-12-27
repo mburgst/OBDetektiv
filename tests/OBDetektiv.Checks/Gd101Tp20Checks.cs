@@ -12,6 +12,10 @@ internal static class Gd101Tp20Checks
             plan.All(t=>!t.LiveAllowed && t.Missing.Contains("tp-destination")) &&
             plan[1].Evidence=="different-variant-BA","comparison is never authorization");
 
+        Test(plan.All(t => t.Candidate.Contains("TP 2.0") && t.AdapterPath.Contains("GD101") &&
+            t.Q5Destination == "unverified" && t.Q5IdentityRequest == "unverified") &&
+            (plan[0] with { Address = "unknown" }).ComparisonOnly == "Kein Vergleich.",
+            "Transport descriptions cannot assign a route to an unknown module");
         foreach (var t in plan)
         {
             var c = Gd101Tp20Lab.Sample(t.Address);

@@ -107,6 +107,24 @@ internal static class EvidenceBoundaryChecks
             definition with {ResponsePrefixHex=new string('A',16001)},definition with {ResponsePrefixHex=" "},
             definition with {ResponsePrefixHex="A"},definition with {ResponsePrefixHex="ZZ"} })
             Invalid(()=>MeasurementDefinitions.Validate(catalog with {Signals=[bad]}),"Invalid local signal metadata");
+        var local = definition with { ResponsePrefixHex = "AA01", PayloadBytes = 4, Offset = 2,
+            Width = 2, ByteOrder = "big", Bit = null, Signed = false, Factor = 0.5, Bias = -1 };
+        DecodedSignal Decode(SignalDefinition signal, string hex) =>
+            MeasurementDefinitions.Decode(catalog with { Signals = [signal] }, signal.Id, signal.Ecu, hex);
+        check(Decode(local, "AA01FFFF").Value == 32766.5 &&
+            Decode(local with { Signed = true }, "AA017FFF").Value == 16382.5 &&
+            Decode(local with { ByteOrder = "little" }, "AA010001").Value == 127,
+            "Unsigned maximum, signed positive maximum and little-endian scaling stay distinct");
+        check(Decode(local with { Factor = double.MaxValue }, "AA010002") is { Value: null, Quality: "numeric-overflow" },
+            "An overflow cannot become a finite signal");
+        var uds = local with { Ecu = ecu with { Protocol = "uds" }, Validation = "unverified",
+            ResponsePrefixHex = "621234", Offset = 3, PayloadBytes = 5 };
+        check(Decode(uds, "6212340002") is { Source: "manual-unverified", Value: 0 } &&
+            Decode(uds, "6212350002") is { Quality: "response-mismatch", Value: null },
+            "An exact unverified prefix preserves zero and a different identifier stays unknown");
+        foreach (var bad in new[] { local with { Offset = 1 }, uds with { ResponsePrefixHex = "6212" },
+            uds with { ResponsePrefixHex = "611234" }, uds with { Offset = 2 } })
+            Invalid(() => MeasurementDefinitions.Validate(catalog with { Signals = [bad] }), "Prefix and data must not overlap");
         Invalid(()=>MeasurementDefinitions.Parse(null!),"Missing definitions");
         Invalid(()=>MeasurementDefinitions.Parse(new string('x',MeasurementDefinitions.MaxBytes+1)),"Definitions byte limit");
     }
