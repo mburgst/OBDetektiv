@@ -1457,3 +1457,42 @@ Unabhängig markierte reale Aufnahmen zur Prüfung der Zuordnung und Vergleichss
 ### Offen
 
 Die Startzeiten auf einem unbelasteten System erneut messen. Den praktischen Nutzen der Reihenfolge mit unabhängig beurteilten Aufnahmen prüfen und den manuellen Windows-Klicktest 12v ergänzen. Die automatisierten Prüfungen nutzten ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 27.12.2026 · Gemeinsame Prüfung von Messreihen und manuellen Gegenproben
+
+Die lokalen Commits `976784d`, `f35be2a` und `81f7a5b` sind über `f652b72` im lokalen Hauptzweig enthalten. Die zusätzlichen Tests berücksichtigen die Neubewertung aus `ed58a8e` und die gezielten Gegenproben aus `231222d`. Die Integration in `3ffa38d` und die Anpassung der Desktop-Tests in `443b120` erfolgten lokal. Der Messstand `9eac615` enthält auch die Priorisierung aus `e38823f` und die Tests zum Wechsel zwischen Empfehlungen mit gleicher oder unterschiedlicher Priorität.
+
+- Derselbe synthetische Vergleich dient als Grundlage für Desktop und CLI. Er deckt unter anderem fehlende Laststufen, widersprüchliche Druckwerte, doppelte Notizen und eine fehlende Referenz ab. Die Prüfung umfasst beide Richtungen an den Druckgrenzen und die Herkunft manuell eingegebener Paare.
+- Die Desktop-Tests prüfen Abbruch und Wiederholung der Dateiauswahl, eine laufende Auswahl, verworfene Vorschauen und das Entfernen einer bereits übernommenen Beobachtung. Eine Vorauswahl aus dieser Beobachtung muss dann entfallen.
+- Die Prüfungen der gezielten Gegenproben umfassen gegensätzliche Messhinweise und manuelle Entscheidungen, die Reihenfolge bei gemischten Befunden sowie das Öffnen, Wechseln und Verlassen einzelner Vorschläge. Eine abgebrochene Gegenprobe lässt den gespeicherten Befund unverändert.
+- Eine zweite SQLite-Verbindung schreibt und bestätigt eine Änderung, nachdem die erste Verbindung die Datenversion gelesen hat und bevor sie die Transaktion beginnt. Die Anwendung verwirft den veralteten Vergleich. Weitere Tests prüfen Archivgrenzen, Wiederherstellung und blockierte Pfade.
+- Die Gateway-Simulation verarbeitet auch Zeitüberschreitung, Abbruch und ein ungeklärtes Prozessende. 48 statische Prüfungen mit synthetischen PE-Dateien für x86, x64 und ARM64 halten fehlende Einträge, beschädigte Tabellen und ungültige Ziele auseinander.
+
+### Nachweise unter Windows
+
+- `dotnet --info` mit SDK 10.0.116, lokale Paketquellen und `pwsh -NoProfile -File ./validate-offline.ps1`. Zuerst 187 erfolgreiche Schritte nach der Integration, dann 203 auf dem erweiterten Zwischenstand. Mit dem Stand `9eac615` liefen 35 CLI-Schritte aus `validate-offline.ps1` erneut auf einer Kopie der synthetischen Testdaten. Sie prüfen unter anderem `visit-capture`, Speichern, Zurücknehmen und die neu hinzugekommenen Aussagen über Priorität und Auswirkung einer Gegenprobe.
+- `pwsh -NoProfile -File ./tools/check-coverage.ps1` auf `9eac615` nach `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2`. Der Build lief ohne Warnungen und Fehler. 6.723 C#-Prüfungen, 2.444 UI-Prüfungen und elf separate Prozessphasen bestanden.
+- Die CLI wurde über `tools/check-cli-coverage.ps1` mit dem Dateistand von `443b120` gemessen. 523 Prozessprüfungen, 70 Beispiele und 201 Schritte ohne erneuten Build liefen durch. Die CLI-Quellen, die beiden Python-Prüfprogramme und das Messskript sind in beiden Ständen identisch. Die Auswertung im Core und einzelne Prüfbedingungen in `validate-offline.ps1` haben sich seitdem geändert. Der Gesamtwert kombiniert daher zwei Messläufe.
+- `start.ps1 -Prepare` und `tools/measure-startup.ps1 -Runs 3 -Verbose` mit temporärem Profil. Bei paralleler Last auf einem Zwischenstand vor `231222d` dauerte die Navigation bis zu 18.122 ms. Auf `9eac615` meldete die erste Serie vor einem Messwert `No responsive native window`. Der Wiederholungslauf mit unverändertem Skript und drei frischen Profilen ergab 4.620 und 5.370 ms im Median, maximal 5.218 und 15.006 ms. Bei fünf weiteren Starts mit `-Runs 5 -Verbose` lagen Fenster und Navigation im Median bei 3.401 und 3.993 ms, maximal bei 3.599 und 4.182 ms. Alle acht ausgewerteten Prozesse endeten regulär. Der erste Fehlversuch ist in keinem Median enthalten. Das Fünf-Sekunden-Ziel ist nicht durchgängig belegt.
+- `tools/verify_source.py`, `tools/check_source_history.py`, `tools/check_docs.py`, Python-Unittests, `git diff --check` und `git fsck --connectivity-only --no-dangling` bestanden.
+
+### Abdeckung aus den summierten LCOV-Zählern
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 4.664 / 4.893 | 95,32 % | 7.167 / 7.229 | 99,14 % |
+| Core | 13.658 / 14.476 | 94,35 % | 10.453 / 10.535 | 99,22 % |
+| History | 424 / 442 | 95,93 % | 615 / 615 | 100,00 % |
+| J2534 | 2.163 / 2.491 | 86,83 % | 1.613 / 1.770 | 91,13 % |
+| CLI | 1.782 / 2.068 | 86,17 % | 903 / 1.083 | 83,38 % |
+| Gesamt | 22.691 / 24.370 | 93,11 % | 20.751 / 21.232 | 97,73 % |
+
+Die Vergleichsmessung zu `f35be2a` lag bei 92,54 % der Zweige insgesamt und 95,13 % im Desktop. Die neue Messung umfasst zusätzliche Funktionen einschließlich der Priorisierung von Gegenproben. Die Modulgrenzen blieben gleich. Es gab keine zusätzlichen Ausschlüsse. Insgesamt sind 77 Zweige weniger offen. Im Desktop kamen 292 Zweige hinzu, davon sind im Saldo 287 zusätzlich abgedeckt. Die Zahl der offenen Desktop-Zweige stieg deshalb von 224 auf 229.
+
+Vollständig erfasst sind die Zweige in `ManeuverCountercheck` (90/90), `ManeuverCaptureReview` (92/92), `ManeuverPairCheck` (50/50), `ManeuverSignals` (78/78) und `ManeuverCheckHistory.cs` (38/38). `VisitCheckGuide` erreicht 212 von 216 Zweigen.
+
+### Offen
+
+1.679 Zweige sind ohne Treffer, davon 229 im Desktop. Dazu gehören defensive Zustandsprüfungen, generierter Code, Fehlerpfade der CLI und native Treiberpfade. Der simulierte Startfehler prüft die Rücknahme der Prozesspriorität. Ein echter Fehler beim Erzeugen des nativen Fensters bleibt offen. Als Nächstes Fehler der Zwischenablage und abweichende Windows-Umgebungen prüfen. Die restlichen Zweige sind noch nicht vollständig nach Erreichbarkeit eingeordnet.
+
+Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Der manuelle Windows-Klicktest und die Hardwareabnahme stehen aus. Die Preview wurde nicht veröffentlicht.
