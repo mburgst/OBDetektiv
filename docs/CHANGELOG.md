@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Fahrzeugprofil** · Die Hubraumerkennung liest jetzt auch Angaben wie `1968 cm³ TDI`. Unlesbare Zahlenfolgen bleiben unbekannt.
+- **Offline-Prüfung** · Neue Tests prüfen widersprüchliche Referenzscans, beschädigte Terminversionen, den Vergleich von Fahrmanövern und den Umgang mit abgebrochenen Messungen. Die Oberfläche behält eine vollständige frühere Lesung mit einem Hinweis auf den fehlgeschlagenen Folgeversuch.
 - **Diagnosedaten** · Unvollständige ELM-Antworten und widersprüchliche Zeitangaben werden beim Einlesen abgewiesen. Nach einer ungültigen Mode-03-Antwort bleibt sichtbar, dass keine Aussage über Fehlerfreiheit möglich ist.
 - **Wartungsplan und Berichte** · Nicht darstellbare Folgetermine werden beim Bearbeiten erkannt. Das Fahrdiagramm entfällt bei unbrauchbarer Achsenskalierung. Die gespeicherten Werte bleiben erhalten.
 - **Offline-Tests** · Synthetische Antworten prüfen die Desktop-Freigaben, den Abbruch und die feste Reihenfolge der Motorabfragen. Weitere Tests decken unter anderem fehlende Messwerte, Zündzyklen, lokale Datenbankeinträge, Archivgrenzen und die CLI ab.

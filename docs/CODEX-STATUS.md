@@ -1098,3 +1098,38 @@ Die Zuordnung markiert zeitliche Nähe. Es gibt keine Interpolation, automatisch
 ### Grenzen und nächste Schritte
 
 Die Fenster sind heuristische Vergleichsregeln. Gang, Steigung und Pedalstellung bleiben offen. Der Vergleich ersetzt keine Prüfung der Ursache oder der Reparatur. Die persönliche Abnahme nach [Windows-Klicktest 12j](WINDOWS-KLICKTEST.md) und die Prüfung an unabhängig markierten privaten Aufzeichnungen stehen aus. Alle Laufzeittests verwendeten isolierte Testdaten. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.
+
+## 27. Dezember 2026 · Grenzfälle bei Messreihen, Adapterantworten und Terminvergleichen
+
+### Geprüfter Stand
+
+- Die lokale Messung umfasst die fünf Produktmodule einschließlich Zeitabgleich und Manöververgleich. Die CLI lief auf `15ecdec`. Stand `b3a1980` ergänzt ausschließlich C#- und UI-Tests. Der Produktcode ist identisch. Verglichen wird mit der letzten Messung von `f463c83` mit Tests bis `cb4f1e8` (94,83 % der Zeilen und 85,01 % der Verzweigungen).
+- Bei `cm³` erkannte die Hubraumerkennung das Ende der Einheit nach der hochgestellten Ziffer nicht. Der Test für `600 cm³` schlug vor der Korrektur fehl. Jetzt werden unter anderem `1968 cm³ TDI` und die Plausibilitätsgrenzen geprüft. Nicht unterstützte Ziffernfolgen bleiben unbekannt.
+- Die Tests prüfen alle 16 Kombinationen der Erreichbarkeit zweier Referenzbeobachtungen und unterscheiden fehlende, abgelehnte und leere Antworten. Sie simulieren außerdem fehlerhafte gespeicherte Adapterdaten, vertauschte Journalzuordnungen, abgebrochene Lesungen und beschädigte Terminversionen in temporären Dateien und Datenbanken.
+- Die UI-Prüfungen umfassen Mehrfachauswahl und Abbruch, bearbeitete Entwürfe während der Dateiauswahl, Messreihenkopien mit und ohne Profil sowie Thermostat- und Werkstattansichten nach einem fehlgeschlagenen Folgeversuch. Der Manöververgleich prüft unter anderem einseitige Abschnitte, fehlende Werte, kurze Verläufe und Zeitgleichstände.
+
+### Abdeckung
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 9.350 / 9.465 (98,78 %) | 12.126 / 13.080 (92,71 %) |
+| History | 494 / 502 (98,41 %) | 342 / 382 (89,53 %) |
+| Desktop | 6.239 / 6.532 (95,51 %) | 3.328 / 4.372 (76,12 %) |
+| J2534 | 1.591 / 1.768 (89,99 %) | 2.131 / 2.491 (85,55 %) |
+| Vier Hauptmodule | 17.674 / 18.267 (96,75 %) | 17.927 / 20.325 (88,20 %) |
+| CLI | 836 / 1.022 (81,80 %) | 1.651 / 1.998 (82,63 %) |
+| Produktcode einschließlich CLI | 18.510 / 19.289 (95,96 %) | 19.578 / 22.323 (87,70 %) |
+
+Die Summen verwenden die Treffer und Gesamtzahlen aus beiden LCOV-Dateien. Der Umfang wuchs um 648 messbare Verzweigungen. Offen sind 2.745 statt 3.248, also 503 weniger. Der Vergleich umfasst auch hinzugekommenen Produktcode. Für 322 der offenen Verzweigungen fehlen in LCOV die zugehörigen Zeilennummern. Generierte und native Integrationspfade bleiben in den Summen. Es wurden keine Abdeckungsfilter geändert.
+
+### Lokale Ausführung unter Windows
+
+- `dotnet restore OBDetektiv.slnx -p:NuGetAudit=false --ignore-failed-sources` und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -p:UseSharedCompilation=false` erfolgreich ohne Warnungen. Nach Ergänzungen die betreffenden Testprojekte in Release erneut gebaut. Keine Online-Paketprüfung.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.668 bestandenen C#-Prüfungen, 1.388 UI-Prüfungen und 11 Neustartphasen.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 432 Prozessprüfungen, 70 synthetischen Beispielen und 167 Schritten aus `validate-offline.ps1 -NoBuild`. Ein erster Gesamtlauf scheiterte an einer neuen Testannahme zur Profilzuordnung. Die Tests prüfen nun die Sperre für Simulationen ausdrücklich und verwenden für die Dateiprüfung eine lokale JSON-Datei. Der Wiederholungslauf bestand vollständig. Die einzelnen Prüfzahlen überschneiden sich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 3 -Verbose` mit drei leeren lokalen Testprofilen. Fenster nach 1,012 bis 1,159 s, Navigation nach 1,258 bis 1,354 s. Alle drei Prozesse regulär beendet.
+- Sieben Python-Tests sowie `verify_source.py`, `check_source_history.py`, `check_docs.py` und `git diff --check` bestanden.
+
+### Verbleibende Aufgaben
+
+Weitere Softwarepfade betreffen unter anderem Abbrüche bei Dateidialogen, Terminwechsel während der Berichtserstellung und Fehler bei der Prozessüberwachung. Die Rohdaten trennen solche Fälle nicht automatisch von generiertem Code, defensiven Prüfungen und Gerätepfaden. Keine Aussage über die vollständige Ausschöpfung aller Offline-Fälle. Native Treiberfreigabe und Diagnose am Fahrzeug bleiben separat zu prüfen. Keine Hardware geöffnet, kein Push und keine Preview veröffentlicht.
