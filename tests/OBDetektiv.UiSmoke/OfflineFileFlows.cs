@@ -156,6 +156,19 @@ internal static partial class OfflineWorkflows
         Click("MarkEvents");
         check(vm.MeasurementMarkerRows.Count > 0, "dialog-event-markers", vm.EventStatus);
         Export("SaveEventReview");
+        var current = vm.ExportWorkspace().Recording;
+        var earlier = current with { Frames = current.Frames.Select(frame =>
+            frame with { CapturedAt = frame.CapturedAt.AddDays(-1) }).ToArray() };
+        var comparisonPath = Path.Combine(dir, "earlier-recording.json");
+        Telemetry.SaveNew(earlier, comparisonPath);
+        Click("CompareEvents", comparisonPath);
+        check(vm.RepairComparisonText.Contains("Vorher:") && vm.RepairComparisonText.Contains("Nachher:") &&
+            vm.RepairComparisonText.Contains(vm.ExportEventReview().PackageSha256), "compare-earlier-file", vm.RepairComparisonText);
+        var overlapping = Path.Combine(dir, "overlapping-recording.json");
+        Telemetry.SaveNew(current, overlapping);
+        Click("CompareEvents", overlapping);
+        check(vm.EventStatus.Contains("Vergleich fehlgeschlagen") && !vm.RepairComparisonText.Contains("Vorher:"),
+            "compare-reject-overlap-without-old-result", vm.EventStatus);
         NonLocal("SaveEventReview",()=>vm.EventStatus);
         NonLocal("SaveMeasurement",()=>vm.MeasurementStatus);
         NonLocal("SaveWorkspace",()=>vm.MeasurementStatus);
@@ -235,13 +248,18 @@ internal static partial class OfflineWorkflows
         Run(vm.ElmFaultsSimulateCommand);
         Export("SaveElmFaults");
         // Use only the test platform's in-memory clipboard, never the system clipboard.
-        if (window.Clipboard?.GetType().Assembly == typeof(Avalonia.Headless.HeadlessUnitTestSession).Assembly)
-        {
-            Click("CopyWorkshopText");
-            check(vm.WorkshopCopyStatus.Contains("kopiert"),"copy-simulated-workshop-note",vm.WorkshopCopyStatus);
-            Click("CopyVisitSummary");
-            check(vm.VisitStatus.Contains("kopiert"),"copy-simulated-visit-summary",vm.VisitStatus);
-        }
+        if (window.PlatformImpl?.GetType().Assembly != typeof(Avalonia.Headless.HeadlessUnitTestSession).Assembly ||
+            window.Clipboard is not { } clipboard)
+            throw new InvalidOperationException("Headless windows required for copy tests");
+        string? copied = null;
+        Click("CopyWorkshopText");
+        Dispatch(async () => copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+        check(vm.WorkshopCopyStatus.Contains("kopiert") && copied?.Contains("SIMULATION") == true && copied.Contains("P0300"),
+            "copy-simulated-workshop-note", vm.WorkshopCopyStatus);
+        Click("CopyVisitSummary");
+        Dispatch(async () => copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard));
+        check(vm.VisitStatus.Contains("kopiert") && copied?.Contains("Kurzbericht") == true && copied.Contains("SIMULATION"),
+            "copy-simulated-visit-summary", vm.VisitStatus);
         NonLocal("SaveElmFaults",()=>vm.ElmFileStatus);
         Run(vm.VehicleDataSimulateCommand);
         Click("CompareVehicleData", Export("SaveVehicleData"));
@@ -515,6 +533,7 @@ internal static partial class OfflineWorkflows
             check(!vm.ConfirmCycle && GraCycles.Load(target).Context.SupplyVolts == 12.5m,
                 "cycle-file-roundtrip", vm.CycleFileStatus);
 
+            ChartGaps(check);
             // Exercise the real Avalonia drawing paths for observed, missing and unsupported points.
             var time=DateTimeOffset.UnixEpoch;
             var trace=DigitalSignals.BeginManualEntry("resume") with { Samples=[
@@ -629,6 +648,59 @@ internal static partial class OfflineWorkflows
             }
             finally { if (dialog.IsVisible) dialog.Close(); }
         }
+
+        // Keep the preview bounded and tell the user which unit was inferred.
+        var unknown = Enumerable.Range(1, 13).Select(i => "extra" + i).ToArray();
+        var wide = new CsvImportDialog("seconds;Engine RPM;" + string.Join(';', unknown) +
+            "\n0.0;760;" + new string('x', 80) + new string(';', unknown.Length - 1));
+        var wideResult = wide.ShowDialog<TelemetryRecording?>(owner);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var controls = wide.GetLogicalDescendants().ToList();
+            var labels = controls.OfType<TextBlock>().Select(t => t.Text ?? "").ToArray();
+            check(labels.Any(t => t.Contains("Einheit angenommen") && t.Contains("extra12 …") && !t.Contains("extra13")) &&
+                labels.Any(t => t.Contains(new string('x', 60) + "…") && !t.Contains(new string('x', 61))),
+                "csv-preview-shows-assumptions-and-truncation", string.Join(" ", labels.Take(8)));
+            var separator = controls.OfType<ComboBox>().Single(c => c.SelectedItem is string s && s.StartsWith("Semikolon"));
+            separator.SelectedIndex = -1;
+            controls.OfType<Button>().Single(b => b.Content as string == "Spalten anzeigen")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(controls.OfType<TextBlock>().Any(t => t.Text?.Contains("Trennzeichen auswählen") == true) &&
+                !controls.OfType<Button>().Single(b => b.Content as string == "Vollständig prüfen").IsEnabled,
+                "csv-cleared-separator-invalidates-headers", "");
+        }
+        finally { wide.Close(null); }
+        check(wideResult.IsCompletedSuccessfully && wideResult.Result == null, "csv-wide-preview-cancel", "");
+
+        // Close before pumping the UI dispatcher. Dispatch drains the async-void handler,
+        // so an accidental late update to the closed dialog would be observable here.
+        var start = DateTimeOffset.UnixEpoch;
+        var longCsv = "Zeitstempel\tEngine RPM (rpm)\n" + string.Join('\n', Enumerable.Range(0, 1200)
+            .Select(i => $"{start.AddSeconds(i):O}\t800,5"));
+        var checking = new CsvImportDialog(longCsv);
+        var closed = checking.ShowDialog<TelemetryRecording?>(owner);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var controls = checking.GetLogicalDescendants().ToList();
+            Button Find(string caption) => controls.OfType<Button>().Single(b => b.Content as string == caption);
+            var status = controls.OfType<TextBlock>().Single(t => t.Text?.StartsWith("Zuordnung vollständig") == true);
+            string? lastStatus = null;
+            bool ready = false;
+            Dispatch(() =>
+            {
+                Find("Vollständig prüfen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                lastStatus = status.Text;
+                ready = Find("Messwerte übernehmen").IsEnabled;
+                if (!ready) Find("Automatisch zuordnen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Find("Abbrechen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+            check(closed.IsCompletedSuccessfully && closed.Result == null && status.Text == lastStatus &&
+                lastStatus?.Contains(ready ? "Geprüft:" : "wird geprüft") == true &&
+                Find("Messwerte übernehmen").IsEnabled == ready && Find("Zuordnung speichern").IsEnabled == ready, "csv-close-during-validation", status.Text ?? "");
+        }
+        finally { if (checking.IsVisible) checking.Close(); }
 
         // A close can arrive while a CSV mapping's destination is still being selected.
         var closing = new CsvImportDialog(iso);
