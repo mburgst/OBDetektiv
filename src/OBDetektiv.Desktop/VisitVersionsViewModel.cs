@@ -41,7 +41,8 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
     public string Notes { get; private set; } = "";
     public bool CanRestore { get; private set; }
     public string RestoreLabel => $"Stand {Selected?.Revision} wiederherstellen";
-    public IReadOnlyList<VisitChange> Changes { get; private set; } = [];
+    public VisitComparisonViewModel Table { get; private set; } = new(null);
+    public IReadOnlyList<VisitChange> Changes => Table.Summary;
     public bool HasChanges => Changes.Count > 0;
     public string LeftHeading => Selected is { } selected ? HeadingFor(selected) : "";
     public string RightHeading => HeadingFor(Later);
@@ -103,15 +104,15 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
             if (request != _request) return;
             if (Comparing)
             {
-                var changes = await Task.Run(() => _history.CompareVisitVersions(
+                var result = await Task.Run(() => _history.InspectVisitVersions(
                     Current.Id, Current.ProfileId, selected.Revision, later.Revision));
                 if (request != _request) return;
-                Show(changes.Count switch
+                Show(result.Summary.Count switch
                 {
                     0 => "Beide Stände haben denselben Inhalt.",
                     1 => "1 geänderter Bereich",
-                    _ => $"{changes.Count} geänderte Bereiche"
-                }, changes: changes);
+                    _ => $"{result.Summary.Count} geänderte Bereiche"
+                }, comparison: result);
             }
             else
             {
@@ -140,12 +141,13 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
         return string.Join(" · ", parts);
     }
 
-    private void Show(string summary, string? notes = null, IReadOnlyList<VisitChange>? changes = null)
+    private void Show(string summary, string? notes = null, VisitComparison? comparison = null)
     {
         Preview = summary;
         Notes = notes ?? "";
         CanRestore = notes != null && !Comparing;
-        Changes = changes ?? [];
+        Table = new(comparison);
+        Notify(nameof(Table));
         Notify(nameof(Preview));
         Notify(nameof(Notes));
         Notify(nameof(CanRestore));

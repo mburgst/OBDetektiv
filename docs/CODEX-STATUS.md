@@ -989,3 +989,27 @@ Die Arbeit begann auf `beed049`. Der reguläre Windows-Build enthält auch die z
 ### Grenzen und nächster Schritt
 
 Der Vergleich zeigt Änderungen am gespeicherten Inhalt. Er ordnet Messwerte nach ihrer Position im jeweiligen Datensatz und fasst längere Reihen mit einem Beispiel zusammen. Eine zeitliche Zuordnung unabhängiger Messungen oder eine Aussage zum Reparaturerfolg lässt sich daraus nicht ableiten. Für die persönliche Abnahme ist der [Windows-Klicktest 12g](WINDOWS-KLICKTEST.md) ergänzt. Ein Vergleich längerer privater Aufzeichnungen steht aus. Keine reale Treiber- oder Fahrzeugverbindung, keine Veröffentlichung.
+
+## 27.12.2026 · Alle Abweichungen in Messreihen
+
+Im [Standvergleich](TERMINE-UND-NACHPRUEFUNG.md) öffnet **Messdetails** die vollständige Liste der Abweichungen. Die Übersicht bleibt kompakt. Die Detailansicht unterstützt Filter, Vor- und Zurückblättern sowie die direkte Wahl einer Seite. Beim Wechsel der Messgröße beginnt die Auswahl auf Seite 1. Die ursprünglichen Rahmennummern bleiben erhalten.
+
+- Der Core vergleicht Messrahmen nach Position und die enthaltenen Messgrößen nach Kennung. Eine geänderte Rahmenzeit erscheint einmal. Einheit, Qualität und vorhandene Antwortzeiten begleiten die Messwerte. Fehlender Rahmen, fehlende Messgröße, Messung ohne Zahlenwert und gemessene Null sind getrennt erkennbar. Auch Spannungskurven, Fahrzeugwerte, Freeze Frames, Monitore und Bordtests lassen sich einzeln prüfen.
+- Der Vergleich liest zwei geprüfte Stände einmal ein und merkt sich die Abweichungen. Die Ansicht formatiert jeweils bis zu 20 Einträge. Blättern und Filtern benötigen keinen weiteren Datenbankzugriff. Die [CLI](HISTORY.md) bietet mit `history compare-visit PROFILE VISIT_ID EARLIER LATER --series PAGE` dieselben Seiten. Ausgabe und Daten bleiben lokal. Keine neue Abhängigkeit oder Änderung des Speicherformats.
+- Beim Klicktest blieb der vorherige Termin nach dem Öffnen im Auswahlfeld sichtbar, obwohl der Vergleich bereits zum neuen Termin gehörte. Beim Ersetzen der Liste löst die Oberfläche die bisherige Auswahl und zeigt dann den aktiven Termin an. Ein Regressionstest prüft die Zuordnung.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 159 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build ohne Warnungen und Fehler. 4.978 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Die CLI erkannte 20 Messabweichungen zwischen Stand 1 und 3 und keine bei reiner Notizänderung. Seite 0 und eine Seite außerhalb des Ergebnisses wurden abgelehnt. |
+| Abschließende Prüfungen nach Anpassung von Zeitformat und Terminauswahl | `dotnet build OBDetektiv.slnx -c Release --no-restore -m:1` ohne Fehler und Warnungen. C#-Prüfungen, elf Neustartprozesse und CLI-Seite mit 20 Unterschieden erneut bestanden. Beim separaten UI-Lauf aus einem temporären Ausgabeverzeichnis fehlten die relativ zum Build-Verzeichnis gesuchten Beispiele. Mit `dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build` aus der regulären Projektstruktur bestanden alle 1.218 Prüfungen ohne Bindungsfehler. |
+| Belastungstest über SQLite | Zwei archivierte synthetische Aufzeichnungen mit jeweils 3.600 Rahmen und acht geänderten Werten pro Rahmen. Alle 28.800 Abweichungen auf 1.440 Seiten in der erwarteten Reihenfolge überprüft, einschließlich der letzten gefilterten Drehzahl auf Seite 180. Der dritte Stand blieb unverändert. Unter paralleler Last benötigte ein Durchlauf einschließlich Laden 5.577 ms bis zur ersten Seite und weitere 3.913 ms für die Prüfung aller Zeilen im Core. Keine allgemeine Laufzeitgarantie. |
+| Gerenderter Avalonia-Klicktest mit Beispieldaten | Termin öffnen, neuen Termin anlegen, zurückwechseln, 60 Messabweichungen anzeigen, blättern und 30 Drehzahlwerte filtern. Nach dem Seitenwechsel steht die Liste wieder oben. Die Rückkehr zur Übersicht und zur Vorschau änderte den Stand nicht. Dunkles Design bei 1250 × 1150 und helles Design bei 900 × 650 geprüft. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1 -Verbose` | Unter paralleler Last reagierte das Fenster nach 41,335 s, die Navigation nach 47,279 s. Nach dem Abschluss der parallelen Prüfungen waren es 9,229 s und 10,816 s. Beide Starts mit leerem Profil und regulärem Ende. Das Fünf-Sekunden-Ziel bleibt offen. Der Starttest öffnet die Versionshistorie nicht. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quellprüfung, Dokumentationsprüfung und Leerraumprüfung bestanden. |
+
+### Grenzen und nächster Schritt
+
+Es findet keine zeitliche Synchronisierung verschiedener Aufnahmen statt. Gleiche Positionen können verschiedene Betriebszustände zeigen. Die persönliche Abnahme mit privaten Daten nach [Windows-Klicktest 12h](WINDOWS-KLICKTEST.md) bleibt offen. Ausschließlich offline geprüft, ohne Treiber-, Adapter- oder Fahrzeugzugriff. Keine Veröffentlichung.

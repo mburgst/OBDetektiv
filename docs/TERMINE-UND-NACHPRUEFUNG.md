@@ -19,9 +19,14 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 1. Unter **Berichte & Replay** den Termin öffnen und **Versionshistorie** wählen.
 2. Unter **Speicherstand** die ältere Fassung auswählen und **Stände vergleichen** einschalten. **Vergleichen mit** zeigt zunächst den aktuellen Stand. In dieser Liste lässt sich auch ein anderer, später gespeicherter Stand desselben Termins auswählen.
 3. Links stehen die früheren, rechts die später gespeicherten Angaben. Die Tabelle zeigt nur geänderte Bereiche. Haben zwei Stände denselben Inhalt, etwa nach einer Wiederherstellung, meldet die App genau das. Unterschiedliche Speicherzeiten allein zählen nicht als Änderung.
-4. **Stände vergleichen** wieder ausschalten, um zur Vorschau zurückzukehren, oder **Schließen** wählen. Der Vergleich ändert den Termin nicht. Nur in der Vorschau kannst du eine Fassung wiederherstellen.
+4. Bei Abweichungen in Messreihen **Messdetails** wählen. Die Zahl auf der Schaltfläche zählt die einzelnen Abweichungen. Über **Alle Messgrößen** kannst du die Anzeige zum Beispiel auf **Drehzahl** oder **Spannungskurve** beschränken. Die Liste zeigt bis zu 20 Einträge pro Seite. Mit **Zurück**, **Weiter** oder der Seitenzahl kannst du direkt zu den gewünschten Einträgen wechseln.
+5. **Zur Übersicht** zeigt wieder die Zusammenfassung. **Stände vergleichen** ausschalten, um zur Vorschau zurückzukehren, oder **Schließen** wählen. Der Vergleich ändert den Termin nicht. Nur in der Vorschau kannst du eine Fassung wiederherstellen.
 
-Bei längeren Notizen zeigt die Tabelle die Stelle der ersten Änderung. Bei Messreihen und Spannungskurven nennt sie die Zahl der Unterschiede und zeigt die erste Abweichung im Detail. Die Reihenfolge folgt den gespeicherten Einträgen. Zwei Messpunkte an derselben Position können zu unterschiedlichen Zeiten und unter anderen Bedingungen erfasst worden sein. Das Ergebnis belegt weder einen Defekt noch eine erfolgreiche Reparatur.
+Bei längeren Notizen zeigt die Übersicht die Stelle der ersten Änderung. In den Messdetails behält jeder Messrahmen seine ursprüngliche Nummer. Innerhalb des Rahmens ordnet OBDetektiv die Messgrößen über ihre Kennung zu. Eine geänderte Reihenfolge der Messgrößen erzeugt so keine Abweichung. Eine Änderung der **Rahmenzeit** erscheint einmal pro Rahmen. Bei geänderten Messwerten stehen Einheit, Qualität, Rahmenzeit und gegebenenfalls die Antwortzeit neben dem Wert.
+
+**Rahmen nicht vorhanden** bedeutet, dass es an dieser Position keinen Messrahmen gibt. **Messgröße nicht enthalten** bedeutet, dass die Kennung im Rahmen fehlt. **Kein Wert** zeigt eine erfasste Messgröße ohne Zahlenwert samt Qualitätsangabe. Eine gemessene Null bleibt als Zahl sichtbar.
+
+Die Zuordnung folgt der gespeicherten Position. Zwei Messpunkte an derselben Position können zu unterschiedlichen Zeiten und unter anderen Bedingungen erfasst worden sein. Das Ergebnis belegt weder einen Defekt noch eine erfolgreiche Reparatur.
 
 **Nicht erfasst** bedeutet, dass in dieser Fassung der Befund fehlt. **Nicht gelesen** bezeichnet eine nicht gelesene Fehlerliste. **Keine Codes** setzt eine gelesene, leere Liste voraus.
 

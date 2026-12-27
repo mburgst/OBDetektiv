@@ -121,6 +121,17 @@ Invoke-OfflineCheck 'visit-compare-restored' ($cli + $compareVisit + @('1','4'))
 $equalVersions = Read-Utf8File (Join-Path $logDir 'visit-compare-restored.stdout.txt') | ConvertFrom-Json
 if ($equalVersions.changedFields.Count -ne 0) { throw 'Expected identical restored content.' }
 Invoke-OfflineCheck 'visit-compare-invalid' ($cli + $compareVisit + @('2','2')) 1
+Invoke-OfflineCheck 'visit-series' ($cli + $compareVisit + @('1','3','--series','1'))
+$series = (Read-Utf8File (Join-Path $logDir 'visit-series.stdout.txt') | ConvertFrom-Json).series
+if ($series.number -ne 1 -or $series.total -lt 1 -or $series.rows.Count -gt 20 -or
+    $series.rows[0].field -notlike 'Messrahmen *' -or $series.rows[0].before -eq $series.rows[0].after) {
+    throw 'Expected a bounded page of changed measurements.'
+}
+Invoke-OfflineCheck 'visit-series-empty' ($cli + $compareVisit + @('1','2','--series','1'))
+$unchanged = (Read-Utf8File (Join-Path $logDir 'visit-series-empty.stdout.txt') | ConvertFrom-Json).series
+if ($unchanged.total -ne 0 -or $unchanged.rows.Count -ne 0) { throw 'Notes must not affect measurement details.' }
+Invoke-OfflineCheck 'visit-series-range' ($cli + $compareVisit + @('1','2','--series','2')) 1
+Invoke-OfflineCheck 'visit-series-invalid' ($cli + $compareVisit + @('1','3','--series','0')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

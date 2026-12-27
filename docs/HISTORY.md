@@ -34,9 +34,14 @@ Choose **Stände vergleichen** in the version history. The left column shows the
 ```text
 history compare-visit PROFILE VISIT_ID EARLIER LATER
 history compare-visit PROFILE VISIT_ID EARLIER LATER --details
+history compare-visit PROFILE VISIT_ID EARLIER LATER --series PAGE
 ```
 
-Use `-` for unassigned visits. The default JSON lists the changed fields. With `--details`, the result also includes before and after values. This output can contain private text despite VIN masking. Long text is excerpted around the first difference. Measurement series compare stored positions and show the first difference in detail. They do not establish that observations were simultaneous or acquired under comparable conditions.
+Use `-` for unassigned visits. The default JSON lists the changed fields. With `--details`, the summary also includes before and after values. This output can contain private text despite VIN masking. Long text is excerpted around the first difference.
+
+For all sample differences, open **Messdetails** in the desktop app or start with `--series 1`. The `series` object gives `number`, `pageCount`, `total` and up to 20 `rows` per page. Each row has `field`, `before` and `after`. Page 1 is empty when there are no measurement changes. Requests outside the page range fail. The desktop filter limits the list to a single channel or series.
+
+Frames and voltage samples are paired by stored position. Channels within a frame are paired by ID. A changed frame timestamp gets one row. Missing frames, omitted channels, readings without a numeric value and measured zero remain distinct. Equal positions do not establish simultaneous capture or comparable conditions.
 
 ### Restoring a saved version
 

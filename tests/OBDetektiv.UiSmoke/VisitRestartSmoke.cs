@@ -51,7 +51,10 @@ internal static class VisitRestartSmoke
             {
                 case "create": Create(vm, marker); break;
                 case "versions": Versions(window, vm); break;
-                case "version-restart": VerifyVersions(vm); break;
+                case "version-restart":
+                    VerifyVersions(vm);
+                    CheckSeriesPages(window, vm);
+                    break;
                 case "interrupt": Interrupt(vm); break;
                 case "recover": Recover(window, vm); break;
                 case "interrupt-profile":
@@ -230,6 +233,45 @@ internal static class VisitRestartSmoke
         Check(vm.VisitNotes == "Anderes Fenster" && vm.Report.HasFaultResult && !vm.ConfirmHardware && !vm.ElmFaultConsent &&
             vm.VisitHeading.Contains("früher erfasst") && vm.SelectedElmPort == null && !vm.HasPendingVisitChanges,
             "returning to previous evidence never restores a connection or approvals");
+    }
+
+    private static void CheckSeriesPages(MainWindow window, MainViewModel vm)
+    {
+        vm.NewVisitCommand.Execute(null);
+        vm.VisitNotes = "Vor der Messung";
+        Execute(vm, vm.SaveVisitCommand);
+        vm.ElmLiveSimulateCommand.Execute("drive-boost-low");
+        Execute(vm, vm.SaveVisitCommand);
+        var saved = vm.ActiveVisit.Persisted!;
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var history = vm.VersionHistory!;
+        history.Comparing = true;
+        WaitUntil(() => history.Table.HasDetails, "recording comparison");
+        var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.ItemsSource is IEnumerable<VisitSession>);
+        Check(picker.SelectedItem == vm.ActiveVisit && vm.ActiveVisit.Id == saved.Id,
+            "the displayed visit matches the recording comparison after switching visits");
+        var table = history.Table;
+        table.ShowDetails = true;
+        Dispatcher.UIThread.RunJobs();
+        var page = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.IsEffectivelyVisible);
+        Check(table.Rows.Count == VisitSeriesDetails.PageSize && !table.HasPrevious && table.HasNext &&
+            page.Maximum == table.PageCount && page.Value == 1, "first page has bounded rows and a page selector");
+        var first = table.Rows[0];
+        table.NextCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check(page.Value == 2 && !table.Rows.Contains(first), "next page displays new measurements");
+        page.Value = page.Maximum;
+        Dispatcher.UIThread.RunJobs();
+        Check(!table.HasNext && table.HasPrevious, "direct jump to the last page");
+        table.Group = "Drehzahl";
+        Dispatcher.UIThread.RunJobs();
+        Check(page.Value == 1 && table.Rows.Count > 0 && table.Rows.All(r => r.Field.Contains("(rpm)")),
+            "filter returns to page one and selects a single channel");
+        table.Group = table.Groups[0];
+        table.ShowDetails = false;
+        Check(table.Rows == history.Changes && !history.CanRestore && !vm.HasPendingVisitChanges &&
+            new HistoryStore(HistoryStore.DefaultPath).LoadVisit(saved.Id, null).Index == saved,
+            "returning to the summary leaves the active visit and its history unchanged");
     }
 
     private static void Interrupt(MainViewModel vm)

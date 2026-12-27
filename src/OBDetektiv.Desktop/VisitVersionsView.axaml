@@ -21,8 +21,30 @@
             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding VersionDisplay}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
           </ComboBox>
         </Grid>
-        <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !Table.ShowDetails}"/>
+          <TextBlock Text="Abweichungen nach Messgröße" FontWeight="SemiBold" TextWrapping="Wrap"
+                     VerticalAlignment="Center" IsVisible="{Binding Table.ShowDetails}"/>
+          <ToggleButton Grid.Column="1" Content="{Binding Table.ToggleLabel}" IsVisible="{Binding Table.HasDetails}"
+                        IsChecked="{Binding Table.ShowDetails,Mode=TwoWay}"/>
+        </Grid>
         <StackPanel IsVisible="{Binding Comparing}" Spacing="6">
+          <StackPanel IsVisible="{Binding Table.ShowDetails}" Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <ComboBox ItemsSource="{Binding Table.Groups}" SelectedItem="{Binding Table.Group,Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="Messgröße filtern"/>
+              <TextBlock Grid.Column="1" Text="{Binding Table.Range}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Zurück" Command="{Binding Table.PreviousCommand}" IsEnabled="{Binding Table.HasPrevious}"/>
+              <TextBlock Text="Seite" VerticalAlignment="Center"/>
+              <NumericUpDown Minimum="1" Maximum="{Binding Table.PageCount}" Value="{Binding Table.PageNumber,Mode=TwoWay}"
+                             Width="128" FormatString="0" Increment="1" AutomationProperties.Name="Seite auswählen"/>
+              <TextBlock Text="von" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Table.PageCount}" VerticalAlignment="Center"/>
+              <Button Content="Weiter" Command="{Binding Table.NextCommand}" IsEnabled="{Binding Table.HasNext}"/>
+            </StackPanel>
+          </StackPanel>
           <StackPanel IsVisible="{Binding HasChanges}">
             <Border CornerRadius="5" Background="#204F87" Padding="10,7">
               <Grid ColumnDefinitions="3*,4*,4*" ColumnSpacing="12">
@@ -31,8 +53,8 @@
                 <TextBlock Grid.Column="2" Text="{Binding RightHeading}" TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
               </Grid>
             </Border>
-            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding Changes}">
+            <ScrollViewer x:Name="TableScroll" MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="ChangeRows" ItemsSource="{Binding Table.Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border Padding="10,8" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
@@ -47,8 +69,8 @@
               </ItemsControl>
             </ScrollViewer>
           </StackPanel>
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Die Reihenfolge folgt den Speicherständen. Bei mehreren Abweichungen in einer Messreihe siehst du die erste im Detail."/>
+          <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Table.HasDetails}"
+                     Text="Messrahmen werden nach ihrer Position verglichen, Messgrößen nach ihrer Kennung. Gleiche Positionen können unterschiedliche Messzeiten haben."/>
         </StackPanel>
         <StackPanel Spacing="8" IsVisible="{Binding !Comparing}">
           <ScrollViewer MaxHeight="112" HorizontalScrollBarVisibility="Disabled">

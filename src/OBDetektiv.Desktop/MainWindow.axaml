@@ -699,7 +699,7 @@
               </WrapPanel>
               <WrapPanel IsEnabled="{Binding HardwareIdle}">
                 <TextBlock Text="Geöffneter Termin" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
-                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding ActiveVisit,Mode=TwoWay}" MinWidth="240" MaxWidth="460" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding SelectedVisit,Mode=TwoWay}" MinWidth="240" MaxWidth="460" Margin="0,0,8,6"/>
                 <Button Content="Termin speichern" Command="{Binding SaveVisitCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6"/>
                 <Button Content="Versionshistorie" Command="{Binding ShowVisitVersionsCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6" ToolTip.Tip="Frühere Speicherstände des geöffneten Termins vergleichen oder wiederherstellen"/>
                 <Button Content="Neuer Termin" Command="{Binding NewVisitCommand}" Margin="0,0,8,6"/>

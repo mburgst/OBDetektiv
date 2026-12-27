@@ -9,7 +9,13 @@ public sealed class VisitComparison
     private readonly List<VisitChange> _changes = [];
     private VisitComparison() { }
 
-    public static IReadOnlyList<VisitChange> Compare(VisitSnapshot before, VisitSnapshot after)
+    public IReadOnlyList<VisitChange> Summary => _changes;
+    public VisitSeriesDetails SeriesDetails { get; } = new();
+
+    public static IReadOnlyList<VisitChange> Compare(VisitSnapshot before, VisitSnapshot after) =>
+        Inspect(before, after).Summary;
+
+    public static VisitComparison Inspect(VisitSnapshot before, VisitSnapshot after)
     {
         if (before.Id != after.Id || before.ProfileId != after.ProfileId || before.Started != after.Started)
             throw new InvalidOperationException("Die Speicherstände gehören nicht zum selben Diagnosetermin.");
@@ -27,18 +33,19 @@ public sealed class VisitComparison
         result.Observation("Messreihe", before.Recording, after.Recording, result.Recording);
         result.Observation("Fahrzeugdaten", before.Data, after.Data, result.VehicleData);
         result.Observation("Starttest", before.Battery, after.Battery, result.Battery);
-        return result._changes;
+        return result;
     }
+
+    private static string Display(string? value) => value switch
+    {
+        null => "Nicht erfasst",
+        "" => "Keine Angabe",
+        _ => VinMask.Apply(value)
+    };
 
     private void Text(string field, string? before, string? after)
     {
         if (before == after) return;
-        static string Display(string? value) => value switch
-        {
-            null => "Nicht erfasst",
-            "" => "Keine Angabe",
-            _ => VinMask.Apply(value)
-        };
         var left = Display(before);
         var right = Display(after);
         if (left == right) right += " (Wert geändert)";
@@ -72,8 +79,10 @@ public sealed class VisitComparison
     private static string? Codes(IReadOnlyList<string>? codes) =>
         codes == null ? null : codes.Count == 0 ? "Keine Codes" : string.Join(", ", codes);
 
+    private static string Timestamp(DateTimeOffset time) => time.ToString("dd.MM.yyyy HH:mm:ss.FFFFFFF zzz");
+
     private static string? Capture(string? source, DateTimeOffset? time) =>
-        source == null ? null : source + " · " + (time?.ToString("dd.MM.yyyy HH:mm:ss.FFFFFFF zzz") ?? "Messzeit unbekannt");
+        source == null ? null : source + " · " + (time is { } stamp ? Timestamp(stamp) : "Messzeit unbekannt");
 
     private void Faults(VisitFaultReading? a, VisitFaultReading? b)
     {
@@ -100,22 +109,62 @@ public sealed class VisitComparison
         Text("Messfahrzeug", a?.Vehicle, b?.Vehicle);
         Text("Aufzeichnungsende", a?.Stop?.Reason, b?.Stop?.Reason);
         Text("Stoppgröße", a?.Stop?.Metric, b?.Stop?.Metric);
-        if (a == null || b == null) return;
-
-        // Frame positions identify edits in a recording, not simultaneous samples.
+        var remaining = new Dictionary<string, Measurement>(StringComparer.Ordinal);
         int changed = 0;
-        for (int i = 0; i < Math.Min(a.Frames.Count, b.Frames.Count); i++)
+        int leftCount = a?.Frames.Count ?? 0, rightCount = b?.Frames.Count ?? 0;
+        for (int i = 0; i < Math.Max(leftCount, rightCount); i++)
         {
-            var x = a.Frames[i];
-            var y = b.Frames[i];
-            if (x.CapturedAt.EqualsExact(y.CapturedAt) && x.Values.SequenceEqual(y.Values)) continue;
+            var left = i < leftCount ? a!.Frames[i] : null;
+            var right = i < rightCount ? b!.Frames[i] : null;
+            if (left != null && right != null && left.CapturedAt.EqualsExact(right.CapturedAt) &&
+                left.Values.SequenceEqual(right.Values)) continue;
+
+            int first = SeriesDetails.Count;
+            CompareFrame(i + 1, left, right, remaining);
+            if (first == SeriesDetails.Count || left == null || right == null) continue;
             changed++;
-            if (changed > 1) continue;
-            string field = $"Messrahmen {i + 1}";
-            Text(field + " · Zeit", x.CapturedAt.ToString("O"), y.CapturedAt.ToString("O"));
-            Series(field, x.Values, y.Values, m => $"{m.Label} ({m.Id}) · {m.Value?.ToString() ?? "kein Wert"} {m.Unit} · {m.Quality} {m.ReceivedUtc:O}");
+            if (changed == 1) _changes.Add(SeriesDetails[first]);
         }
         if (changed > 1) Text("Weitere Messrahmen", "Ausgangsstand", $"{changed - 1} weitere geändert");
+    }
+
+    // Frame positions identify stored samples. Channel order inside a frame is immaterial.
+    private void CompareFrame(int number, TelemetryFrame? left, TelemetryFrame? right,
+        Dictionary<string, Measurement> remaining)
+    {
+        if (left != null && right != null && !left.CapturedAt.EqualsExact(right.CapturedAt))
+            SeriesDetails.Add("Rahmenzeit", () => new($"Messrahmen {number} · Zeit",
+                Timestamp(left.CapturedAt), Timestamp(right.CapturedAt)));
+
+        remaining.Clear();
+        if (right != null)
+            foreach (var value in right.Values) remaining.Add(value.Id, value);
+        if (left != null)
+            foreach (var value in left.Values)
+            {
+                remaining.Remove(value.Id, out var other);
+                if (value != other) AddMeasurement(number, left.CapturedAt, right?.CapturedAt, value, other);
+            }
+        foreach (var value in remaining.Values)
+            AddMeasurement(number, left?.CapturedAt, right!.CapturedAt, null, value);
+    }
+
+    private void AddMeasurement(int number, DateTimeOffset? leftTime, DateTimeOffset? rightTime,
+        Measurement? before, Measurement? after)
+    {
+        var metric = before ?? after!;
+        SeriesDetails.Add(metric.Label, () => new($"Messrahmen {number} · {metric.Label} ({metric.Id})",
+            Describe(before, leftTime), Describe(after, rightTime)));
+
+        static string Describe(Measurement? value, DateTimeOffset? time)
+        {
+            if (time == null) return "Rahmen nicht vorhanden";
+            string frame = $"Rahmen {Timestamp(time.Value)}";
+            if (value == null) return $"Messgröße nicht enthalten\n{frame}";
+            string reading = value.Value is { } v ? $"{v} {value.Unit}" : $"Kein Wert ({value.Unit})";
+            string received = value.ReceivedUtc is { } utc ? $"\nAntwort {Timestamp(utc)}" : "";
+            return Display($"{reading} · {value.Quality}\n{frame}{received}");
+        }
     }
 
     private void Battery(VisitBattery? a, VisitBattery? b)
@@ -137,13 +186,14 @@ public sealed class VisitComparison
         Text("Bereitschaft", Readiness(a?.Readiness), Readiness(b?.Readiness));
         Text("Bereitschaft · Hinweise", Join(a?.Readiness?.Notes), Join(b?.Readiness?.Notes));
         Series("Monitore", a?.Readiness?.Monitors, b?.Readiness?.Monitors,
-            m => $"{m.Name} · {(m.Supported ? m.State : "nicht unterstützt")}");
+            m => $"{m.Name} ({m.Id}) · {m.State} · {(m.Supported ? "unterstützt" : "nicht unterstützt")} · Incomplete-Bit {(m.IncompleteBit ? 1 : 0)}");
         Series("Fahrzeugwerte", a?.Values, b?.Values, Value);
         Series("Freeze Frame", a?.FreezeFrame, b?.FreezeFrame, Value);
-        Series("Bordtests", a?.Tests, b?.Tests, t => $"{t.Name} · {t.Value} ({t.Min} bis {t.Max}, UASID {t.Uasid})");
+        Series("Bordtests", a?.Tests, b?.Tests, t => $"{t.Name} ({t.Mid}/{t.Tid}) · {t.Value} ({t.Min} bis {t.Max}, UASID {t.Uasid}) · " +
+            (t.Passed is true ? "bestanden" : t.Passed is false ? "nicht bestanden" : "Ergebnis offen"));
 
         static string? Join(IReadOnlyList<string>? items) => items == null ? null : string.Join(", ", items);
-        static string Value(DataValue v) => $"{v.Label} ({v.Pid}) · {v.Value} {v.Unit} {v.Text} · {v.Quality}";
+        static string Value(DataValue v) => $"{v.Label} ({v.Pid}, {v.Key}) · {v.Value?.ToString() ?? "kein Zahlenwert"} {v.Unit} {v.Text} · {v.Quality}";
         static string? Readiness(ReadinessObservation? r) => r == null ? null :
             $"{r.IgnitionType} · MIL {(r.MilRequested ? "an" : "aus")} · {r.ReportedDtcCount} gemeldete Codes";
     }
@@ -160,6 +210,9 @@ public sealed class VisitComparison
             var left = i < leftCount ? before![i] : null;
             var right = i < rightCount ? after![i] : null;
             if (Equals(left, right)) continue;
+            int position = i + 1;
+            SeriesDetails.Add(field, () => new($"{field} · {position}",
+                Display(left == null ? null : format(left)), Display(right == null ? null : format(right))));
             count++;
             if (count > 1) continue;
             first = left;

@@ -8,12 +8,19 @@ public sealed partial class MainViewModel
     private readonly VisitWorkspace _visits = new();
     private bool _refreshingVisits;
     public IReadOnlyList<VisitSession> VisitChoices => _visits.Choices;
+    // Drop the picker's old selection before replacing its list. The active visit stays valid throughout.
+    public VisitSession? SelectedVisit
+    {
+        get => _refreshingVisits ? null : ActiveVisit;
+        set { if (!_refreshingVisits && value != null) ActiveVisit = value; }
+    }
+
     public VisitSession ActiveVisit
     {
         get => _visits.Current;
         set
         {
-            if (_refreshingVisits || value is null || value == ActiveVisit || value.ProfileId != HistoryVehicle?.Id ||
+            if (value is null || value == ActiveVisit || value.ProfileId != HistoryVehicle?.Id ||
                 HardwareBusy || !VisitChoices.Contains(value)) return;
             OpenVisit(value);
         }
@@ -43,10 +50,12 @@ public sealed partial class MainViewModel
         _refreshingVisits = true;
         try
         {
+            Notify(nameof(SelectedVisit));
             Notify(nameof(VisitChoices));
-            Notify(nameof(ActiveVisit));
         }
         finally { _refreshingVisits = false; }
+        Notify(nameof(SelectedVisit));
+        Notify(nameof(ActiveVisit));
         Notify(nameof(VisitHeading));
         Notify(nameof(VisitStorageStatus));
     }

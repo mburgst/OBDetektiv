@@ -50,6 +50,11 @@ internal static class VisitVersionChecks
             c.Before == "Nicht erfasst" && c.After.Contains("160 Messrahmen")) &&
             Rejected(() => store.CompareVisitVersions(empty.Id, null, 6, 8)),
             "Compare an unassigned visit across migration without substituting a missing revision");
+        var added = store.InspectVisitVersions(empty.Id, null, 7, 8).SeriesDetails;
+        var lastPage = added.Page(added.Page(1).PageCount);
+        check(added.Count == 160 * ObdMode01.Pids.Count && lastPage.Rows[^1].Field.StartsWith("Messrahmen 160 ·") &&
+            lastPage.Rows.All(row => row.Before == "Rahmen nicht vorhanden"),
+            "All added samples remain accessible across archived pages without inventing previous values");
         check(Rejected(() => store.SaveVisit(empty, 8)) && store.VisitVersions(empty.Id, null).Count == 2,
             "Ordinary writes cannot reclassify evidence or leave an archive on failure");
 
@@ -93,6 +98,7 @@ internal static class VisitVersionChecks
             Rejected(() => VisitComparison.Compare(edit, edit with { ProfileId = null })),
             "Version comparisons reject wrong profiles, other visits, reversed and identical revisions");
         CompareEvidence(first.Snapshot, check);
+        CompareSeries(first.Snapshot, check);
         var restored = store.RestoreVisitVersion(id, profile, 1, 2);
         check(restored.Index is { Revision: 3, RestoredFrom: 1 } && restored.Snapshot.Started.EqualsExact(edit.Started) &&
             restored.Snapshot.Battery!.Acquisition != edit.Battery!.Acquisition &&
@@ -118,6 +124,50 @@ internal static class VisitVersionChecks
             Rejected(() => store.CompareVisitVersions(id, profile, 1, 4)) &&
             store.LoadVisit(id, profile).Snapshot.Notes == "Nachtrag" && store.VisitVersions(id, profile).Count == 4,
             "Damaged archived data never replaces the independently readable current visit");
+    }
+
+    private static void CompareSeries(VisitSnapshot visit, Action<bool, string> check)
+    {
+        var recording = Telemetry.MakeDemo(5);
+        var run = Guid.NewGuid();
+        VisitSnapshot WithFrames(IReadOnlyList<TelemetryFrame> frames) =>
+            visit with { Recording = new(run, recording with { Frames = frames }) };
+        var before = WithFrames(recording.Frames);
+        var changed = recording.Frames.Select((frame, i) => frame with
+        {
+            CapturedAt = i == 4 ? frame.CapturedAt.AddTicks(1) : frame.CapturedAt,
+            Values = frame.Values.Select(m => m with { Value = m.Value + 1 }).Reverse().ToArray()
+        }).ToArray();
+        var details = VisitComparison.Inspect(before, WithFrames(changed)).SeriesDetails;
+        var page = details.Page(1);
+        var rows = Enumerable.Range(1, page.PageCount).SelectMany(n => details.Page(n).Rows).ToArray();
+        check(page.Total == 41 && page.PageCount == 3 && details.Page(3).Rows.Count == 1 &&
+            rows.Length == page.Total && rows.Select(r => r.Field).Distinct().Count() == page.Total &&
+            rows.All(r => r.Before != r.After), "Every changed sample and timestamp appears exactly once over all pages");
+        check(details.Page(1, "Rahmenzeit").Rows is [{ Field: "Messrahmen 5 · Zeit" }] &&
+            details.Page(1, "Drehzahl").Rows.Select(r => r.Field).SequenceEqual(
+                Enumerable.Range(1, 5).Select(n => $"Messrahmen {n} · Drehzahl (rpm)")),
+            "Filtered pages retain the original frame numbers");
+
+        var frame = recording.Frames[0];
+        var one = WithFrames([frame]);
+        var reordered = WithFrames([frame with { Values = frame.Values.Reverse().ToArray() }]);
+        var equal = VisitComparison.Inspect(one, reordered);
+        check(equal.Summary.Count == 0 && equal.SeriesDetails.Page(1) is { Total: 0, Rows.Count: 0 },
+            "Reordering measurements with the same IDs is not a data change");
+        var values = frame.Values.ToArray();
+        values[0] = values[0] with { ReceivedUtc = frame.CapturedAt };
+        values[4] = values[4] with { Value = null, Quality = "no-response" };
+        var extra = ObdMode01.Missing(ObdMode01.Extra[0], "unsupported");
+        var edited = WithFrames([frame with { Values = [.. values, extra] }]);
+        var differences = VisitComparison.Inspect(one, edited).SeriesDetails.Page(1).Rows;
+        check(differences.Count == 3 && differences[0].After.Contains("Antwort") &&
+            differences[1].Before.StartsWith("0 km/h") && differences[1].After.Contains("Kein Wert") &&
+            differences[1].After.Contains("no-response") && differences[2].Before.Contains("nicht enthalten") &&
+            differences[2].After.Contains("unsupported"), "Response times, zero, unavailable and omitted readings are distinct");
+        check(VisitComparison.Inspect(edited, one).SeriesDetails.Page(1).Rows[^1].After.Contains("nicht enthalten") &&
+            VisitComparison.Inspect(before, one).SeriesDetails.Page(1).Rows.All(r => r.After == "Rahmen nicht vorhanden"),
+            "Removed channels and removed frames have different descriptions");
     }
 
     private static void CompareEvidence(VisitSnapshot visit, Action<bool, string> check)
@@ -151,6 +201,10 @@ internal static class VisitVersionChecks
             Data = data with { Value = data.Value with { FreezeFrameDtc = "P0192" } } };
         check(VisitComparison.Compare(visit, changed) is [{ Field: "Freeze-Frame-Code" }, { Field: "Spannungskurve" }],
             "Equal sample counts do not hide changes to battery or freeze frame");
+        var removed = VisitComparison.Inspect(visit, visit with { Battery = null, Data = null }).SeriesDetails;
+        check(removed.Page(1, "Spannungskurve").Total == b.Points.Count &&
+            removed.Page(1, "Freeze Frame").Total == data.Value.FreezeFrame.Count,
+            "The same paging API exposes all voltage and freeze frame samples");
         string prefix = new('a', 1000);
         check(VisitComparison.Compare(visit with { Notes = prefix + " eins" }, visit with { Notes = prefix + " zwei" })
             is [{ Before: var left, After: var right }] && left.EndsWith("eins") && right.EndsWith("zwei") && right.Length < 100,

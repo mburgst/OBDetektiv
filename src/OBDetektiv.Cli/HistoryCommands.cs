@@ -25,7 +25,7 @@ internal static class HistoryCommands
                     "history vehicles",
                     "history visits PROFILE|-",
                     "history visit-versions PROFILE|- VISIT_ID",
-                    "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--details]",
+                    "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--details | --series PAGE]",
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -65,10 +65,17 @@ internal static class HistoryCommands
                 return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
             case "compare-visit":
-                if (a.Count != 7 || a[6] != "--details") Count(6);
+                bool series = a.Count == 8 && a[6] == "--series";
+                if (!series && (a.Count != 7 || a[6] != "--details")) Count(6);
                 long earlier = long.Parse(a[4], CultureInfo.InvariantCulture);
                 long later = long.Parse(a[5], CultureInfo.InvariantCulture);
-                var changes = store.CompareVisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2], earlier, later);
+                var comparison = store.InspectVisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2], earlier, later);
+                if (series)
+                {
+                    int page = int.Parse(a[7], CultureInfo.InvariantCulture);
+                    return new { earlier, later, series = comparison.SeriesDetails.Page(page) };
+                }
+                var changes = comparison.Summary;
                 return new
                 {
                     earlier, later, changedFields = changes.Select(c => c.Field),
