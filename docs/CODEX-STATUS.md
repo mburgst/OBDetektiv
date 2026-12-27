@@ -1159,3 +1159,40 @@ Die Prüfung verwendete eine temporäre Kopie des lokalen Stands `a91faf1` mit d
 ### Grenzen und nächste Schritte
 
 Die Schwellen dienen zur Sichtung der Messreihen und sind keine Herstellergrenzen. Eine Auffälligkeit allein belegt weder Ursache noch Reparaturerfolg. Die manuelle Abnahme nach [Windows-Klicktest 12k](WINDOWS-KLICKTEST.md) und die Prüfung auf fehlende oder irreführende Hinweise an unabhängig markierten privaten Aufzeichnungen stehen aus. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.
+
+## 27. Dezember 2026 · Desktop-Tests und Bestätigung von GRA-Zyklen
+
+Ein bestätigter GRA-Entwurf ließ sich noch speichern, obwohl während des Dateidialogs seine Bestätigung zurückgenommen oder der geänderte Entwurf neu bestätigt wurde. Beide Regressionstests schlugen vor der Korrektur fehl. Jetzt prüft die Ansicht vor dem Schreiben, ob Modell und Bestätigung noch zum Entwurf gehören. Ein verspäteter Abschluss überschreibt auch den Status eines neuen Entwurfs nicht.
+
+Die Tests verwenden isolierte Verzeichnisse, synthetische Messwerte, simulierte Dateidialoge und vorbereitete Prozessantworten. Sie prüfen unter anderem Terminwechsel während eines Exports, unvollständige Lesungen, die Unterscheidung zwischen negativer und ausbleibender Antwort, den Ausfall eines Workers zwischen zwei Schritten, Konfigurationsfehler, lokale Verläufe sowie die Offline-Labore. Die CSV-Prüfung zählt eine Zeile pro Messwert und prüft beim Import Zeitabstände und Nachkommastellen. Die Diagrammtests prüfen die gezeichneten Punkte und Linien, auch bei unregelmäßigen Zeitabständen. Fehlende Messwerte unterbrechen Kurven, und eine manuelle Referenz erzeugt keinen Messpunkt. Die CSV-Prüfung mit 1.200 Messrahmen darf einen geschlossenen Dialog nachträglich weder freigeben noch ändern. Beide Kopiertests prüfen den Simulationshinweis in der Zwischenablage der Headless-Plattform. Der Leertest des Standprotokolls hat ein eigenes Modell, damit die vorherige GRA-Simulation keinen Befund hinterlässt.
+
+### Gemessene Abdeckung
+
+Der Teststand `3329b97` enthält auch den inzwischen lokal übernommenen Manöververgleich `99d5c76`. Die Vergleichswerte stammen aus `a91faf1`. Gezählt werden die Treffer und Gesamtzahlen aus den beiden unverändert gefilterten LCOV-Berichten. Die Zahl der erfassten Verzweigungen hat sich mit dem Produktcode geändert.
+
+| Modul | Zeilen | Verzweigungen | Verzweigungen vorher |
+| --- | ---: | ---: | ---: |
+| Desktop | 6.435 / 6.570 (97,95 %) | 4.034 / 4.412 (91,43 %) | 76,12 % |
+| Core | 9.456 / 9.569 (98,82 %) | 12.297 / 13.268 (92,68 %) | 92,71 % |
+| History | 495 / 502 (98,61 %) | 342 / 382 (89,53 %) | 89,53 % |
+| J2534 | 1.591 / 1.768 (89,99 %) | 2.133 / 2.491 (85,63 %) | 85,55 % |
+| CLI | 839 / 1.025 (81,85 %) | 1.651 / 1.998 (82,63 %) | 82,63 % |
+| Vier Hauptmodule | 17.977 / 18.409 (97,65 %) | 18.806 / 20.553 (91,50 %) | 88,20 % |
+| Gesamt | 18.816 / 19.434 (96,82 %) | 20.457 / 22.551 (90,71 %) | 87,70 % |
+
+In den drei Zeichenklassen `DigitalSignalChart`, `MeasurementPlot` und `TelemetryChart` trafen die Tests alle 104 Verzweigungen und alle 69 Zeilen. `CsvImportDialog` erreicht alle 94 Zeilen und 83 von 92 Verzweigungen.
+
+Offen bleiben 378 Desktop-Verzweigungen gegenüber vorher 1.044 und 2.094 Verzweigungen im Produktcode gegenüber vorher 2.745. Im zusammengeführten lokalen Coverlet-JSON konnten 82 weitere offene Verzweigungen einer Quellzeile zugeordnet werden, für die LCOV keinen eigenen Eintrag liefert. Die Zuordnung verändert die Trefferzahl nicht.
+
+### Windows-Prüfungen
+
+- .NET SDK 10.0.116, lokale Paketquellen und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2`. Keine Warnungen oder Fehler. Die letzten Ergänzungen betreffen nur die Tests. Dafür wurde das UI-Testprojekt auf dem lokalen `main` nochmals mit Warnungen als Fehler gebaut und ausgeführt.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.677 C#-Prüfungen, 2.082 UI-Prüfungen und elf Neustartphasen. Der Lauf kombiniert die beiden Testsuiten. Die JSON-Dateien enthalten lokale Pfade und bleiben außerhalb der Versionsverwaltung.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 432 Prozessprüfungen, 70 synthetischen Beispielen und 167 Schritten aus `validate-offline.ps1 -NoBuild`. Nach dieser Messung wurden nur Desktop-Tests und Dokumentation ergänzt. Die Prüfungen überschneiden sich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 3 -Verbose` mit drei leeren lokalen Testprofilen. Der optimierte Desktop zeigte das Fenster nach 1,327 bis 1,737 s. Die Navigation war nach 1,615 bis 2,135 s bereit. Alle drei Prozesse endeten regulär. Der reguläre Release-Build brauchte in einer Einzelmessung unter hoher Last 17,748 s bis zur Navigation. Die Messreihen erlauben keinen direkten Leistungsvergleich.
+- `pwsh -NoProfile -File ./validate-offline.ps1` bestand auf `d6d77f5` alle 169 Schritte einschließlich Wiederherstellung, Build und 2.073 UI-Prüfungen. Danach kamen neun zusätzliche UI-Prüfungen für die Zeitachse und CSV-Pflichtfelder hinzu. Der Produktcode blieb unverändert.
+- Sieben Python-Tests sowie `verify_source.py`, `check_source_history.py`, `check_docs.py` und `git diff --check` bestanden.
+
+### Weiter offen
+
+Offene Desktop-Fälle betreffen unter anderem den nativen Start des Desktop-Prozesses, Fehlerpfade der Gateway-Simulation sowie plattformspezifische Fenster- und Zwischenablagefehler. Nicht alle offenen Zweige setzen Hardware voraus. Generierter Code ist in den Summen enthalten. Weder Treiber noch Adapter oder Fahrzeug wurden geöffnet. Kein Push und keine Veröffentlichung der Preview.

@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **GRA-Zyklen** · Wird die Bestätigung während der Dateiauswahl zurückgezogen oder der Entwurf ersetzt, schreibt der Desktop die alte Datei nicht mehr. Eine neue Bestätigung bleibt für den aktuellen Entwurf erhalten.
+- **Offline-Prüfung** · Zusätzliche Desktop-Tests prüfen unter anderem Terminwechsel während eines Exports, Abbrüche während der CSV-Prüfung, Messlücken in Diagrammen, beschädigte lokale Verläufe und ausbleibende oder widersprüchliche Antworten des Diagnoseprozesses.
+
 - **Diagnostischer Manöververgleich** · Die Versionshistorie hebt auffällige Messgrößen hervor und zeigt die Vergleichsschwelle, die Mediandifferenz und den nächsten Prüfschritt. Hinweise unterscheiden veränderte Fahrbedingungen und mögliche Einzelspitzen von einer Verschiebung beider Kennwerte. Die CLI liefert dieselbe Bewertung mit `--maneuvers NUMBER`.
 - **Fahrzeugprofil** · Die Hubraumerkennung liest jetzt auch Angaben wie `1968 cm³ TDI`. Unlesbare Zahlenfolgen bleiben unbekannt.
 - **Offline-Prüfung** · Neue Tests prüfen widersprüchliche Referenzscans, beschädigte Terminversionen, den Vergleich von Fahrmanövern und den Umgang mit abgebrochenen Messungen. Die Oberfläche behält eine vollständige frühere Lesung mit einem Hinweis auf den fehlgeschlagenen Folgeversuch.
