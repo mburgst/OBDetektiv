@@ -6,6 +6,9 @@
 
 - **Messwerte im Prüfplan** · Für den aktuellen Schritt schlagen Desktop und CLI ein Ergebnis vor und zeigen Messwertdifferenzen, Schwellen und fehlende Belege. Im Desktop füllt **Vorschlag übernehmen** die Auswahl aus. Erst beim Speichern ändert sich der Prüfplan.
 
+- **Manuelle Prüfergebnisse und Messlücken** · Verlässt man einen Profilvergleich, verschwinden Notiz und Speicherstatus auch bei einer anschließenden leeren Auswahl. Der Warmlaufhinweis für einen ganzen Zehn-Minuten-Abschnitt setzt jetzt vollständige Kühlmittelwerte voraus. Desktop und HTML-Bericht benennen einen einzelnen weiteren Prüfpunkt korrekt.
+- **Offline-Tests** · Neue Fälle prüfen die Rangfolge und den Prüfplan bei gemischten Ergebnissen, konkurrierende Änderungen, den Abbruch der Gateway-Simulation und unvollständige Signalfolgen. Für Vorschläge aus Aufzeichnungen prüfen die Tests auch uneinheitliche Gegenproben und fehlende Vergleichswerte. Die Abdeckungsmessung verlangt eine Abschlussmeldung von beiden Testsuiten.
+
 - **Geführter Prüfplan** · Für wiederkehrende Auffälligkeiten zeigt die Versionshistorie jeweils eine Prüfung mit Begründung und Auswertungshilfe. Nach dem Speichern passt sich die Reihenfolge automatisch an. Desktop und CLI zeigen Fortschritt, bisherige Ergebnisse und offene Prüfungen auch nach einem Neustart.
 
 - **Nächster Prüfschritt** · Desktop und CLI empfehlen zu jeder wiederkehrenden Auffälligkeit eine offene Prüfung mit Begründung. Sind alle Ergebnisse erfasst, zeigen sie, welche zusätzlichen Belege zur Eingrenzung fehlen.

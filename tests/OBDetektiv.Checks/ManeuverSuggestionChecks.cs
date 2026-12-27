@@ -170,6 +170,252 @@ internal static class ManeuverSuggestionChecks
             if (r > 0) { d["voltage"] = 13; d["coolant"] = 80; d["iat"] = 42; }
             return d;
         });
+        // A displayed suggestion is not a recorded result, even if it is based on several peers.
+        var noSamples = pressure with { Hits = [] };
+        var fewerSamples = pressure with { Hits = pressure.Hits.Take(1).ToArray() };
+        foreach (var incompleteFinding in new[] { noSamples, fewerSamples })
+            check(incompleteFinding.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } insufficient &&
+                insufficient.Reason.Contains("Abschnittswerte fehlen"), "An isolated hit cannot establish a suggestion");
+        var extension = pressure with { Hypotheses = [new("other", CauseSupport.Open, "Other", "Why", "Check", "Limit")] };
+        check(extension.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } future &&
+            future.Reason.Contains("automatische Auswertung"), "An unfamiliar cause remains open");
+
+        ManeuverRecurrence Idle(double coolant, int sections, bool loadAlsoChanges, bool shiftIdleSpeed = false) => Compare((r, s) =>
+        {
+            var d = Drive();
+            if (s == 0)
+            {
+                d["speed"] = 0;
+                d["rpm"] = shiftIdleSpeed && r != 0 ? 920 : 800;
+                d["load"] = 20;
+                d["coolant"] = coolant;
+                d["fuel-rate"] = r == 0 ? 1 : 1.5;
+            }
+            else d["fuel-rate"] = loadAlsoChanges && r != 0 ? 11 : 8;
+            return d;
+        }, sections: sections);
+        var idleOnly = Idle(88, 1, false, shiftIdleSpeed: true);
+        check(Suggest(idleOnly, "rpm", "idle").Reason.Contains("Klimabetrieb") &&
+            Suggest(idleOnly, "rpm", "conditions").Outcome == CheckOutcome.Inconclusive,
+            "Idle speed cannot disclose accessory load");
+        foreach (var control in new[] { idleOnly, Idle(25, 2, false), Idle(88, 2, true) })
+            check(Suggest(control, "fuel-rate", "fuel-demand").Outcome == CheckOutcome.Inconclusive,
+                "No warm-idle conclusion without a stable, loaded countercheck");
+
+        ManeuverRecurrence Thermal(double? outside) => Compare((r, _) =>
+        {
+            var d = Drive();
+            d["rpm"] = d["load"] = d["speed"] = 0;
+            d["ambient"] = r == 0 ? 15 : outside;
+            d["oil"] = r == 0 ? 30 : 45;
+            d["iat"] = r == 0 ? 20 : 32;
+            d["voltage"] = r == 0 ? 12.6 : 12;
+            d["coolant"] = r == 0 ? 20 : 28;
+            return d;
+        });
+        var weather = Thermal(23);
+        foreach (var key in new[] { "oil", "iat", "coolant" })
+        {
+            check(Suggest(weather, key, "conditions").Outcome == CheckOutcome.Supports &&
+                Suggest(Thermal(15), key, "conditions").Outcome == CheckOutcome.Inconclusive &&
+                Suggest(Thermal(null), key, "stand-time").Outcome == CheckOutcome.Inconclusive,
+                $"Temperature context for {key} distinguishes ambient change from missing soak time");
+        }
+        check(Suggest(weather, "voltage", "charge").Reason.Contains("Ruhezeit") &&
+            Suggest(weather, "voltage", "conditions").Outcome == CheckOutcome.Supports,
+            "Different engine-off voltages do not establish state of charge");
+
+        ManeuverRecurrence EngineOff(double first, double next, double? barometer) => Compare((r, _) =>
+        {
+            var d = Drive();
+            d["rpm"] = d["load"] = d["speed"] = 0;
+            d["map"] = r == 0 ? first : next;
+            d["baro"] = r == 0 ? 100 : barometer;
+            return d;
+        }, paired: true);
+        check(Suggest(EngineOff(100, 115, 115), "map", "pressure-reference").Outcome == CheckOutcome.Supports &&
+            Suggest(EngineOff(100, 115, 100), "map", "measurement").Outcome == CheckOutcome.Supports,
+            "Higher simultaneous engine-off pressures distinguish a shared increase from an offset");
+        foreach (var invalid in new[] { EngineOff(115, 130, 100), EngineOff(100, 115, 109), EngineOff(100, 115, null) })
+            check(Suggest(invalid, "map", "measurement").Outcome == CheckOutcome.Inconclusive &&
+                Suggest(invalid, "map", "pressure-reference").Outcome == CheckOutcome.Inconclusive,
+                "A biased baseline, intermediate offset or missing second channel leaves both pressure checks open");
+
+        foreach (var (airflow, result) in new (double?, CheckOutcome)[]
+            { (60, CheckOutcome.Contradicts), (null, CheckOutcome.Inconclusive), (40, CheckOutcome.Supports) })
+        {
+            var feedback = Compare((r, _) =>
+            {
+                var d = Drive();
+                d["egr-error"] = r == 0 ? 0 : 14;
+                if (r != 0) d["maf"] = airflow;
+                return d;
+            });
+            check(Suggest(feedback, "egr-error", "egr-control").Outcome == result,
+                $"Stable EGR command with airflow {airflow} has distinct counterevidence");
+        }
+        var separated = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r != 0) { d["map"] = r == 1 ? 210 : 250; d["egr-cmd"] = 45; }
+            return d;
+        });
+        check(Suggest(separated, "map", "reference").Reason.Contains("untereinander") &&
+            Suggest(separated, "map", "air-control").Outcome == CheckOutcome.Inconclusive,
+            "Different peers and unchanged airflow cannot isolate the reference or command");
+
+        foreach (bool pressureOnly in new[] { true, false })
+        {
+            var partialControl = Compare((r, s) =>
+            {
+                var d = Air(r, s);
+                if (r != 0 && s == 1) d[pressureOnly ? "map" : "maf"] = pressureOnly ? 140 : 40;
+                return d;
+            }, sections: 2);
+            check(Suggest(partialControl, "map", "air-path").Outcome == CheckOutcome.Inconclusive,
+                "A one-channel loss in the lower-load control cannot settle the joint pattern");
+        }
+
+        var detached = new ManeuverHit(3, 0, 5, -40, -40, 10, false, -1, null, []);
+        var withoutSample = pressure with { Hits = [pressure.Hits[0], detached] };
+        check(withoutSample.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } detachedResult &&
+            detachedResult.Reason.Contains("Abschnittswerte fehlen"),
+            "A hit without its source section must not be evaluated using another recording");
+        check(Suggest(joint, "map", "boost-control").Reason.Contains("Sollwerte") &&
+            Suggest(joint, "maf", "measurement").Reason.Contains("unabhängige") &&
+            Suggest(joint, "map", "measurement").Reason.Contains("0 1/min"),
+            "Pressure control, airflow calibration and engine-off comparison require distinct evidence");
+
+        ManeuverRecurrence ExtraPeer(double? extra, int count = 4) => Compare((r, s) =>
+        {
+            var d = Air(r, s);
+            if (r >= 3 && s == 0) d["map"] = extra;
+            return d;
+        }, rows: count, sections: 2);
+        check(Suggest(ExtraPeer(null), "map", "reference").Reason.Contains("keine auswertbare") &&
+            Suggest(ExtraPeer(180), "map", "reference").Reason.Contains("Weitere Aufnahmen") &&
+            Suggest(ExtraPeer(180, 5), "map", "air-path").Reason.Contains("kein einheitliches Muster"),
+            "Missing values and normal peers give different reasons for keeping the reference open");
+
+        foreach (var channel in new[] { "map", "maf" })
+        {
+            var contrary = Compare((r, s) =>
+            {
+                var d = Air(r, s);
+                if (r != 0 && s == 0) d[channel] = channel == "map" ? 220 : 80;
+                return d;
+            }, sections: 2);
+            var other = channel == "map" ? "maf" : "map";
+            var against = Suggest(contrary, other, "air-path");
+            check(against.Outcome == CheckOutcome.Inconclusive && against.Reason.Contains("gemeinsam"),
+                $"Opposite {channel} readings exclude a joint high-load drop despite clean controls");
+        }
+        foreach (var (channel, metric) in new[] { ("map", "maf"), ("maf", "map"), ("egr-cmd", "maf") })
+        {
+            var mixed = Compare((r, _) =>
+            {
+                var d = Drive();
+                if (r != 0) d[metric] = metric == "map" ? 215 : 80;
+                if (r == 1) d[channel] = channel == "map" ? 140 : channel == "maf" ? 40 : 45;
+                return d;
+            });
+            var control = Suggest(mixed, metric, "air-control");
+            check(control.Outcome == CheckOutcome.Inconclusive && control.Evidence.Contains("uneinheitlich"),
+                $"A mixed {channel} trend cannot justify an air-control verdict");
+            if (channel == "egr-cmd")
+                check(Suggest(mixed, metric, "conditions").Reason.Contains("uneinheitlich"),
+                    "Mixed commands are not stable operating conditions");
+        }
+        foreach (bool lowLoad in new[] { false, true })
+        {
+            var shifted = Compare((r, s) =>
+            {
+                var d = Air(r, s);
+                // Two comparable peers still nominate the air path. The third must be considered too.
+                d["ambient"] = r == 3 && s == (lowLoad ? 1 : 0) ? 5 : 20;
+                return d;
+            }, rows: 4, sections: 2);
+            check(Suggest(shifted, "map", "air-path").Reason.Contains("Betriebsbedingungen"),
+                "A shift in ambient temperature invalidates either half of the load comparison");
+            if (!lowLoad)
+                check(Suggest(shifted, "map", "reference").Reason.Contains("Abweichende"),
+                    "Similar peers at a different temperature cannot identify a biased reference");
+        }
+        var drivingShift = Compare((r, s) =>
+        {
+            var d = Drive();
+            if (s == 0) { d["speed"] = 0; d["rpm"] = 800; d["load"] = 20; }
+            d["ambient"] = s == 1 && r != 0 ? 5 : 20;
+            d["fuel-rate"] = s == 1 ? 8 : r == 0 ? 1 : 1.5;
+            return d;
+        }, sections: 2);
+        check(Suggest(drivingShift, "fuel-rate", "fuel-demand").Outcome == CheckOutcome.Inconclusive,
+            "Stable consumption under load needs comparable driving conditions");
+
+        var notice = pressure with { Notices = 1 };
+        check(notice.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } ambiguous &&
+            ambiguous.Reason.Contains("kein einheitliches Muster"),
+            "A further recording with disagreement between mean and median prevents a favorable verdict");
+        var differentRpm = Compare((r, s) =>
+        {
+            var d = Air(r, s);
+            d["rpm"] = r switch { 0 => 2100, 1 => 1950, _ => 2250 };
+            return d;
+        }, rows: 4);
+        check(Suggest(differentRpm, "map", "reference").Reason.Contains("untereinander"),
+            "Peers within 150 rpm of the original can be outside the 250 rpm window of each other");
+        check(Suggest(same, "map", "reference").Reason.Contains("Abweichende") &&
+            Suggest(biased, "map", "reference").Reason.Contains("beiden Treffer"),
+            "Stationary zero rpm is compatible while shifted ambient pressure is not");
+
+        var noBarometer = Compare((r, s) =>
+        {
+            var d = Air(r, s);
+            if (s == 0) d.Remove("baro");
+            return d;
+        }, sections: 2);
+        check(Suggest(noBarometer, "map", "air-path").Reason.Contains("Umgebungsdruck"),
+            "A lower-load barometer cannot replace the missing high-load measurement");
+        var differentPressure = Compare((r, _) =>
+        {
+            var d = Drive();
+            d["baro"] = r == 0 ? 100 : 110;
+            d["egr-error"] = r == 0 ? 0 : 14;
+            d["fuel-rate"] = r == 0 ? 8 : 11;
+            return d;
+        });
+        check(Suggest(differentPressure, "egr-error", "conditions").Reason.Contains("vollständig abgleichen") &&
+            Suggest(differentPressure, "egr-error", "egr-control").Reason.Contains("vergleichbaren Bedingungen"),
+            "A changed pressure context also limits EGR comparisons with stable command and airflow");
+        check(Suggest(differentPressure, "fuel-rate", "fuel-demand").Reason.Contains("warmer Leerlauf"),
+            "A driving-only comparison cannot identify idle demand");
+        check(Suggest(Idle(88, 2, false, shiftIdleSpeed: true), "fuel-rate", "fuel-demand").Reason.Contains("nicht eindeutig"),
+            "A changed idle speed prevents attribution even with stable driving consumption");
+
+        check(Suggest(unchanged, "egr-error", "conditions").Outcome == CheckOutcome.Contradicts,
+            "Stable measured conditions argue against a context explanation for changed EGR feedback");
+        check(Suggest(changed, "maf", "conditions").Outcome == CheckOutcome.Supports &&
+            Suggest(joint, "maf", "conditions").Outcome == CheckOutcome.Contradicts,
+            "An EGR command change is evidence for a context change in airflow comparisons");
+        var unknownPressure = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r != 0) d["maf"] = 80;
+            d.Remove("baro");
+            return d;
+        });
+        check(Suggest(unknownPressure, "maf", "air-control").Outcome == CheckOutcome.Inconclusive &&
+            Suggest(unknownPressure, "maf", "conditions").Outcome == CheckOutcome.Inconclusive,
+            "Missing ambient pressure prevents a negative verdict based on otherwise stable conditions");
+        var egrContext = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r != 0) { d["maf"] = 80; d["baro"] = 110; }
+            return d;
+        });
+        check(Suggest(egrContext, "maf", "air-control").Outcome == CheckOutcome.Inconclusive,
+            "An ambient pressure shift prevents attributing higher airflow to the control system");
+
         var mixture = Suggest(limited, "stft1", "mixture");
         check(mixture.Outcome == CheckOutcome.Inconclusive && mixture.Evidence.Contains("Bank 1") &&
             !mixture.Evidence.Contains("Bank 2") && mixture.Evidence.Contains("fehlt"),
