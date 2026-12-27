@@ -908,6 +908,7 @@ Console.WriteLine("Virtual vehicle lab checks added.");
 // Repair comparison uses the same rules, observes missingness and never declares a repair.
 var repairBefore=EventRecording(EventFrame(0,70),EventFrame(1,70),EventFrame(2,70));
 var repairAfter=EventRecording(EventFrame(10,85),EventFrame(11,85),EventFrame(12,85));
+OfflineInputChecks.Run(Assert, eventPackage, repairBefore, repairAfter);
 var repairReport=RepairComparison.Compare(eventPackage,repairBefore,repairAfter);
 TelemetryRecording UnderLoad(TelemetryRecording input, double load) => input with
 {
