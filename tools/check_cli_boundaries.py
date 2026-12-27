@@ -71,6 +71,16 @@ def run(work):
     profile_id = "1" * 32
     invoke("gra-cycle", "pack", "capture.json", "catalog.json", profile_id, "A", "unknown", "-", "bad.json", refuse=True)
     require(not (work / "bad.json").exists())
+    invoke("gra-cycle", "pack", "capture.json", " ", "-", "A", "working", "-", "no-catalog.json",
+           refuse="ArgumentException")
+    require(not (work / "no-catalog.json").exists())
+    for invalid in ("0", "51"):
+        invoke("bench", invalid, refuse="ArgumentOutOfRangeException")
+    invoke("bench", "3", "extra", refuse="ArgumentException")
+    invoke("plan", "invalid", "extra", refuse="ArgumentException")
+    invoke("reference-drive", "compare", "-", "a.json", refuse="ArgumentException")
+    invoke("reference-drive", "invalid", "-", "a.json", "b.json", refuse="ArgumentException")
+    invoke("agent", "cruise", "missing.csv", "manual", "extra", refuse="ArgumentException")
     stand = ["stand-session", "create", profile_id, "cycle", "2026-03-01T10:00:00Z", "on", "unknown", "none", "Note"]
     require(invoke(*stand, "-", "-", "stand.json")["saved"])
     require(json.loads((work / "stand.json").read_bytes())["note"] == "Note")
@@ -98,6 +108,16 @@ def run(work):
     require(invoke("replay", name) == drive)
     for question in ("key-on", "boost"):
         require(invoke("quality", question, name)["source"] == "simulation")
+    # Manual findings are selected by number and cause in one specific review.
+    manual = [*telemetry, "visit-check", vehicle_id, profile_id]
+    invoke(*manual, "1", "reference", "review", refuse="ArgumentException")
+    invoke(*manual, "1", "reference", "review", "supports", "a", "b", refuse="ArgumentException")
+    invoke(*manual, "1", "reference", "review", "clear", "note", refuse="ArgumentException")
+    invoke(*manual, "1", "reference", "review", "verified", refuse="ArgumentException")
+    invoke(*manual, "--profile", "one", "reference", "review", "supports", refuse="FormatException")
+    invoke(*manual, "--profile", "1", "reference", "review", "inconclusive", "x" * 401,
+           refuse="InvalidDataException")
+    invoke(*manual, "1", "reference", "review", "supports", "a\tb", refuse="InvalidDataException")
     recurrent = [*telemetry, "visit-recurrences"]
     invoke(*recurrent, "-", refuse="ArgumentException")
     invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", "extra", refuse="ArgumentException")

@@ -195,6 +195,36 @@ if ($recorded.reviewId -ne $reopened.reviewId -or ($reopened.findings | Where-Ob
 Invoke-OfflineCheck 'visit-check-clear' ($cli + $record + @($recorded.reviewId,'clear'))
 $cleared = Read-Utf8File (Join-Path $logDir 'visit-check-clear.stdout.txt') | ConvertFrom-Json
 if ($cleared.reviewId -ne $review.reviewId -or $cleared.finding.hypotheses[0].id -ne $firstCause.id) { throw 'Reset differs.' }
+# A correction must replace the manual assessment without accumulating evidence.
+Invoke-OfflineCheck 'visit-check-support' ($cli + $record + @($cleared.reviewId,'supports','  Prüfschritt Öltemperatur  '))
+$supported = Read-Utf8File (Join-Path $logDir 'visit-check-support.stdout.txt') | ConvertFrom-Json
+$positive = $supported.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($positive.result.note -ne 'Prüfschritt Öltemperatur' -or $positive.result.outcome -ne 'supports' -or
+    $positive.measurementSupport -ne $firstCause.support -or !$positive.result.savedUtc) { throw 'Manual support lost provenance.' }
+Invoke-OfflineCheck 'visit-check-stale-clear' ($cli + $record + @($cleared.reviewId,'clear')) 1
+Invoke-OfflineCheck 'visit-check-uncertain' ($cli + $record + @($supported.reviewId,'inconclusive'))
+$uncertain = Read-Utf8File (Join-Path $logDir 'visit-check-uncertain.stdout.txt') | ConvertFrom-Json
+$neutral = $uncertain.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($neutral.result.outcome -ne 'inconclusive' -or $neutral.result.note -ne '' -or
+    $neutral.support -ne $firstCause.support -or $neutral.result.source -ne 'manual-unverified') {
+    throw 'Inconclusive result must keep its own identity without changing measurement support.'
+}
+Invoke-OfflineCheck 'visit-check-remove' ($cli + $record + @($uncertain.reviewId,'clear'))
+$removed = Read-Utf8File (Join-Path $logDir 'visit-check-remove.stdout.txt') | ConvertFrom-Json
+if ($removed.reviewId -ne $review.reviewId) { throw 'Cleared review must recover the original assessment.' }
+Invoke-OfflineCheck 'visit-check-already-clear' ($cli + $record + @($removed.reviewId,'clear')) 1
+Invoke-OfflineCheck 'visit-check-profile-without-findings' ($cli + @('history','visit-check',$visitProfile,$visitId,
+    '--profile','1',$firstCause.id,$removed.reviewId,'supports','--db',$visitDb)) 1
+$metric = [string]$pressureFinding[0].number
+Invoke-OfflineCheck 'visit-check-number-zero' ($cli + @('history','visit-check','-',$seriesId,'0',$firstCause.id,
+    $removed.reviewId,'inconclusive','--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-check-missing-cause' ($cli + @('history','visit-check','-',$seriesId,$metric,'unknown',
+    $removed.reviewId,'supports','--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-recurrences-unchanged' ($cli + $recurrences)
+$unchanged = Read-Utf8File (Join-Path $logDir 'visit-recurrences-unchanged.stdout.txt') | ConvertFrom-Json
+if ($unchanged.reviewId -ne $review.reviewId -or @($unchanged.findings | Where-Object recordedChecks -ne 0).Count) {
+    throw 'Rejected edits must not change any manual result.'
+}
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {
