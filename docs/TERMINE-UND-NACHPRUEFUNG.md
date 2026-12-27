@@ -24,11 +24,27 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 
 Bei längeren Notizen zeigt die Übersicht die Stelle der ersten Änderung. In den Messdetails behält jeder Messrahmen seine ursprüngliche Nummer. Innerhalb des Rahmens ordnet OBDetektiv die Messgrößen über ihre Kennung zu. Eine geänderte Reihenfolge der Messgrößen erzeugt so keine Abweichung. Eine Änderung der **Rahmenzeit** erscheint einmal pro Rahmen. Bei geänderten Messwerten stehen Einheit, Qualität, Rahmenzeit und gegebenenfalls die Antwortzeit neben dem Wert.
 
-**Rahmen nicht vorhanden** bedeutet, dass es an dieser Position keinen Messrahmen gibt. **Messgröße nicht enthalten** bedeutet, dass die Kennung im Rahmen fehlt. **Kein Wert** zeigt eine erfasste Messgröße ohne Zahlenwert samt Qualitätsangabe. Eine gemessene Null bleibt als Zahl sichtbar.
-
-Die Zuordnung folgt der gespeicherten Position. Zwei Messpunkte an derselben Position können zu unterschiedlichen Zeiten und unter anderen Bedingungen erfasst worden sein. Das Ergebnis belegt weder einen Defekt noch eine erfolgreiche Reparatur.
+**Rahmen nicht vorhanden** bedeutet, dass auf dieser Seite kein passender Messrahmen vorliegt. **Messgröße nicht enthalten** bedeutet, dass die Kennung im Rahmen fehlt. **Kein Wert** zeigt eine erfasste Messgröße ohne Zahlenwert samt Qualitätsangabe. Eine gemessene Null bleibt als Zahl sichtbar.
 
 **Nicht erfasst** bedeutet, dass in dieser Fassung der Befund fehlt. **Nicht gelesen** bezeichnet eine nicht gelesene Fehlerliste. **Keine Codes** setzt eine gelesene, leere Liste voraus.
+
+#### Messreihen zeitlich vergleichen
+
+Bei zwei Aufzeichnungen richtet OBDetektiv die Messrahmen automatisch an der verstrichenen Zeit aus. Unter **Zeitbezug** kannst du die Zuordnung wechseln.
+
+| Zeitbezug | Wann er passt |
+|---|---|
+| **Seit Messbeginn** | Für zwei getrennte Versuche, etwa zwei Kaltstarts. Der erste gespeicherte Messrahmen jeder Reihe zählt als Sekunde null. Eine durchgängige Verschiebung der Aufnahme und ihrer Antwortzeiten erscheint einmal als geänderter Messbeginn. |
+| **Uhrzeit (UTC)** | Für zeitlich überlappende Aufzeichnungen desselben Vorgangs. Maßgeblich sind die tatsächlich gespeicherten Zeitpunkte einschließlich Zeitzone. Bei großem Zeitversatz kann die Zahl der Paare null sein. |
+| **Position** | Für den ursprünglichen Vergleich nach laufender Nummer, unabhängig von der Zeit. |
+
+**Beispiel** · Die erste Aufzeichnung beginnt um 08:00 Uhr und enthält jede Sekunde einen Wert. Die zweite beginnt um 09:00 Uhr und enthält alle zwei Sekunden einen Wert. Bei **Seit Messbeginn** gehören die Rahmen 3 und 2 zusammen, weil beide zwei Sekunden nach dem jeweiligen Start liegen. In der Tabelle erscheint **3 ↔ 2**. Der zusätzliche Rahmen der ersten Reihe bei Sekunde eins erscheint als **2 ↔ –**. Mit **Nur Zeitpaare** blendest du solche Einzelwerte aus. Der Filter lässt sich mit einer Messgröße kombinieren.
+
+OBDetektiv ermittelt für jede Reihe den unteren Median der positiven Zeitabstände. Die Toleranz beträgt die Hälfte des kleineren dieser beiden Werte. Bei einem typischen Abstand von einer Sekunde und zwei Sekunden sind das ±0,5 Sekunden. Ist in einer Reihe kein Abstand bestimmbar, zählen nur exakt passende Zeiten. Die Zuordnung läuft chronologisch. Liegt der nächste Zeitpunkt näher, hat er Vorrang. Bei gleichem Abstand gewinnt der frühere Zeitpunkt. Doppelte Zeitstempel bleiben in gespeicherter Reihenfolge erhalten. Jeder Rahmen wird höchstens einmal verwendet. Es werden keine Werte interpoliert.
+
+Über der Tabelle stehen die Zahl der Zeitpaare, die Einzelwerte je Seite, die Toleranz und bei zeitlichen Abweichungen der größte Abstand eines Paars. Die Detailzeilen zeigen die verstrichene Zeit und die ursprünglichen Zeitstempel. Einheiten, Qualitätsangaben und vorhandene Antwortzeiten bleiben erhalten.
+
+Spannungskurven nutzen in beiden Zeitmodi die gespeicherten Sekunden seit Beginn des Starttests. Ein fehlender erster Wert verschiebt die Kurve daher nicht. Bei abweichender Herkunft, Aufzeichnungsquelle oder Fahrzeugkennung der Messreihe weist die App auf den Positionsvergleich hin. Zeitpaare belegen weder gleiche Betriebsbedingungen noch einen Defekt oder eine erfolgreiche Reparatur.
 
 ### Einen früheren Speicherstand wiederherstellen
 

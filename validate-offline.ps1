@@ -132,6 +132,19 @@ $unchanged = (Read-Utf8File (Join-Path $logDir 'visit-series-empty.stdout.txt') 
 if ($unchanged.total -ne 0 -or $unchanged.rows.Count -ne 0) { throw 'Notes must not affect measurement details.' }
 Invoke-OfflineCheck 'visit-series-range' ($cli + $compareVisit + @('1','2','--series','2')) 1
 Invoke-OfflineCheck 'visit-series-invalid' ($cli + $compareVisit + @('1','3','--series','0')) 1
+foreach ($basis in 'elapsed','utc','position') {
+    Invoke-OfflineCheck "visit-align-$basis" ($cli + $compareVisit + @('1','3','--align',$basis,'--series','1'))
+    $aligned = Read-Utf8File (Join-Path $logDir "visit-align-$basis.stdout.txt") | ConvertFrom-Json
+    $frames = $aligned.alignments[0]
+    if ($frames.basis -ne $basis -or $frames.matched -ne 10 -or $frames.onlyBefore -ne 0 -or
+        $frames.onlyAfter -ne 0 -or $aligned.series.total -ne $series.total) { throw "Unexpected alignment for $basis." }
+}
+Invoke-OfflineCheck 'visit-align-invalid' ($cli + $compareVisit + @('1','3','--align','unknown')) 1
+Invoke-OfflineCheck 'visit-pairs' ($cli + $compareVisit + @('1','3','--series','1','--paired'))
+if ((Read-Utf8File (Join-Path $logDir 'visit-pairs.stdout.txt') | ConvertFrom-Json).series.total -ne 20) {
+    throw 'Expected all 20 matched changes.'
+}
+Invoke-OfflineCheck 'visit-pairs-invalid' ($cli + $compareVisit + @('1','3','--align','position','--series','1','--paired')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

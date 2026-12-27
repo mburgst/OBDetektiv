@@ -1052,3 +1052,26 @@ Der Vergleichsstand `b8abffc` erreichte bei allen fünf Modulen 91,84 % Zeilen- 
 ### Grenzen und nächste Schritte
 
 Die Zahlen belegen keine vollständige Abdeckung aller offline erreichbaren Zweige. Die größten verbleibenden Gruppen betreffen die Befehlsauswahl und Fehlerbehandlung in `OBDetektiv.Cli/Program.cs`, die Windows-Treiberintegration in `Drivers.cs`, die Fensterereignisse in `MainWindow.axaml.cs` und das synthetische `Tp20NativeLab.cs`. Weitere Offline-Kandidaten sind Fehlerpfade bei Dateioperationen, unvollständige Historieneinträge und Zustandswechsel in der UI. Nicht jede rechnerische Alternative ist bei gültigen Eingaben erreichbar. LCOV unterscheidet das nicht automatisch. Die Abnahme mit GD101 und Fahrzeug, die unabhängige Prüfung sowie die Veröffentlichung bleiben offen. Alle Änderungen und Berichte blieben lokal. Die Preview wurde nicht veröffentlicht.
+
+## 27.12.2026 · Automatische zeitliche Zuordnung im Standvergleich
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** vergleicht **Seit Messbeginn** die verstrichene Zeit ab dem ersten gespeicherten Rahmen jeder Aufnahme. Eine einheitliche Verschiebung von Rahmen und Antwortzeiten erscheint einmal als geänderter Messbeginn. **Uhrzeit (UTC)** vergleicht die tatsächlichen Zeitpunkte. Für den bisherigen Vergleich bleibt **Position** verfügbar. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [CLI](HISTORY.md) sind dokumentiert.
+- Der Core verwendet die Hälfte des kleineren unteren Medians der positiven Messabstände als Toleranz. Ohne bestimmbaren Takt sind nur exakte Zeitpaare zulässig. Die chronologische Zuordnung arbeitet nach der Ermittlung des Zeitfensters in einem Durchgang. Sie verwendet jeden Messrahmen höchstens einmal. Zeitgleiche Rahmen bleiben in Eingabereihenfolge erhalten. Bei unterschiedlichen Quellen oder Fahrzeugangaben der Aufzeichnung bleibt es mit Hinweis beim Positionsvergleich. Spannungskurven nutzen ihre gespeicherten Sekunden seit Testbeginn.
+- Beide Ansichten zeigen die Anzahl der Paare und Einzelwerte, die Toleranz und den größten Zeitabstand. Die ursprünglichen Rahmennummern und Zeitstempel bleiben sichtbar. **Nur Zeitpaare** und `--series PAGE --paired` beschränken die Liste auf Abweichungen innerhalb zugeordneter Paare. Das Filtern erfordert kein erneutes Laden. Die Auswahl des Zeitbezugs vergleicht die beiden geprüften Revisionen erneut. Keine Schemamigration oder neue Abhängigkeit.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Der erste Durchlauf deckte eine geänderte Beschriftung beim Hinzufügen einer ganzen Aufzeichnung auf. Die ursprüngliche Nummerierung ohne Vergleichspartner ist wiederhergestellt. Nach der Korrektur Exit 0 mit 165 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 5.152 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Eine Stunde Startversatz, Messintervalle von einer und zwei Sekunden, ein zusätzlicher Zeitversatz von 140 ms. 15 Paare und 15 Einzelwerte bei einer Toleranz von 0,5 s. Wechsel zwischen den drei Zeitbezügen, Drehzahlfilter, Seitenwechsel, Rückkehr zur Vorschau und unveränderte Standnummer geprüft. Dunkles Design bei 1330 × 1260 und helles Design bei 900 × 650. |
+| CLI mit denselben simulierten Aufzeichnungen | 151 Unterschiede ab Messbeginn, davon 31 in Zeitpaaren. Bei UTC keine zeitliche Überlappung. 360 einseitige Messwerte. Beim Positionsvergleich 235 Unterschiede. |
+| SQLite mit zwei archivierten Messreihen | 3.600 gegenüber 1.800 Rahmen, ein Tag Startversatz. Ab Messbeginn 1.800 Paare und 1.800 Einzelrahmen, alle 28.800 Detailzeilen und 14.400 Zeilen innerhalb der Paare kontrolliert. Erste Seite einschließlich Laden nach 1.766 ms in diesem Einzellauf. Der aktuelle dritte Stand blieb unverändert. |
+| Zusätzlicher lokaler C#-Test mit deterministisch erzeugten Zeitreihen | 1.000 Vergleiche mit 51.446 Drehzahlzeilen einschließlich Pausen und doppelter Zeitstempel. Reihenfolge, Toleranz, Seiteneinteilung, Symmetrie beim Vertauschen der Aufnahmen und einmalige Verwendung jedes Werts geprüft. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Ein Start mit leerem Profil. Fenster nach 3,762 s ansprechbar, Navigation nach 4,732 s verfügbar, reguläres Ende. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Zuordnung markiert zeitliche Nähe. Es gibt keine Interpolation, automatische Erkennung gleicher Fahrmanöver oder Aussage zur mechanischen Ursache. Die persönliche Abnahme mit privaten Aufnahmen nach [Windows-Klicktest 12i](WINDOWS-KLICKTEST.md) bleibt offen. Alle Versuche verwendeten isolierte Testdaten. Kein Adapter- oder Fahrzeugzugriff und keine Veröffentlichung.
