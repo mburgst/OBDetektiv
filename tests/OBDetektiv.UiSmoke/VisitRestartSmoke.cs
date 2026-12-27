@@ -297,6 +297,15 @@ internal static class VisitRestartSmoke
         var selector = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.ItemsSource == history.TimeBases);
         Check(selector.SelectedIndex == 0 && history.Table.Alignment.Contains("5 Zeitpaare"),
             "elapsed mode matches every second frame after a one-hour start shift");
+        var maneuvers = history.Maneuvers!;
+        var panel = window.GetVisualDescendants().OfType<Expander>().Single(e => e.DataContext == maneuvers);
+        panel.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Check(maneuvers.Choices.Single().Contains("Gleichmäßige Fahrt") && maneuvers.Choices[0].Contains("hohe Last") &&
+            maneuvers.Rows.Any(r => r.Field == "Drehzahl" && r.Difference == "0 1/min") &&
+            panel.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == history.RightHeading && t.IsEffectivelyVisible),
+            "the maneuver panel compares the same high-load cruise at different start times and cadences");
+        panel.IsExpanded = false;
         history.Table.ShowDetails = true;
         history.Table.Group = "Drehzahl";
         Check(history.Table.Rows.Count == 5, "unpaired readings keep their original numbers");
@@ -310,6 +319,8 @@ internal static class VisitRestartSmoke
         Check(history.Table.Rows.Count == 5, "all unmatched readings can be displayed again");
         selector.SelectedIndex = 1;
         WaitUntil(() => history.Table.Alignment.Contains("keine Zeitpaare"), "UTC has no overlapping frames");
+        Check(history.Maneuvers?.Choices.SequenceEqual(maneuvers.Choices) == true,
+            "maneuver pairs are independent of clock alignment");
         Check(history.Table.Group == "Drehzahl" && history.Table.Rows.Count == 15 && !history.CanRestore,
             "the time basis can change without losing the detail filter or allowing restore");
         selector.SelectedIndex = 2;

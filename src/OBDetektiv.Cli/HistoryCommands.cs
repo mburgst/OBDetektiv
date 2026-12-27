@@ -6,6 +6,8 @@ internal static class HistoryCommands
 {
     private const string CompareSyntax =
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--align elapsed|utc|position] [--details | --series PAGE [--paired]]";
+    private const string ManeuverSyntax =
+        "history compare-visit PROFILE|- VISIT_ID EARLIER LATER --maneuvers [NUMBER]";
 
     private static object CompareVisit(HistoryStore store, List<string> args)
     {
@@ -25,12 +27,14 @@ internal static class HistoryCommands
         }
 
         bool details = args.Count == 7 && args[6] == "--details";
+        bool maneuvers = args.Count is 7 or 8 && args[6] == "--maneuvers" && option < 0;
         bool paired = args.Count == 9 && args[8] == "--paired";
         bool series = (args.Count == 8 || paired) && args[6] == "--series";
-        if (!details && !series && args.Count != 6) throw new ArgumentException(CompareSyntax);
+        if (!details && !series && !maneuvers && args.Count != 6) throw new ArgumentException(CompareSyntax);
         long earlier = long.Parse(args[4], CultureInfo.InvariantCulture);
         long later = long.Parse(args[5], CultureInfo.InvariantCulture);
         var comparison = store.InspectVisitVersions(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], earlier, later, basis);
+        if (maneuvers) return Maneuvers(comparison, earlier, later, args.ElementAtOrDefault(7));
         if (series)
         {
             int page = int.Parse(args[7], CultureInfo.InvariantCulture);
@@ -42,6 +46,23 @@ internal static class HistoryCommands
         {
             earlier, later, comparison.Alignments, changedFields = comparison.Summary.Select(c => c.Field),
             details = details ? comparison.Summary : null
+        };
+    }
+
+    private static object Maneuvers(VisitComparison comparison, long earlier, long later, string? selection)
+    {
+        var report = comparison.Maneuvers ?? throw new InvalidOperationException("Beide Stände brauchen eine Messreihe.");
+        if (selection != null)
+        {
+            int number = int.Parse(selection, CultureInfo.InvariantCulture);
+            if (number < 1 || number > report.Sections.Count) throw new ArgumentOutOfRangeException(nameof(number));
+            return new { earlier, later, report.BeforeSource, report.AfterSource, number, section = report.Sections[number - 1] };
+        }
+        return new
+        {
+            earlier, later, report.BeforeSource, report.AfterSource, report.Compatible, report.UnknownBefore, report.UnknownAfter,
+            report.Matched, report.OnlyBefore, report.OnlyAfter,
+            sections = report.Sections.Select((s, i) => new { number = i + 1, s.Paired, s.Before, s.After })
         };
     }
 
@@ -67,6 +88,7 @@ internal static class HistoryCommands
                     "history visits PROFILE|-",
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
+                    ManeuverSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",

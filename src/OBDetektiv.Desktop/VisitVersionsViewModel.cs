@@ -43,6 +43,8 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
     public bool CanRestore { get; private set; }
     public string RestoreLabel => $"Stand {Selected?.Revision} wiederherstellen";
     public VisitComparisonViewModel Table { get; private set; } = new(null);
+    public VisitManeuversViewModel? Maneuvers { get; private set; }
+    public bool HasManeuvers => Maneuvers != null;
     public IReadOnlyList<VisitChange> Changes => Table.Summary;
     public bool HasChanges => Changes.Count > 0;
     public string LeftHeading => Selected is { } selected ? HeadingFor(selected) : "";
@@ -166,7 +168,10 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
         Notes = notes ?? "";
         CanRestore = notes != null && !Comparing;
         Table = new(comparison);
+        Maneuvers = comparison?.Maneuvers is { } maneuvers ? new(maneuvers, LeftHeading, RightHeading) : null;
         Notify(nameof(Table));
+        Notify(nameof(Maneuvers));
+        Notify(nameof(HasManeuvers));
         Notify(nameof(Preview));
         Notify(nameof(Notes));
         Notify(nameof(CanRestore));

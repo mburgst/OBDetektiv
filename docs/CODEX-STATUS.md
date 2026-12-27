@@ -1075,3 +1075,26 @@ Die Zahlen belegen keine vollständige Abdeckung aller offline erreichbaren Zwei
 ### Grenzen und nächste Schritte
 
 Die Zuordnung markiert zeitliche Nähe. Es gibt keine Interpolation, automatische Erkennung gleicher Fahrmanöver oder Aussage zur mechanischen Ursache. Die persönliche Abnahme mit privaten Aufnahmen nach [Windows-Klicktest 12i](WINDOWS-KLICKTEST.md) bleibt offen. Alle Versuche verwendeten isolierte Testdaten. Kein Adapter- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 27.12.2026 · Fahrmanöver und Betriebszustände im Standvergleich
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** listet **Fahrmanöver und Betriebszustände** ähnliche Abschnitte zweier gespeicherter Messreihen auf. Die Tabellen zeigen ursprüngliche Rahmen, Beginn, Dauer, Geschwindigkeitsverlauf, Mittelwerte und Differenzen. Abschnitte ohne Gegenstück bleiben getrennt einsehbar. Die [CLI](HISTORY.md) bietet denselben Vergleich mit `--maneuvers [NUMBER]`.
+- Der Core erkennt Stand, Leerlauf, erhöhte Drehzahl im Stand, gleichmäßige Fahrt, Beschleunigung und Verzögerung. Er verwendet die vorhandenen Grenzen für Drehzahl, Motorlast und Kühlmitteltemperatur. Die [Vergleichsregeln](TERMINE-UND-NACHPRUEFUNG.md#fahrmanöver-und-betriebszustände-vergleichen) berücksichtigen die Auflösung der Geschwindigkeit, trennen Lücken und schließen unvereinbare Quellen und Fahrzeugangaben aus. Jeder linke Abschnitt erhält in zeitlicher Reihenfolge den ähnlichsten noch freien passenden rechten Abschnitt. Die Zeitzuordnung einzelner Messwerte bleibt unabhängig davon verfügbar.
+- Die Messreihen bleiben unverändert. Kein Mittelwert bei einer unvollständigen Messgröße und keine Differenz ohne zwei vollständige Reihen im jeweiligen Abschnitt. Keine neue Abhängigkeit und keine Änderung am Speicherformat.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Nach der letzten Korrektur Exit 0 mit 169 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 5.169 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Der CLI-Test zu den Volllastbeispielen lieferte ein Paar und den erwarteten Unterschied des absoluten Saugrohrdrucks von +120 kPa. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Die erste Prüfung deckte einen fehlerhaften Verweis auf die Spaltenüberschrift und eine Rundungsdifferenz bei konstant 14,1 V auf. Beides korrigiert. Nach erneutem Rendern drei Paare trotz geänderter Reihenfolge und Abtastrate. Bei 40 bis 80 km/h in acht Sekunden 161 gegenüber 191 kPa, Differenz +30 kPa. Eine weitere Verzögerung nur links. Auswahl, Zurücksetzen der Scrollposition, Rückkehr zur Vorschau und unveränderte Historie geprüft. Dunkles Design bei 1290 × 1300, helles bei 900 × 650. |
+| CLI mit denselben simulierten Aufzeichnungen | Drei Paare, ein Abschnitt nur links. Beschleunigung in den Rahmen 1–9 gegenüber 6–10. Druckdifferenz +30 kPa, Spannungsdifferenz 0 V, keine Differenzen für die einzelne Verzögerung. |
+| Zusätzliche lokale C#-Prüfungen | Die erste Erkennung trennte Tempoänderungen um 1 km/h zu häufig. Nach der Korrektur bleiben 80/81 km/h als gleichmäßige Fahrt und kurze wiederholte Tempowerte im Anstieg zusammen. 1.000 weitere deterministisch erzeugte Vergleiche mit 12.713 Abschnitten, 848 Paaren und 3.250 Rahmen mit unvollständigen Betriebsdaten. Keine doppelt verwendeten Intervalle und keine Differenzen bei fehlenden Werten. |
+| SQLite mit zwei archivierten Messreihen | Je 3.600 Rahmen, ein Tag Startversatz. 1.200 gleichartige Leerlaufabschnitte je Seite in 1.484 ms einschließlich Laden in diesem Einzellauf. Eindeutige Zuordnung in Eingabereihenfolge bei Gleichstand, alle 1.200 Differenzen für Druck, Drehzahl und Spannung geprüft. Der dritte Stand blieb erhalten. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Ein Start mit leerem Profil. Fenster nach 2,239 s ansprechbar, Navigation nach 2,761 s verfügbar, reguläres Ende. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Fenster sind heuristische Vergleichsregeln. Gang, Steigung und Pedalstellung bleiben offen. Der Vergleich ersetzt keine Prüfung der Ursache oder der Reparatur. Die persönliche Abnahme nach [Windows-Klicktest 12j](WINDOWS-KLICKTEST.md) und die Prüfung an unabhängig markierten privaten Aufzeichnungen stehen aus. Alle Laufzeittests verwendeten isolierte Testdaten. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OBDetektiv.Desktop"
              x:Class="OBDetektiv.Desktop.VisitVersionsView" x:CompileBindings="False">
   <Border Classes="panel">
     <StackPanel Spacing="10">
@@ -21,6 +22,11 @@
             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding VersionDisplay}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
           </ComboBox>
         </Grid>
+        <ContentControl Content="{Binding Maneuvers}" IsVisible="{Binding HasManeuvers}" HorizontalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate><local:VisitManeuversView/></DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
         <StackPanel IsVisible="{Binding Table.HasAlignment}" Spacing="6">
           <Grid ColumnDefinitions="124,*" ColumnSpacing="8">
             <TextBlock Text="Zeitbezug" VerticalAlignment="Center"/>

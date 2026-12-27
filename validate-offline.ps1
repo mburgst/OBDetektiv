@@ -145,6 +145,18 @@ if ((Read-Utf8File (Join-Path $logDir 'visit-pairs.stdout.txt') | ConvertFrom-Js
     throw 'Expected all 20 matched changes.'
 }
 Invoke-OfflineCheck 'visit-pairs-invalid' ($cli + $compareVisit + @('1','3','--align','position','--series','1','--paired')) 1
+Invoke-OfflineCheck 'visit-maneuvers' ($cli + $compareVisit + @('1','3','--maneuvers'))
+$maneuvers = Read-Utf8File (Join-Path $logDir 'visit-maneuvers.stdout.txt') | ConvertFrom-Json
+if (!$maneuvers.compatible -or $maneuvers.matched -ne 1 -or $maneuvers.sections[0].before.motion -ne 'steady' -or
+    $maneuvers.sections[0].after.loadBand -ne 'highLoad') { throw 'Expected a matched high-load steady section.' }
+Invoke-OfflineCheck 'visit-maneuver-detail' ($cli + $compareVisit + @('1','3','--maneuvers','1'))
+$section = (Read-Utf8File (Join-Path $logDir 'visit-maneuver-detail.stdout.txt') | ConvertFrom-Json).section
+$pressure = @($section.metrics | Where-Object { $_.id -eq 'map' })
+if ($pressure.Count -ne 1 -or $pressure[0].difference -ne 120 -or $pressure[0].unit -ne 'kPa') {
+    throw 'Expected the signed change of the observed absolute intake pressure.'
+}
+Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
+Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {

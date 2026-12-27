@@ -35,6 +35,7 @@ Choose **Stände vergleichen** in the version history. The left column shows the
 history compare-visit PROFILE VISIT_ID EARLIER LATER
 history compare-visit PROFILE VISIT_ID EARLIER LATER --details
 history compare-visit PROFILE VISIT_ID EARLIER LATER [--align elapsed|utc|position] --series PAGE [--paired]
+history compare-visit PROFILE VISIT_ID EARLIER LATER --maneuvers [NUMBER]
 ```
 
 Use `-` for unassigned visits. The default JSON lists the changed fields. With `--details`, the summary also includes before and after values. This output can contain private text despite VIN masking. Long text is excerpted around the first difference.
@@ -46,6 +47,12 @@ The optional `--align` setting also applies to the summary and `--details`. The 
 The `alignments` array reports the effective basis per series, matched and unpaired counts, tolerance and largest matched time difference in seconds. The time window is half the smaller lower median of the two series' positive intervals. Without a positive interval on both sides only exact matches qualify. Matching proceeds chronologically, preferring a closer following sample and the earlier sample on ties. Duplicate timestamps retain their order. Samples are never reused or interpolated. The `--paired` option on a series page restricts results to differences within time pairs and requires a time comparison.
 
 For example, `history compare-visit - VISIT_ID 1 3 --align elapsed --series 1 --paired` returns the first page of differences within matched samples of an unassigned visit. Frame numbers identify the original left and right positions. A dash indicates a missing partner. Channels within a frame are paired by ID. Missing frames, omitted channels, readings without a numeric value and measured zero remain distinct. A time match cannot establish equivalent operating conditions.
+
+#### Driving maneuvers and operating conditions
+
+Use `--maneuvers` on its own to list comparable segments in two saved recordings. The result includes the sources, compatibility, the number of frames with unusable context on either side, matched pairs and unmatched segments. Each section has a one-based number. For example, `history compare-visit - VISIT_ID 1 3 --maneuvers 1` returns the first pair or single segment with its channel means, units, valid and absent counts, quality labels and signed changes (later minus earlier). A missing partner or incomplete channel leaves the difference null. Each stored frame has equal weight.
+
+The comparison requires matching origins, recording sources and vehicle labels. It groups contiguous observations by motion, load and coolant temperature. Each earlier segment gets the closest unused later candidate within the speed, rpm, load, temperature and duration limits. The order and start times can differ. This is independent of sample alignment, so the option cannot be combined with `--align`, `--details` or `--series`. See the [detection and matching rules](TERMINE-UND-NACHPRUEFUNG.md#fahrmanöver-und-betriebszustände-vergleichen). Matches are descriptive and do not establish vehicle identity, braking, a fault or a successful repair.
 
 ### Restoring a saved version
 

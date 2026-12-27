@@ -33,6 +33,7 @@ ReportIntegrityChecks.Run(Assert);
 SnapshotAssessmentChecks.Run(Assert);
 VisitComparisonChecks.Run(Assert);
 VisitTimeAlignmentChecks.Run(Assert);
+ManeuverComparisonChecks.Run(Assert);
 EvidenceBoundaryChecks.Run(Assert);
 OfflineStandMatrix.Run(Assert);
 CsvBoundaryChecks.Run(Assert);

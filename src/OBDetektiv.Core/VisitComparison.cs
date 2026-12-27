@@ -9,15 +9,18 @@ public sealed class VisitComparison
     private readonly List<VisitTimeAlignment> _alignments = [];
     private readonly VisitTimeBasis _basis;
     private readonly bool _sameOrigin;
+    private readonly bool _sameVehicle;
 
-    private VisitComparison(VisitTimeBasis basis, bool sameOrigin)
+    private VisitComparison(VisitTimeBasis basis, VisitSnapshot before, VisitSnapshot after)
     {
         if (!Enum.IsDefined(basis)) throw new ArgumentOutOfRangeException(nameof(basis));
         _basis = basis;
-        _sameOrigin = sameOrigin;
+        _sameOrigin = before.Origin == after.Origin;
+        _sameVehicle = before.Vehicle == after.Vehicle;
     }
 
     public IReadOnlyList<VisitTimeAlignment> Alignments => _alignments;
+    public ManeuverComparison? Maneuvers { get; private set; }
 
     public IReadOnlyList<VisitChange> Summary => _changes;
     public VisitSeriesDetails SeriesDetails { get; } = new();
@@ -30,7 +33,7 @@ public sealed class VisitComparison
         if (before.Id != after.Id || before.ProfileId != after.ProfileId || before.Started != after.Started)
             throw new InvalidOperationException("Die Speicherstände gehören nicht zum selben Diagnosetermin.");
 
-        var result = new VisitComparison(basis, before.Origin == after.Origin);
+        var result = new VisitComparison(basis, before, after);
         result.Text("Herkunft", VisitSnapshot.OriginText(before.Origin), VisitSnapshot.OriginText(after.Origin));
         result.Text("Fahrzeug", before.Vehicle, after.Vehicle);
         result.Text("Notizen", before.Notes, after.Notes);
@@ -127,6 +130,7 @@ public sealed class VisitComparison
         if (a != null && b != null)
         {
             bool compatible = _sameOrigin && a.Source == b.Source && a.Vehicle == b.Vehicle;
+            Maneuvers = ManeuverComparison.Compare(a, b, compatible && _sameVehicle);
             var first = left[0].CapturedAt;
             var second = right[0].CapturedAt;
             if (compatible && _basis == VisitTimeBasis.Elapsed)
