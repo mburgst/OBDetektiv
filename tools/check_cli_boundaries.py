@@ -35,6 +35,85 @@ def run(work):
         if not ok:
             raise ValueError(f"Unexpected result at check {count}")
 
+    # CLI defaults and abbreviated forms should preserve provenance and diagnostics.
+    for family in ("adapter-lab", "probe-lab", "telemetry-lab", "vehicle-lab", "lab"):
+        catalog = invoke(family, "list")
+        require(catalog["source"] == "simulation" and catalog["scenarios"])
+    require(invoke("adapter-lab", "run", "positive")["matchesExpectation"])
+    require(invoke("lab", "run", "faults", "empty-faults")["matchesExpectation"])
+    for mode in ("dossier", "run"):
+        require(invoke("vehicle-lab", mode, "healthy", "resume")["source"] == "simulation")
+    for action in ("adapter-lab", "probe-lab", "lifecycle-lab", "telemetry-lab", "lab", "vehicle-lab"):
+        invoke(action, "run", refuse="ArgumentException")
+    invoke("reference-template", refuse="ArgumentException")
+    invoke("faults", "--demo", "--scenario", refuse="ArgumentException")
+    invoke("faults", "--demo", "--scenario", "9000", refuse="ArgumentException")
+    require(invoke("battery-history", "absent-history.json")["records"] == [])
+    require(invoke("dossier")["commands"] == invoke("dossier", "help")["commands"])
+    for size in (16001, 64001):
+        (work / "oversize.csv").write_bytes(b"x" * size)
+        invoke("dossier", "cruise", "oversize.csv", "unknown", "oversize.json", refuse="InvalidDataException")
+        require(not (work / "oversize.json").exists())
+    for op, arity in (("note", 6), ("attach-faults", 3), ("remove-reference", 2)):
+        invoke("dossier", op, *(["missing.json"] * arity), refuse="FileNotFoundException")
+    # These are public, supervised simulation commands with a closed set of synthetic outcomes.
+    for scenario, state in (([], "simulated"), (["timeout"], "read-timeout"),
+                            (["wrong-id"], "unexpected-id"), (["cleanup"], "cleanup-unconfirmed")):
+        result = invoke("gd101-tp20", "supervise", *scenario)
+        require(result["source"] == "simulation" and result["state"] == state
+                and not result["liveAllowed"] and not result["routeConfirmed"])
+    invoke("gd101-tp20", "long-sample", "bad", refuse=True)
+    package = invoke("gra-cycle", "sample", "set", "A")
+    for field in ("capture", "catalog"):
+        (work / (field + ".json")).write_text(json.dumps(package[field]), encoding="utf-8")
+    packed = invoke("gra-cycle", "pack", "capture.json", "catalog.json", "-", "A", "working", "12.5", "packed.json")
+    require(packed["saved"] and json.loads((work / "packed.json").read_bytes())["context"]["supplyVolts"] == 12.5)
+    profile_id = "1" * 32
+    invoke("gra-cycle", "pack", "capture.json", "catalog.json", profile_id, "A", "unknown", "-", "bad.json", refuse=True)
+    require(not (work / "bad.json").exists())
+    stand = ["stand-session", "create", profile_id, "cycle", "2026-03-01T10:00:00Z", "on", "unknown", "none", "Note"]
+    require(invoke(*stand, "-", "-", "stand.json")["saved"])
+    require(json.loads((work / "stand.json").read_bytes())["note"] == "Note")
+    invoke(*stand, "-", "packed.json", "mixed.json", refuse=True)
+    invoke(*stand, "packed.json", "-", "mixed.json", refuse=True)
+    require(not (work / "mixed.json").exists())
+    drive = invoke("telemetry", "--demo")
+    require(len(drive["frames"]) == 120)
+    telemetry = ["history", "--db", "measurements.db"]
+    vehicle_id = invoke(*telemetry, "add-vehicle", "Measurements", "Synthetic", "Series", "2010", "engine")["id"]
+    for number, day in enumerate(("01", "02")):
+        for i, frame in enumerate(drive["frames"]):
+            frame["capturedAt"] = f"2026-01-{day}T08:{i // 60:02d}:{i % 60:02d}+00:00"
+        name = f"telemetry-{day}.json"
+        (work / name).write_text(json.dumps(drive), encoding="utf-8")
+        item = invoke(*telemetry, "import", vehicle_id, "telemetry", name, "Drive", *([] if number else ["1000"]),
+                      "--captured", "2026-03-01T11:00:00+01:00")
+        require(item["source"] == "simulation" and item["capturedAt"].startswith(f"2026-01-{day}T08:00:00"))
+        if number == 0:
+            previous = item["id"]
+    for metric in ([], ["rpm"]):
+        comparison = invoke(*telemetry, "compare", previous, item["id"], *metric)
+        require(comparison["kind"] == "telemetry" and comparison["result"]["meanChange"] == 0)
+    invoke(*telemetry, "compare", item["id"], previous, refuse=True)
+    require(invoke("replay", name) == drive)
+    for question in ("key-on", "boost"):
+        require(invoke("quality", question, name)["source"] == "simulation")
+    recurrent = [*telemetry, "visit-recurrences"]
+    invoke(*recurrent, "-", refuse="ArgumentException")
+    invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", "extra", refuse="ArgumentException")
+    invoke(*recurrent, vehicle_id, profile_id, "--profile", "abc", refuse="FormatException")
+    invoke(*recurrent, "-", profile_id, "--profile", refuse="InvalidOperationException")
+    invoke(*recurrent, vehicle_id, profile_id, "--profile", refuse=True)
+    for scope in (vehicle_id, "-"):
+        require(invoke(*telemetry, "visit-versions", scope, profile_id) == [])
+        invoke(*telemetry, "compare-visit", scope, profile_id, "1", "2", refuse=True)
+        invoke(*telemetry, "restore-visit", scope, profile_id, "1", "2", "--confirm", refuse=True)
+        require(not invoke(*telemetry, "delete-visit", scope, profile_id, "2", "--confirm")["deleted"])
+    invoke(*telemetry, "restore-visit", "-", profile_id, "1", "2", "no", refuse="ArgumentException")
+    invoke(*telemetry, "compare-visit", "--align", "utc", refuse="ArgumentException")
+    invoke(*telemetry, "compare-visit", "-", profile_id, "1", "2", "--align", refuse="ArgumentException")
+    require(len(invoke(*telemetry, "list", vehicle_id)) == 2)
+
     help_text = invoke("help")
     require(invoke() == help_text == invoke("--help"))
     require("JSON-Ausgabe" in help_text and "Szenarien ·" in help_text)
@@ -181,6 +260,9 @@ def run(work):
     (work / vehicle).write_text(json.dumps({"schema": "autodiag.vehicle-data.v1", "data": data}), encoding="utf-8")
     require(invoke("readiness-guide", vehicle)["level"] == "abnormal")
     require(invoke("freeze-story", vehicle)["code"] == "P0128")
+    healthy = invoke("elm-data-lab", "run", "diesel")["result"]["data"]
+    (work / "healthy.json").write_text(json.dumps({"schema": "autodiag.vehicle-data.v1", "data": healthy}), encoding="utf-8")
+    invoke("freeze-story", "healthy.json", refuse="InvalidOperationException")
     require(invoke("freeze-coverage", vehicle, "drive.json")["state"] == "unknown")
     require(invoke("vehicle-data-compare", vehicle, vehicle)[0]["level"] == "abnormal")
     require(invoke("vehicle-history", "--store")["summary"]["level"] == "notAssessable")
@@ -213,6 +295,11 @@ def run(work):
     require(support["liveScope"] == "experimental" and str(work) not in json.dumps(support))
     if support["architecture"] in ("X64", "X86"):
         require(invoke("runtime-check", support["architecture"].lower())["compatible"])
+        other = "x64" if support["architecture"] == "X86" else "x86"
+        count += 1
+        mismatch = subprocess.run(["dotnet", str(CLI), "runtime-check", other],
+                                  env=env, cwd=work, timeout=120, capture_output=True)
+        require(mismatch.returncode == 2 and not mismatch.stderr and not json.loads(mismatch.stdout)["compatible"])
 
     # Missing arguments and unknown lab actions must stop at the public command parser.
     for command in ("stand-session", "supply-review", "next-check", "gra-cycle", "gra-lab", "stand-lab",
