@@ -103,6 +103,9 @@ internal static class ManeuverRecurrenceChecks
             h.ContextChanged && h.ContextSignals.Count == 0) && f.Hypotheses.All(h => h.Support != CauseSupport.Corroborated)),
             "A context notice from a mean shift alone cannot corroborate a cause");
 
+        CheckRecommendations(isolated, check);
+        CheckRecommendations(joint.Findings.Single(f => f.MetricId == "map"), check);
+        CheckRecommendations(changed.Findings.Single(f => f.MetricId == "map"), check);
         VerifyRecommendations(map, changed.Findings.Single(f => f.MetricId == "map"), isolated, check);
         var hypotheses = joint.Findings.Concat(changed.Findings).Append(contrary).Append(isolated).Append(map);
         check(hypotheses.All(f => f.Hypotheses.Select(h => h.Rank).Distinct().SequenceEqual(
@@ -163,6 +166,42 @@ internal static class ManeuverRecurrenceChecks
 
         ManeuverCheckResultChecks.Verify(store, first, lower, Run(2, 150, 42), head, check);
     }
+
+    // Each cause can be untested, supported, contradicted or still unclear. Check every
+    // mixed state, including ties and the transition to a follow-up without an open cause.
+    private static void CheckRecommendations(RecurringManeuverFinding finding, Action<bool, string> check)
+    {
+        var original = finding.Hypotheses;
+        if (original.Count is < 1 or > 5) throw new InvalidOperationException("Expected a bounded synthetic cause list.");
+        int completed = 0;
+        int combinations = 1 << (2 * original.Count);
+        CheckOutcome?[] states = [null, CheckOutcome.Supports, CheckOutcome.Contradicts, CheckOutcome.Inconclusive];
+        for (int mask = 0; mask < combinations; mask++)
+        {
+            var ranked = ManeuverHypothesis.RankBySupport(original.Select((cause, i) =>
+                cause.WithResult(states[(mask >> (i * 2)) & 3] is { } result
+                    ? new ManeuverCheckResult(result, "", DateTimeOffset.UnixEpoch) : null)));
+            var example = finding with { Hypotheses = ranked };
+            var next = example.Recommendation;
+            var open = ranked.Where(h => h.Result == null).ToArray();
+            if (open.Length == 0)
+            {
+                if (!(next.CauseId == null && next.Step.Contains(finding.Label) && next.Reason.Length > 0 &&
+                    (!ranked.Any(h => h.Result!.Outcome == CheckOutcome.Inconclusive) || next.Title.Contains("Unklar"))))
+                    throw new Exception($"Missing follow-up for {finding.MetricId}, combination {mask}");
+                completed++;
+                continue;
+            }
+
+            var target = open.Single(h => h.Id == next.CauseId);
+            if (!(target.Rank == open[0].Rank && next.Step == target.NextCheck && next.Reason.Length > 0 &&
+                example.PossibleCause == ranked[0].Title && example.NextCheck == next.Step))
+                throw new Exception($"Wrong open rank for {finding.MetricId}, combination {mask}");
+        }
+        check(completed == (int)Math.Pow(3, original.Count),
+            $"Recommendations cover all {combinations} combinations for {finding.MetricId} ({completed} final states)");
+    }
+
 
     private static void VerifyRecommendations(RecurringManeuverFinding mixed, RecurringManeuverFinding changed,
         RecurringManeuverFinding isolated, Action<bool, string> check)

@@ -128,10 +128,36 @@ internal static partial class OfflineWorkflows
         check(stale.CheckMessage == "" && stale.CheckNote == "" && !stale.HasFindings &&
             saved.Findings.Single().Hypotheses.Single(h => h.Id == id).Result?.Note == "Profilnotiz",
             "manual-stale-error-stays-with-original-profile", stale.CheckMessage);
+        // Leave the supported result in place and follow only open alternatives.
+        int remaining = view.Causes.Count - 1;
+        while (remaining > 0)
+        {
+            check(view.CanSelectRecommendation && view.Causes.Count(c => c.IsRecommended) == 1,
+                "one-other-open-recommendation-" + remaining, view.Status);
+            view.SelectRecommendationCommand.Execute(null);
+            check(view.SelectedCause is { IsRecommended: true, Cause.Result: null } &&
+                view.SelectedCause.Cause.Id == view.Recommendation?.CauseId && !view.CanSelectRecommendation &&
+                view.CheckNote == "" && !view.CanResetCheck, "recommended-cause-has-no-borrowed-note-" + remaining, view.CheckNote);
+            Submit("inconclusive");
+            remaining--;
+            check(view.Causes.Count(c => c.Cause.Result == null) == remaining,
+                "recommendation-records-one-outcome-" + remaining, view.CheckMessage);
+        }
+        var previous = view.SelectedCause;
+        view.SelectRecommendationCommand.Execute(null);
+        check(view.Recommendation is { CauseId: null, Step.Length: > 0 } && !view.CanSelectRecommendation &&
+            view.SelectedCause == previous && view.Causes.All(c => !c.IsRecommended),
+            "no-remaining-cause-needs-independent-evidence", view.Status);
+        Submit("clear");
+        check(view.SelectedCause?.IsRecommended == true && view.Recommendation?.CauseId == previous?.Cause.Id &&
+            !view.CanSelectRecommendation, "reset-reopens-only-that-alternative", view.Status);
         view.AcrossProfile = false;
         Submit("clear");
         check(!view.SavingCheck && view.CheckMessage == "" && view.CheckNote == "" && !view.CanResetCheck,
             "manual-empty-view-has-no-leftover-note-or-status", view.CheckMessage);
+        view.SelectRecommendationCommand.Execute(null);
+        check(!view.CanSelectRecommendation && view.Recommendation == null && view.SelectedCause == null,
+            "empty-comparison-has-no-recommendation", view.Status);
     }
 
     private static void RecurrenceScope(string dir, Action<bool, string, string> check)
