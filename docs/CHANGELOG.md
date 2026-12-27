@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Prüfzeit und verfügbare Messquellen** · Der Prüfplan schätzt den Aufwand für jede Gegenprobe. Er empfiehlt die passende Gegenprobe mit dem größten diagnostischen Nutzen und bevorzugt bei gleichem Nutzen die kürzere. Zurückgestellte Aufgaben bleiben mit Begründung sichtbar. Desktop und CLI verwenden dieselben Regeln.
+
 - **Gegenproben nach Nutzen ordnen** · Der Prüfplan empfiehlt die nächste Gegenprobe und zeigt, wie sich die beiden möglichen eindeutigen Antworten auf die Rangfolge auswirken würden. Fehlende Vergleichswerte und gleichwertige Alternativen bleiben sichtbar. Die CLI liefert Priorität, Begründung und die Kennung der Empfehlung.
 
 - **Gezielt nachprüfen** · Bei unklaren oder widersprüchlichen Ergebnissen schlägt der Prüfplan weitere Gegenproben vor. Du siehst den Anlass, die Messaufgabe und die passende Erfassung. Du kannst einen abgeschlossenen Schritt erneut prüfen und sein Ergebnis nach Bestätigung ersetzen. Die CLI unterstützt dieselben Gegenproben.

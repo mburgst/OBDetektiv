@@ -14,25 +14,26 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
 
     private ManeuverCaptureReview? _accepted;
     private bool _usingSuggestion;
-    private readonly string _channel;
+    private readonly RecurringManeuverFinding _finding;
     private int _countercheckIndex;
     private readonly ManeuverCountercheck? _review;
 
     internal VisitCheckGuide(ManeuverRecurrence report, int number, Action<VisitCheckGuide> submit,
-        Action<VisitCheckGuide, ManeuverCountercheck?> navigate, ManeuverCountercheck? review = null)
+        Action<VisitCheckGuide, ManeuverCountercheck?> navigate, ManeuverCountercheck? review = null,
+        VisitCountercheckSettings? settings = null)
     {
-        var finding = report.Findings[number - 1];
-        Plan = finding.Plan;
+        _finding = report.Findings[number - 1];
+        Settings = settings ?? new(ApplyResources);
+        Plan = PlanFor(Settings.Resources);
         _review = review;
-        _channel = finding.Label;
         if ((review == null ? Plan.Capture : review.Capture) is { } plan)
         {
             Capture = new(plan, report, number, ApplyObservation);
             Capture.PropertyChanged += (_, _) => RefreshSuggestion();
         }
-        Recommendation = review == null ? finding.Recommendation
+        Recommendation = review == null ? _finding.Recommendation
             : new(review.CauseId, review.Title, review.Step, review.Reason);
-        Current = finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
+        Current = _finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
         Note = Current?.Result?.Note ?? "";
         CountercheckCommand = new ActionCommand(action =>
         {
@@ -58,7 +59,20 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public ManeuverCheckPlan Plan { get; }
+    public ManeuverCheckPlan Plan { get; private set; }
+    public VisitCountercheckSettings Settings { get; }
+    public string SettingsSummary => Settings.Summary;
+
+    private ManeuverCheckPlan PlanFor(CountercheckResources resources) => (_finding with { Resources = resources }).Plan;
+
+    internal void ApplyResources(CountercheckResources resources)
+    {
+        Plan = PlanFor(resources);
+        PropertyChanged?.Invoke(this, new(nameof(Plan)));
+        PropertyChanged?.Invoke(this, new(nameof(SettingsSummary)));
+        ShowCountercheck(0);
+    }
+
     public ManeuverRecommendation Recommendation { get; }
     public ManeuverHypothesis? Current { get; }
     public string Interpretation => Current?.Interpretation ?? "";
@@ -69,14 +83,30 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public bool HasCounterchecks => !Reviewing && Plan.Counterchecks.Count > 0;
     public bool HasOtherCounterchecks => HasCounterchecks && Plan.Counterchecks.Count > 1;
     public ManeuverCountercheck? Countercheck => HasCounterchecks ? Plan.Counterchecks[_countercheckIndex] : null;
-    public bool BrowsingAlternatives => HasCounterchecks && _countercheckIndex != 0;
-    public string CountercheckHeading => BrowsingAlternatives ? "Weitere Gegenprobe" : "Als nächste Gegenprobe empfohlen";
+    public bool BrowsingAlternatives => HasCounterchecks && _countercheckIndex != 0 && Plan.RecommendedCountercheckId != null;
+    public string CountercheckHeading => Plan.RecommendedCountercheckId == null
+        ? "Keine passende Gegenprobe für diese Auswahl"
+        : BrowsingAlternatives ? "Weitere Gegenprobe" : "Als nächste Gegenprobe empfohlen";
+
+    public string Effort
+    {
+        get
+        {
+            var check = _review ?? Countercheck;
+            if (check == null) return "";
+            var effort = check.Effort;
+            string time = effort.Minutes is int minutes ? $"Ca. {minutes} Min. · " : "";
+            string reason = check.DeferredReason == null ? "" : $" · {check.DeferredReason}";
+            return $"{time}{effort.Requirement}{reason}";
+        }
+    }
     public string CountercheckPosition
     {
         get
         {
             if (Countercheck == null) return "";
-            int priority = Countercheck.Priority;
+            if (Countercheck.Priority is not int priority)
+                return $"Zurückgestellt · {_countercheckIndex + 1} von {Plan.Counterchecks.Count}";
             bool shared = Plan.Counterchecks.Count(c => c.Priority == priority) > 1;
             return $"Priorität {priority}{(shared ? " (geteilt)" : "")} · {_countercheckIndex + 1} von {Plan.Counterchecks.Count}";
         }
@@ -99,6 +129,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new(nameof(CountercheckHeading)));
         PropertyChanged?.Invoke(this, new(nameof(CountercheckPosition)));
         PropertyChanged?.Invoke(this, new(nameof(Benefit)));
+        PropertyChanged?.Invoke(this, new(nameof(Effort)));
         PropertyChanged?.Invoke(this, new(nameof(BrowsingAlternatives)));
     }
 
@@ -120,9 +151,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             if (Capture?.Reviewing == true) return Capture.FurtherCheck ?? "";
             if (Current != null && SelectedAnswer is { Outcome: var choice })
             {
-                if (choice == CheckOutcome.Inconclusive) return ManeuverCountercheck.StepFor(Current.Id, _channel);
+                if (choice == CheckOutcome.Inconclusive) return ManeuverCountercheck.StepFor(Current.Id, _finding.Label);
                 if (Suggestion is { Outcome: not CheckOutcome.Inconclusive } proposed && choice != proposed.Outcome)
-                    return "Deine Auswahl widerspricht dem Messvorschlag. " + ManeuverCountercheck.StepFor(Current.Id, _channel);
+                    return "Deine Auswahl widerspricht dem Messvorschlag. " + ManeuverCountercheck.StepFor(Current.Id, _finding.Label);
             }
             if (_accepted != null) return _accepted.FurtherCheck ?? "";
             return Reviewing ? "" : Plan.FurtherCheck ?? "";

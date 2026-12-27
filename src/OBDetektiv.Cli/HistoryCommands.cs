@@ -8,14 +8,16 @@ internal static class HistoryCommands
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--align elapsed|utc|position] [--details | --series PAGE [--paired]]";
     private const string ManeuverSyntax =
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER --maneuvers [NUMBER]";
+    private const string ResourceSyntax =
+        "[--minutes 1..1440] [--available basic,extended,pressure,target,independent,context|none]";
     private const string RecurrenceSyntax =
-        "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]";
+        "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER " + ResourceSyntax + "]";
 
     private const string CaptureSyntax =
         "history visit-capture PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID (--recording FILE | --manual FIRST SECOND CONTEXT)";
 
     private const string CheckSyntax =
-        "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
+        "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER " + ResourceSyntax + " CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
 
     private static object Capture(HistoryStore store, List<string> args)
     {
@@ -43,6 +45,7 @@ internal static class HistoryCommands
     {
         bool profile = args.Count > 4 && args[4] == "--profile";
         int next = profile ? 5 : 4;
+        var resources = ReadResources(args, next + 1);
         if (args.Count < next + 4 || args.Count > next + 5) throw new ArgumentException(CheckSyntax);
         int number = int.Parse(args[next], CultureInfo.InvariantCulture);
         CheckOutcome? outcome = args[next + 3] switch
@@ -55,20 +58,60 @@ internal static class HistoryCommands
         };
         var report = store.SetManeuverCheck(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile,
             args[next + 2], number, args[next + 1], outcome, args.ElementAtOrDefault(next + 4) ?? "");
-        return RecurrenceReport(report, number);
+        return RecurrenceReport(report, number, resources);
     }
 
     private static object Recurrences(HistoryStore store, List<string> args)
     {
         bool profile = args.Count > 4 && args[4] == "--profile";
         int next = profile ? 5 : 4;
+        var resources = ReadResources(args, next + 1);
         if (args.Count < next || args.Count > next + 1) throw new ArgumentException(RecurrenceSyntax);
         int? number = args.Count == next ? null : int.Parse(args[next], CultureInfo.InvariantCulture);
         var report = store.ReviewVisitManeuvers(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile);
-        return RecurrenceReport(report, number);
+        return RecurrenceReport(report, number, resources);
     }
 
-    private static object RecurrenceReport(ManeuverRecurrence report, int? number)
+    // Options follow NUMBER so a free-form decision note can never be parsed as a preference.
+    private static CountercheckResources ReadResources(List<string> args, int index)
+    {
+        int? minutes = null;
+        CountercheckSource? available = null;
+        while (index < args.Count && args[index] is "--minutes" or "--available")
+        {
+            if (index + 1 >= args.Count) throw new ArgumentException(ResourceSyntax);
+            string value = args[index + 1];
+            if (args[index] == "--minutes")
+            {
+                if (minutes != null || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int limit)
+                    || limit is < 1 or > 1440) throw new ArgumentException(ResourceSyntax);
+                minutes = limit;
+            }
+            else
+            {
+                if (available != null) throw new ArgumentException(ResourceSyntax);
+                available = ParseSources(value);
+            }
+            args.RemoveRange(index, 2);
+        }
+        return new(minutes, available ?? CountercheckSource.All);
+    }
+
+    private static CountercheckSource ParseSources(string value)
+    {
+        var sources = CountercheckSource.None;
+        if (value == "none") return sources;
+        foreach (var name in value.Split(','))
+        {
+            if (!Enum.TryParse<CountercheckSource>(name, true, out var source) ||
+                source is CountercheckSource.None or CountercheckSource.All || sources.HasFlag(source) ||
+                name != source.ToString().ToLowerInvariant()) throw new ArgumentException(ResourceSyntax);
+            sources |= source;
+        }
+        return sources;
+    }
+
+    private static object RecurrenceReport(ManeuverRecurrence report, int? number, CountercheckResources resources)
     {
         if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
         return new
@@ -76,7 +119,7 @@ internal static class HistoryCommands
             report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
             report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
             count = report.Findings.Count, number,
-            finding = number is int index ? report.Findings[index - 1] : null,
+            finding = number is int index ? report.Findings[index - 1] with { Resources = resources } : null,
             findings = number != null ? null : report.Findings.Select((f, i) => new
             {
                 number = i + 1, f.MetricId, f.Label, f.Unit, f.Higher, f.Reference.FirstFrame, f.Reference.LastFrame,

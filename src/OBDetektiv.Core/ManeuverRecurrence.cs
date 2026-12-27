@@ -17,6 +17,7 @@ public sealed record RecurringManeuverFinding(ManeuverSection Reference, string 
     public string PossibleCause => Hypotheses[0].Title;
     public ManeuverRecommendation Recommendation => ManeuverRecommendation.For(this);
     public string NextCheck => Recommendation.Step;
+    public CountercheckResources Resources { get; init; } = new();
     public ManeuverCheckPlan Plan => ManeuverCheckPlan.For(this);
     internal IReadOnlyList<ManeuverMeasurements> ReferenceSections { get; init; } = [];
     internal bool Conflicting => Opposite > 0 || Notices > 0 || BelowThreshold >= Hits.Count;

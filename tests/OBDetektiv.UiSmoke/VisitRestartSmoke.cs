@@ -512,6 +512,26 @@ internal static class VisitRestartSmoke
         Check(completed.Countercheck == recommended && !completed.BrowsingAlternatives && !completed.CanSubmit,
             "returning to the recommended countercheck never submits or prefills a decision");
 
+        var settings = completed.Settings;
+        var options = summary.GetVisualDescendants().OfType<Expander>().Single(e => Equals(e.Header, completed.SettingsSummary));
+        options.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        var limit = options.GetVisualDescendants().OfType<ComboBox>().Single();
+        limit.SelectedItem = settings.Limits.Single(l => l.Minutes == 5);
+        Dispatcher.UIThread.RunJobs();
+        var sources = options.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        foreach (var source in sources) source.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Check(sources.Length == 6 && settings.Limit.Minutes == 5 && completed.Plan.RecommendedCountercheckId == null &&
+            completed.Countercheck?.DeferredReason != null && !completed.BrowsingAlternatives,
+            "changing time and disabling every source removes the recommendation without losing any decisions");
+        foreach (var source in sources) source.IsChecked = true;
+        limit.SelectedItem = settings.Limits.Single(l => l.Minutes == 15);
+        options.IsExpanded = false;
+        Dispatcher.UIThread.RunJobs();
+        Check(completed.Countercheck?.CauseId == recommended.CauseId && completed.Plan.Completed.Count == visited.Count,
+            "restoring resources returns to the original recommendation");
+
         void OpenMeasurement()
         {
             var plan = review.Guide!;
@@ -532,7 +552,7 @@ internal static class VisitRestartSmoke
             "cancelling the draft keeps all completed steps");
         OpenMeasurement();
         var retry = review.Guide!;
-        Check(retry.Note == "Gegenprobe offen", "a cancelled note does not leak into a later countercheck");
+        Check(retry.Settings.Limit.Minutes == 15 && retry.Note == "Gegenprobe offen", "a cancelled note does not leak into a later countercheck");
         retry.SelectedAnswer = retry.Answers.Single(a => a.Outcome == CheckOutcome.Contradicts);
         retry.SubmitCommand.Execute(null);
         WaitUntil(() => !review.SavingCheck, "replace one result");
@@ -540,7 +560,7 @@ internal static class VisitRestartSmoke
         Check(!review.Guide!.Reviewing && review.Guide.Plan.Completed.Count == visited.Count &&
             review.Guide.Plan.Completed.Single(c => c.CauseId == "measurement").Outcome == CheckOutcome.Contradicts &&
             review.Guide.Plan.Counterchecks.All(c => c.CauseId != "measurement") &&
-            review.Guide.Countercheck?.CauseId == review.Guide.Plan.RecommendedCountercheckId,
+            review.Guide.Settings.Limit.Minutes == 15 && review.Guide.Countercheck?.CauseId == review.Guide.Plan.RecommendedCountercheckId,
             "a resolved countercheck replaces the decision and does not add another step");
         GuideMode(false);
         foreach (var id in visited)

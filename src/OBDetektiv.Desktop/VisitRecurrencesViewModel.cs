@@ -39,6 +39,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
 {
     private readonly HistoryStore _history;
     private readonly VisitIndex _current;
+    private readonly VisitCountercheckSettings _settings;
     private CancellationTokenSource? _pending;
     private ManeuverRecurrence? _report;
     private bool _acrossProfile;
@@ -49,6 +50,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     {
         _history = history;
         _current = current;
+        _settings = new(resources => Guide?.ApplyResources(resources));
         RecordCheckCommand = new ActionCommand(RecordCheck);
         SelectRecommendationCommand = new ActionCommand(_ => SelectedCause = Causes.FirstOrDefault(c => c.IsRecommended));
         if (Available) _ = RefreshAsync();
@@ -134,7 +136,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     private void NavigateCountercheck(VisitCheckGuide guide, ManeuverCountercheck? check)
     {
         if (!IsGuided || SavingCheck || guide != Guide || Selected == null || _report == null) return;
-        Guide = new(_report, Selected.Number, SubmitGuide, NavigateCountercheck, check);
+        Guide = new(_report, Selected.Number, SubmitGuide, NavigateCountercheck, check, _settings);
         CheckMessage = "";
         Notify(nameof(Guide));
     }
@@ -248,7 +250,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         // Release the old selection before Avalonia reconciles the replacement list.
         _selectedCause = null;
         Notify(nameof(SelectedCause));
-        Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide, NavigateCountercheck);
+        Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide, NavigateCountercheck, settings: _settings);
         Notify(nameof(Guide));
         Notify(nameof(GuideLabel));
         Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];

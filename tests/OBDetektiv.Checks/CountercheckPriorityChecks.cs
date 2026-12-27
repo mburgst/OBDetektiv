@@ -6,6 +6,7 @@ internal static class CountercheckPriorityChecks
     internal static void Run(Action<bool, string> check, RecurringManeuverFinding complete,
         RecurringManeuverFinding missingControl, RecurringManeuverFinding rail)
     {
+        Resources(check, complete, rail);
         check(complete.Plan.RecommendedCountercheckId == null, "No countercheck recommendation without an unresolved decision");
         var open = Decide(complete, ("air-path", Inconclusive), ("reference", Inconclusive), ("measurement", Inconclusive));
         var plan = open.Plan;
@@ -48,11 +49,56 @@ internal static class CountercheckPriorityChecks
             "A comparable pressure pair takes precedence over a context note");
     }
 
+    private static void Resources(Action<bool, string> check, RecurringManeuverFinding complete, RecurringManeuverFinding rail)
+    {
+        var open = Decide(complete, ("air-path", Inconclusive), ("conditions", Inconclusive), ("measurement", Inconclusive));
+        ManeuverCheckPlan Plan(int? minutes, CountercheckSource available = CountercheckSource.All) =>
+            (open with { Resources = new(minutes, available) }).Plan;
+
+        check(Plan(15).RecommendedCountercheckId == "air-path" &&
+            Plan(10, CountercheckSource.Extended).RecommendedCountercheckId == "conditions" &&
+            Plan(5).RecommendedCountercheckId == "measurement",
+            "The time limit includes its boundary and can change the next check twice");
+        var restricted = Plan(null, CountercheckSource.Pressure);
+        check(restricted.Counterchecks[0] is { CauseId: "measurement", Priority: 1, Effort.Minutes: 5 } &&
+            restricted.Counterchecks.Skip(1).All(c => c.Priority == null && c.DeferredReason != null) &&
+            restricted.Remaining.SequenceEqual(open.Plan.Remaining) && restricted.Completed.SequenceEqual(open.Plan.Completed),
+            "A missing source defers only the affected counterchecks and leaves the regular plan untouched");
+        var none = Plan(3, CountercheckSource.None);
+        check(none.RecommendedCountercheckId == null && none.Counterchecks.Count == 3 &&
+            none.Counterchecks.All(c => c.Priority == null && c.DeferredReason?.Contains("und Zeitbudget") == true) &&
+            none.CaptureFor("air-path")?.Kind == ManeuverCaptureKind.Recording,
+            "An empty selection explains both constraints and keeps manual review available");
+        check(Plan(9, CountercheckSource.Extended).RecommendedCountercheckId == null &&
+            Plan(14).Counterchecks.Single(c => c.CauseId == "air-path").DeferredReason == "Zeitbudget überschritten.",
+            "A short budget never falls back to a source that is not available");
+
+        var equal = complete.Hypotheses.Single(h => h.Id == "conditions");
+        var peers = Decide(complete with { Hypotheses = [equal, equal with { Id = "measurement" }] },
+            ("conditions", Inconclusive), ("measurement", Inconclusive)).Plan;
+        check(peers.Counterchecks[0].Benefit.Impact == peers.Counterchecks[1].Benefit.Impact &&
+            peers.RecommendedCountercheckId == "measurement" && peers.Counterchecks[1].Priority == 2,
+            "The quicker check wins when evidence, conflict and diagnostic impact are equal");
+        var context = Decide(rail with { Resources = new(3) }, ("conditions", Inconclusive), ("rail-control", Inconclusive)).Plan;
+        check(context.RecommendedCountercheckId == "conditions" &&
+            context.Counterchecks[0].Effort.Source == CountercheckSource.Context &&
+            context.Counterchecks[1].Effort.Source == CountercheckSource.Target,
+            "Context remains a manual option when the target/actual check exceeds the budget");
+
+        var reference = Decide(complete, ("reference", Inconclusive)).Plan.Counterchecks.Single();
+        check(reference.Effort is { Source: CountercheckSource.Basic, Minutes: 5 },
+            "A recording using only standard channels does not require extended values");
+        var fallback = reference.Capture!.Independent("Test");
+        check(CountercheckEffort.Estimate(fallback).Source == CountercheckSource.Independent,
+            "A manual fallback for unsupported channels needs independent readings");
+    }
+
     internal static void MissingEvidence(Action<bool, string> check, RecurringManeuverFinding noSamples,
         RecurringManeuverFinding idleOnly, RecurringManeuverFinding unpaired)
     {
         var unavailable = Decide(noSamples, ("air-path", Inconclusive)).Plan;
-        check(unavailable.Counterchecks is [{ Capture: null, Benefit.Limitation: not null }],
+        check(unavailable.RecommendedCountercheckId == null &&
+            unavailable.Counterchecks is [{ Capture: null, Benefit.Limitation: not null, DeferredReason: not null }],
             "A countercheck without section data explains why it cannot be evaluated");
 
         var fuel = Decide(idleOnly, ("fuel-demand", Inconclusive), ("reference", Inconclusive)).Plan;

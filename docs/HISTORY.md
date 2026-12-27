@@ -61,7 +61,7 @@ An `abnormal` result requires the mean and median differences to meet the same t
 ### Recurring maneuver findings
 
 ```text
-history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]
+history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER [--minutes N] [--available SOURCES]]
 ```
 
 By default the review uses up to 32 recent saved versions of the visit. With `--profile`, it takes the current version of the specified visit and the latest version of up to 31 other recently saved visits for the same assigned profile. Unassigned visits cannot be combined. The review is read-only and independent of the two-version selector. It excludes incompatible sources and vehicle labels, empty recordings and overlapping capture intervals. The first usable recording in save order is the common reference. Its capture time is retained.
@@ -99,9 +99,14 @@ For a guided workflow, read the first entry in `remaining`. Look up its `causeId
 
 For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. Triggers are `conflict`, `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
 
-The first entry is the recommendation. `finding.plan.recommendedCountercheckId` holds its `causeId` or null for an empty list. `priority` starts at 1. Equal priorities share the same diagnostic benefit and use the ordinal cause ID as a stable tie-break. `benefit` contains `impact`, `rankIfSupported`, `rankIfContradicted`, a German `explanation` and a nullable `limitation`. The two ranks project replacement of the existing decision for just that cause. Neither projection changes stored evidence.
+For a numbered `visit-recurrences` or `visit-check`, place `--minutes N` and/or `--available SOURCES` immediately after the finding number. They apply to the returned plan only. Omit both to allow all sources without a time limit. For example, `history visit-recurrences PROFILE VISIT_ID 1 --minutes 10 --available basic,extended,pressure` considers three types of evidence. Pass the options again after each decision. They do not change the review token, store preferences or open an adapter.
 
-Comparable measurements precede manual context, insufficient comparison data and unavailable capture. Within each group, conflicts take precedence. Impact then distinguishes a change of leader (`lead`), a change in a tie for first place (`leadingTie`), movement among other ranks (`lowerRanks`) and an unchanged rank (`sameRank`). The trigger order breaks remaining ties. The priority is an ordering for the follow-ups and does not change `remaining` or the regular recommendation.
+- `N` is an integer from 1 to 1440, inclusive, per countercheck. Working times are planning estimates for checking existing data. Additional driving, acquisition and waiting times are excluded.
+- `SOURCES` accepts `none` or a comma-separated selection of `basic` (standard recording channels), `extended` (additional channels), `pressure` (synchronous engine-off pressure pair), `target` (target and actual values), `independent` (independent measurements) and `context` (operating conditions). Select both recording types if both are available.
+
+Each item reports `effort.source`, `effort.requirement` and `effort.minutes`. An unavailable capture has no time estimate. Items outside the selected constraints or without a capture have a null `priority` and a `deferredReason`. They follow eligible checks and remain accessible by ID. `finding.plan.recommendedCountercheckId` is null when no check qualifies. Otherwise it holds the first eligible cause ID. `priority` starts at 1. Equal priorities share the same diagnostic benefit and use the ordinal cause ID as a stable tie-break. `benefit` contains `impact`, `rankIfSupported`, `rankIfContradicted`, a German `explanation` and a nullable `limitation`. The two ranks project replacement of the existing decision for just that cause. Neither projection changes stored evidence.
+
+Comparable measurements precede manual context, insufficient comparison data and unavailable capture. Within each group, conflicts take precedence. Impact then distinguishes a change of leader (`lead`), a change in a tie for first place (`leadingTie`), movement among other ranks (`lowerRanks`) and an unchanged rank (`sameRank`). For the same impact, shorter checks take precedence. The trigger order breaks remaining ties. The priority is an ordering for the follow-ups and does not change `remaining` or the regular recommendation.
 
 Use the countercheck's `causeId` and the latest `reviewId` with the same `visit-capture` syntax. Only the current request and captures listed for completed causes can be reviewed. An inconclusive review may include `review.furtherCheck` with the next comparison to make. The current regular step may also supply `finding.plan.furtherCheck` when measurements remain ambiguous. Display these hints without parsing notes or updating stored results.
 
@@ -110,7 +115,7 @@ A confirmed `visit-check` for that cause replaces its previous outcome and note.
 ### Recording a manual check (schema 5)
 
 ```text
-history visit-check PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]
+history visit-check PROFILE|- VISIT_ID [--profile] NUMBER [--minutes N] [--available SOURCES] CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]
 ```
 
 Use `history visit-recurrences` to obtain the one-based finding number, then request that numbered finding to see all `hypotheses[].id` values and `reviewId`. For example, `history visit-check - VISIT_ID 1 air-path REVIEW_ID contradicts "Offset at zero rpm"` updates the air-path check if it exists. Replace both placeholders. Use the same profile and mode as the review. The command returns the new review ID and the numbered finding. A stale ID is rejected. Refresh the review before retrying. Notes are optional single-line text up to 400 characters. Shell history may retain command arguments.

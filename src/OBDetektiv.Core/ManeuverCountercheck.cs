@@ -4,9 +4,10 @@ public enum CountercheckTrigger { Conflict, MixedEvidence, Inconclusive, Alterna
 
 // Optional investigations stay attached to their original cause. They never cast another vote.
 public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Trigger, string Title,
-    string Reason, string Step, string Interpretation, ManeuverCapturePlan? Capture, CountercheckBenefit Benefit)
+    string Reason, string Step, string Interpretation, ManeuverCapturePlan? Capture, CountercheckBenefit Benefit,
+    CountercheckEffort Effort, string? DeferredReason)
 {
-    public int Priority { get; private init; }
+    public int? Priority { get; private init; }
 
     // A structured comparison requires usable historical evidence. Within each tier, resolve
     // conflicts first and favor the checks that best distinguish the leading explanations.
@@ -19,8 +20,8 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
         _ => Evidence.Comparable
     };
 
-    private (Evidence, bool, CountercheckImpact, CountercheckTrigger) Order =>
-        (Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Trigger);
+    private (bool Deferred, Evidence Basis, bool NoConflict, CountercheckImpact Impact, int? Minutes, CountercheckTrigger Trigger) Order =>
+        (DeferredReason != null, Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Effort.Minutes, Trigger);
 
     internal static IReadOnlyList<ManeuverCountercheck> For(RecurringManeuverFinding finding)
     {
@@ -35,13 +36,15 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
             var (suggestion, capture) = ManeuverCheckEvaluation.For(finding, cause.Id, countercheck: true);
             var (trigger, reason) = Explain(cause, result.Outcome, suggestion.Outcome);
             if (trigger == null) continue;
+            var effort = CountercheckEffort.Estimate(capture);
             checks.Add(new(cause.Id, trigger.Value, cause.Title, reason, StepFor(cause.Id, finding.Label),
-                cause.Interpretation, capture, CountercheckBenefit.Assess(finding, cause, capture)));
+                cause.Interpretation, capture, CountercheckBenefit.Assess(finding, cause, capture),
+                effort, finding.Resources.Defer(effort)));
         }
         // Equal benefit shares a priority. The stable cause ID selects one reproducible starting point.
         return checks.GroupBy(c => c.Order).OrderBy(g => g.Key)
             .SelectMany((group, i) => group.OrderBy(c => c.CauseId, StringComparer.Ordinal)
-                .Select(c => c with { Priority = i + 1 })).ToArray();
+                .Select(c => c with { Priority = group.Key.Deferred ? null : i + 1 })).ToArray();
 
         (CountercheckTrigger?, string) Explain(ManeuverHypothesis cause, CheckOutcome decision, CheckOutcome measured)
         {

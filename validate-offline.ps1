@@ -289,6 +289,20 @@ if ($counterchecks.Count -ne 1 -or $counterchecks[0].causeId -ne $firstCause.id 
     $uncertain.finding.plan.recommendedCountercheckId -ne $firstCause.id -or $counterchecks[0].priority -ne 1 -or
     !$counterchecks[0].benefit.explanation -or $counterchecks[0].benefit.rankIfSupported -lt 1 -or
     $counterchecks[0].benefit.rankIfContradicted -lt 1 -or $counterchecks[0].capture.causeId -ne $firstCause.id) { throw 'Expected a separate countercheck for the unclear result.' }
+$resources = @('history','visit-recurrences','-',$seriesId,[string]$pressureFinding[0].number,'--db',$visitDb)
+Invoke-OfflineCheck 'countercheck-none' ($cli + $resources + @('--available','none','--minutes','1'))
+$deferred = Read-Utf8File (Join-Path $logDir 'countercheck-none.stdout.txt') | ConvertFrom-Json
+$blocked = $deferred.finding.plan.counterchecks[0]
+if ($deferred.reviewId -ne $uncertain.reviewId -or $deferred.finding.plan.recommendedCountercheckId -or
+    $null -ne $blocked.priority -or !$blocked.deferredReason -or $blocked.effort.minutes -lt 1 -or
+    !$blocked.effort.requirement) { throw 'Deferred countercheck changed evidence or lost its explanation.' }
+Invoke-OfflineCheck 'countercheck-fit' ($cli + $resources + @('--minutes',[string]$blocked.effort.minutes,'--available',$blocked.effort.source))
+$fit = Read-Utf8File (Join-Path $logDir 'countercheck-fit.stdout.txt') | ConvertFrom-Json
+if ($fit.reviewId -ne $uncertain.reviewId -or $fit.finding.plan.recommendedCountercheckId -ne $firstCause.id) {
+    throw 'The available time and measurement source should fit exactly.'
+}
+Invoke-OfflineCheck 'countercheck-invalid-budget' ($cli + $resources + @('--minutes','0')) 1
+Invoke-OfflineCheck 'countercheck-invalid-source' ($cli + $resources + @('--available','basic,unknown')) 1
 Invoke-OfflineCheck 'visit-check-remove' ($cli + $record + @($uncertain.reviewId,'clear'))
 $removed = Read-Utf8File (Join-Path $logDir 'visit-check-remove.stdout.txt') | ConvertFrom-Json
 if ($removed.reviewId -ne $review.reviewId -or $removed.finding.plan.counterchecks.Count -ne 0 -or

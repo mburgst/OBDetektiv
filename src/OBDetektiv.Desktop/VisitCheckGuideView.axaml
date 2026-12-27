@@ -5,6 +5,30 @@
   <StackPanel Spacing="10">
     <Border IsVisible="{Binding HasCounterchecks}" Padding="12" Background="#20E9A43A" CornerRadius="6">
       <StackPanel Spacing="6">
+        <Expander Header="{Binding SettingsSummary}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="6">
+            <WrapPanel>
+              <TextBlock Text="Zeit je Gegenprobe" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <ComboBox ItemsSource="{Binding Settings.Limits}" SelectedItem="{Binding Settings.Limit, Mode=TwoWay}"
+                        AutomationProperties.Name="Zeit je Gegenprobe" MinWidth="155"/>
+            </WrapPanel>
+            <TextBlock Text="Geschätzte Prüfzeit mit vorhandenen Daten. Fahrt und Wartezeit kommen gegebenenfalls hinzu."
+                       TextWrapping="Wrap" Classes="muted"/>
+            <TextBlock Text="Welche Messquellen kannst du nutzen?" FontWeight="SemiBold"/>
+            <ItemsControl ItemsSource="{Binding Settings.Sources}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:CountercheckSourceChoice">
+                  <CheckBox Content="{Binding Label}" IsChecked="{Binding Available, Mode=TwoWay}" Margin="0,0,18,0"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Deine Auswahl gilt für diesen Vergleich. Die App prüft die Messwerte erst bei der Erfassung."
+                       Classes="muted" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Expander>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Grid.Column="1" Text="{Binding CountercheckPosition}" Classes="muted"/>
@@ -20,6 +44,7 @@
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
+        <TextBlock Text="{Binding Effort}" TextWrapping="Wrap" FontWeight="SemiBold"/>
         <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap" Classes="muted"/>
         <WrapPanel>
           <Button Content="Gegenprobe öffnen" Command="{Binding CountercheckCommand}" CommandParameter="open"
@@ -51,6 +76,7 @@
       </StackPanel>
     </Border>
     <StackPanel IsVisible="{Binding Reviewing}" Spacing="5">
+      <TextBlock Text="{Binding Effort}" TextWrapping="Wrap" FontWeight="SemiBold"/>
       <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap"/>
       <TextBlock Text="Du prüfst ein vorhandenes Ergebnis. Erst beim Aktualisieren ersetzt du es und die zugehörige Notiz."
                  TextWrapping="Wrap" Classes="muted"/>

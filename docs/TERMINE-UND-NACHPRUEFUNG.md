@@ -209,11 +209,26 @@ Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetekt
 - **Uneinheitliche Messreihen** · Bei einer Richtungsumkehr oder uneinheitlicher Bestätigung prüfst du die betroffenen Verläufe getrennt. Eine einzelne weitere Aufnahme kann einen Widerspruch offenlassen.
 - **Mehrere Erklärungen** · Werden mehrere Ursachen gestützt, hilft ein getrennter Vergleich. Die Ursachen können gleichzeitig zutreffen. Wenn alle Ergebnisse dagegen sprechen, prüfe die Referenz mit einer weiteren unabhängigen Aufnahme.
 
+**Wie viel Zeit hast du und welche Daten liegen vor?**
+
+Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Beim Öffnen des Vergleichs sind alle Quellen zugelassen und es gibt kein Zeitlimit. Damit ist noch keine davon als vorhanden oder geeignet bestätigt. Die Auswahl bleibt beim Blättern, Prüfen und Speichern in diesem Vergleich erhalten. Beim erneuten Öffnen gelten wieder die Standardwerte.
+
+| Vorhandene Daten | Geschätzte Prüfzeit |
+|---|---:|
+| Angaben zu den Messbedingungen | 3 Min. |
+| Aufnahme mit Basiswerten, zeitgleiches Druckpaar bei Motorstillstand oder unabhängige Vergleichsmessung | 5 Min. |
+| Aufnahme mit Zusatzwerten oder dokumentierte Soll- und Istwerte | 10 Min. |
+| Eine Aufnahme mit zwei Laststufen oder warmem Leerlauf und Lastfahrt | 15 Min. |
+
+Die Werte sind grobe Annahmen für das Prüfen vorhandener Daten. Beschaffung, Fahrten und Wartezeiten kommen gegebenenfalls hinzu. Die beiden Aufnahmearten bezeichnen den Bedarf der Aufgabe. Ein Protokoll mit Zusatzwerten kann auch Basiswerte enthalten. Lass in diesem Fall beide Häkchen gesetzt.
+
+Beispiel für einen Vergleich mit zwei offenen Gegenproben. Bei 15 Minuten kann der Abgleich des Luftwegs bei zwei Laststufen zuerst kommen. Bei zehn Minuten bleibt die Prüfung der Betriebsbedingungen mit Zusatzwerten möglich. Fehlen auch diese Daten, zeigt der Plan für beide Aufgaben den Grund und gibt keine Empfehlung ab. Du kannst jede Aufgabe weiterhin öffnen und die Anforderungen prüfen.
+
 **Wie die Priorität entsteht**
 
-1. Zuerst kommen Vergleiche mit geeigneter Messgrundlage. Danach folgen manuell zu beurteilende Angaben, Vergleiche mit bekannter Messlücke und zuletzt Aufgaben ohne verfügbare Erfassung. Wenn etwa die Referenz keine passende niedrigere Laststufe enthält, kann eine neue Fahrt allein diese Lücke nicht schließen.
+1. Eine Gegenprobe kommt für die Empfehlung infrage, wenn eine Erfassung vorgesehen ist, die Messquelle zugelassen ist und die Prüfzeit ins Budget passt. Zuerst kommen Vergleiche mit geeigneter Messgrundlage. Danach folgen manuell zu beurteilende Angaben, Vergleiche mit bekannter Messlücke und zuletzt Aufgaben ohne verfügbare Erfassung. Wenn etwa die Referenz keine passende niedrigere Laststufe enthält, kann eine neue Fahrt allein diese Lücke nicht schließen.
 2. Innerhalb dieser Gruppen haben Widersprüche zur Messauswertung Vorrang. Für jede Gegenprobe berechnet OBDetektiv die Rangfolge zweimal. Einmal würde die neue Antwort die Ursache stützen, einmal würde sie dagegen sprechen. Alle anderen Antworten bleiben gleich.
-3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen berücksichtigt die App zusätzlich den Anlass.
+3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen kommt die kürzere Gegenprobe zuerst. Bei gleicher Dauer entscheidet der Anlass.
 
 **Priorität 1** bezeichnet den Vorrang der Gegenprobe. Der **Rang** einer Ursache beschreibt dagegen die aktuelle Beleglage. Aus diesen Angaben lässt sich keine Fehlerwahrscheinlichkeit ableiten. Bei geteilter Priorität wählt die App die erste Ursachenkennung in stabiler Sortierung als Einstieg. Auch die übrigen Gegenproben bleiben verfügbar. Diese Vorschau verändert weder Ergebnisse noch Fortschritt.
 

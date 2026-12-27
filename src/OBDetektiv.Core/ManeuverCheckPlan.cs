@@ -8,7 +8,7 @@ public sealed record ManeuverCheckPlan(
     public ManeuverCheckSuggestion? Suggestion { get; init; }
     public ManeuverCapturePlan? Capture { get; init; }
     public IReadOnlyList<ManeuverCountercheck> Counterchecks { get; init; } = [];
-    public string? RecommendedCountercheckId => Counterchecks.FirstOrDefault()?.CauseId;
+    public string? RecommendedCountercheckId => Counterchecks.FirstOrDefault(c => c.Priority == 1)?.CauseId;
     public string? FurtherCheck { get; init; }
 
     public ManeuverCapturePlan? CaptureFor(string causeId) => Capture?.CauseId == causeId ? Capture
