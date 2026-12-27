@@ -125,7 +125,7 @@ public sealed partial class MainViewModel
             if (!OperatingSystem.IsWindows() || arch == null)
                 throw new IOException("Windows-Worker fehlt. Bitte das vollständige Windows-Paket verwenden.");
             var path = Path.Combine(WorkerRoot, "probe-" + arch, "OBDetektiv.Cli.exe");
-            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true, requireElmLiveExtended: plan.Extended);
+            await _worker.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true, requireElmLiveExtended: plan.Extended);
             string[] request = ["_elm-live-worker", selected.Port, "--internal-worker", selected.Binding,
                 plan.Samples.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plan.IntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),

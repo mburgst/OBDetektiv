@@ -113,7 +113,7 @@ public sealed partial class MainViewModel
         {ClearProbePreparation();ProbeStatus="Windows-Worker fehlt. Vollständiges lokales Paket verwenden.";return;}
         BeginHardware();ProbeStatus="Hardwareprobe läuft …";
         try{
-            await WorkerCompatibility.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
+            await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var result=await RunHardwareWorker(path,["_probe-worker",binding.DriverId,"--internal-worker","--sha256",binding.Sha256,"--dll-path",binding.LibraryPath],TimeSpan.FromSeconds(35),journal);
             HardwareToken.ThrowIfCancellationRequested();if(result.ExitCode!=0)throw new InvalidOperationException(result.Error);
             var p=JsonSerializer.Deserialize<ProbeResult>(result.Output,ReportJson.Options)??throw new InvalidDataException("Leere Probe-Antwort.");

@@ -268,8 +268,8 @@ public static class ElmLive
         var pages = new List<byte[]?>();
         for (int i = 0; i < trace.Bitmaps.Length; i++)
         {
-            if (i >= expected.Count || trace.Bitmaps[i].Command != PidCommand(expected[i])) throw new InvalidDataException("Unerwartete Bitmap-Abfrage.");
             Time(trace.Bitmaps[i]);
+            if (i >= expected.Count || trace.Bitmaps[i].Command != PidCommand(expected[i])) throw new InvalidDataException("Unerwartete Bitmap-Abfrage.");
             var d = DecodePid(trace.Bitmaps[i], expected[i]);
             if (d.State != "ok")
             {
@@ -301,8 +301,8 @@ public static class ElmLive
             for (int i = 0; i < row.Length; i++)
             {
                 if (last.State != "ok") throw new InvalidDataException("Antworten nach Stopp.");
-                if (row[i].Command != PidCommand(supported[i].Id)) throw new InvalidDataException("Unerwartete Messwertabfrage.");
                 Time(row[i]);
+                if (row[i].Command != PidCommand(supported[i].Id)) throw new InvalidDataException("Unerwartete Messwertabfrage.");
                 last = DecodePid(row[i], supported[i].Id);
                 if (last.State == "ok") values[supported[i].Key] = ObdMode01.Decode(supported[i], last.Payload!) with { ReceivedUtc = row[i].ReceivedUtc };
             }
