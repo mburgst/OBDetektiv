@@ -46,11 +46,17 @@ internal static class ManeuverCheckResultChecks
         check(Cause(corrected, "reference") is { Rank: 1, Support: CauseSupport.Corroborated, Result.Note: "Neue Notiz" } &&
             Cause(positive, "reference").Support == Cause(corrected, "reference").Support &&
             Cause(corrected, "air-path").Result == air.Result, "One current outcome per cause without cumulative weighting");
+        var next = corrected.Findings[number - 1].Recommendation;
+        check(next.CauseId == "conditions" && next == positive.Findings[number - 1].Recommendation &&
+            next == new HistoryStore(store.DatabasePath).ReviewVisitManeuvers(id, null).Findings[number - 1].Recommendation &&
+            corrected.Findings.Single(f => f.MetricId == "maf").Recommendation.CauseId == "air-path",
+            "An edit and a restart preserve the open alternative without affecting a different channel");
         var open = Record(corrected, "reference", CheckOutcome.Inconclusive);
         check(Cause(open, "reference") is { Support: CauseSupport.Compatible, Result.Outcome: CheckOutcome.Inconclusive },
             "An inconclusive result has no effect on the measured support");
         var reset = Record(Record(open, "reference", null), "air-path", null);
-        check(reset.Findings[number - 1].Hypotheses.SequenceEqual(initial.Findings[number - 1].Hypotheses),
+        check(reset.Findings[number - 1].Hypotheses.SequenceEqual(initial.Findings[number - 1].Hypotheses) &&
+            reset.Findings[number - 1].Recommendation == initial.Findings[number - 1].Recommendation,
             "Reset restores original ranks, reasons and next steps");
 
         var saved = Record(reset, "reference", CheckOutcome.Supports);
@@ -71,6 +77,7 @@ internal static class ManeuverCheckResultChecks
         var updated = store.SetManeuverCheck(profileVisit.Id, profileVisit.ProfileId, true, profile.ReviewId!,
             1, target.Id, CheckOutcome.Contradicts);
         check(updated.Findings[0].Hypotheses.Single(h => h.Id == target.Id).Support == CauseSupport.Weakened &&
+            updated.Findings[0].Recommendation.CauseId != target.Id &&
             store.ReviewVisitManeuvers(profileVisit.Id, profileVisit.ProfileId, true).ReviewId == updated.ReviewId &&
             store.ReviewVisitManeuvers(id, null).ReviewId == newReport.ReviewId,
             "Profile-wide checks are scoped to that vehicle and comparison mode");

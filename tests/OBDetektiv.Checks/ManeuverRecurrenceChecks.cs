@@ -103,6 +103,7 @@ internal static class ManeuverRecurrenceChecks
             h.ContextChanged && h.ContextSignals.Count == 0) && f.Hypotheses.All(h => h.Support != CauseSupport.Corroborated)),
             "A context notice from a mean shift alone cannot corroborate a cause");
 
+        VerifyRecommendations(map, changed.Findings.Single(f => f.MetricId == "map"), isolated, check);
         var hypotheses = joint.Findings.Concat(changed.Findings).Append(contrary).Append(isolated).Append(map);
         check(hypotheses.All(f => f.Hypotheses.Select(h => h.Rank).Distinct().SequenceEqual(
                 Enumerable.Range(1, f.Hypotheses.Select(h => h.Support).Distinct().Count())) &&
@@ -161,5 +162,52 @@ internal static class ManeuverRecurrenceChecks
         catch (InvalidOperationException) { check(true, "Unassigned visits must not be joined"); }
 
         ManeuverCheckResultChecks.Verify(store, first, lower, Run(2, 150, 42), head, check);
+    }
+
+    private static void VerifyRecommendations(RecurringManeuverFinding mixed, RecurringManeuverFinding changed,
+        RecurringManeuverFinding isolated, Action<bool, string> check)
+    {
+        static RecurringManeuverFinding Apply(RecurringManeuverFinding finding, string id, CheckOutcome outcome) =>
+            finding with
+            {
+                Hypotheses = ManeuverHypothesis.RankBySupport(finding.Hypotheses.Select(h => h.Id == id
+                    ? h.WithResult(new ManeuverCheckResult(outcome, "", DateTimeOffset.UnixEpoch)) : h))
+            };
+
+        var supported = Apply(mixed, "air-path", CheckOutcome.Supports);
+        var rejected = Apply(mixed, "air-path", CheckOutcome.Contradicts);
+        check(supported.Hypotheses[0].Id == "air-path" && supported.Recommendation.CauseId == "reference" &&
+            supported.NextCheck == supported.Hypotheses.Single(h => h.Id == "reference").NextCheck &&
+            rejected.Recommendation.CauseId == "conditions" && supported.Recommendation.Reason.Contains("gestützt"),
+            "Support prompts a reference cross-check while counterevidence favors a different untested peer");
+        check(Apply(changed, "air-control", CheckOutcome.Supports).Recommendation.CauseId == "conditions" &&
+            isolated.Recommendation.CauseId == isolated.Hypotheses[0].Id && isolated.Recommendation.Reason.Contains("Rang 1"),
+            "Changed conditions retain priority and initial ties preserve the existing order");
+        var unclear = Apply(isolated, "air-control", CheckOutcome.Inconclusive);
+        check(unclear.Recommendation.CauseId == "reference" &&
+            Apply(unclear, "reference", CheckOutcome.Contradicts).Recommendation.CauseId == "measurement",
+            "An inconclusive check defers to the best open rank, preferring independent measurement in a tie");
+
+        foreach (var result in Enum.GetValues<CheckOutcome>())
+        {
+            var current = mixed;
+            foreach (var _ in mixed.Hypotheses)
+            {
+                var next = current.Recommendation;
+                var target = current.Hypotheses.Single(h => h.Id == next.CauseId);
+                check(target.Result == null && target.Rank == current.Hypotheses.First(h => h.Result == null).Rank &&
+                    next.Step == target.NextCheck && next.Reason.Length > 0,
+                    $"A {result} sequence recommends an unchecked cause at the best remaining rank");
+                current = Apply(current, target.Id, result);
+            }
+            var followUp = current.Recommendation;
+            check(followUp.CauseId == null && followUp.Step.Contains(mixed.Label) &&
+                current.Hypotheses.All(h => h.NextCheck != followUp.Step) && followUp.Title.Contains(result switch
+                {
+                    CheckOutcome.Supports => "gegenprüfen",
+                    CheckOutcome.Contradicts => "Vergleichsgrundlage",
+                    _ => "Unklaren Befund"
+                }), $"All {result} checks lead to a distinct request for new evidence");
+        }
     }
 }
