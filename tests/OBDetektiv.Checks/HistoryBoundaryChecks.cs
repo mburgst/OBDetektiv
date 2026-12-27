@@ -8,6 +8,14 @@ internal static class HistoryBoundaryChecks
 {
     internal static void Run(string folder, DiagnosticReport earlier, DiagnosticReport later, Action<bool, string> check)
     {
+        check(HistoryStore.ParseCapture("2026-12-01T00:00:00Z").Offset == TimeSpan.Zero &&
+            HistoryStore.ParseCapture("2026-11-30T21:00:00-03:00").ToUniversalTime() ==
+            HistoryStore.ParseCapture("2026-12-01T00:00:00Z"), "A negative offset preserves the same capture instant");
+        foreach (string time in new[] { "2026-30-31T12:00:00Z", "2026-12-01T12:00:00+0000", "2026-12-01T12:00:00.000" })
+        {
+            try { HistoryStore.ParseCapture(time); check(false, "Invalid capture timestamp"); }
+            catch (InvalidDataException) { check(true, $"Reject an invalid or ambiguous local time {time}"); }
+        }
         var path = Path.Combine(folder, "boundaries.db");
         var store = new HistoryStore(path);
         string profile = store.AddVehicle("Private", "Model", "Series", 2010, "Unknown").Id;

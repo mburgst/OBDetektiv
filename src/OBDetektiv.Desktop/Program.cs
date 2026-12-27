@@ -9,7 +9,10 @@ internal static class Program
     private static int _raised;
 
     [STAThread]
-    public static void Main(string[] args)
+    public static void Main(string[] args) =>
+        RunWithStartupPriority(() => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
+
+    internal static void RunWithStartupPriority(Action start)
     {
         // Keep the first layout responsive when CPU-bound background jobs fill all cores.
         // Never change a priority chosen by the caller or touch a different process.
@@ -18,7 +21,7 @@ internal static class Program
         using var fallback = _raised == 1
             ? new Timer(_ => EndStartup(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan)
             : null;
-        try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
+        try { start(); }
         finally { EndStartup(); }
     }
 

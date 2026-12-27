@@ -33,6 +33,7 @@ void Check(bool ok, string name, string detail = "")
 var sink = new BindingErrorSink();
 try
 {
+    OfflineWorkflows.StartupCleanup((ok, name) => Check(ok, name));
     using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
     session.Dispatch(() =>
     {

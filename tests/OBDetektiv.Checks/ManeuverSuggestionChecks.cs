@@ -506,6 +506,48 @@ internal static class ManeuverSuggestionChecks
 
         ManeuverBoundaryChecks.Verify(pressure.Reference, check);
         ManeuverBoundaryChecks.Manual(manual, check);
+        var referenceTask = Focus(joint, "map", "reference");
+        var singleReview = ManeuverCaptureReview.Inspect(referenceTask, 1, Row(Air, 4, 1).Recording!.Value);
+        check(singleReview.Complete && singleReview.Note!.Contains("Referenzmanöver") &&
+            !singleReview.Summary.Contains("Geringere Last"),
+            "A distinct matching section suffices when only the reference needs a countercheck");
+        foreach (bool cold in new[] { false, true })
+        {
+            var altered = Row((r, s) =>
+            {
+                var d = Air(r, s);
+                if (s == 1)
+                {
+                    if (cold) d["coolant"] = 20;
+                    else { d["rpm"] = 800; d["load"] = 20; d["speed"] = 0; }
+                }
+                return d;
+            }, 4, 2).Recording!.Value;
+            var missingControl = Inspect(altered);
+            check(!missingControl.Complete && missingControl.Note == null &&
+                missingControl.Summary.Contains("Geringere Last · kein passender Abschnitt"),
+                $"Lower-load evidence requires matching movement and temperature (cold = {cold})");
+        }
+        foreach (string channel in new[] { "map", "baro" })
+        {
+            var outOfRange = Compare((r, s) =>
+            {
+                var d = Air(r, s);
+                if (s == 1)
+                {
+                    d["rpm"] = d["load"] = d["speed"] = 0;
+                    d["map"] = 100;
+                    if (r == 1) d[channel] = 256;
+                }
+                return d;
+            }, sections: 2, paired: true);
+            var rejected = Suggest(outOfRange, "map", "measurement");
+            check(rejected.Outcome == CheckOutcome.Inconclusive && rejected.Reason.Contains("Umgebungsdruckpaare"),
+                $"An out-of-range {channel} invalidates the simultaneous pressure check ({rejected.Reason})");
+        }
+        foreach (string id in new[] { "map", "maf", "egr-error" })
+            check(ManeuverCapturePlan.For(pressure with { MetricId = id }, "conditions", new HashSet<string>(), false) == null,
+                $"No supplementary manual conditions requested for a fully measured {id} comparison");
         check(!ManeuverCaptureReview.Manual(request, "1", "2", "Test").Complete,
             "Manual numbers cannot bypass an outstanding recording task");
         foreach (int bad in new[] { -1, 0, gap.Findings.Count + 1 })

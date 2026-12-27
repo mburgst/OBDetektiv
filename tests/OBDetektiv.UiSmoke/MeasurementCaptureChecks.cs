@@ -53,6 +53,7 @@ internal static class MeasurementCaptureChecks
         var plan = draft.Plan;
         var good = Path.Combine(root, "capture.json");
         var partial = Path.Combine(root, "partial.json");
+        OfflineWorkflows.MeasurementPicker(report, Number("map"), good, check);
         void Navigate(string action) => draft.NavigateCommand.Execute(action);
         void Open(Func<Task<string?>> picker)
         {
@@ -67,6 +68,8 @@ internal static class MeasurementCaptureChecks
         check(guide.CanSubmit && draft.HasTarget && draft.HasChannels && draft.Recording &&
             draft.Source.Contains(report.Source!) && draft.RecordingHint.Contains("Beispieldaten") &&
             draft.Heading.Contains("vorgeschlagen"), "capture-closed-simulation");
+        Navigate("unknown");
+        draft.NavigateCommand.Execute(null);
         Navigate("append");
         Navigate("review");
         Navigate("enter");
@@ -119,6 +122,14 @@ internal static class MeasurementCaptureChecks
 
         var pairGuide = new VisitCheckGuide(report, Number("rail"), _ => throw new Exception("Unexpected save"));
         var pair = pairGuide.Capture!;
+        pairGuide.Note = null!; // A cleared text binding can return null.
+        pair.NavigateCommand.Execute("begin");
+        pair.NavigateCommand.Execute("enter");
+        pair.First = pair.Second = "0";
+        pair.Context = "Test";
+        pair.NavigateCommand.Execute("review");
+        pair.NavigateCommand.Execute("append");
+        check(pairGuide.Note?.Contains("0 bar") == true && !pair.Active, "capture-cleared-note-starts-fresh");
         pair.NavigateCommand.Execute("begin");
         pair.NavigateCommand.Execute("enter");
         pair.OpenRecordingAsync(Unexpected).GetAwaiter().GetResult();
@@ -137,6 +148,10 @@ internal static class MeasurementCaptureChecks
         VisitMeasurementCapture Draft(string source, ManeuverCapturePlan task) =>
             new(task, report with { Source = source }, Number("map"), _ => false);
         var independent = plan with { Kind = ManeuverCaptureKind.Context, FirstLabel = "Vorher", SecondLabel = "Nachher" };
+        var detached = Draft("simulation", independent);
+        detached.NavigateCommand.Execute("begin");
+        detached.NavigateCommand.Execute("cancel");
+        check(!detached.Active && !detached.HasMessage, "capture-detached-draft-ignores-cancel-notification");
         var external = Draft(ExternalMeasurements.Source, independent);
         check(external.FirstLabel == "Vorher" && external.SecondLabel == "Nachher" &&
             external.RecordingHint.Contains("Kanalzuordnung"), "capture-external-hint-no-inferred-units");

@@ -35,6 +35,31 @@ internal static class ManeuverBoundaryChecks
         foreach (var pressure in new[] { Pressure(210, 180), Pressure(180, 210), Pressure(140, 210) })
             check(ManeuverDiagnostics.Evaluate(pressure, target) is { Level: FindingLevel.Notice, ConfirmedContextShift: false },
                 "Disagreement between median and mean is never a confirmed context change");
+        var valid = Value(100, 100);
+        var absent = new ManeuverValue(null, 0, 6, 6, []);
+        ManeuverMatch Match(ManeuverValue? left, ManeuverValue? right, bool assessed = true)
+        {
+            var metric = new ManeuverMetric("baro", "Umgebungsdruck", "kPa", left, right);
+            return new(left == null ? null : target, right == null ? null : target,
+                assessed ? ManeuverDiagnostics.Assess(target, [metric]) : [metric]);
+        }
+        foreach (var unpaired in new[] { Match(null, valid), Match(valid, null), Match(absent, valid), Match(valid, absent),
+            Match(valid, valid, assessed: false) })
+        {
+            var partial = new ManeuverSignals([unpaired]);
+            check(partial.Read("baro") == SignalShift.Unknown && partial.Missing.Contains("baro") &&
+                !partial.Unsupported("baro"), "An absent or unassessed channel is not a confirmed unsupported channel");
+        }
+        var empty = new ManeuverSignals([]);
+        check(empty.Read("baro") == SignalShift.Unknown, "No pressure trend from zero pairs");
+        foreach (var reason in new[] { "external-missing", "invalid-response", "no-response", "unsupported" })
+        {
+            var gap = new ManeuverValue(null, 0, 6, 0, [reason]);
+            var partial = new ManeuverSignals([Match(valid, gap), Match(valid, valid)]);
+            check(partial.Read("baro") == SignalShift.Unknown && partial.Evidence.Contains(reason) &&
+                partial.MissingContext.Contains("baro") && partial.Unsupported("baro") == (reason == "unsupported"),
+                $"A partly missing context channel preserves {reason}");
+        }
         var alone = ManeuverDiagnostics.Assess(target, [drop]).Single().Assessment;
         check(alone is { Level: FindingLevel.Abnormal } &&
             ManeuverDiagnostics.Assess(target, [idleAir, drop])[1].Assessment == alone &&
