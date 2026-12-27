@@ -272,6 +272,63 @@ internal static class VisitRestartSmoke
         Check(table.Rows == history.Changes && !history.CanRestore && !vm.HasPendingVisitChanges &&
             new HistoryStore(HistoryStore.DefaultPath).LoadVisit(saved.Id, null).Index == saved,
             "returning to the summary leaves the active visit and its history unchanged");
+        CheckTimeAlignment(window, vm, saved);
+    }
+
+    private static void CheckTimeAlignment(MainWindow window, MainViewModel vm, VisitIndex saved)
+    {
+        vm.CloseVisitVersionsCommand.Execute(null);
+        var store = new HistoryStore(HistoryStore.DefaultPath);
+        var original = store.LoadVisit(saved.Id, null).Snapshot;
+        var recording = original.Recording!.Value;
+        var slower = recording.Frames.Where((_, i) => i % 2 == 0)
+            .Select(f => f with { CapturedAt = f.CapturedAt.AddHours(1) }).ToArray();
+        var index = store.SaveVisit(original with
+        {
+            Recording = new(Guid.NewGuid(), recording with { Frames = slower })
+        }, saved.Revision);
+        vm.HistoryRefreshCommand.Execute(null);
+        vm.SelectedSavedVisit = vm.SavedVisits.Single(v => v.Id == saved.Id);
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var history = vm.VersionHistory!;
+        history.Comparing = true;
+        WaitUntil(() => history.Table.HasAlignment, "automatic time alignment");
+        var selector = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.ItemsSource == history.TimeBases);
+        Check(selector.SelectedIndex == 0 && history.Table.Alignment.Contains("5 Zeitpaare"),
+            "elapsed mode matches every second frame after a one-hour start shift");
+        var maneuvers = history.Maneuvers!;
+        var panel = window.GetVisualDescendants().OfType<Expander>().Single(e => e.DataContext == maneuvers);
+        panel.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Check(maneuvers.Choices.Single().Contains("Gleichmäßige Fahrt") && maneuvers.Choices[0].Contains("hohe Last") &&
+            maneuvers.Rows.Any(r => r.Field == "Drehzahl" && r.Difference == "0 1/min") &&
+            panel.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == history.RightHeading && t.IsEffectivelyVisible),
+            "the maneuver panel compares the same high-load cruise at different start times and cadences");
+        panel.IsExpanded = false;
+        history.Table.ShowDetails = true;
+        history.Table.Group = "Drehzahl";
+        Check(history.Table.Rows.Count == 5, "unpaired readings keep their original numbers");
+        var pairs = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content as string == "Nur Zeitpaare");
+        pairs.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Check(history.Table.Rows.Count == 0 && history.Table.Range == "0 Abweichungen",
+            "the paired readings in the common interval agree");
+        pairs.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Check(history.Table.Rows.Count == 5, "all unmatched readings can be displayed again");
+        selector.SelectedIndex = 1;
+        WaitUntil(() => history.Table.Alignment.Contains("keine Zeitpaare"), "UTC has no overlapping frames");
+        Check(history.Maneuvers?.Choices.SequenceEqual(maneuvers.Choices) == true,
+            "maneuver pairs are independent of clock alignment");
+        Check(history.Table.Group == "Drehzahl" && history.Table.Rows.Count == 15 && !history.CanRestore,
+            "the time basis can change without losing the detail filter or allowing restore");
+        selector.SelectedIndex = 2;
+        WaitUntil(() => history.Table.Alignment.Contains("Reihenfolge"), "positional comparison remains available");
+        selector.SelectedIndex = 0;
+        WaitUntil(() => history.Table.Alignment.Contains("5 Zeitpaare"), "return to elapsed comparison");
+        Check(store.LoadVisit(saved.Id, null).Index == index && !vm.HasPendingVisitChanges,
+            "time alignment never writes a new visit version");
     }
 
     private static void Interrupt(MainViewModel vm)

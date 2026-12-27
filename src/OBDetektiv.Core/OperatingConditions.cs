@@ -26,6 +26,22 @@ public sealed record ConditionCoverage(string State, ConditionBand[] Conditions,
 
 public static class OperatingConditions
 {
+    internal static EngineTemperatureState Temperature(double? coolant) => coolant switch
+    {
+        null => EngineTemperatureState.Unknown,
+        < 60 => EngineTemperatureState.Cold,
+        < 80 => EngineTemperatureState.WarmingUp,
+        <= 105 => EngineTemperatureState.Warm,
+        _ => EngineTemperatureState.Hot
+    };
+
+    internal static OperatingState LoadBand(double load) => load switch
+    {
+        < 30 => OperatingState.LowLoad,
+        < 70 => OperatingState.PartLoad,
+        _ => OperatingState.HighLoad
+    };
+
     internal static ConditionCoverage Assess(IReadOnlyList<TelemetryFrame> frames, ConditionBand[] bands,
         double earliest, int minimumFrames, double minimumSpan, double maxGap, string note,
         EventCondition[]? context = null)

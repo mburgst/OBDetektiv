@@ -2,12 +2,25 @@ namespace OBDetektiv.Core;
 
 public sealed record VisitChange(string Field, string Before, string After);
 
-// This compares saved content, not the mechanical condition of a vehicle. No time alignment,
-// diagnostic inference or merging of observations from different acquisitions.
+// Alignment only pairs stored observations for display. It never changes or combines their evidence.
 public sealed class VisitComparison
 {
     private readonly List<VisitChange> _changes = [];
-    private VisitComparison() { }
+    private readonly List<VisitTimeAlignment> _alignments = [];
+    private readonly VisitTimeBasis _basis;
+    private readonly bool _sameOrigin;
+    private readonly bool _sameVehicle;
+
+    private VisitComparison(VisitTimeBasis basis, VisitSnapshot before, VisitSnapshot after)
+    {
+        if (!Enum.IsDefined(basis)) throw new ArgumentOutOfRangeException(nameof(basis));
+        _basis = basis;
+        _sameOrigin = before.Origin == after.Origin;
+        _sameVehicle = before.Vehicle == after.Vehicle;
+    }
+
+    public IReadOnlyList<VisitTimeAlignment> Alignments => _alignments;
+    public ManeuverComparison? Maneuvers { get; private set; }
 
     public IReadOnlyList<VisitChange> Summary => _changes;
     public VisitSeriesDetails SeriesDetails { get; } = new();
@@ -15,12 +28,12 @@ public sealed class VisitComparison
     public static IReadOnlyList<VisitChange> Compare(VisitSnapshot before, VisitSnapshot after) =>
         Inspect(before, after).Summary;
 
-    public static VisitComparison Inspect(VisitSnapshot before, VisitSnapshot after)
+    public static VisitComparison Inspect(VisitSnapshot before, VisitSnapshot after, VisitTimeBasis basis = VisitTimeBasis.Elapsed)
     {
         if (before.Id != after.Id || before.ProfileId != after.ProfileId || before.Started != after.Started)
             throw new InvalidOperationException("Die Speicherstände gehören nicht zum selben Diagnosetermin.");
 
-        var result = new VisitComparison();
+        var result = new VisitComparison(basis, before, after);
         result.Text("Herkunft", VisitSnapshot.OriginText(before.Origin), VisitSnapshot.OriginText(after.Origin));
         result.Text("Fahrzeug", before.Vehicle, after.Vehicle);
         result.Text("Notizen", before.Notes, after.Notes);
@@ -109,61 +122,96 @@ public sealed class VisitComparison
         Text("Messfahrzeug", a?.Vehicle, b?.Vehicle);
         Text("Aufzeichnungsende", a?.Stop?.Reason, b?.Stop?.Reason);
         Text("Stoppgröße", a?.Stop?.Metric, b?.Stop?.Metric);
+        var left = a?.Frames ?? [];
+        var right = b?.Frames ?? [];
+        var pairs = SamplePair.ByPosition(left.Count, right.Count);
+        TimeSpan shift = TimeSpan.Zero;
+        TimeSpan offsetChange = TimeSpan.Zero;
+        if (a != null && b != null)
+        {
+            bool compatible = _sameOrigin && a.Source == b.Source && a.Vehicle == b.Vehicle;
+            Maneuvers = ManeuverComparison.Compare(a, b, compatible && _sameVehicle);
+            var first = left[0].CapturedAt;
+            var second = right[0].CapturedAt;
+            if (compatible && _basis == VisitTimeBasis.Elapsed)
+            {
+                shift = second - first;
+                offsetChange = second.Offset - first.Offset;
+                Text("Messbeginn", Timestamp(first), Timestamp(second));
+            }
+            pairs = Align("Messreihe", left.Select(f => f.CapturedAt.UtcTicks).ToArray(),
+                right.Select(f => f.CapturedAt.UtcTicks - shift.Ticks).ToArray(), _basis, compatible);
+        }
+
         var remaining = new Dictionary<string, Measurement>(StringComparer.Ordinal);
         int changed = 0;
-        int leftCount = a?.Frames.Count ?? 0, rightCount = b?.Frames.Count ?? 0;
-        for (int i = 0; i < Math.Max(leftCount, rightCount); i++)
+        foreach (var pair in pairs)
         {
-            var left = i < leftCount ? a!.Frames[i] : null;
-            var right = i < rightCount ? b!.Frames[i] : null;
-            if (left != null && right != null && left.CapturedAt.EqualsExact(right.CapturedAt) &&
-                left.Values.SequenceEqual(right.Values)) continue;
+            var x = pair.Before is int i ? left[i] : null;
+            var y = pair.After is int j ? right[j] : null;
+            bool timeChanged = x != null && y != null &&
+                (y.CapturedAt - x.CapturedAt != shift || y.CapturedAt.Offset - x.CapturedAt.Offset != offsetChange);
+            if (shift == TimeSpan.Zero && !timeChanged && x != null && y != null && x.Values.SequenceEqual(y.Values)) continue;
 
-            int first = SeriesDetails.Count;
-            CompareFrame(i + 1, left, right, remaining);
-            if (first == SeriesDetails.Count || left == null || right == null) continue;
-            changed++;
-            if (changed == 1) _changes.Add(SeriesDetails[first]);
+            int start = SeriesDetails.Count;
+            var earlier = new FrameTime(x, a?.Frames[0].CapturedAt);
+            var later = new FrameTime(y, b?.Frames[0].CapturedAt);
+            if (timeChanged)
+                SeriesDetails.Add("Rahmenzeit", pair, () => new($"Messrahmen {pair.Label} · Zeit", earlier.Label, later.Label));
+            CompareChannels(pair, earlier, later, shift, remaining);
+            if (start == SeriesDetails.Count || a == null || b == null) continue;
+            if (++changed == 1) _changes.Add(SeriesDetails[start]);
         }
         if (changed > 1) Text("Weitere Messrahmen", "Ausgangsstand", $"{changed - 1} weitere geändert");
     }
 
-    // Frame positions identify stored samples. Channel order inside a frame is immaterial.
-    private void CompareFrame(int number, TelemetryFrame? left, TelemetryFrame? right,
-        Dictionary<string, Measurement> remaining)
+    private IReadOnlyList<SamplePair> Align(string series, long[] left, long[] right, VisitTimeBasis mode, bool compatible)
     {
-        if (left != null && right != null && !left.CapturedAt.EqualsExact(right.CapturedAt))
-            SeriesDetails.Add("Rahmenzeit", () => new($"Messrahmen {number} · Zeit",
-                Timestamp(left.CapturedAt), Timestamp(right.CapturedAt)));
-
-        remaining.Clear();
-        if (right != null)
-            foreach (var value in right.Values) remaining.Add(value.Id, value);
-        if (left != null)
-            foreach (var value in left.Values)
-            {
-                remaining.Remove(value.Id, out var other);
-                if (value != other) AddMeasurement(number, left.CapturedAt, right?.CapturedAt, value, other);
-            }
-        foreach (var value in remaining.Values)
-            AddMeasurement(number, left?.CapturedAt, right!.CapturedAt, null, value);
+        var (info, pairs) = VisitTimeMatcher.Match(series, left, right, mode, compatible);
+        _alignments.Add(info);
+        return pairs;
     }
 
-    private void AddMeasurement(int number, DateTimeOffset? leftTime, DateTimeOffset? rightTime,
-        Measurement? before, Measurement? after)
+    private readonly record struct FrameTime(TelemetryFrame? Frame, DateTimeOffset? Start)
+    {
+        public string Label => Frame?.CapturedAt is { } time && Start is { } start
+            ? $"+{(time - start).TotalSeconds:0.#######} s · {Timestamp(time)}" : "Rahmen nicht vorhanden";
+    }
+
+    private void CompareChannels(SamplePair pair, FrameTime earlier, FrameTime later,
+        TimeSpan shift, Dictionary<string, Measurement> remaining)
+    {
+        remaining.Clear();
+        foreach (var value in later.Frame?.Values ?? []) remaining.Add(value.Id, value);
+        foreach (var value in earlier.Frame?.Values ?? [])
+        {
+            remaining.Remove(value.Id, out var other);
+            if (!SameReading(value, other, shift)) AddMeasurement(pair, earlier, later, value, other);
+        }
+        foreach (var value in remaining.Values)
+            AddMeasurement(pair, earlier, later, null, value);
+    }
+
+    private static bool SameReading(Measurement value, Measurement? other, TimeSpan shift)
+    {
+        if (other == null) return false;
+        if (shift == TimeSpan.Zero || value.ReceivedUtc == null || other.ReceivedUtc == null) return value == other;
+        return other.ReceivedUtc - value.ReceivedUtc == shift && value with { ReceivedUtc = other.ReceivedUtc } == other;
+    }
+
+    private void AddMeasurement(SamplePair pair, FrameTime earlier, FrameTime later, Measurement? before, Measurement? after)
     {
         var metric = before ?? after!;
-        SeriesDetails.Add(metric.Label, () => new($"Messrahmen {number} · {metric.Label} ({metric.Id})",
-            Describe(before, leftTime), Describe(after, rightTime)));
+        SeriesDetails.Add(metric.Label, pair, () => new($"Messrahmen {pair.Label} · {metric.Label} ({metric.Id})",
+            Describe(before, earlier), Describe(after, later)));
 
-        static string Describe(Measurement? value, DateTimeOffset? time)
+        static string Describe(Measurement? value, FrameTime time)
         {
-            if (time == null) return "Rahmen nicht vorhanden";
-            string frame = $"Rahmen {Timestamp(time.Value)}";
-            if (value == null) return $"Messgröße nicht enthalten\n{frame}";
+            if (time.Frame == null) return time.Label;
+            if (value == null) return $"Messgröße nicht enthalten\n{time.Label}";
             string reading = value.Value is { } v ? $"{v} {value.Unit}" : $"Kein Wert ({value.Unit})";
             string received = value.ReceivedUtc is { } utc ? $"\nAntwort {Timestamp(utc)}" : "";
-            return Display($"{reading} · {value.Quality}\n{frame}{received}");
+            return Display($"{reading} · {value.Quality}\n{time.Label}{received}");
         }
     }
 
@@ -172,7 +220,11 @@ public sealed class VisitComparison
         Text("Starttest", Capture(a?.Source, a?.CapturedUtc), Capture(b?.Source, b?.CapturedUtc));
         Text("Starttest · Status", a?.State, b?.State);
         Text("Starttest · Hinweis", a?.Message, b?.Message);
-        Series("Spannungskurve", a?.Points, b?.Points, p => $"{p.Volts} V bei {p.Seconds} s");
+        // Battery offsets already refer to the start of the test, even when its first response is missing.
+        static long[] Times(VisitBattery test) => test.Points.Select(p => (long)Math.Round(p.Seconds * TimeSpan.TicksPerSecond)).ToArray();
+        var pairs = a == null || b == null ? null : Align("Spannungskurve", Times(a), Times(b),
+            _basis == VisitTimeBasis.Position ? _basis : VisitTimeBasis.Elapsed, _sameOrigin && a.Source == b.Source);
+        Series("Spannungskurve", a?.Points, b?.Points, p => $"{p.Volts} V bei {p.Seconds} s", pairs);
     }
 
     private void VehicleData(VehicleDataSnapshot? a, VehicleDataSnapshot? b)
@@ -199,19 +251,19 @@ public sealed class VisitComparison
     }
 
     // Keep even long curves compact. Count differing positions and show the first actual difference.
-    private void Series<T>(string field, IReadOnlyList<T>? before, IReadOnlyList<T>? after, Func<T, string> format)
+    private void Series<T>(string field, IReadOnlyList<T>? before, IReadOnlyList<T>? after, Func<T, string> format,
+        IEnumerable<SamplePair>? pairs = null)
         where T : class
     {
         int count = 0;
         int leftCount = before?.Count ?? 0, rightCount = after?.Count ?? 0;
         T? first = null, second = null;
-        for (int i = 0; i < Math.Max(leftCount, rightCount); i++)
+        foreach (var pair in pairs ?? SamplePair.ByPosition(leftCount, rightCount))
         {
-            var left = i < leftCount ? before![i] : null;
-            var right = i < rightCount ? after![i] : null;
+            var left = pair.Before is int i ? before![i] : null;
+            var right = pair.After is int j ? after![j] : null;
             if (Equals(left, right)) continue;
-            int position = i + 1;
-            SeriesDetails.Add(field, () => new($"{field} · {position}",
+            SeriesDetails.Add(field, pair, () => new($"{field} · {pair.Label}",
                 Display(left == null ? null : format(left)), Display(right == null ? null : format(right))));
             count++;
             if (count > 1) continue;

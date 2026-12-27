@@ -24,11 +24,49 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 
 Bei längeren Notizen zeigt die Übersicht die Stelle der ersten Änderung. In den Messdetails behält jeder Messrahmen seine ursprüngliche Nummer. Innerhalb des Rahmens ordnet OBDetektiv die Messgrößen über ihre Kennung zu. Eine geänderte Reihenfolge der Messgrößen erzeugt so keine Abweichung. Eine Änderung der **Rahmenzeit** erscheint einmal pro Rahmen. Bei geänderten Messwerten stehen Einheit, Qualität, Rahmenzeit und gegebenenfalls die Antwortzeit neben dem Wert.
 
-**Rahmen nicht vorhanden** bedeutet, dass es an dieser Position keinen Messrahmen gibt. **Messgröße nicht enthalten** bedeutet, dass die Kennung im Rahmen fehlt. **Kein Wert** zeigt eine erfasste Messgröße ohne Zahlenwert samt Qualitätsangabe. Eine gemessene Null bleibt als Zahl sichtbar.
-
-Die Zuordnung folgt der gespeicherten Position. Zwei Messpunkte an derselben Position können zu unterschiedlichen Zeiten und unter anderen Bedingungen erfasst worden sein. Das Ergebnis belegt weder einen Defekt noch eine erfolgreiche Reparatur.
+**Rahmen nicht vorhanden** bedeutet, dass auf dieser Seite kein passender Messrahmen vorliegt. **Messgröße nicht enthalten** bedeutet, dass die Kennung im Rahmen fehlt. **Kein Wert** zeigt eine erfasste Messgröße ohne Zahlenwert samt Qualitätsangabe. Eine gemessene Null bleibt als Zahl sichtbar.
 
 **Nicht erfasst** bedeutet, dass in dieser Fassung der Befund fehlt. **Nicht gelesen** bezeichnet eine nicht gelesene Fehlerliste. **Keine Codes** setzt eine gelesene, leere Liste voraus.
+
+#### Messreihen zeitlich vergleichen
+
+Bei zwei Aufzeichnungen richtet OBDetektiv die Messrahmen automatisch an der verstrichenen Zeit aus. Unter **Zeitbezug** kannst du die Zuordnung wechseln.
+
+| Zeitbezug | Wann er passt |
+|---|---|
+| **Seit Messbeginn** | Für zwei getrennte Versuche, etwa zwei Kaltstarts. Der erste gespeicherte Messrahmen jeder Reihe zählt als Sekunde null. Eine durchgängige Verschiebung der Aufnahme und ihrer Antwortzeiten erscheint einmal als geänderter Messbeginn. |
+| **Uhrzeit (UTC)** | Für zeitlich überlappende Aufzeichnungen desselben Vorgangs. Maßgeblich sind die tatsächlich gespeicherten Zeitpunkte einschließlich Zeitzone. Bei großem Zeitversatz kann die Zahl der Paare null sein. |
+| **Position** | Für den ursprünglichen Vergleich nach laufender Nummer, unabhängig von der Zeit. |
+
+**Beispiel** · Die erste Aufzeichnung beginnt um 08:00 Uhr und enthält jede Sekunde einen Wert. Die zweite beginnt um 09:00 Uhr und enthält alle zwei Sekunden einen Wert. Bei **Seit Messbeginn** gehören die Rahmen 3 und 2 zusammen, weil beide zwei Sekunden nach dem jeweiligen Start liegen. In der Tabelle erscheint **3 ↔ 2**. Der zusätzliche Rahmen der ersten Reihe bei Sekunde eins erscheint als **2 ↔ –**. Mit **Nur Zeitpaare** blendest du solche Einzelwerte aus. Der Filter lässt sich mit einer Messgröße kombinieren.
+
+OBDetektiv ermittelt für jede Reihe den unteren Median der positiven Zeitabstände. Die Toleranz beträgt die Hälfte des kleineren dieser beiden Werte. Bei einem typischen Abstand von einer Sekunde und zwei Sekunden sind das ±0,5 Sekunden. Ist in einer Reihe kein Abstand bestimmbar, zählen nur exakt passende Zeiten. Die Zuordnung läuft chronologisch. Liegt der nächste Zeitpunkt näher, hat er Vorrang. Bei gleichem Abstand gewinnt der frühere Zeitpunkt. Doppelte Zeitstempel bleiben in gespeicherter Reihenfolge erhalten. Jeder Rahmen wird höchstens einmal verwendet. Es werden keine Werte interpoliert.
+
+Über der Tabelle stehen die Zahl der Zeitpaare, die Einzelwerte je Seite, die Toleranz und bei zeitlichen Abweichungen der größte Abstand eines Paars. Die Detailzeilen zeigen die verstrichene Zeit und die ursprünglichen Zeitstempel. Einheiten, Qualitätsangaben und vorhandene Antwortzeiten bleiben erhalten.
+
+Spannungskurven nutzen in beiden Zeitmodi die gespeicherten Sekunden seit Beginn des Starttests. Ein fehlender erster Wert verschiebt die Kurve daher nicht. Bei abweichender Herkunft, Aufzeichnungsquelle oder Fahrzeugkennung der Messreihe weist die App auf den Positionsvergleich hin. Zeitpaare belegen weder gleiche Betriebsbedingungen noch einen Defekt oder eine erfolgreiche Reparatur.
+
+#### Fahrmanöver und Betriebszustände vergleichen
+
+Wenn beide Stände eine Messreihe enthalten, öffne **Fahrmanöver und Betriebszustände**. Die Liste zeigt zuerst die erkannten Paare. Wähle beispielsweise **Beschleunigung · hohe Last · warm**. An den Rahmennummern siehst du, wo sich das Manöver in jeder Aufnahme befindet. Abschnitte ohne Gegenstück folgen mit **nur links** oder **nur rechts**. Der gewählte Zeitbezug der Messdetails spielt dabei keine Rolle.
+
+Die Tabelle zeigt den tatsächlichen Beginn, die Dauer, das Tempo am Anfang und Ende sowie die Mittelwerte der Messgrößen. Die Differenz ist der rechte Wert abzüglich des linken. Änderungen der Motorlast stehen in Prozentpunkten. Bei den beiden simulierten Beispielen **Beispiel zu wenig Ladedruck** und **Beispiel Volllastfahrt** erkennt OBDetektiv jeweils gleichmäßige Fahrt mit hoher Last. Der mittlere absolute Saugrohrdruck steigt im Vergleich von 110 auf 230 kPa, also um 120 kPa.
+
+**Wie entsteht ein Abschnitt?** Mindestens drei aufeinanderfolgende Messrahmen müssen mindestens zwei Sekunden abdecken. Die Zeiten müssen steigen. Lücken über fünf Sekunden, fehlende oder unbrauchbare Angaben zu Tempo, Drehzahl, Last oder Kühlmitteltemperatur und ein Wechsel der Temperaturklasse trennen die Abschnitte.
+
+| Zustand | Erkennung |
+|---|---|
+| Stand | Bei 0 km/h getrennt nach 0 Umdrehungen, Leerlauf von 500 bis 1.200 1/min und erhöhter Drehzahl darüber. |
+| Gleichmäßige Fahrt | Positives Tempo, Änderung unter 1 km/h je Sekunde oder einzelne Schritte bis 1 km/h. Zwischen Minimum und Maximum liegen höchstens 5 km/h. |
+| Beschleunigung oder Verzögerung | Mindestens 1 km/h je Sekunde in derselben Richtung und insgesamt mindestens 5 km/h. Wiederholte Tempowerte bis zu einer Sekunde zwischen zwei gleichgerichteten Änderungen bleiben im Abschnitt. Zwei angrenzende Manöver können sich einen Wendepunkt teilen. |
+
+Die mittlere Last gilt unter 30 % als gering, von 30 bis unter 70 % als mittel und ab 70 % als hoch. Im Stand und bei gleichmäßiger Fahrt trennt ein Wechsel der Lastklasse die Abschnitte. Unter 60 °C gilt das Kühlmittel als kalt. Von 60 bis unter 80 °C ordnet die App den Abschnitt dem Warmlauf zu. Von 80 bis 105 °C gilt das Kühlmittel als warm und darüber als heiß.
+
+**Wie entsteht ein Paar?** Herkunft, Quelle und Fahrzeugangaben müssen zusammenpassen. OBDetektiv sucht für jeden linken Abschnitt in zeitlicher Reihenfolge den ähnlichsten freien rechten Abschnitt. Die Reihenfolge der Manöver kann sich zwischen den Fahrten ändern. Bewegung, Last- und Temperaturklasse müssen gleich sein. Anfangs- und Endtempo dürfen jeweils um bis zu 10 km/h abweichen. Für die mittlere Drehzahl gelten 250 1/min, für die mittlere Last 10 Prozentpunkte und für die mittlere Kühlmitteltemperatur 10 °C. Der längere Abschnitt darf höchstens doppelt so lange dauern. Bei mehreren Treffern teilt die App jede Abweichung durch ihre jeweilige Grenze. Für die Dauer nimmt sie das Verhältnis längere zu kürzerer Dauer minus eins. Die kleinste Summe gewinnt, bei Gleichstand der frühere rechte Abschnitt. Die App optimiert die Zuordnung für den jeweils betrachteten linken Abschnitt. Bei vielen ähnlichen Wiederholungen kann die Reihenfolge daher beeinflussen, welche Paare entstehen.
+
+Die Mittelwerte gewichten jeden gespeicherten Rahmen gleich. Fehlt für eine Messgröße auch nur ein Zahlenwert, bleibt ihr Mittel auf dieser Seite offen. Die Tabelle zeigt dann die Abdeckung oder die fehlende Messgröße und lässt die Differenz offen. Die App ergänzt keine Zwischenwerte. Die Messgrößen eines Rahmens können nacheinander abgefragt worden sein.
+
+Die Regeln sind allgemeine Vergleichshilfen. Gleiche Fahrzeugangaben belegen keine Identität. Steigung, Gang und Pedalstellung können unterschiedlich sein. Eine Verzögerung belegt keine Bremsbetätigung. Aus einem Paar allein lässt sich weder ein Defekt noch der Erfolg einer Reparatur ableiten.
 
 ### Einen früheren Speicherstand wiederherstellen
 

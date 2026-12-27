@@ -33,14 +33,15 @@ public sealed partial class HistoryStore
     public IReadOnlyList<VisitChange> CompareVisitVersions(Guid id, string? profileId, long earlier, long later) =>
         InspectVisitVersions(id, profileId, earlier, later).Summary;
 
-    public VisitComparison InspectVisitVersions(Guid id, string? profileId, long earlier, long later)
+    public VisitComparison InspectVisitVersions(Guid id, string? profileId, long earlier, long later,
+        VisitTimeBasis basis = VisitTimeBasis.Elapsed)
     {
         if (earlier < 1 || earlier >= later)
             throw new InvalidOperationException("Bitte zwei unterschiedliche Stände in aufsteigender Reihenfolge auswählen.");
         // Exact revision numbers stay valid even if another window appends a new version.
         var left = LoadVisit(id, profileId, earlier);
         var right = LoadVisit(id, profileId, later);
-        return VisitComparison.Inspect(left.Snapshot, right.Snapshot);
+        return VisitComparison.Inspect(left.Snapshot, right.Snapshot, basis);
     }
 
     // Only an archived, validated snapshot of this exact visit can become the new current state.

@@ -4,6 +4,68 @@ using System.Globalization;
 
 internal static class HistoryCommands
 {
+    private const string CompareSyntax =
+        "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--align elapsed|utc|position] [--details | --series PAGE [--paired]]";
+    private const string ManeuverSyntax =
+        "history compare-visit PROFILE|- VISIT_ID EARLIER LATER --maneuvers [NUMBER]";
+
+    private static object CompareVisit(HistoryStore store, List<string> args)
+    {
+        var basis = VisitTimeBasis.Elapsed;
+        int option = args.IndexOf("--align");
+        if (option >= 0)
+        {
+            if (option < 6 || option + 1 >= args.Count) throw new ArgumentException(CompareSyntax);
+            basis = args[option + 1] switch
+            {
+                "elapsed" => VisitTimeBasis.Elapsed,
+                "utc" => VisitTimeBasis.Utc,
+                "position" => VisitTimeBasis.Position,
+                _ => throw new ArgumentException(CompareSyntax)
+            };
+            args.RemoveRange(option, 2);
+        }
+
+        bool details = args.Count == 7 && args[6] == "--details";
+        bool maneuvers = args.Count is 7 or 8 && args[6] == "--maneuvers" && option < 0;
+        bool paired = args.Count == 9 && args[8] == "--paired";
+        bool series = (args.Count == 8 || paired) && args[6] == "--series";
+        if (!details && !series && !maneuvers && args.Count != 6) throw new ArgumentException(CompareSyntax);
+        long earlier = long.Parse(args[4], CultureInfo.InvariantCulture);
+        long later = long.Parse(args[5], CultureInfo.InvariantCulture);
+        var comparison = store.InspectVisitVersions(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], earlier, later, basis);
+        if (maneuvers) return Maneuvers(comparison, earlier, later, args.ElementAtOrDefault(7));
+        if (series)
+        {
+            int page = int.Parse(args[7], CultureInfo.InvariantCulture);
+            if (paired && !comparison.Alignments.Any(a => a.Basis != VisitTimeBasis.Position))
+                throw new ArgumentException("Für --paired ist ein zeitlicher Vergleich erforderlich.");
+            return new { earlier, later, comparison.Alignments, series = comparison.SeriesDetails.Page(page, pairedOnly: paired) };
+        }
+        return new
+        {
+            earlier, later, comparison.Alignments, changedFields = comparison.Summary.Select(c => c.Field),
+            details = details ? comparison.Summary : null
+        };
+    }
+
+    private static object Maneuvers(VisitComparison comparison, long earlier, long later, string? selection)
+    {
+        var report = comparison.Maneuvers ?? throw new InvalidOperationException("Beide Stände brauchen eine Messreihe.");
+        if (selection != null)
+        {
+            int number = int.Parse(selection, CultureInfo.InvariantCulture);
+            if (number < 1 || number > report.Sections.Count) throw new ArgumentOutOfRangeException(nameof(number));
+            return new { earlier, later, report.BeforeSource, report.AfterSource, number, section = report.Sections[number - 1] };
+        }
+        return new
+        {
+            earlier, later, report.BeforeSource, report.AfterSource, report.Compatible, report.UnknownBefore, report.UnknownAfter,
+            report.Matched, report.OnlyBefore, report.OnlyAfter,
+            sections = report.Sections.Select((s, i) => new { number = i + 1, s.Paired, s.Before, s.After })
+        };
+    }
+
     public static object Run(string[] args)
     {
         // Optional DB override is explicit and applies only to history commands.
@@ -25,7 +87,8 @@ internal static class HistoryCommands
                     "history vehicles",
                     "history visits PROFILE|-",
                     "history visit-versions PROFILE|- VISIT_ID",
-                    "history compare-visit PROFILE|- VISIT_ID EARLIER LATER [--details | --series PAGE]",
+                    CompareSyntax,
+                    ManeuverSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -64,23 +127,7 @@ internal static class HistoryCommands
                 Count(4);
                 return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
-            case "compare-visit":
-                bool series = a.Count == 8 && a[6] == "--series";
-                if (!series && (a.Count != 7 || a[6] != "--details")) Count(6);
-                long earlier = long.Parse(a[4], CultureInfo.InvariantCulture);
-                long later = long.Parse(a[5], CultureInfo.InvariantCulture);
-                var comparison = store.InspectVisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2], earlier, later);
-                if (series)
-                {
-                    int page = int.Parse(a[7], CultureInfo.InvariantCulture);
-                    return new { earlier, later, series = comparison.SeriesDetails.Page(page) };
-                }
-                var changes = comparison.Summary;
-                return new
-                {
-                    earlier, later, changedFields = changes.Select(c => c.Field),
-                    details = a.Count == 7 ? changes : null
-                };
+            case "compare-visit": return CompareVisit(store, a);
             case "restore-visit":
                 Count(7);
                 if (a[6] != "--confirm") throw new ArgumentException("--confirm erforderlich");

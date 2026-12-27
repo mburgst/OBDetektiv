@@ -34,14 +34,25 @@ Choose **Stände vergleichen** in the version history. The left column shows the
 ```text
 history compare-visit PROFILE VISIT_ID EARLIER LATER
 history compare-visit PROFILE VISIT_ID EARLIER LATER --details
-history compare-visit PROFILE VISIT_ID EARLIER LATER --series PAGE
+history compare-visit PROFILE VISIT_ID EARLIER LATER [--align elapsed|utc|position] --series PAGE [--paired]
+history compare-visit PROFILE VISIT_ID EARLIER LATER --maneuvers [NUMBER]
 ```
 
 Use `-` for unassigned visits. The default JSON lists the changed fields. With `--details`, the summary also includes before and after values. This output can contain private text despite VIN masking. Long text is excerpted around the first difference.
 
 For all sample differences, open **Messdetails** in the desktop app or start with `--series 1`. The `series` object gives `number`, `pageCount`, `total` and up to 20 `rows` per page. Each row has `field`, `before` and `after`. Page 1 is empty when there are no measurement changes. Requests outside the page range fail. The desktop filter limits the list to a single channel or series.
 
-Frames and voltage samples are paired by stored position. Channels within a frame are paired by ID. A changed frame timestamp gets one row. Missing frames, omitted channels, readings without a numeric value and measured zero remain distinct. Equal positions do not establish simultaneous capture or comparable conditions.
+The optional `--align` setting also applies to the summary and `--details`. The default `elapsed` compares time since each recording's first frame. A common shift of the start and response timestamps appears once in the summary. Use `utc` for overlapping captures on the same clock, or `position` for the original index comparison. Voltage curves use their recorded offsets from the start of the test in both time modes. If the origin, source or recorded vehicle differs, the affected comparison falls back to position and flags `incompatible`.
+
+The `alignments` array reports the effective basis per series, matched and unpaired counts, tolerance and largest matched time difference in seconds. The time window is half the smaller lower median of the two series' positive intervals. Without a positive interval on both sides only exact matches qualify. Matching proceeds chronologically, preferring a closer following sample and the earlier sample on ties. Duplicate timestamps retain their order. Samples are never reused or interpolated. The `--paired` option on a series page restricts results to differences within time pairs and requires a time comparison.
+
+For example, `history compare-visit - VISIT_ID 1 3 --align elapsed --series 1 --paired` returns the first page of differences within matched samples of an unassigned visit. Frame numbers identify the original left and right positions. A dash indicates a missing partner. Channels within a frame are paired by ID. Missing frames, omitted channels, readings without a numeric value and measured zero remain distinct. A time match cannot establish equivalent operating conditions.
+
+#### Driving maneuvers and operating conditions
+
+Use `--maneuvers` on its own to list comparable segments in two saved recordings. The result includes the sources, compatibility, the number of frames with unusable context on either side, matched pairs and unmatched segments. Each section has a one-based number. For example, `history compare-visit - VISIT_ID 1 3 --maneuvers 1` returns the first pair or single segment with its channel means, units, valid and absent counts, quality labels and signed changes (later minus earlier). A missing partner or incomplete channel leaves the difference null. Each stored frame has equal weight.
+
+The comparison requires matching origins, recording sources and vehicle labels. It groups contiguous observations by motion, load and coolant temperature. Each earlier segment gets the closest unused later candidate within the speed, rpm, load, temperature and duration limits. The order and start times can differ. This is independent of sample alignment, so the option cannot be combined with `--align`, `--details` or `--series`. See the [detection and matching rules](TERMINE-UND-NACHPRUEFUNG.md#fahrmanöver-und-betriebszustände-vergleichen). Matches are descriptive and do not establish vehicle identity, braking, a fault or a successful repair.
 
 ### Restoring a saved version
 

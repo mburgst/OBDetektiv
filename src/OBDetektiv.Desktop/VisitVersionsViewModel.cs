@@ -13,6 +13,7 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
     private VisitIndex? _selected;
     private VisitIndex _later;
     private bool _comparing;
+    private VisitTimeBasis _basis = VisitTimeBasis.Elapsed;
     private int _request;
 
     internal VisitVersionsViewModel(HistoryStore history, VisitIndex current, IReadOnlyList<VisitIndex> versions)
@@ -42,10 +43,24 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
     public bool CanRestore { get; private set; }
     public string RestoreLabel => $"Stand {Selected?.Revision} wiederherstellen";
     public VisitComparisonViewModel Table { get; private set; } = new(null);
+    public VisitManeuversViewModel? Maneuvers { get; private set; }
+    public bool HasManeuvers => Maneuvers != null;
     public IReadOnlyList<VisitChange> Changes => Table.Summary;
     public bool HasChanges => Changes.Count > 0;
     public string LeftHeading => Selected is { } selected ? HeadingFor(selected) : "";
     public string RightHeading => HeadingFor(Later);
+    public IReadOnlyList<string> TimeBases { get; } = ["Seit Messbeginn", "Uhrzeit (UTC)", "Position"];
+    public int TimeBasisIndex
+    {
+        get => (int)_basis;
+        set
+        {
+            if (value < 0 || value >= TimeBases.Count || value == TimeBasisIndex) return;
+            _basis = (VisitTimeBasis)value;
+            Notify(nameof(TimeBasisIndex));
+            if (Comparing) _ = RefreshAsync(Table.ShowDetails ? Table.Group : null);
+        }
+    }
 
     private static string HeadingFor(VisitIndex index) =>
         $"Stand {index.Revision} · {VisitSnapshot.OriginText(index.Origin)}";
@@ -91,11 +106,12 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(string? detailGroup = null)
     {
         if (Selected is not { } selected) return;
         int request = ++_request;
         var later = Later;
+        var basis = _basis;
         Show(Comparing ? "Stände werden verglichen …" : "Vorschau wird geladen …");
         // Decode at most one pair at a time. Skip superseded selections before opening SQLite.
         await _reader.WaitAsync();
@@ -105,7 +121,7 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
             if (Comparing)
             {
                 var result = await Task.Run(() => _history.InspectVisitVersions(
-                    Current.Id, Current.ProfileId, selected.Revision, later.Revision));
+                    Current.Id, Current.ProfileId, selected.Revision, later.Revision, basis));
                 if (request != _request) return;
                 Show(result.Summary.Count switch
                 {
@@ -113,6 +129,11 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
                     1 => "1 geänderter Bereich",
                     _ => $"{result.Summary.Count} geänderte Bereiche"
                 }, comparison: result);
+                if (detailGroup != null)
+                {
+                    Table.ShowDetails = true;
+                    Table.Group = detailGroup;
+                }
             }
             else
             {
@@ -147,7 +168,10 @@ public sealed class VisitVersionsViewModel : INotifyPropertyChanged
         Notes = notes ?? "";
         CanRestore = notes != null && !Comparing;
         Table = new(comparison);
+        Maneuvers = comparison?.Maneuvers is { } maneuvers ? new(maneuvers, LeftHeading, RightHeading) : null;
         Notify(nameof(Table));
+        Notify(nameof(Maneuvers));
+        Notify(nameof(HasManeuvers));
         Notify(nameof(Preview));
         Notify(nameof(Notes));
         Notify(nameof(CanRestore));
