@@ -6,6 +6,19 @@ namespace OBDetektiv.Desktop;
 
 public sealed record RecurrenceChoice(string Title, RecurringManeuverFinding Finding);
 
+public sealed class HypothesisChoice(ManeuverHypothesis cause)
+{
+    public ManeuverHypothesis Cause { get; } = cause;
+    public string Rank => $"Rang {Cause.Rank} · " + (Cause.Support switch
+    {
+        CauseSupport.Corroborated => "Zusätzlich gestützt",
+        CauseSupport.Compatible => "Vereinbar",
+        CauseSupport.Open => "Offen",
+        CauseSupport.Weakened => "Abgeschwächt",
+        _ => throw new ArgumentOutOfRangeException(nameof(Cause))
+    });
+}
+
 public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
 {
     private readonly HistoryStore _history;
@@ -14,6 +27,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     private ManeuverRecurrence? _report;
     private bool _acrossProfile;
     private RecurrenceChoice? _selected;
+    private HypothesisChoice? _selectedCause;
 
     internal VisitRecurrencesViewModel(HistoryStore history, VisitIndex current)
     {
@@ -32,7 +46,20 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     public string Limitation => ManeuverRecurrence.Limitation;
     public IReadOnlyList<RecurrenceChoice> Choices { get; private set; } = [];
     public bool HasFindings => Choices.Count != 0;
+    public string Counterevidence => Selected?.Finding.Counterevidence ?? "";
     public string Evidence { get; private set; } = "";
+    public IReadOnlyList<HypothesisChoice> Causes { get; private set; } = [];
+    public HypothesisChoice? SelectedCause
+    {
+        get => _selectedCause;
+        set
+        {
+            if (value == null || value == _selectedCause || !Causes.Contains(value)) return;
+            _selectedCause = value;
+            Notify(nameof(SelectedCause));
+        }
+    }
+
     public bool AcrossProfile
     {
         get => _acrossProfile;
@@ -104,7 +131,14 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     {
         _selected = choice;
         Evidence = choice == null ? "" : DescribeHits(_report!, choice.Finding);
+        // Release the old selection before Avalonia reconciles the replacement list.
+        _selectedCause = null;
+        Notify(nameof(SelectedCause));
+        Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h)).ToArray() ?? [];
+        Notify(nameof(Causes));
+        SelectedCause = Causes.FirstOrDefault();
         Notify(nameof(Selected));
+        Notify(nameof(Counterevidence));
         Notify(nameof(Evidence));
     }
 

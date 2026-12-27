@@ -24,22 +24,39 @@
                 <DataTemplate><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <ContentControl Content="{Binding Selected}" HorizontalContentAlignment="Stretch">
+            <TextBlock Text="Mögliche Ursachen nach Plausibilität" FontWeight="SemiBold"/>
+            <TextBlock Text="Ursache auswählen, um den Prüfschritt zu sehen. Gleicher Rang bedeutet gleiche Beleglage."
+                       Classes="muted" TextWrapping="Wrap"/>
+            <ListBox ItemsSource="{Binding Causes}" SelectedItem="{Binding SelectedCause,Mode=TwoWay}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Ursache nach Plausibilität auswählen">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="186,*" ColumnSpacing="10">
+                    <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Cause.Title}" TextWrapping="Wrap"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ContentControl Content="{Binding SelectedCause}" HorizontalContentAlignment="Stretch">
               <ContentControl.ContentTemplate>
                 <DataTemplate>
                   <Border Padding="12,9" CornerRadius="5" Background="#28E59723">
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Mögliche Ursache" FontWeight="SemiBold"/>
-                      <TextBlock Text="{Binding Finding.PossibleCause}" TextWrapping="Wrap"/>
-                      <TextBlock Text="Einordnung und Gegenbefunde" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                      <TextBlock Text="{Binding Finding.Counterevidence}" TextWrapping="Wrap"/>
-                      <TextBlock Text="Nächster Prüfschritt" FontWeight="SemiBold" Margin="0,3,0,0"/>
-                      <TextBlock Text="{Binding Finding.NextCheck}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Warum dieser Rang?" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Cause.Reason}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Gezielter Prüfschritt" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                      <TextBlock Text="{Binding Cause.NextCheck}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Was das Ergebnis bedeutet" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                      <TextBlock Text="{Binding Cause.Interpretation}" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
+            <TextBlock Text="Einordnung und Gegenbefunde" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Counterevidence}" TextWrapping="Wrap"/>
             <TextBlock Text="Treffer und Abweichungen zur Referenz" FontWeight="SemiBold"/>
             <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled">
               <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap"/>

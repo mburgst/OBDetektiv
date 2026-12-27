@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Ursachen nach Plausibilität** · Für wiederkehrende Auffälligkeiten ordnen Desktop und CLI die Erklärungen nach Beleglage. Jede Ursache hat eine Begründung, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Gleich gut belegte Ursachen teilen sich einen Rang.
+
 - **Wiederkehrende Auffälligkeiten** · Die Versionshistorie erkennt gleichgerichtete Abweichungen beim selben Referenzmanöver in mehreren Messreihen. Sie zeigt mögliche Ursachen, Gegenbefunde, Treffer und nächste Prüfschritte. Optional lassen sich die letzten Stände mehrerer Termine desselben Profils vergleichen. Die CLI unterstützt `history visit-recurrences`.
 
 - **GRA-Zyklen** · Wird die Bestätigung während der Dateiauswahl zurückgezogen oder der Entwurf ersetzt, schreibt der Desktop die alte Datei nicht mehr. Eine neue Bestätigung bleibt für den aktuellen Entwurf erhalten.

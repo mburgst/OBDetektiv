@@ -1215,3 +1215,23 @@ Die erste nutzbare Aufzeichnung in Speicherreihenfolge ist die Referenz. Zwei we
 ### Grenzen und nächster Schritt
 
 Höchstens 32 Stände einschließlich des gewählten Termins werden geprüft. Identische oder überlappende Aufnahmezeiten werden nur einmal berücksichtigt. Eine ungewöhnliche Referenz kann mehrere Treffer erklären. Als Nächstes die Zuordnung und die Prüfhypothesen an unabhängig markierten Aufnahmen prüfen. Der manuelle Windows-Klicktest und die Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Ursachen nach Plausibilität und gezielte Gegenprüfungen
+
+Die Versionshistorie und `history visit-recurrences` verwenden dieselbe Rangfolge pro Messgröße, Referenzabschnitt und Richtung. Die Liste unterscheidet zusätzlich gestützte, vereinbare, offene und abgeschwächte Erklärungen. Gleiche Beleglage ergibt den gleichen Rang. Jede Zeile enthält einen Grund, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Die Übersicht der CLI liefert alle Vorschläge auf Rang 1, die nummerierte Detailabfrage die vollständige Liste. Die bisherigen Felder `possibleCause` und `nextCheck` zeigen den ersten Vorschlag.
+
+Mittelwert und Median müssen die Änderung derselben Betriebsbedingung in mindestens zwei Treffern bestätigen, bevor sie als zusätzliche Stütze zählt. Ein Hinweis allein reicht nicht aus. Druck und Luftmasse werden nur im selben Manöver gemeinsam bewertet. Gegenläufige Werte schwächen die gemeinsame Erklärung. Eine ungewöhnliche Referenz und ein Messversatz bleiben eigenständig prüfbar. Die Auswertung schreibt keine Änderungen und startet keine Diagnose am Fahrzeug.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File tools/check-nuget.ps1` für sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Eine ungültige Ausrichtungseigenschaft der neuen Avalonia-Liste wurde nach dem ersten Build entfernt.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` nach dem Release-Build mit allen 171 Schritten einschließlich 5.695 C#-Prüfungen, 2.082 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfung von Übersicht und Detail. Im inkrementellen Build fehlte noch die zuletzt ergänzte Prüfung für 0 Umdrehungen. Nach erneutem Build von `tests/OBDetektiv.Checks` bestand `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` alle 5.696 Prüfungen einschließlich dieses Falls.
+- Separater Avalonia-Bedienungstest mit synthetischen Messreihen und temporärer Datenbank in hellem und dunklem Design. Beim Wechsel der Messgröße blieb zunächst die vorige Ursache ausgewählt. Die Auswahl wird jetzt vor dem Wechsel gelöst und auf Rang 1 gesetzt. Die Detailansicht entsteht nur bei ausgewählter Ursache. Damit bestanden auch der zuvor fehlgeschlagene Start mit leerer Auswahl und der Neustart nach gespeicherten Vergleichen. Die CLI bestätigte die Rangfolge für Termin und Profil.
+- Ein zusätzlicher Test des Kerns mit 14 Messgrößen prüfte die Rangfolge, Gleichstände und die Vollständigkeit der Empfehlungen bei stehendem Motor, im Leerlauf und während einer simulierten Fahrt. Der erste Durchgang zeigte, dass eine niedrigere Kühlmitteltemperatur bei stehendem Motor zu früh einen Thermostat vermuten ließ. Bei 0 Umdrehungen berücksichtigt die Prüfung von Kühlmittel, Öl und Ansaugluft nun zuerst Standzeit und Restwärme. Der Wiederholungstest bestand.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 1 -Verbose` sowie `-Runs 2` mit leeren Testprofilen unter wechselnder Rechnerlast. Das Fenster erschien nach 7,091, 3,893 und 4,032 s. Die Navigation war nach 8,367, 5,546 und 5,130 s bereit. Alle drei Prozesse endeten regulär. Die Navigation blieb in allen drei Läufen über fünf Sekunden. Für einen Leistungsvergleich bei geringer Last erneut messen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Rangfolge ist eine qualitative Prüfhilfe. Die Stufen sind keine Fehlerwahrscheinlichkeiten und gelten nicht über verschiedene Manöver hinweg. Die Beispiele sind synthetisch. Als Nächstes die Erklärungen und die Trennschärfe der vorgeschlagenen Prüfungen mit unabhängig markierten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.

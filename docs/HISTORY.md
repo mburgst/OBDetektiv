@@ -68,6 +68,10 @@ By default the review uses up to 32 recent saved versions of the visit. With `--
 
 For each reference segment, the same channel must cross the comparison threshold in the same direction in two or more other recordings. Context notices, incomplete readings and sections without a match count separately. The overview includes the source list, exclusions, signed direction, counts, possible explanations, counterevidence and next checks. Append a one-based finding number for the individual hits. Each hit's `recording` refers to `recordings[].number`. For example, `history visit-recurrences PROFILE VISIT_ID --profile 1` returns the first finding across visits. The overview's `assessed` count includes both directions, observations below threshold and notices. It excludes unassessed channels and unmatched maneuvers. Differences are relative to the reference, with thresholds in the channel unit or percentage points. The reference itself may be atypical. Counts do not establish probability, independent repetitions or a component diagnosis.
 
+Each overview entry lists all tied first choices in `leadingCauses`. Request a numbered finding to inspect `hypotheses` in order. Each entry has a stable `id`, a one-based `rank`, `support`, `title`, `reason`, `nextCheck` and `interpretation`. Equal evidence shares the same rank. The support levels are `corroborated`, `compatible`, `open` and `weakened`. The original `possibleCause` and `nextCheck` fields show the first suggestion. The ranking applies only within that finding.
+
+For pressure and airflow, the companion direction refers to the same section. A null direction leaves the association open. `contextChanged` includes notices, while `contextSignals` lists only context channels with a confirmed shift of both mean and median. No check starts a measurement or marks a cause as verified.
+
 ### Restoring a saved version
 
 For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.

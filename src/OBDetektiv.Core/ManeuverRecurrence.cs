@@ -4,12 +4,15 @@ public sealed record ManeuverRecording(int Number, Guid VisitId, long Revision, 
     DateTimeOffset Start, DateTimeOffset End);
 
 public sealed record ManeuverHit(int Recording, int FirstFrame, int LastFrame, double Difference,
-    double MedianDifference, double Threshold, bool ContextChanged, int? AirflowDirection);
+    double MedianDifference, double Threshold, bool ContextChanged, int? AirflowDirection,
+    int? PressureDirection, IReadOnlyList<string> ContextSignals);
 
 public sealed record RecurringManeuverFinding(ManeuverSection Reference, string MetricId, string Label, string Unit,
     bool Higher, IReadOnlyList<ManeuverHit> Hits, int Opposite, int BelowThreshold, int Notices, int Unassessed,
-    int WithoutMatch, string PossibleCause, string Counterevidence, string NextCheck)
+    int WithoutMatch, string Counterevidence, IReadOnlyList<ManeuverHypothesis> Hypotheses)
 {
+    public string PossibleCause => Hypotheses[0].Title;
+    public string NextCheck => Hypotheses[0].NextCheck;
     public int Assessed => Hits.Count + Opposite + BelowThreshold + Notices;
 }
 
@@ -77,15 +80,18 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
             }
             foreach (var pair in ManeuverComparison.Match(reference, referenceSections, recording, sections, includeSingles: false))
             {
-                bool contextChanged = pair.Metrics.Any(m => m.Id is ("rpm" or "load" or "speed" or "ambient" or "baro") &&
-                    m.Assessment?.Level == FindingLevel.Notice);
-                var air = pair.Metrics.FirstOrDefault(m => m.Id == "maf" && m.Assessment?.Level == FindingLevel.Abnormal);
+                var context = pair.Metrics.Where(m => m.Id is ("rpm" or "load" or "speed" or "ambient" or "baro") &&
+                    m.Assessment?.Level == FindingLevel.Notice).ToArray();
+                var signals = context.Where(m => m.Assessment!.ConfirmedContextShift).Select(m => m.Id).ToArray();
+                int? Direction(string id) => pair.Metrics.FirstOrDefault(m => m.Id == id &&
+                    m.Assessment?.Level == FindingLevel.Abnormal)?.Difference is double d ? Math.Sign(d) : null;
                 foreach (var metric in pair.Metrics)
                 {
                     var key = (pair.Before!.FirstFrame, metric.Id);
                     if (!tracks.TryGetValue(key, out var track))
                         tracks[key] = track = new(pair.Before, metric.Id, metric.Label, metric.Unit);
-                    track.Add(number, pair.After!, metric, contextChanged, air?.Difference);
+                    track.Add(number, pair.After!, metric, context.Length > 0, signals,
+                        metric.Id == "map" ? Direction("maf") : metric.Id == "maf" ? Direction("map") : null);
                 }
             }
         }
@@ -101,16 +107,15 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     {
         private readonly List<ManeuverHit> _hits = [];
         private int _normal, _notices, _open;
-        private string _nextCheck = "";
 
-        public void Add(int number, ManeuverSection other, ManeuverMetric metric, bool contextChanged, double? air)
+        public void Add(int number, ManeuverSection other, ManeuverMetric metric, bool contextChanged,
+            string[] signals, int? companion)
         {
             switch (metric.Assessment)
             {
-                case { Level: FindingLevel.Abnormal, MedianDifference: double median, Threshold: double threshold } finding:
+                case { Level: FindingLevel.Abnormal, MedianDifference: double median, Threshold: double threshold }:
                     _hits.Add(new(number, other.FirstFrame, other.LastFrame, metric.Difference!.Value, median, threshold,
-                        contextChanged, id == "map" && air.HasValue ? Math.Sign(air.Value) : null));
-                    _nextCheck = finding.NextCheck;
+                        contextChanged, id == "map" ? companion : null, id == "maf" ? companion : null, signals));
                     break;
                 case { Level: FindingLevel.Normal }: _normal++; break;
                 case { Level: FindingLevel.Notice }: _notices++; break;
@@ -127,9 +132,9 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
                 if (hits.Length < 2) continue;
                 int opposite = _hits.Count - hits.Length;
                 int unmatched = candidates - _hits.Count - _normal - _notices - _open;
-                var (cause, counter) = ManeuverCauses.Explain(section, id, direction.Key, hits, opposite, _normal);
+                var (hypotheses, counter) = ManeuverCauses.Explain(section, id, direction.Key, hits, opposite, _normal);
                 yield return new(section, id, label, unit, direction.Key, hits, opposite, _normal, _notices,
-                    _open, unmatched, cause, counter, _nextCheck);
+                    _open, unmatched, counter, hypotheses);
             }
         }
     }
