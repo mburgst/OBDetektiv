@@ -1133,3 +1133,29 @@ Die Summen verwenden die Treffer und Gesamtzahlen aus beiden LCOV-Dateien. Der U
 ### Verbleibende Aufgaben
 
 Weitere Softwarepfade betreffen unter anderem Abbrüche bei Dateidialogen, Terminwechsel während der Berichtserstellung und Fehler bei der Prozessüberwachung. Die Rohdaten trennen solche Fälle nicht automatisch von generiertem Code, defensiven Prüfungen und Gerätepfaden. Keine Aussage über die vollständige Ausschöpfung aller Offline-Fälle. Native Treiberfreigabe und Diagnose am Fahrzeug bleiben separat zu prüfen. Keine Hardware geöffnet, kein Push und keine Preview veröffentlicht.
+
+## 27.12.2026 · Auffällige Unterschiede bei vergleichbaren Fahrmanövern
+
+- Der [Manöververgleich](TERMINE-UND-NACHPRUEFUNG.md#auffällige-unterschiede-einordnen) prüft je Messgröße Mittelwert und Median in zwei zugeordneten Abschnitten. Beide Differenzen müssen die Schwelle in derselben Richtung erreichen. Bei relativen Regeln bezieht sich die Schwelle auf beide Mediane. Unterschiede der Betriebsbedingungen und widersprüchliche Kennwerte führen zu Hinweisen. Fehlende, nicht darstellbare oder für den Zustand ungeeignete Daten bleiben offen. Einzelabschnitte erhalten keine Bewertung.
+- Die Oberfläche zeigt das Paar mit den meisten Auffälligkeiten zuerst an. Die Abschnittsnummer bleibt erhalten. Orange und blaue Zeilen zeigen die Einstufung auch als Text, die Schwelle, die Mediandifferenz und einen nächsten Prüfschritt. Bei deutlichen Änderungen von Saugrohrdruck und Luftmasse unterscheidet der Core gleiche und gegenläufige Richtungen. Die Auswertung bildet aus den Abschnittsmitteln keinen Ladedruck.
+- Die [CLI](HISTORY.md) liefert Anzahlen je Paar und mit `--maneuvers NUMBER` dieselben Bewertungen wie die Oberfläche. Keine Änderung der gespeicherten Beobachtungen, des Schemas oder der Abhängigkeiten.
+
+### Ausgeführte Prüfungen unter Windows
+
+Die Prüfung verwendete eine temporäre Kopie des lokalen Stands `a91faf1` mit den hier geänderten Programm- und Testdateien, damit parallele Arbeiten an anderen Tests das Ergebnis nicht beeinflussen. Die Testdaten blieben außerhalb des Repositorys.
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `dotnet build OBDetektiv.slnx -c Release -warnaserror -m:2 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q` | Erster isolierter Build ohne Warnungen und Fehler. |
+| Zusätzlicher lokaler C#-Test mit synthetischen Messreihen | 57 Vergleiche über alle 19 Messgrößen. Je Kanal beide Richtungen mit fünf und neun Rahmen und eine Reihe ohne den jeweiligen Zahlenwert geprüft. Vorzeichen, Schwellen, Zuordnung und offene Bewertungen wie erwartet. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Drei Paare und eine einzelne Verzögerung. Bei 40 bis 80 km/h unter hoher Last Saugrohrdruck +30 kPa und Luftmasse +13,3 g/s hervorgehoben. Im Leerlauf löste eine Spitze bei einer Mittelwertdifferenz von +20 kPa und einer Mediandifferenz von 0 kPa einen Hinweis aus. Markierungen beim Wechsel der Abschnitte, Scrollposition und unveränderte Historie geprüft. Dunkles Design bei 1290 × 1470, helles bei 900 × 650. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | 169 protokollierte Schritte einschließlich vorgesehener Ablehnungen, elf Neustartphasen und der CLI-Prüfung mit simulierten Volllastfahrten. Druckdifferenz +120 kPa bei 20 kPa Schwelle, Luftmassendifferenz +58,3 g/s bei 16,57 g/s Schwelle. Release-Build ohne Fehler oder Warnungen. Der inkrementelle Build verwendete wegen der Dateizeitstempel noch die bisherigen Testprogramme mit 5.668 C#- und 1.388 UI-Prüfungen. |
+| Beide Testprojekte separat mit `dotnet build tests/OBDetektiv.Checks -c Release --no-restore --no-dependencies -m:1 -warnaserror -v:q` und entsprechend für `OBDetektiv.UiSmoke`, anschließend `dotnet` mit der jeweiligen Release-DLL | Zeitstempel der neuen Testquellen in der isolierten Kopie aktualisiert und den Neubau der Testprogramme kontrolliert. Der erste neue Median-Test stellte versehentlich drei und acht Sekunden gegenüber. Die bestehende Zeitgrenze schloss das Paar korrekt aus. Die korrigierten Testdaten umfassen sechs und acht Sekunden. Die abschließenden Läufe mit den neuen Fällen bestanden mit 5.677 C#-Prüfungen und 1.390 UI-Prüfungen ohne Bindungsfehler. Testnamen in den Protokollen und Quellgleichheit mit den geänderten Dateien kontrolliert. Die Zahlen der Läufe überschneiden sich. |
+| CLI mit denselben Daten wie der Klicktest | Drei Paare, eines mit zwei auffälligen Messgrößen und eines nur mit einem Hinweis. Druck und Luftmasse, einzelne Druckspitze und fehlende Bewertung der einzelnen Verzögerung in den Detailausgaben geprüft. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und zweimal `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Zwei regulär beendete Starts mit leerem Profil. Fenster nach 7,457 bzw. 4,141 s ansprechbar, Navigation nach 10,226 bzw. 5,986 s. Vor beiden Läufen meldete Windows 100 % CPU-Auslastung. Das Fünf-Sekunden-Ziel für die Navigation blieb hier offen. Unter geringer Last erneut messen. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Schwellen dienen zur Sichtung der Messreihen und sind keine Herstellergrenzen. Eine Auffälligkeit allein belegt weder Ursache noch Reparaturerfolg. Die manuelle Abnahme nach [Windows-Klicktest 12k](WINDOWS-KLICKTEST.md) und die Prüfung auf fehlende oder irreführende Hinweise an unabhängig markierten privaten Aufzeichnungen stehen aus. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.

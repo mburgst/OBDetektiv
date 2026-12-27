@@ -410,7 +410,7 @@ public static class LiveAnalysis
             "Ladeluftschläuche und Schellen auf Ölnebel und Risse prüfen; Fehlerspeicher lesen (z. B. P0299 Ladedruck zu niedrig). Bleibt es so, Ladedrucksystem in der Werkstatt prüfen lassen.");
     }
 
-    private static double Median(double[] values)
+    internal static double Median(IEnumerable<double> values)
     {
         var sorted = values.OrderBy(v => v).ToArray();
         int n = sorted.Length;

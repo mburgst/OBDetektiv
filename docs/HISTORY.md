@@ -54,6 +54,10 @@ Use `--maneuvers` on its own to list comparable segments in two saved recordings
 
 The comparison requires matching origins, recording sources and vehicle labels. It groups contiguous observations by motion, load and coolant temperature. Each earlier segment gets the closest unused later candidate within the speed, rpm, load, temperature and duration limits. The order and start times can differ. This is independent of sample alignment, so the option cannot be combined with `--align`, `--details` or `--series`. See the [detection and matching rules](TERMINE-UND-NACHPRUEFUNG.md#fahrmanöver-und-betriebszustände-vergleichen). Matches are descriptive and do not establish vehicle identity, braking, a fault or a successful repair.
 
+The overview also reports `abnormalPairs` and `noticeOnlyPairs`. Each section lists `abnormalCount`, `noticeCount` and `unassessedCount` by channel. Section numbering is unchanged. For `--maneuvers NUMBER`, inspect each metric's `assessment` for `level`, `threshold`, `medianDifference`, `interpretation` and `nextCheck`. Thresholds use the channel unit, with percentage points for percent readings. Both differences use later minus earlier.
+
+An `abnormal` result requires the mean and median differences to meet the same threshold in the same direction. A `notice` identifies a possible confounder or inconsistent evidence. A `normal` result means both differences are below the screening threshold. A `notAssessable` result leaves the question open. Unpaired segments have no assessment. The [screening rules](TERMINE-UND-NACHPRUEFUNG.md#auffällige-unterschiede-einordnen) describe changes between saved observations and cannot establish a failed part or verify a repair.
+
 ### Restoring a saved version
 
 For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.

@@ -3,7 +3,13 @@ using OBDetektiv.Core;
 
 namespace OBDetektiv.Desktop;
 
-public sealed record ManeuverRow(string Field, string Before, string After, string Difference);
+public sealed record ManeuverRow(string Field, string Before, string After, string Difference,
+    FindingLevel? Level = null, string Review = "", string Reason = "")
+{
+    public bool Abnormal => Level == FindingLevel.Abnormal;
+    public bool Notice => Level == FindingLevel.Notice;
+    public bool HasReview => Review.Length > 0;
+}
 
 public sealed class VisitManeuversViewModel : INotifyPropertyChanged
 {
@@ -15,15 +21,20 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
         LeftHeading = leftHeading;
         RightHeading = rightHeading;
         _sections = comparison.Sections;
-        Choices = _sections.Select((s, i) => $"{i + 1} · {Describe(s)}").ToArray();
+        Choices = _sections.Select((s, i) => $"{i + 1} · {Flag(s)}{Describe(s)}").ToArray();
         Heading = comparison.Matched switch
         {
             0 => "Fahrmanöver und Betriebszustände · keine passenden Paare",
             1 => "Fahrmanöver und Betriebszustände · 1 Paar",
             _ => $"Fahrmanöver und Betriebszustände · {comparison.Matched} Paare"
         };
+        if (comparison.AbnormalPairs > 0) Heading += $" · auffällig {comparison.AbnormalPairs}";
+        if (comparison.NoticeOnlyPairs > 0) Heading += $" · nur Hinweise {comparison.NoticeOnlyPairs}";
         Coverage = DescribeCoverage(comparison);
-        if (HasSections) Rows = DescribeRows(_sections[0]);
+        if (!HasSections) return;
+        // Keep section numbers stable between desktop and CLI.
+        _selected = Enumerable.Range(0, _sections.Count).MaxBy(i => (_sections[i].AbnormalCount, _sections[i].NoticeCount));
+        Rows = DescribeRows(_sections[_selected]);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -57,6 +68,13 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
         if (report.UnknownBefore + report.UnknownAfter > 0)
             coverage += $"\nRahmen ohne verwertbare Betriebsdaten · links {report.UnknownBefore} · rechts {report.UnknownAfter}";
         return coverage;
+    }
+
+    private static string Flag(ManeuverMatch match)
+    {
+        if (match.AbnormalCount > 0) return $"Auffällig ({match.AbnormalCount}) · ";
+        if (match.NoticeCount > 0) return $"Hinweis ({match.NoticeCount}) · ";
+        return match.UnassessedCount > 0 ? "Bewertung offen · " : "";
     }
 
     private static string Describe(ManeuverMatch match)
@@ -105,9 +123,26 @@ public sealed class VisitManeuversViewModel : INotifyPropertyChanged
             new("Dauer", Span(a), Span(b), Delta(b?.Seconds - a?.Seconds, "s")),
             new("Tempo von → bis", Speed(a), Speed(b), "")
         };
-        foreach (var m in match.Metrics.OrderByDescending(m => m.Difference is not null and not 0))
-            rows.Add(new(m.Label, Reading(m.Before, m.Unit), Reading(m.After, m.Unit), Delta(m.Difference, m.Unit)));
+        foreach (var m in match.Metrics
+            .OrderByDescending(m => m.Assessment?.Level == FindingLevel.Abnormal)
+            .ThenByDescending(m => m.Assessment?.Level == FindingLevel.Notice)
+            .ThenByDescending(m => m.Difference is not null and not 0))
+        {
+            var finding = m.Assessment;
+            string reason = finding == null ? "" : $"{finding.Interpretation} {finding.NextCheck}".Trim();
+            rows.Add(new(m.Label, Reading(m.Before, m.Unit), Reading(m.After, m.Unit), Delta(m.Difference, m.Unit),
+                finding?.Level, Review(finding, m.Unit), reason));
+        }
         return rows;
+    }
+
+    private static string Review(ManeuverAssessment? finding, string unit)
+    {
+        if (finding == null || finding.Level == FindingLevel.Normal) return "";
+        if (finding.Level == FindingLevel.NotAssessable) return "Bewertung offen";
+        string level = finding.Level == FindingLevel.Abnormal ? "Auffällig" : "Hinweis";
+        string thresholdUnit = unit == "%" ? "%-Pkt." : unit;
+        return $"{level} · Schwelle {finding.Threshold:0.###} {thresholdUnit} · Mediandifferenz {Delta(finding.MedianDifference, unit)}";
     }
 
     private static string Reading(ManeuverValue? value, string unit)

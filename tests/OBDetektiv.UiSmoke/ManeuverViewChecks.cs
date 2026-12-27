@@ -97,6 +97,21 @@ internal static class ManeuverViewChecks
                 "no-false-maneuver-"+frames[0].Values.Single(m=>m.Id=="speed").Value,noPair.Coverage);
         }
         VisitSnapshot At(params int[] times)=>Save(times.Select(t=>Sample(t,40)).ToArray());
+        var framesForReview = new[] { 0, 1000, 2000, 11000, 12000, 13000 }.Select(t => Sample(t, 40)).ToArray();
+        var altered = framesForReview.Select((f, i) => i < 3 ? f : f with
+        {
+            Values = f.Values.Select(m => m.Id == "map" ? m with { Value = m.Value + 25 } : m).ToArray()
+        }).ToArray();
+        var review = View(VisitComparison.Inspect(Save(framesForReview), Save(altered)).Maneuvers!);
+        var pressure = review.Rows[3];
+        check(review.SelectedIndex == 1 && review.Heading.Contains("auffällig 1") &&
+            review.Choices[1].StartsWith("2 · Auffällig (1)") && pressure.Abnormal &&
+            pressure.Difference == "+25 kPa" && pressure.Review.Contains("Schwelle 15 kPa") &&
+            pressure.Review.Contains("Mediandifferenz +25 kPa") && pressure.Reason.Contains("Umgebungsdruck"),
+            "select-first-flagged-pair-and-explain", pressure.ToString());
+        review.SelectedIndex = 0;
+        check(review.Rows.All(r => !r.HasReview && !r.Abnormal && !r.Notice),
+            "switching-pairs-clears-highlights", review.Choices[0]);
         var align=VisitComparison.Inspect(At(0,1000,2000,3000),At(0,900,900,1000,2000,3000));
         check(align.Alignments is [{Matched:4,OnlyAfter:2,MaxDifferenceSeconds:0}] &&
             align.SeriesDetails.Page(1,"Drehzahl").Rows.Select(r=>r.Field.Split(" · ")[0])

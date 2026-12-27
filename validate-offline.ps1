@@ -149,11 +149,18 @@ Invoke-OfflineCheck 'visit-maneuvers' ($cli + $compareVisit + @('1','3','--maneu
 $maneuvers = Read-Utf8File (Join-Path $logDir 'visit-maneuvers.stdout.txt') | ConvertFrom-Json
 if (!$maneuvers.compatible -or $maneuvers.matched -ne 1 -or $maneuvers.sections[0].before.motion -ne 'steady' -or
     $maneuvers.sections[0].after.loadBand -ne 'highLoad') { throw 'Expected a matched high-load steady section.' }
+if ($maneuvers.abnormalPairs -ne 1 -or $maneuvers.sections[0].abnormalCount -lt 2) {
+    throw 'Expected a flagged pair with pressure and airflow differences.'
+}
 Invoke-OfflineCheck 'visit-maneuver-detail' ($cli + $compareVisit + @('1','3','--maneuvers','1'))
 $section = (Read-Utf8File (Join-Path $logDir 'visit-maneuver-detail.stdout.txt') | ConvertFrom-Json).section
 $pressure = @($section.metrics | Where-Object { $_.id -eq 'map' })
 if ($pressure.Count -ne 1 -or $pressure[0].difference -ne 120 -or $pressure[0].unit -ne 'kPa') {
     throw 'Expected the signed change of the observed absolute intake pressure.'
+}
+if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.threshold -ne 20 -or
+    $pressure[0].assessment.medianDifference -ne 120 -or !$pressure[0].assessment.nextCheck) {
+    throw 'Expected the pressure finding, comparison threshold, median difference and next check.'
 }
 Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
 Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1

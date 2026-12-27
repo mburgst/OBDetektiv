@@ -46,6 +46,13 @@ internal static class ManeuverComparisonChecks
             "Original frame ranges, timestamps, means and signed changes survive the comparison");
         check(pair.Metrics.Single(m => m.Id == "voltage").Difference == 0,
             "Equal constant readings stay equal at different sampling rates");
+        check(report is { AbnormalPairs: 1, NoticeOnlyPairs: 0 } && pair.AbnormalCount == 1 &&
+            pair.Metrics.Single(m => m.Id == "map").Assessment is
+                { Level: FindingLevel.Abnormal, Threshold: 20, MedianDifference: 30, NextCheck.Length: > 0 } &&
+            report.Sections[0].Metrics.Single(m => m.Id == "voltage").Assessment?.Level == FindingLevel.Normal,
+            "Matched pressure shifts include a threshold, median evidence and a next check");
+        check(report.Sections[^1].Metrics.All(m => m.Assessment == null),
+            "No diagnostic rating for a single recording segment");
         check(report.Sections[^1].Metrics.All(m => m.After == null && m.Difference == null) &&
             VisitComparison.Inspect(right, left).Maneuvers is { Matched: 3, OnlyAfter: 1 },
             "An unmatched deceleration retains its evidence without a fabricated change");
@@ -89,7 +96,8 @@ internal static class ManeuverComparisonChecks
             "Missing context, gaps and duplicate timestamps cannot make a sustained maneuver");
         var incomplete = Compare(steady, [.. Run(0, 80)[..8], Sample(8, 80, map: null)]);
         check(incomplete.Sections.Single().Metrics.Single(m => m.Id == "map") is
-            { After: { Valid: 8, Total: 9, Mean: null } reading, Difference: null } && reading.Qualities.Contains("no-response"),
+            { After: { Valid: 8, Total: 9, Mean: null, Median: null } reading, Difference: null,
+              Assessment.Level: FindingLevel.NotAssessable } && reading.Qualities.Contains("no-response"),
             "A missing outcome stays missing and cannot bias the delta");
         var optional = ObdMode01.Find("oil")!;
         var oil = new Measurement(optional.Key, optional.Label, optional.Unit, 90, "ok");
@@ -102,5 +110,46 @@ internal static class ManeuverComparisonChecks
         check(VisitComparison.Inspect(left, foreign).Maneuvers is { Compatible: false, Sections.Count: 0, UnknownBefore: null } &&
             VisitComparison.Inspect(left, right with { Vehicle = "Other" }).Maneuvers is { Compatible: false, Sections.Count: 0 } &&
             VisitComparison.Inspect(left, visit).Maneuvers == null, "No cross-vehicle or single-recording matches");
+
+        ManeuverMetric Metric(TelemetryFrame[] a, TelemetryFrame[] b, string id) =>
+            Compare(a, b).Sections.Single().Metrics.Single(m => m.Id == id);
+        TelemetryFrame[] With(TelemetryFrame[] frames, string id, double value) => frames.Select(f => f with
+        {
+            Values = f.Values.Select(m => m.Id == id ? m with { Value = value } : m).ToArray()
+        }).ToArray();
+
+        var spike = Compare(steady, [.. steady[..8], Sample(48, 80, map: 255)]);
+        check(spike is { AbnormalPairs: 0, NoticeOnlyPairs: 1 } &&
+            spike.Sections.Single().Metrics.Single(m => m.Id == "map").Assessment is
+                { Level: FindingLevel.Notice, MedianDifference: 0 },
+            "One pressure spike can trigger a review but cannot establish a typical shift");
+        check(Metric(steady, Run(0, 80, map: 135), "map").Assessment?.Level == FindingLevel.Abnormal &&
+            Metric(steady, Run(0, 80, map: 134), "map").Assessment?.Level == FindingLevel.Normal &&
+            Metric(acceleration, Run(0, 40, 5, load: 80, map: 135), "map").Assessment?.Level == FindingLevel.Normal,
+            "Pressure thresholds are inclusive and use the actual operating state");
+        check(Metric(steady, Run(0, 80, load: 48), "load").Assessment?.Level == FindingLevel.Notice &&
+            Metric(steady, Run(0, 80, rpm: 2200), "rpm").Assessment?.Level == FindingLevel.Notice &&
+            Metric(idle, Run(0, 0, rpm: 900, load: 20), "rpm").Assessment?.Level == FindingLevel.Abnormal,
+            "Load and driving rpm are context, idle rpm has its own diagnostic rule");
+        check(Metric(steady, Run(0, 80, map: -1), "map") is
+            { Difference: -121, Assessment.Level: FindingLevel.NotAssessable },
+            "Out-of-range input remains visible without a diagnostic conclusion");
+
+        var baseAir = With(steady, "maf", 45);
+        var moreAir = With(Run(0, 80, map: 150), "maf", 55);
+        var forward = Metric(baseAir, moreAir, "maf").Assessment!;
+        var reverse = Metric(moreAir, baseAir, "maf").Assessment!;
+        check(forward is { Level: FindingLevel.Abnormal, Threshold: 10, MedianDifference: 10 } &&
+            reverse is { Level: FindingLevel.Abnormal, Threshold: 10, MedianDifference: -10 } &&
+            Metric(baseAir, With(steady, "maf", 54), "maf").Assessment?.Level == FindingLevel.Normal &&
+            Metric(With(steady, "maf", 0), With(steady, "maf", 2), "maf").Assessment?.Level == FindingLevel.Normal,
+            "Relative screening thresholds are symmetric and retain an absolute floor around zero");
+        check(Metric(baseAir, moreAir, "map").Assessment!.Interpretation.Contains("dieselbe Richtung") &&
+            Metric(baseAir, With(moreAir, "maf", 30), "map").Assessment!.Interpretation.Contains("gegenläufig") &&
+            !Metric(baseAir, With(moreAir, "maf", 45), "map").Assessment!.Interpretation.Contains("Luftmasse"),
+            "Pressure interpretation distinguishes corroborating, conflicting and inconclusive airflow");
+        var even = new[] { Sample(0, 80, map: 81), Sample(2, 80, map: 115), Sample(4, 80, map: 125), Sample(6, 80, map: 159) };
+        check(Metric(steady, even, "map") is { After.Median: 120, Assessment.Level: FindingLevel.Normal },
+            "Even-length segments use the midpoint of the two central readings");
     }
 }

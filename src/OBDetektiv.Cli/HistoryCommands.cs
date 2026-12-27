@@ -61,8 +61,11 @@ internal static class HistoryCommands
         return new
         {
             earlier, later, report.BeforeSource, report.AfterSource, report.Compatible, report.UnknownBefore, report.UnknownAfter,
-            report.Matched, report.OnlyBefore, report.OnlyAfter,
-            sections = report.Sections.Select((s, i) => new { number = i + 1, s.Paired, s.Before, s.After })
+            report.Matched, report.OnlyBefore, report.OnlyAfter, report.AbnormalPairs, report.NoticeOnlyPairs,
+            sections = report.Sections.Select((s, i) => new
+            {
+                number = i + 1, s.Paired, s.Before, s.After, s.AbnormalCount, s.NoticeCount, s.UnassessedCount
+            })
         };
     }
 

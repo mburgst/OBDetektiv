@@ -68,6 +68,37 @@ Die Mittelwerte gewichten jeden gespeicherten Rahmen gleich. Fehlt für eine Mes
 
 Die Regeln sind allgemeine Vergleichshilfen. Gleiche Fahrzeugangaben belegen keine Identität. Steigung, Gang und Pedalstellung können unterschiedlich sein. Eine Verzögerung belegt keine Bremsbetätigung. Aus einem Paar allein lässt sich weder ein Defekt noch der Erfolg einer Reparatur ableiten.
 
+#### Auffällige Unterschiede einordnen
+
+Der Vergleich prüft jedes zugeordnete Paar automatisch. Beim Öffnen siehst du zuerst das Paar mit den meisten auffälligen Messgrößen. Bei Gleichstand entscheiden die Zahl der Hinweise und anschließend die Reihenfolge. Die Nummern in der Auswahlliste bleiben erhalten. In der Tabelle stehen auffällige Messgrößen vor den Hinweisen. Die farbigen Zeilen nennen jeweils die Schwelle, die Differenz der Mediane und den nächsten Prüfschritt.
+
+| Markierung | Bedeutung |
+|---|---|
+| **Auffällig** (orange) | Die Differenz der Mittelwerte und die der Mediane erreichen die Vergleichsschwelle in derselben Richtung. Der Median ist der mittlere Wert der sortierten Messwerte. Bei gerader Anzahl zählt das Mittel der beiden mittleren Werte. |
+| **Hinweis** (blau) | Nur eine der beiden Differenzen erreicht die Schwelle, die Richtungen widersprechen sich oder die Änderung betrifft eine Vergleichsbedingung wie Last oder Außentemperatur. |
+| **Bewertung offen** | Eine Messgröße ist unvollständig, liegt außerhalb des darstellbaren Bereichs des zugeordneten OBD-Kanals oder hat für diesen Betriebszustand keine Regel. Ein einzelner Abschnitt ohne Gegenstück erhält keine Bewertung. |
+| Ohne Markierung im vollständigen Paar | Beide Differenzen liegen unter der Vergleichsschwelle. Das sagt nichts darüber aus, ob der absolute Messwert in Ordnung ist. |
+
+**Beispiel mit simulierten Daten** · Bei gleichmäßiger Fahrt mit mittlerer Last steigt der absolute Saugrohrdruck von konstant 120 auf konstant 150 kPa. Mittelwert und Median steigen um 30 kPa. Die App markiert die Abweichung und schlägt vor, Umgebungsdruck, Drehzahl und Lastverlauf zu vergleichen. Ändert sich hingegen nur einer von neun Werten von 120 auf 255 kPa, steigt der Mittelwert um 15 kPa und der Median bleibt gleich. Die App zeigt einen Hinweis auf mögliche Spitzen. Ein gleichzeitiger Befund zur Luftmasse wird je nach Richtung als ergänzende oder gegenläufige Beobachtung genannt. Die Werte stammen aus demselben Abschnitt und können zeitlich versetzt gemessen worden sein.
+
+**Verwendete Vergleichsschwellen** · Die Regeln dienen zur Sichtung gespeicherter Messreihen. Sie sind allgemeine Heuristiken ohne fahrzeugspezifische Freigabe. Bei zwei angegebenen Grenzen zählt die größere. Die relative Grenze bezieht sich auf den Durchschnitt der Beträge beider Mediane. So bleibt die Schwelle bei vertauschten Aufnahmen gleich und ist auch bei einem Ausgangswert von null definiert.
+
+| Messgröße | Schwelle für den Betrag der Differenz |
+|---|---|
+| Absoluter Saugrohrdruck | 5 kPa im Stand bei 0 Umdrehungen, 20 kPa bei gleichmäßiger Fahrt oder Beschleunigung mit hoher Last, sonst 15 kPa |
+| Luftmasse | 3 g/s oder 20 % |
+| Steuergerätespannung | 0,5 V |
+| Kühlmittel | 8 °C |
+| Ansaugluft oder Motoröl | 10 °C |
+| Kraftstoffdurchfluss | 0,3 l/h oder 20 % |
+| Raildruck | 50 bar oder 15 % |
+| AGR-Abweichung | 10 Prozentpunkte |
+| Kurz- oder Langzeitkorrektur je Bank | 8 Prozentpunkte |
+| Drehzahl | 100 1/min im Leerlauf, sonst 200 1/min als Hinweis bei laufendem Motor |
+| Bedingungen mit Hinweis | Tempo 8 km/h, Last 8 Prozentpunkte, Außentemperatur 5 °C, Umgebungsdruck 5 kPa, AGR-Anforderung 15 Prozentpunkte |
+
+Bei 0 Umdrehungen entfallen die Regeln für Drehzahl, Luftmasse, Kraftstoffdurchfluss, Raildruck, AGR und Gemischkorrektur. Eine höhere oder niedrigere Zahl ist keine automatische Verbesserung oder Verschlechterung. Prüfe, ob die Abweichung in weiteren vergleichbaren Paaren auftritt. Druck über Umgebung lässt sich aus einem Unterschied zweier absoluter Saugrohrdrücke allein nicht bestimmen.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

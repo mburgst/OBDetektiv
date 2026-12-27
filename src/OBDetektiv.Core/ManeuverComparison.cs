@@ -3,16 +3,21 @@ namespace OBDetektiv.Core;
 public sealed record ManeuverValue(double? Mean, int Valid, int Total, int Absent, string[] Qualities)
 {
     public bool Present => Absent < Total;
+    public double? Median { get; init; }
 }
 
 public sealed record ManeuverMetric(string Id, string Label, string Unit, ManeuverValue? Before, ManeuverValue? After)
 {
     public double? Difference => (After?.Mean - Before?.Mean) is double delta && double.IsFinite(delta) ? delta : null;
+    public ManeuverAssessment? Assessment { get; init; }
 }
 
 public sealed record ManeuverMatch(ManeuverSection? Before, ManeuverSection? After, IReadOnlyList<ManeuverMetric> Metrics)
 {
     public bool Paired => Before != null && After != null;
+    public int AbnormalCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.Abnormal);
+    public int NoticeCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.Notice);
+    public int UnassessedCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.NotAssessable);
 }
 
 public sealed record ManeuverComparison(string BeforeSource, string AfterSource, bool Compatible,
@@ -21,6 +26,8 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
     public int Matched => Sections.Count(s => s.Paired);
     public int OnlyBefore => Sections.Count(s => s.After == null);
     public int OnlyAfter => Sections.Count(s => s.Before == null);
+    public int AbnormalPairs => Sections.Count(s => s.AbnormalCount > 0);
+    public int NoticeOnlyPairs => Sections.Count(s => s.AbnormalCount == 0 && s.NoticeCount > 0);
 
     internal static ManeuverComparison Compare(TelemetryRecording before, TelemetryRecording after, bool compatible)
     {
@@ -67,7 +74,7 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
                 if (x?.Present != true && y?.Present != true) continue;
                 metrics.Add(new(pid.Key, pid.Label, pid.Unit, x, y));
             }
-            return new(a, b, metrics);
+            return new(a, b, a != null && b != null ? ManeuverDiagnostics.Assess(a, metrics) : metrics);
         }
     }
 
@@ -91,7 +98,8 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
     private static ManeuverValue? Measure(TelemetryRecording recording, ManeuverSection? section, string id)
     {
         if (section == null) return null;
-        int valid = 0, absent = 0;
+        int absent = 0;
+        var values = new List<double>();
         double mean = 0;
         var qualities = new HashSet<string>();
         for (int i = section.FirstFrame - 1; i < section.LastFrame; i++)
@@ -100,11 +108,16 @@ public sealed record ManeuverComparison(string BeforeSource, string AfterSource,
             if (reading == null) { absent++; continue; }
             qualities.Add(reading.Quality);
             if (reading.Value is not { } value) continue;
-            valid++;
+            values.Add(value);
             // Constant readings must stay identical even at different sampling rates.
-            mean += (value - mean) / valid;
+            mean += (value - mean) / values.Count;
         }
         int total = section.FrameCount;
-        return new(valid == total && double.IsFinite(mean) ? mean : null, valid, total, absent, [.. qualities]);
+        bool complete = values.Count == total && double.IsFinite(mean);
+        return new(complete ? mean : null, values.Count, total, absent, [.. qualities])
+        {
+            Median = complete && values.All(v => ManeuverDiagnostics.InRange(id, v))
+                ? LiveAnalysis.Median(values) : null
+        };
     }
 }

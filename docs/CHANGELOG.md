@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Diagnostischer Manöververgleich** · Die Versionshistorie hebt auffällige Messgrößen hervor und zeigt die Vergleichsschwelle, die Mediandifferenz und den nächsten Prüfschritt. Hinweise unterscheiden veränderte Fahrbedingungen und mögliche Einzelspitzen von einer Verschiebung beider Kennwerte. Die CLI liefert dieselbe Bewertung mit `--maneuvers NUMBER`.
 - **Fahrzeugprofil** · Die Hubraumerkennung liest jetzt auch Angaben wie `1968 cm³ TDI`. Unlesbare Zahlenfolgen bleiben unbekannt.
 - **Offline-Prüfung** · Neue Tests prüfen widersprüchliche Referenzscans, beschädigte Terminversionen, den Vergleich von Fahrmanövern und den Umgang mit abgebrochenen Messungen. Die Oberfläche behält eine vollständige frühere Lesung mit einem Hinweis auf den fehlgeschlagenen Folgeversuch.
 - **Diagnosedaten** · Unvollständige ELM-Antworten und widersprüchliche Zeitangaben werden beim Einlesen abgewiesen. Nach einer ungültigen Mode-03-Antwort bleibt sichtbar, dass keine Aussage über Fehlerfreiheit möglich ist.
