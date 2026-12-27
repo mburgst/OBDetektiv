@@ -25,7 +25,7 @@ internal static partial class OfflineWorkflows
             "FirstIdDemo", "FirstIdSupply", "FirstIdReset", "TpDemo", "CanDemo", "GatewayTrace", "TpOpen", "FirstIdOpen",
             "SaveVehicleFile", "OpenGraModules", "DemoGraModules", "SimulateGraDirect", "ClearGraModules", "ExportLocalData",
             "SaveReferenceDrive", "CompareReferenceDrive", "CompareThermostat", "SaveVehicleData", "CompareVehicleData",
-            "SaveHistoryReport", "SaveVisitReport", "CopyVisitSummary", "CopyWorkshopText", "Jump"
+            "SaveHistoryReport", "SaveVisitReport", "CopyVisitSummary", "CopyWorkshopText", "Jump", "OpenService"
         ];
         foreach (var name in actions)
         {
@@ -99,6 +99,31 @@ internal static partial class OfflineWorkflows
                 vm.VisibleFrames[^1].CapturedAt==t.AddMilliseconds(2),"replay-exact-timestamps",vm.TelemetryStatus);
         }
         finally { vm.LiveStopCommand.Execute(null); }
+        vm.TelemetryPath = Path.Combine(root, "delayed.json");
+        Telemetry.SaveNew(demo with { Frames = demo.Frames.Select((f, i) => f with
+            { CapturedAt = t.AddMinutes(i) }).ToArray() }, vm.TelemetryPath);
+        vm.LiveLoadCommand.Execute(null);
+        vm.LiveReplayCommand.Execute(null);
+        try
+        {
+            tick();
+            check(vm.VisibleFrames.Count == 1 && vm.TelemetryStatus.Contains("Originalzeit") &&
+                !vm.SamplingInfo.Contains("Demo-Zielintervall"), "replay-waits-for-timestamp", vm.TelemetryStatus);
+        }
+        finally { vm.LiveStopCommand.Execute(null); }
+
+        var findRoot = typeof(MainViewModel).GetMethod("FindWorkerRoot", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Func<string, string>>();
+        var repo = Directory.CreateDirectory(Path.Combine(root, "test-repo")).FullName;
+        var app = Directory.CreateDirectory(Path.Combine(repo, "app")).FullName;
+        var local = Path.Combine(app, "artifacts");
+        check(findRoot(app) == local, "worker-default-path", findRoot(app));
+        File.WriteAllText(Path.Combine(repo, "OBDetektiv.slnx"), "");
+        check(findRoot(app) == Path.Combine(repo, "artifacts"), "worker-in-project", findRoot(app));
+        // Empty marker only. No process is started.
+        var marker = Directory.CreateDirectory(Path.Combine(local, "probe-arm64"));
+        File.WriteAllText(Path.Combine(marker.FullName, "OBDetektiv.Cli.exe"), "");
+        check(findRoot(app) == local, "bundled-worker-precedence", findRoot(app));
         Dispatch(async () => await vm.FlushVisitsForCloseAsync());
     }
 }

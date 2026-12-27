@@ -28,6 +28,38 @@ internal static partial class OfflineWorkflows
                 && (scenario != "close" || row.Outcome == "Abschluss offen")
                 && (scenario != "supply" || row.Outcome == "Teilbefund"), "id-" + scenario, row.Outcome);
         }
+        var manual = Gd101IdentityLab.Sample("03", "ok") with { Source = "manual-unverified" };
+        vm.OpenFirstId(Save(dir, "manual-id.json", manual));
+        check(vm.FirstIdStatus.StartsWith("Manuelle Aufnahme · ungeprüft") && vm.FirstIdRows.Count == 1 &&
+            !vm.CanConfirmStationary, "manual-id-unverified", vm.FirstIdStatus);
+
+        var untimed = Gd101Tp20Lab.LongSample("19").Frames
+            .Select(f => new GatewayFirstFrame(null, f.Direction, f.CanId, f.Hex)).ToArray();
+        vm.OpenGatewayTrace(Save(dir, "untimed.json", new GatewayFirstCapture(Tp20GatewayTrace.FirstSchema,
+            "simulation", "test", "synthetic", DateTimeOffset.UnixEpoch.AddDays(1), untimed)));
+        check(vm.FirstIdStatus.Contains("Keine Framezeiten") && !vm.FirstIdStatus.Contains("Aufnahmezeit unbekannt") &&
+            vm.FirstIdStatus.Contains("Keine Liste abgefragt"), "untimed-first-response", vm.FirstIdStatus);
+
+        var trace = System.Text.Json.JsonSerializer.Deserialize<GatewayTraceCapture>(
+            File.ReadAllText(Example("gd101-gateway-trace.json")), ReportJson.Options)!;
+        var frames = trace.Frames.ToArray();
+        void Inspect(string name, Tp20Frame[] data, string expected)
+        {
+            vm.OpenGatewayTrace(Save(dir, name + ".json", trace with { Frames = data }));
+            check(vm.FirstIdStatus.Contains(expected) && !vm.CanConfirmStationary && !vm.HasFirstIdRows,
+                name, vm.FirstIdStatus);
+        }
+        // Vary the same synthetic frame positions as the parser contract tests.
+        Inspect("gateway-rejected", [..frames[..6], frames[6] with { Hex = "10 00 03 7F 1A 31" },
+            frames[7] with { Direction = "tx", CanId = frames[4].CanId, Hex = "B1" }, ..frames[^2..]], "NRC 31");
+        Inspect("gateway-gap", [..frames[..18], frames[18] with { Hex = "2C 00 15 64 00 00 29 65" },
+            ..frames[19..]], "→ offen");
+        frames[34] = frames[34] with { Hex = "26 00 30 5A 9B 38 54 30" };
+        frames[35] = frames[35] with { Hex = "27 39 30 37 34 36 38 54" };
+        frames[36] = frames[36] with { Hex = "28 20 20 30 31 30 35 00" };
+        Inspect("gateway-same", frames, "Wie im Q5-Vergleichsscan");
+        frames[36] = frames[36] with { Hex = "28 20 20 30 31 30 36 00" };
+        Inspect("gateway-update", frames, "Andere Version als im Q5-Vergleichsscan");
         vm.SimulateTp20();
         check(!vm.HasFirstIdRows && vm.FirstIdStatus.Contains("Keine bestätigte ECU"), "tp-without-identity", vm.FirstIdStatus);
         vm.SimulateCan();
@@ -44,6 +76,10 @@ internal static partial class OfflineWorkflows
             vm.OpenGatewayTrace(Example(file));
             check(vm.FirstIdStatus.Contains("Frames geprüft") && vm.FirstIdStatus.Contains("Offline"), file, vm.FirstIdStatus);
         }
+        var noTimes = new GatewayFirstCapture(Tp20GatewayTrace.FirstSchema, "simulation", "lab", "lab", null, untimed);
+        vm.OpenGatewayTrace(Save(dir, "no-times.json", noTimes));
+        check(vm.FirstIdStatus.Contains("Aufnahmezeit unbekannt") && vm.FirstIdStatus.Contains("Keine Framezeiten") &&
+            !vm.CanConfirmStationary, "untimed-trace-is-not-live-evidence", vm.FirstIdStatus);
         vm.OpenGatewayTrace(Example("gd101-gateway-record.json"));
         check(vm.FirstIdStatus.Contains("nicht auswertbar"), "record-is-not-a-trace", vm.FirstIdStatus);
         var invalid = Save(dir, "wrong.json", new { unexpected = true });
@@ -163,6 +199,28 @@ internal static partial class OfflineWorkflows
         vm.LogStop = 1;
         try { vm.ConfirmedLog(); check(false, "unconfirmed-log-accepted", ""); }
         catch (InvalidOperationException) { check(!vm.HasLogDraft && !vm.LogConfirmed, "log-edits-revoke", ""); }
+        // Missing data, a single reading and a range must remain visually distinct.
+        vm.LogStop = 0;
+        vm.LogIgnition = " ";
+        static SupplyReview OfflineSupply(SupplyPoint[] points) => new("hardware-probe", points,
+            points.Min(p => p.Volts), points.Max(p => p.Volts), "Synthetic fixture");
+        foreach (var (kind, supply, expected) in new[]
+        {
+            ("unavailable", OfflineSupply(
+                [new(null, null, "voltage-unavailable")]), "kein Messwert"),
+            ("range", OfflineSupply(
+                [new(null, 12.6m, "within-development-limits"), new(null, 11m, "voltage-out-of-range")]), " – "),
+            ("single", OfflineSupply(
+                [new(null, 12.6m, "within-development-limits")]), SupplyReplay.Voltage(12.6m))
+        })
+        {
+            vm.LogSupply = Save(dir, "stand-" + kind + ".json", supply);
+            Run(vm.LogPreviewCommand);
+            check(vm.HasLogDraft && vm.LogOverview.Contains(expected) && !vm.LogConfirmed &&
+                vm.LogSummary.Contains("Zeit unbekannt") && vm.LogOverview.Contains("Stopp") == (kind != "single"),
+                "stand-voltage-" + kind, vm.LogStatus + vm.LogOverview);
+        }
+        vm.LogSupply = "";
         vm.LogSupply = vm.ArchivePath;
         Run(vm.LogPreviewCommand);
         check(!vm.HasLogDraft && vm.LogStatus.StartsWith("Keine Vorschau"), "invalid-log-supply", vm.LogStatus);

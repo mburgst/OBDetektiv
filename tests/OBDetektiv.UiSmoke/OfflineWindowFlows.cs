@@ -5,6 +5,14 @@ internal static partial class OfflineWorkflows
 {
     private static void Labs(MainViewModel vm, string dir, Action<bool, string, string> check)
     {
+        var adapter = vm.SelectedAdapterScenario;
+        var probe = vm.SelectedProbeLabScenario;
+        vm.SelectedAdapterScenario = null!;
+        vm.SelectedAdapterScenario = "not-a-scenario";
+        vm.SelectedProbeLabScenario = null!;
+        vm.SelectedProbeLabScenario = probe with { Id = "missing" };
+        check(vm.SelectedAdapterScenario == adapter && vm.SelectedProbeLabScenario == probe,
+            "labs-keep-selection-for-detached-or-missing-entry", "");
         foreach (var scenario in vm.AdapterScenarios)
         {
             vm.SelectedAdapterScenario = scenario;

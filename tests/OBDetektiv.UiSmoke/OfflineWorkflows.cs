@@ -12,7 +12,8 @@ internal static partial class OfflineWorkflows
         foreach (var test in new Action<MainViewModel, string, Action<bool, string, string>>[] {
             Archive, Measurements, Diagnosis, Identity, Modules, StationaryLog, AdapterRecordings, Presets, Events, ManualSignals, ReferenceFiles,
             Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations,
-            SimulationSelections, InventoryAndGra, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview
+            SimulationSelections, InventoryAndGra, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview, MonitorProfiles,
+            SessionOwnership, CompletedDossier, RecoveryReadFailure, PendingCapture
         })
         {
             var directory = Directory.CreateDirectory(Path.Combine(root, test.Method.Name)).FullName;
@@ -203,5 +204,10 @@ internal static partial class OfflineWorkflows
         check(!vm.DossierCanApplySignalEdit && vm.ExportDossier().Context != "automatic", "invalidated-draft-cannot-apply", "");
         Run(vm.DossierPreviewSignalEditCommand);
         check(!vm.DossierCanApplySignalEdit, "reject-invalid-draft", "");
+        vm.DossierSignalDraft = vm.ExportDossier().Signals!;
+        Run(vm.DossierPreviewSignalEditCommand);
+        Run(vm.DossierApplySignalEditCommand);
+        check(vm.ExportDossier().Context == "automatic" && !vm.DossierCanApplySignalEdit &&
+            vm.DossierSignalEditText.StartsWith("In die Akte"), "apply-reviewed-gearbox-only-once", vm.DossierSignalEditText);
     }
 }

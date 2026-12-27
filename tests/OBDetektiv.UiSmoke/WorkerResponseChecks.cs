@@ -122,6 +122,8 @@ internal static partial class OfflineWorkflows
         Run(vm.TestStartupCommand);
         check(!vm.HardwareLocked && !vm.HardwareBusy && client.Calls==0 && vm.StartupText.Contains("synthetic"),
             "compatible-status-without-operation",vm.StartupText);
+        vm.OpenAdapter();
+        check(!vm.ElmMode && vm.StartupText.Contains("synthetic"), "adapter-shortcut-keeps-startup-result", vm.StartupText);
         client.OnInspect = vm.RequestHardwareCancellation;
         Run(vm.TestStartupCommand);
         check(vm.StartupText.Contains("abgebrochen") && !vm.HardwareBusy && client.Calls==0,"status-cancel-no-request",vm.StartupText);
@@ -303,6 +305,18 @@ internal static partial class OfflineWorkflows
                 "same-session-thermostat-"+save,before);
             check(vm.WorkshopText() is { Length: >0 } && vm.VisitContents.Contains("Fehlerspeicher"),
                 "same-session-workshop-"+save,vm.VisitContents);
+            // Detached session only. Reuse the in-memory worker results without persisting an edited observation.
+            var detached = new MainViewModel();
+            var visit = detached.ActiveVisit;
+            visit.Origin = VisitOrigin.Experimental;
+            visit.Recording = vm.ActiveVisit.Recording;
+            visit.RecordFaults(vm.ElmFaultSnapshot! with { CapturedUtc = null });
+            check(detached.ThermostatInputInfo.StartsWith("Fehlerspeicher einbezogen") &&
+                !detached.StepFaultsState.Contains(" um "), "no-invented-read-time-" + save, detached.ThermostatInputInfo);
+            visit.Origin = VisitOrigin.Import;
+            check(detached.ThermostatInputInfo.Contains("nicht einbezogen") &&
+                !detached.ThermostatInputInfo.Contains("keine Codes"), "separate-imported-recording-" + save,
+                detached.ThermostatInputInfo);
             ReadMemory("drop");
             check(vm.ThermostatInputInfo==before && vm.ActiveVisit.LastAttempt.Contains("früheren Lesung"),
                 "keep-prior-complete-memory-"+save,vm.ThermostatInputInfo+vm.ActiveVisit.LastAttempt);
@@ -326,6 +340,90 @@ internal static partial class OfflineWorkflows
             "history-read-error-clears-old-timeline",vm.FaultHistoryStatus);
         vm.FaultHistoryProfileChanged();
         check(vm.FaultHistoryStatus.Contains("nicht lesbar"),"failed-count-is-not-empty",vm.FaultHistoryStatus);
+        // Port selection and the worker marker can disappear independently. Even a fresh
+        // confirmation must not dispatch the operation once the executable is gone.
+        foreach (var kind in new[] { "battery", "data", "live" })
+        {
+            Reset(true);
+            Ports();
+            vm.BatteryConsent = vm.VehicleDataConsent = vm.ElmLiveConsent = true;
+            var missing = marker + ".absent";
+            File.Move(marker, missing);
+            try
+            {
+                Run(kind switch { "battery" => vm.BatteryCommand, "data" => vm.VehicleDataCommand, _ => vm.ElmLiveCommand });
+                var status = kind switch { "battery" => vm.BatteryStatus, "data" => vm.VehicleDataStatus, _ => vm.ElmLiveStatus };
+                check(client.Calls == 1 && !vm.HardwareLocked && status.Contains("fehlt") && vm.SelectedElmPort == null,
+                    "worker-disappeared-after-selection-" + kind, status);
+            }
+            finally { File.Move(missing, marker); }
+        }
+
+        // A stopped adapter read and an empty positive vehicle report have different meanings.
+        foreach (var scenario in new[] { "low-voltage", "close", "minimal", "timeout", "mode06-fail" })
+        {
+            Reset(true);
+            Ports();
+            vm.VehicleDataConsent = true;
+            var trial = ElmDataLab.Run(scenario).Result;
+            var t = trial.Trace;
+            int n = 0;
+            ElmExchange Time(ElmExchange e) => Stamp(e, n++);
+            var trace = t with { Adapter = Adapter(t.Adapter), Setup = t.Setup.Select(Time).ToArray(),
+                Requests = t.Requests.Select(Time).ToArray() };
+            Send(vm.VehicleDataCommand, Reply(trace), "_elm-data-worker", "data");
+            check(vm.HardwareLocked == (scenario == "close") && vm.HasVehicleData == (trial.Data != null) &&
+                vm.VehicleDataStatus.Contains("Keine Daten übernommen") == (trial.Data == null) &&
+                vm.VehicleDataStatus.Contains(trial.Message), "vehicle-data-outcome-" + scenario, vm.VehicleDataStatus);
+            if (scenario == "minimal")
+                check(vm.VehicleDataExtra.Contains("Nicht gelesen") && !vm.VehicleDataExtra.Contains("Bordprüfungen:"),
+                    "missing-tests-are-not-passes", vm.VehicleDataExtra);
+            if (scenario == "mode06-fail")
+                check(vm.VehicleDataExtra.Contains("Test") && vm.VehicleData!.Tests.Any(t => t.Passed == false),
+                    "show-failed-monitor", vm.VehicleDataExtra);
+        }
+        foreach (var scenario in new[] { "flat", "close", "storage" })
+        {
+            Reset(true);
+            Ports();
+            vm.BatteryConsent = true;
+            vm.VehicleHistoryAutoSave = true;
+            var b = ElmBatteryLab.Run(scenario == "flat" ? "flat" : "good").Result.Trace;
+            var t = b with { Adapter = Adapter(b.Adapter) with { Closed = scenario != "close" },
+                Samples = b.Samples.Select((s, i) => s with { Exchange = Stamp(s.Exchange, i) }).ToArray() };
+            using var locked = scenario == "storage" ? File.Open(vm.BatteryHistoryPath(), FileMode.Open,
+                FileAccess.Read, FileShare.None) : null;
+            Send(vm.BatteryCommand, Reply(t), "_elm-battery-worker", "data");
+            check(vm.HardwareLocked == (scenario == "close") && (scenario == "storage"
+                    ? vm.BatteryHistoryStatus.Contains("nicht") && vm.BatteryCurve.Count > 0
+                    : vm.BatteryHistoryStatus.Contains("nicht im Verlauf") && vm.BatteryCurve.Count == 0),
+                "battery-stopped-or-unsaved-" + scenario, vm.BatteryStatus + vm.BatteryHistoryStatus);
+        }
+        foreach (var scenario in new[] { "close", "no-voltage-pid", "nothing-supported", "timeout" })
+        {
+            Reset(true);
+            Ports();
+            vm.ElmLiveSamples = 10;
+            vm.ElmLiveInterval = 1;
+            vm.ElmLiveExtended = false;
+            vm.ElmLiveConsent = true;
+            var t = ElmLiveLab.Run(scenario).Result.Trace;
+            int n = 0;
+            ElmExchange Time(ElmExchange e) => Stamp(e, n++);
+            // Matching 10-row plan. A normal run needs all rows, a stopped trace ends at the first error.
+            var rows = t.Samples.Length == 5 ? t.Samples.Concat(t.Samples) : t.Samples;
+            var trace = t with { Plan = new(10, 1), Adapter = Adapter(t.Adapter),
+                Setup = t.Setup.Select(Time).ToArray(), Bitmaps = t.Bitmaps.Select(Time).ToArray(),
+                Samples = rows.Select(row => row.Select(Time).ToArray()).ToArray() };
+            Send(vm.ElmLiveCommand, Reply(trace), "_elm-live-worker", "live");
+            check(vm.HardwareLocked == (scenario == "close") && (scenario switch
+            {
+                "no-voltage-pid" => vm.ElmLiveSupport.Contains("Nicht unterstützt") && vm.TelemetryStatus.Contains("10 Messungen"),
+                "timeout" => vm.ElmLiveStatus.Contains("1 vollständigen"),
+                "nothing-supported" => vm.ElmLiveSupport.Contains("Nicht unterstützt") && vm.ElmLiveStatus.Contains("Keine Messwerte"),
+                _ => vm.ElmLiveStatus.Contains("Anschlussfreigabe")
+            }), "live-worker-" + scenario, vm.ElmLiveStatus + vm.ElmLiveSupport);
+        }
         foreach (var kind in new[] { "battery","data","live","faults" })
         {
             Reset(true);
@@ -360,6 +458,8 @@ internal static partial class OfflineWorkflows
             client.OnRun=()=>
             {
                 client.OnRun=null;
+                vm.OpenAdapter();
+                check(vm.HardwareBusy && vm.CanCancelHardware, "shortcut-cannot-restart-active-worker", "");
                 check(vm.HardwareBusy && vm.StandHint.Contains("läuft"),"pending-explains-lock",vm.StandHint);
                 var original = vm.ElmExample;
                 vm.ElmExample = vm.ElmExamples.Last();
@@ -430,6 +530,8 @@ internal static partial class OfflineWorkflows
             Reset(false);
             vm.SelectedDriver=driver;
             check(vm.StandHint.Contains("statisch prüfen"),"hint-before-static-inspection",vm.StandHint);
+            vm.OpenAdapter();
+            check(vm.SelectedDriver == driver && !vm.ElmMode, "adapter-shortcut-keeps-selection", "");
             Send(vm.DriverCheckCommand,Reply(inspection),"driver-check","bound");
             check(vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"preparation-needs-explicit-consent",vm.PreflightText);
             check(vm.StandHint.Contains("Adapterprobe"), "prepared-probe-prompt",vm.StandHint);
@@ -628,7 +730,26 @@ internal static partial class OfflineWorkflows
             Run(vm.CopySeriesCommand);
             check(vm.HasLogSnapshot && !vm.CanCopySeries && vm.LogSnapshotSummary.Contains("Letzte Probe"),
                 "copied-series-summary",vm.LogStatus+vm.LogSnapshotSummary);
+            vm.LogName = "offline-probe";
+            vm.LogSupply = "conflicting-file";
+            Run(vm.LogPreviewCommand);
+            check(!vm.HasLogDraft && vm.LogStatus.Contains("Nur eine Spannungsquelle"),
+                "reject-double-supply", vm.LogStatus);
+            vm.LogSupply = "";
+            vm.LogIgnition = "2026-03-01T10:00:00+01:00";
+            Run(vm.LogPreviewCommand);
+            check(!vm.HasLogDraft && vm.LogStatus.Contains("UTC"), "ignition-requires-utc", vm.LogStatus);
+            vm.LogIgnition = utc.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+            Run(vm.LogPreviewCommand);
+            check(vm.HasLogDraft && vm.LogOverview.Contains("12") && !vm.LogOverview.Contains(" – "),
+                "single-sample-log-preview", vm.LogStatus + vm.LogOverview);
+            vm.LogConfirmed = true;
+            var logPath = Path.Combine(root, "supply-log.json");
+            StandSessions.SaveNew(vm.ConfirmedLog(), logPath);
+            check(StandSessions.Load(logPath).IgnitionUtc == vm.LogIgnition, "log-utc-roundtrip", "");
             Run(vm.ClearSupplyCommand);
+            check(!vm.LogConfirmed && !vm.HasLogDraft && vm.LogStatus.Contains("erneut prüfen"),
+                "changed-series-revokes-approval", vm.LogStatus);
             check(vm.LogSnapshotSummary.Contains("Kopie bleibt unverändert"),"clear-keeps-frozen-series",vm.LogSnapshotSummary);
             Run(vm.RemoveSeriesCommand);
             check(!vm.HasLogSnapshot && vm.LogSnapshotSummary=="","remove-frozen-series",vm.LogSnapshotSummary);

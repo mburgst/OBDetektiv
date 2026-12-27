@@ -93,12 +93,21 @@ internal static partial class OfflineWorkflows
     {
         vm.AnalyzeMeasurementEvents();
         check(vm.EventRows.Count == 0 && vm.EventStatus.Contains("Kein Diagnosepaket"), "events-no-package", vm.EventStatus);
+        void Missing(Action action, string expected, string name)
+        {
+            try { action(); check(false, name, "accepted"); }
+            catch (InvalidOperationException ex) { check(ex.Message.Contains(expected), name, ex.Message); }
+        }
+        Missing(() => vm.ExportEventReview(), "Keine aktuelle", "events-no-review-to-export");
+        var demo = Telemetry.MakeDemo(1);
+        Missing(() => vm.CompareMeasurementEvents(demo), "Kein Diagnosepaket", "compare-needs-package");
         vm.AddMeasurementEventMarkers();
         vm.AttachMeasurementEvents();
         var package = OfflineDiagnosticPackages.Load(Example("q5-offline-package.json"));
         vm.SetEventPackage(package);
         vm.AnalyzeMeasurementEvents();
         check(vm.EventRows.Count == 0 && vm.EventStatus.Contains("Keine Messwert"), "events-no-data", vm.EventStatus);
+        Missing(() => vm.CompareMeasurementEvents(demo), "Keine aktuelle", "compare-needs-current-data");
         var data = ExternalMeasurements.Load(Example("event-synthetic.csv"),
             ExternalMeasurements.LoadMapping(Example("event-synthetic-mapping.json")));
         vm.ImportMeasurement(data);
@@ -106,6 +115,21 @@ internal static partial class OfflineWorkflows
         var report = vm.ExportEventReview();
         check(report.Events.Count > 0 && vm.EventRows.Count == report.Events.Count + report.Rules.Count
             && vm.EventPackageInfo.Contains(package.Id), "events-synthetic", vm.EventStatus);
+        Run(vm.DossierCruiseCommand);
+        vm.AttachMeasurementEvents();
+        check(vm.EventStatus.Contains("Zuerst Messwertakte") && vm.ExportDossier().EventPackage == null,
+            "no-attachment-to-signal-case", vm.EventStatus);
+        var full = vm.ExportWorkspace() with
+        {
+            Markers = Enumerable.Range(0, MeasurementWorkbench.MaxMarkers)
+                .Select(i => new MeasurementMarker(0, "Manual " + i)).ToArray()
+        };
+        vm.ImportWorkspace(full);
+        vm.AnalyzeMeasurementEvents();
+        vm.AddMeasurementEventMarkers();
+        check(vm.EventStatus.Contains(report.Events.Count + " wegen Markierungslimit") &&
+            vm.ExportWorkspace().Markers!.SequenceEqual(full.Markers), "event-limit-preserves-manual-markers", vm.EventStatus);
+        Run(vm.MeasurementClearMarkersCommand);
         vm.AddMeasurementEventMarkers();
         var count = vm.MeasurementMarkerRows.Count;
         vm.AddMeasurementEventMarkers();

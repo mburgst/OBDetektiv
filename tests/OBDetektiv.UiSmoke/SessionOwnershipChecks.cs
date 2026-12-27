@@ -1,0 +1,225 @@
+using OBDetektiv.Core;
+using OBDetektiv.Desktop;
+using OBDetektiv.History;
+using static VisitRestartSmoke;
+
+internal static partial class OfflineWorkflows
+{
+    private static void RecurrenceScope(string dir, Action<bool, string, string> check)
+    {
+        var store = new HistoryStore(Path.Combine(dir, "recurrence.db"));
+        string profile = store.AddVehicle("Repeated", "synthetic", "unknown", 2010, "unknown").Id;
+        var start = DateTimeOffset.UnixEpoch;
+        var sample = Telemetry.MakeDemo(1) with { Source = ElmLive.SimulationSource };
+        VisitSnapshot Visit(int minute, double pressure, double load = 40)
+        {
+            double? Value(Measurement m) => m.Id switch
+            {
+                "speed" => 80, "rpm" => 2000, "load" => load, "coolant" => 88, "map" => pressure, _ => m.Value
+            };
+            var values = sample.Frames[0].Values.Select(m => m with { Value = Value(m), Quality = "ok" }).ToArray();
+            var frames = Enumerable.Range(0, 9).Select(i =>
+                new TelemetryFrame(start.AddMinutes(minute).AddSeconds(i), values)).ToArray();
+            return new(Guid.NewGuid(), profile, start.AddMinutes(minute), VisitOrigin.Import, "Demo", "", "", "", "",
+                null, "", new(Guid.NewGuid(), sample with { Frames = frames }), null, null, null);
+        }
+        var first = Visit(0, 150);
+        var index = store.SaveVisit(first, 0);
+        var view = new VisitRecurrencesViewModel(store, index);
+        check(view.Available && view.CanUseProfile && !view.HasFindings && view.Status.Contains("drei Speicherstände"),
+            "short-visit-can-compare-profile", view.Status);
+        view.AcrossProfile = true;
+        WaitUntil(() => view.Status.Contains("Erforderlich"), "profile needs more recordings");
+        check(view.Status.Contains("Messreihen 1") && view.Selected == null, "one-recording-no-pattern", view.Status);
+        view.AcrossProfile = false;
+
+        store.SaveVisit(Visit(1, 120, 49), 0);
+        store.SaveVisit(Visit(2, 120, 49), 0);
+        view.AcrossProfile = true;
+        view.AcrossProfile = false;
+        view.AcrossProfile = true;
+        WaitUntil(() => view.HasFindings, "superseded profile refresh");
+        var selected = view.Selected!;
+        view.Selected = null;
+        view.Selected = selected;
+        view.Selected = new RecurrenceChoice("unrelated", selected.Finding);
+        check(view.Selected == selected && selected.Finding.MetricId == "map" && !selected.Finding.Higher &&
+            view.Evidence.Contains("Termin ") && view.Evidence.Contains("abweichende Bedingungen"),
+            "recurrence-foreign-selection-ignored", view.Evidence);
+        view.AcrossProfile = false;
+        check(!view.HasFindings && view.Selected == null && view.Evidence == "" && !view.Heading.Contains(" · "),
+            "return-to-visit-clears-profile-evidence", view.Status);
+
+        var anonymous = first with { Id = Guid.NewGuid(), ProfileId = null, Origin = VisitOrigin.Example };
+        var firstAnon = store.SaveVisit(anonymous, 0);
+        var unavailable = new VisitRecurrencesViewModel(store, firstAnon) { AcrossProfile = true };
+        check(!unavailable.Available && !unavailable.AcrossProfile && !unavailable.CanUseProfile,
+            "no-aggregation-for-unassigned-visits", unavailable.Status);
+        store.SaveVisit(anonymous with { Notes = "Only notes" }, 1);
+        var third = store.SaveVisit(anonymous with { Notes = "More notes" }, 2);
+        var repeated = new VisitRecurrencesViewModel(store, third);
+        WaitUntil(() => repeated.Status.Contains("Ausgelassen"), "duplicate recording times");
+        check(repeated.Status.Contains("Zeiten 2") && !repeated.HasFindings,
+            "notes-only-revisions-are-not-repeated-evidence", repeated.Status);
+        var missing = new VisitRecurrencesViewModel(store, third with { Id = Guid.NewGuid() });
+        WaitUntil(() => missing.Status.Contains("nicht verfügbar"), "unavailable history");
+        check(!missing.HasFindings && missing.Evidence == "", "missing-visit-has-no-evidence", missing.Status);
+    }
+
+    private static void SessionOwnership(MainViewModel vm, string dir, Action<bool,string,string> check)
+    {
+        RecurrenceScope(dir, check);
+        var profile = new VehicleProfile(Guid.NewGuid().ToString("N"), new string('A', VisitReport.MaxVehicle),
+            "synthetic", "unknown", 2010, "unknown", DateTimeOffset.UtcNow);
+        var sessions = new VisitWorkspace();
+        var original = sessions.Current;
+        sessions.Open(profile);
+        check(sessions.Current.Vehicle == profile.Label, "profile-caption-respects-report-limit", "");
+        void Refuse(VehicleProfile? owner, VisitSession other, string name)
+        {
+            var current = sessions.Current;
+            try { sessions.Open(owner, other); check(false, name, "accepted"); }
+            catch (InvalidOperationException)
+            {
+                check(sessions.Current == current && sessions.Choices.SequenceEqual([current]), name, "");
+            }
+        }
+        Refuse(profile, original, "cannot-move-anonymous-session-to-profile");
+        Refuse(profile, new VisitSession(profile), "foreign-session-with-same-profile-rejected");
+        sessions.Open(null, original);
+        original.Origin = VisitOrigin.Example;
+        original.Vehicle = "Offline test";
+        original.Recording = Telemetry.MakeDemo(3);
+        original.Battery = VisitBattery.From(ElmBatteryLab.Run("good").Result);
+        original.Data = ElmDataLab.Run("diesel").Result.Data;
+        original.RecordFaults(ElmFaultLab.Run("multi").Result);
+        var store = new HistoryStore(Path.Combine(dir, "stored.db"));
+        var first = store.SaveVisit(original.Snapshot(), 0);
+        original.MarkStored(first, original.Edits);
+        var firstState = store.LoadVisit(first.Id, null);
+        original.Recording = null;
+        original.Battery = null;
+        original.Data = null;
+        original.MarkEdited();
+        check(original.Snapshot() is { Recording: null, Data: null, Battery: null, Faults: not null } &&
+            firstState.Snapshot is { Recording: not null, Data: not null, Battery: not null },
+            "clear-current-measurements-preserves-saved-evidence", "");
+        var second = store.SaveVisit(original.Snapshot() with { Notes = "newer" }, first.Revision);
+        var latest = store.LoadVisit(second.Id, null);
+        check(sessions.Resume(latest) == original && original.IsDirty && original.Notes == "",
+            "newer-version-cannot-overwrite-active-edit", "");
+        var other = new VisitWorkspace();
+        var prior = other.Resume(firstState);
+        check(other.Resume(firstState) == prior, "same-version-reuses-session", "");
+        var refreshed = other.Resume(latest);
+        check(refreshed != prior && refreshed.Notes == "newer" && other.Resume(firstState) == refreshed,
+            "clean-session-refreshes-forward-only", "");
+
+        var third = store.SaveVisit(latest.Snapshot with { Notes = "newest" }, second.Revision);
+        var view = new VisitVersionsViewModel(store, third, store.VisitVersions(first.Id, null)) { Selected = first };
+        WaitUntil(() => view.CanRestore || view.Preview.Contains("nicht verfügbar"), "full evidence preview");
+        view.Later = second;
+        check(view.Later == second && view.Notes == "Keine Notizen" &&
+            new[] { "Offline test", "Fehlerspeicher", "3 Messrahmen", "Fahrzeugdaten", "Starttest" }.All(view.Preview.Contains),
+            "selecting-later-version-leaves-earlier-preview", view.Preview);
+    }
+
+    private static void RecoveryReadFailure(MainViewModel vm, string dir, Action<bool,string,string> check)
+    {
+        var markers = Directory.CreateDirectory(Path.Combine(dir, "markers"));
+        var history = new HistoryStore(Path.Combine(dir, "recovery.db"));
+        var visit = history.SaveVisit(new VisitSession(profile: null) { Notes = "test" }.Snapshot(), 0);
+        var path = Path.Combine(markers.FullName, Guid.NewGuid().ToString("N") + ".run");
+        File.WriteAllBytes(path, [.. visit.Id.ToByteArray(), .. Guid.Empty.ToByteArray()]);
+        var interrupted = new HistoryStore(Path.Combine(dir, "unreadable.db"));
+        File.WriteAllText(interrupted.DatabasePath, "not a database");
+        using var recovery = new VisitRecovery(markers.FullName);
+        try { recovery.FindInterrupted(interrupted); check(false, "corrupt-storage-offer", ""); }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            check(File.Exists(path) && recovery.FindInterrupted(history)?.Id == visit.Id,
+                "failed-lookup-retains-and-unlocks-recovery-marker", "");
+        }
+        recovery.Dismiss();
+        check(!File.Exists(path), "dismiss-recovered-offer", "");
+        recovery.Track(visit);
+        var original = markers.GetFiles("*.run").Single().Name;
+        try { recovery.Track(visit with { Id = Guid.NewGuid(), ProfileId = "broken" }); check(false, "bad-profile", ""); }
+        catch (FormatException)
+        {
+            check(markers.GetFiles("*.run").Single().Name == original,
+                "incomplete-marker-does-not-displace-open-visit", "");
+        }
+        recovery.Dispose();
+        check(!markers.GetFiles().Any(), "closed-session-removes-marker", "");
+    }
+
+    private static void PendingCapture(MainViewModel vm, string dir, Action<bool,string,string> check)
+    {
+        vm.ReferenceConditionsText = "dry";
+        vm.ReferenceReasonText = "test";
+        vm.ReferenceConditionsText = null!;
+        vm.ReferenceReasonText = null!;
+        check(vm.ReferenceConditionsText == "" && vm.ReferenceReasonText == "", "cleared-reference-fields", "");
+        vm.DemoInterval = vm.DemoIntervals.Max();
+        vm.LiveStartCommand.Execute(null);
+        try
+        {
+            Run(vm.SaveVisitCommand);
+            WaitUntil(() => !vm.VisitStorageBusy, "save pending capture");
+            vm.VisitNotes = "second";
+            Run(vm.SaveVisitCommand);
+            WaitUntil(() => !vm.VisitStorageBusy, "save pending capture");
+            Run(vm.ShowVisitVersionsCommand);
+            WaitUntil(() => !vm.VisitStorageBusy && vm.VersionHistory?.CanRestore == true, "versions during demo");
+            var revision = vm.ActiveVisit.Persisted?.Revision;
+            Run(vm.RestoreVisitVersionCommand);
+            WaitUntil(() => !vm.VisitStorageBusy, "refused restore while recording");
+            check(vm.VisitStorageMessage.Contains("Demo-Aufzeichnung anhalten") &&
+                vm.ActiveVisit.Persisted?.Revision == revision && vm.VisitNotes == "second",
+                "cannot-restore-while-demo-running", vm.VisitStorageMessage);
+        }
+        finally { Run(vm.LiveStopCommand); }
+    }
+
+    private static void CompletedDossier(MainViewModel vm, string dir, Action<bool,string,string> check)
+    {
+        try { vm.DossierHtml(); check(false, "no-dossier-export", "accepted"); }
+        catch (InvalidOperationException ex) { check(ex.Message.Contains("Akte"), "no-dossier-export", ex.Message); }
+        Run(vm.GuidedStartCommand);
+        Run(vm.GuidedMergeCommand);
+        check(!vm.DigitalEditable && !vm.DossierReady, "no-guided-merge-before-case", vm.DigitalStatus);
+        Run(vm.DossierCruiseCommand);
+        var unbound = vm.ExportDossier();
+        var linked = unbound with { VehicleProfileId = Guid.NewGuid().ToString("N") };
+        vm.ImportDossier(linked);
+        check(vm.DossierVehicleProfileText.Contains("Lokales Fahrzeugprofil") && !vm.HasNextReview,
+            "foreign-case-without-local-profile", vm.DossierVehicleProfileText);
+        vm.ImportDossier(unbound);
+        Run(vm.GuidedStartCommand);
+        Run(vm.DossierDigitalCommand);
+        check(vm.DossierStatus.Contains("zuerst beenden") && vm.ExportDossier() == unbound,
+            "cannot-merge-running-acquisition", vm.DossierStatus);
+        Run(vm.DigitalStopCommand);
+        vm.ImportDossier(DiagnosticDossier.Demo());
+        Run(vm.GuidedMergeCommand);
+        check(!vm.GuidedCanMerge && vm.ExportDossier().Source == "simulation",
+            "guided-run-cannot-cross-case", vm.DossierStatus);
+        var steps = vm.DossierSteps.Select(s => s.Id).ToArray();
+        foreach (var id in steps)
+        {
+            vm.DossierSelected = vm.DossierSteps.Single(s => s.Id == id);
+            vm.DossierDisposition = "deferred";
+            vm.DossierNoteText = "Awaiting independent evidence";
+            Run(vm.DossierAnnotateCommand);
+        }
+        check(steps.Length > 0 && vm.DossierNext == "–" && vm.InvestigationPending.Count == 0 &&
+            vm.DossierDisposition == "deferred" && vm.DossierNoteText == "Awaiting independent evidence" &&
+            vm.NextReviewText.Contains("Kein offener Schritt"), "deferred-steps-are-not-repair-evidence", vm.DossierStatus);
+        var input = DiagnosticDossier.NewTelemetry("coolant", Telemetry.MakeDemo(5), "unknown");
+        vm.ImportDossier(input);
+        vm.CompareDossier(input);
+        check(!vm.DossierRecheckAvailable && vm.GuidedChoices.Count == 0 && !vm.GuidedCanStart,
+            "telemetry-case-cannot-reuse-cruise-recheck", vm.DossierStatus);
+    }
+}

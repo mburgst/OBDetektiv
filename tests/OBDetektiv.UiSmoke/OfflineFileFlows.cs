@@ -213,6 +213,9 @@ internal static partial class OfflineWorkflows
         check(vm.FirstIdStatus.Contains("TP-Ziel"), "dialog-tp", vm.FirstIdStatus);
         Click("FirstIdOpen", Example("gd101-id-16.json"));
         check(vm.FirstIdRows.Single().Module.StartsWith("16"), "dialog-identity", vm.FirstIdStatus);
+        var identity = vm.FirstIdStatus;
+        Click("FirstIdOpen");
+        check(vm.FirstIdStatus == identity, "cancel-identity-keeps-selection", vm.FirstIdStatus);
         Click("DemoGraModules");
         Click("ClearGraModules");
         Click("OpenGraModules");
@@ -247,6 +250,8 @@ internal static partial class OfflineWorkflows
         Click("OpenElmFaults");
         Run(vm.ElmFaultsSimulateCommand);
         Export("SaveElmFaults");
+        Click("OpenService");
+        check(vm.Page == 10, "overview-opens-service-plan", vm.Page.ToString());
         // Use only the test platform's in-memory clipboard, never the system clipboard.
         if (window.PlatformImpl?.GetType().Assembly != typeof(Avalonia.Headless.HeadlessUnitTestSession).Assembly ||
             window.Clipboard is not { } clipboard)
@@ -663,6 +668,22 @@ internal static partial class OfflineWorkflows
             finally { if (dialog.IsVisible) dialog.Close(); }
         }
 
+        var unmatched = new CsvImportDialog("seconds;custom-A;custom-B\n0.0;1;2\n1.0;2;3");
+        var unassigned = unmatched.ShowDialog<TelemetryRecording?>(owner);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var controls = unmatched.GetLogicalDescendants().ToList();
+            int requestsBeforeUnknown = SmokeApp.Picker.Requests;
+            foreach (string name in new[] { "Zuordnung speichern", "Messwerte übernehmen" })
+                controls.OfType<Button>().Single(b => b.Content as string == name)
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(controls.OfType<TextBlock>().Any(t => t.Text?.Contains("Keine Spalte erkannt") == true) &&
+                !unassigned.IsCompleted && SmokeApp.Picker.Requests == requestsBeforeUnknown,
+                "csv-unrecognized-columns-cannot-save-or-import", "");
+        }
+        finally { unmatched.Close(null); }
+
         // Keep the preview bounded and tell the user which unit was inferred.
         var unknown = Enumerable.Range(1, 13).Select(i => "extra" + i).ToArray();
         var wide = new CsvImportDialog("seconds;Engine RPM;" + string.Join(';', unknown) +
@@ -707,7 +728,14 @@ internal static partial class OfflineWorkflows
                 Find("Vollständig prüfen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 lastStatus = status.Text;
                 ready = Find("Messwerte übernehmen").IsEnabled;
-                if (!ready) Find("Automatisch zuordnen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!ready)
+                {
+                    foreach (string action in new[] { "Automatisch zuordnen", "Spalten anzeigen", "Vollständig prüfen",
+                        "Zuordnung speichern", "Messwerte übernehmen" })
+                        Find(action).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    check(!closed.IsCompleted && status.Text == lastStatus && !Find("Messwerte übernehmen").IsEnabled,
+                        "csv-late-clicks-cannot-restart-validation-or-confirm", status.Text ?? "");
+                }
                 Find("Abbrechen").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
             check(closed.IsCompletedSuccessfully && closed.Result == null && status.Text == lastStatus &&

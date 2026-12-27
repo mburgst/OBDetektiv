@@ -28,6 +28,21 @@ internal static class ManeuverViewChecks
             new("rpm","Drehzahl","rpm",Value(2000),Value(1999)),
             new("maf","Luftmasse","g/s",Value(1),Value(1.0001)),
             new("oil","Öl","°C",noData,partial with {Absent=0})]);
+        var hint = new ManeuverMetric("load", "Last", "%", Value(50), Value(58))
+            { Assessment = new(FindingLevel.Notice, 8, 8, "Last geändert.", "Betriebszustand prüfen.") };
+        var unavailable = new ManeuverMetric("map", "Druck", "kPa", partial, noData)
+            { Assessment = new(FindingLevel.NotAssessable, null, null, "Keine verlässliche Messung.", "") };
+        var judged = View(empty with { Sections = [new(moving, moving, [unavailable, hint]),
+            new(moving, moving, [unavailable])] });
+        check(judged.Heading.Contains("nur Hinweise 1") && !judged.Heading.Contains("auffällig") &&
+            judged.Choices[0].Contains("Hinweis (1)") && judged.Choices[1].Contains("Bewertung offen"),
+            "maneuver-hint-and-gap-are-distinct", judged.Heading);
+        check(judged.Rows[3] is { Notice: true, Abnormal: false, HasReview: true, Difference: "+8 %-Pkt." } &&
+            judged.Rows[3].Review.Contains("Schwelle 8 %-Pkt.") && judged.Rows[3].Reason.Contains("Betriebszustand"),
+            "maneuver-notice-threshold-has-units", judged.Rows[3].ToString());
+        judged.SelectedIndex = 1;
+        check(judged.Rows.Last() is { Review: "Bewertung offen", Notice: false, Abnormal: false, Difference: "–" },
+            "unassessed-maneuver-not-normal", judged.Rows.Last().ToString());
         var view=View(empty with {Sections=[matched,new(stop,stop,[]),
             new(stop,null,[new("rpm","Drehzahl","rpm",Value(0),null)]),
             new(null,moving,[new("load","Last","%",null,Value(50))])]});

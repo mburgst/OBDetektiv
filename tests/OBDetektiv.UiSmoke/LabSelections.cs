@@ -80,6 +80,16 @@ internal static partial class OfflineWorkflows
                 "connection-navigation-only-"+query,vm.NavigationCount);
         }
 
+        vm.NavigationQuery = "GD101";
+        vm.NavigationSelected = vm.NavigationChoices.Single(c => c.Index == 4);
+        vm.ConnectionIndex = 0;
+        Run(vm.GoNavigationCommand);
+        check(vm.Page == 4 && vm.ElmMode && vm.CanFindElm, "open-adapter-by-device-name", vm.StartupText);
+        Run(vm.LifecycleSuiteCommand);
+        check(vm.AdapterLabText.Contains("SIMULATION") && !vm.AdapterLabText.Contains("Abweichung"),
+            "lifecycle-simulation-aggregate", vm.AdapterLabText);
+        vm.RequestHardwareCancellation();
+        check(!vm.HardwareBusy && !vm.CanCancelHardware, "idle-cancellation", "");
         Run(vm.OpenStandLogCommand);
         Run(vm.CopySeriesCommand);
         Run(vm.LogMonitorCommand);

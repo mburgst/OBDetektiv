@@ -43,6 +43,12 @@ internal static partial class OfflineWorkflows
                 throw new InvalidOperationException("Fresh profile required");
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         }
+        var untouched = vm.ServiceRows.ToArray();
+        Run(vm.ServiceRemoveCommand, null);
+        Run(vm.ServiceDoneCommand, "not a service");
+        check(vm.ServiceRows.SequenceEqual(untouched) && !vm.ServiceDirty, "service-needs-row", vm.ServiceStatus);
+        vm.ServiceKm = null!;
+        check(vm.ServiceKm == "", "service-no-odometer", vm.ServiceKm);
         var row = vm.ServiceRows.First();
         row.Name = "Edited locally";
         vm.RefreshGarage();
@@ -51,6 +57,20 @@ internal static partial class OfflineWorkflows
         Run(vm.ServiceDoneCommand, row);
         check(!vm.ServiceDirty && row.LastKm=="88500" && File.Exists(planPath) &&
             vm.GarageServiceLines.Any(line=>line.Contains("Nichts überfällig")), "service-uses-history-odometer",vm.ServiceStatus);
+        // A directory cannot be replaced with a file, even on systems that allow renaming open files.
+        var normalPath = vm.ServicePlanPath;
+        var blocked = Directory.CreateDirectory(planPath + ".blocked");
+        vm.ServicePlanPath = _ => blocked.FullName;
+        try
+        {
+            vm.ServiceKm = "";
+            row.Name = "Pending edit";
+            Run(vm.ServiceDoneCommand, row);
+            check(vm.ServiceDirty && row.LastKm == "88500" && vm.ServiceStatus.Contains("nicht", StringComparison.OrdinalIgnoreCase),
+                "service-unavailable-file-keeps-edit-and-km", vm.ServiceStatus);
+        }
+        finally { vm.ServicePlanPath = normalPath; }
+        check(!File.ReadAllText(planPath).Contains("Pending edit"), "old-plan-survives-failed-replace", "");
         row.Name = "Other unsaved change";
         vm.HistoryVehicle = null;
         check(!vm.ServiceDirty && !vm.ServiceRows.Contains(row), "switch-does-not-transfer-service-edits",vm.ServiceStatus);
