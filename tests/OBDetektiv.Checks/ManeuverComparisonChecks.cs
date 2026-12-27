@@ -248,6 +248,45 @@ internal static class ManeuverComparisonChecks
             contextual.Hits.All(h => h.ContextChanged) && contextual.PossibleCause.Contains("Betriebs-"),
             "Recurring pressure change is qualified by different load");
 
+        // Invalid ownership is a contract error. Valid but unusable recordings are counted separately.
+        foreach (var otherVisit in new[] { visit with { ProfileId = Guid.NewGuid().ToString("N") },
+            visit with { Id = Guid.NewGuid() }, visit with { Started = visit.Started.AddSeconds(1) } })
+        {
+            try
+            {
+                ManeuverRecurrence.Analyze(visit, false, 0, [(1L, otherVisit)]);
+                check(false, "Mismatched visit accepted as a revision");
+            }
+            catch (InvalidDataException) { check(true, "Reject a changed profile, visit or start time"); }
+        }
+        try
+        {
+            ManeuverRecurrence.Analyze(visit, true, 0, []);
+            check(false, "Unassigned anchor accepted for profile comparison");
+        }
+        catch (InvalidOperationException) { check(true, "An unassigned anchor has no profile-wide comparison"); }
+        check(Repeated(steady, steady[..2]) is { WithoutData: 1, Recordings.Count: 1, Findings.Count: 0 },
+            "A distinct but too short recording stays visible as unusable");
+        foreach (var absentKey in new[] { "speed", "rpm", "load", "coolant" })
+        {
+            var gap = steady.Select(f => f with { Values = f.Values.Select(m => m.Id == absentKey
+                ? m with { Value = null, Quality = "no-response" } : m).ToArray() }).ToArray();
+            check(Compare(steady, gap) is { Matched: 0, UnknownAfter: 9 },
+                $"A missing {absentKey} cannot establish a maneuver");
+        }
+        foreach (var (a, b) in new[] { (0d, 0.5d), (0.5d, 0d) })
+        {
+            var creeping = Enumerable.Range(0, 9).Select(i => Sample(i, i % 2 == 0 ? a : b)).ToArray();
+            check(Compare(steady, creeping) is { Matched: 0, OnlyAfter: 0 },
+                "Alternating standstill and creeping cannot establish steady travel");
+        }
+        var cyclingLoad = idle.Select((f, i) => Sample(i, 0, 800, i % 2 == 0 ? 10 : 80)).ToArray();
+        check(Compare(idle, cyclingLoad) is { Matched: 0, OnlyAfter: 0 },
+            "Repeated load band changes do not form one idle section");
+        var highLoadDeceleration = Run(0, 80, -5, load: 85);
+        Reason("map", highLoadDeceleration, With(highLoadDeceleration, "map", 140), 20);
+        Reason("maf", With(steady, "maf", 20), With(steady, "maf", 40), 20);
+
         var even = new[] { Sample(0, 80, map: 81), Sample(2, 80, map: 115), Sample(4, 80, map: 125), Sample(6, 80, map: 159) };
         check(Metric(steady, even, "map") is { After.Median: 120, Assessment.Level: FindingLevel.Normal },
             "Even-length segments use the midpoint of the two central readings");

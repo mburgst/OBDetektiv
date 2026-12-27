@@ -70,7 +70,20 @@ internal static partial class OfflineWorkflows
             check(false, "unknown-support-must-not-be-ranked", "");
         }
         catch (ArgumentOutOfRangeException) { check(true, "unknown-support-must-not-be-ranked", ""); }
+        view.AcrossProfile = true;
+        check(view.HasFindings && view.SelectedCause == alternative, "same-scope-keeps-selection", view.Status);
         view.AcrossProfile = false;
+
+        // Three independent readings with the same result and three overlapping copies have different meanings.
+        var uniform = store.AddVehicle("Uniform", "synthetic", "unknown", 2010, "unknown").Id;
+        VisitIndex head = store.SaveVisit(Visit(3, 150) with { ProfileId = uniform }, 0);
+        foreach (int minute in new[] { 4, 5 })
+            head = store.SaveVisit(Visit(minute, 150) with { ProfileId = uniform }, 0);
+        var quiet = new VisitRecurrencesViewModel(store, head) { AcrossProfile = true };
+        WaitUntil(() => quiet.Status.Contains("Messreihen 3"), "three independent visits with stable measurements");
+        check(quiet.Status.Contains("Keine gleichgerichtete") && quiet.Causes.Count == 0 &&
+            quiet.Selected == null && !quiet.Status.Contains("Erforderlich"),
+            "enough-comparisons-but-no-recurring-deviation", quiet.Status);
         check(!view.HasFindings && view.Selected == null && view.Evidence == "" && !view.Heading.Contains(" · ") &&
             view.SelectedCause == null && view.Causes.Count == 0 && view.Counterevidence == "",
             "return-to-visit-clears-profile-evidence", view.Status);
