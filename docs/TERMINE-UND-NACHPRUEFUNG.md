@@ -10,9 +10,19 @@ Unter **Berichte & Replay** das zum Fahrzeug passende Profil auswählen. Gespeic
 
 1. Sobald du im Termin etwas änderst oder neue Befunde übernimmst, speichert OBDetektiv automatisch. Das gilt auch für Entwürfe ohne Profil und für Simulationen. Das Öffnen eines leeren Termins allein legt keinen Eintrag an. Unter **Berichte & Replay** zeigen Standnummer, Datum und Uhrzeit die letzte erfolgreiche Speicherung.
 2. Nach dem Neustart unter **Berichte & Replay** dasselbe Profil oder **Ohne Profil** wählen. Unter **Gespeicherte Termine** den passenden Eintrag anhand von Beginn, Fahrzeug, Quelle und Kurz-ID auswählen und **Termin öffnen** drücken.
-3. Notizen oder Beobachtungen ergänzen. Die Termin-ID und der Beginn bleiben erhalten. **Termin speichern** lässt sich weiterhin von Hand auslösen. Nur die letzte gespeicherte Fassung ist abrufbar. Die Standnummer schützt vor versehentlichem Überschreiben durch ein zweites Fenster.
+3. Notizen oder Beobachtungen ergänzen. Die Termin-ID und der Beginn bleiben erhalten. **Termin speichern** lässt sich weiterhin von Hand auslösen. Die Standnummer schützt vor versehentlichem Überschreiben durch ein zweites Fenster.
 
 **Beim Schließen** wartet OBDetektiv auch auf Änderungen aus anderen geöffneten Terminen und Profilen. Scheitert eine Speicherung, erscheint eine Warnung. Mit **Zurück** bleiben die Eingaben im Fenster erhalten. Ursache beheben und erneut speichern. **Ohne Speichern schließen** verwirft alle Änderungen, die sich noch nicht sichern ließen.
+
+### Einen früheren Speicherstand wiederherstellen
+
+1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.
+2. **Versionshistorie** öffnen. Die früheren Stände sind nach Standnummer absteigend sortiert. Anhand von Datum und Uhrzeit einen Stand auswählen. Die Vorschau zeigt Notizen und die vorhandenen Befunde und Messungen. **Schließen** lässt den Termin unverändert.
+3. **Stand … wiederherstellen** wählen. Dabei übernimmt OBDetektiv die vollständige ausgewählte Fassung mit allen damaligen Feldern. Termin-ID, Profil und Beginn bleiben gleich. Die Messungen behalten ihre Erfassungszeiten und ihre Herkunft. Geräteverbindungen und Freigaben bleiben ausgeschaltet.
+
+Wenn du bei Stand 5 den Stand 2 wiederherstellst, entsteht Stand 6 mit dem Inhalt von Stand 2. Um zurückzukehren, wähle anschließend Stand 5. Die nächste Änderung wird wie gewohnt automatisch gespeichert. Scheitert eine Speicherung, zuerst die Ursache beheben und den Termin erneut speichern. Hat ein anderes Fenster bereits einen neueren Stand geschrieben, die Liste aktualisieren und den Termin erneut öffnen.
+
+Die Liste enthält abgeschlossene Speicherungen. Mehrere Eingaben können in einem Stand zusammengefasst sein. Bei älteren Terminen beginnt die Historie mit der letzten noch vorhandenen Fassung. Frühere, bereits überschriebene Daten lassen sich nicht nachträglich rekonstruieren.
 
 ### Nach einem Absturz
 
@@ -23,13 +33,13 @@ Beim nächsten Start erscheint über der Übersicht **Letzten Diagnosetermin wie
 
 Nach normalem Schließen erscheint der Hinweis nicht. Ein zweites laufendes Fenster löst ihn ebenfalls nicht aus. Bei einem plötzlichen Abbruch können noch nicht gespeicherte Eingaben oder Messwerte aus einem laufenden Vorgang fehlen. Ist der Termin nicht mehr verfügbar, öffnet die App keinen Ersatztermin.
 
-Eine Auswahl in der gespeicherten Liste allein wechselt den geöffneten Termin noch nicht. Der HTML-Bericht ist ein eigenständiger Export zum Lesen und Drucken.
+Der HTML-Bericht ist ein eigenständiger Export zum Lesen und Drucken.
 
 Gespeichert werden Fahrzeugtext, Profilzuordnung, Notizen, Außentemperatur, Vergleichsbedingungen und Begründung, Fehlerlisten einschließlich der Information zum letzten Versuch, Messreihe, Fahrzeugdaten und Batterie-Messpunkte, soweit vorhanden. Die App berechnet die Auswertungen beim Öffnen neu. Verläufe und Wartungsdaten bleiben eigenständige Datenquellen. Geräteauswahl, Einwilligungen, laufende Abfragen, Transportprotokolle und Exportfreigaben werden nicht wiederhergestellt. Die App stellt keine Verbindung zum Fahrzeug her.
 
 **Früher erfasst** kennzeichnet die Beobachtungen aus einer früheren Programmsitzung. Eine neue Messreihe wird nach dem Neustart getrennt von früheren Fehlerlisten und Freeze Frames beurteilt. Pro Messart enthält ein Termin den zuletzt übernommenen Stand. Für einen Vorher-Nachher-Vergleich den ersten Termin sichern und **Neuer Termin** wählen.
 
-**Datenschutz** · Der Speicherort ist standardmäßig `%LOCALAPPDATA%\OBDetektiv\history.db`. Die lokale Datenbank und ihre Sicherungen enthalten die Eingaben unverschlüsselt, auch mögliche Fahrgestellnummern im Freitext. Ein Termin ist auf 16 MiB begrenzt. Vor der ersten Änderung eines Termins empfiehlt sich eine private Sicherung der bestehenden Fahrzeugakte. Auch die erste automatische Speicherung aktualisiert ältere Datenbanken auf Schema 3. Ältere Programme mit Unterstützung nur für Version 1 oder 2 können die aktualisierte Datenbank nicht öffnen. Die [Anleitung zur Fahrzeugakte](HISTORY.md) erklärt die Sicherung und das gezielte Löschen eines Termins per CLI. Vor dem Löschen erzeugt das Programm eine lokale Sicherung, die den Termin weiterhin enthält.
+**Datenschutz** · Der Speicherort ist standardmäßig `%LOCALAPPDATA%\OBDetektiv\history.db`. Die lokale Datenbank und ihre Sicherungen enthalten die Eingaben unverschlüsselt, auch mögliche Fahrgestellnummern im Freitext. Ein einzelner Stand ist auf 16 MiB begrenzt. Alle Stände bleiben bis zum Löschen des Termins erhalten, auch frühere Notizen. Die Datenbank und ihre Sicherungen können entsprechend wachsen. Vor der ersten Änderung eines Termins empfiehlt sich eine private Sicherung der bestehenden Fahrzeugakte. Die nächste Speicherung eines Termins, auch eine automatische, aktualisiert ältere Datenbanken auf Schema 4. Programmversionen mit Unterstützung für Schema 1 bis 3 können die aktualisierte Datenbank nicht öffnen. Die [Anleitung zur Fahrzeugakte](HISTORY.md) erklärt die Sicherung und das gezielte Löschen eines Termins per CLI. Vor dem Löschen erzeugt das Programm eine lokale Sicherung, die den Termin weiterhin enthält.
 
 Eine erneute Adapterauswahl verwirft Portbindung, Einwilligung und aktuelles Rohprotokoll. Die ausgewerteten Fehlerlisten bleiben bei ihrem Termin. Bei einem Abbruch oder einer unvollständigen Folgelesung nach einer vollständigen Lesung nennt die Ansicht den früheren Befund ausdrücklich. Die aktuelle Abfrage lässt sich daraus nicht wiederholen. Ein nicht gelesener Speicher ist kein leerer Speicher.
 

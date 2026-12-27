@@ -13,19 +13,31 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 - Support export: fixed allowlist of kind/source and counts/coverage. No profile names, IDs, notes, timestamps, raw data, mileage, VIN, DTC values or imported free text. Maintenance records cannot be shared via this function. Review output before public posting. No automatic upload.
 - SQLite is **not encrypted**. File access is controlled by the local OS account. Local DB and private export can contain sensitive data. Deletion is logical, not certified secure erasure. Use the SQLite backup commands below for a full private snapshot. Never commit the DB, private files or backups. The `.gitignore` is supplementary, not a privacy guarantee.
 
-## Resumable visits (schema 3)
+## Resumable visits and version history (schema 4)
 
-The first visit write, including an automatic save, upgrades databases from schema 1 or 2 in the same transaction as the visit. Version 2 adds reference scans. Version 3 adds the `visits` table and a profile/time index. Listing visits reads metadata only. Unassigned visits have a null profile. A profile containing visits is protected against deletion. Older programs that only support versions 1 and 2 cannot open a version 3 database.
+The next visit write, including an automatic save, upgrades schemas 1 to 3 in the same transaction as the write. Version 2 adds reference scans. Version 3 adds the `visits` table and a profile/time index. Version 4 adds the version archive and records the source revision of a restore. Reading visits and version lists leaves the database schema unchanged. Existing schema 3 visits start with their last available revision. Previously overwritten states cannot be reconstructed. Make a private backup before upgrading. Older builds supporting only versions 1 to 3 cannot open schema 4.
+
+Each successful update archives the previous revision and writes the new current state atomically. The current snapshot is self-contained. Within one visit, archived revisions share unchanged blocks of up to 32 KiB. Each revision has a size limit and a SHA-256 digest checked on load. The digest helps detect damage and provides no authentication. Listing versions reads metadata only. Unassigned visits have a null profile. A profile containing visits is protected against deletion.
 
 The desktop app queues changes as they arrive. Edits in the same UI operation are grouped. A single background writer commits a snapshot for each pending visit. If an edit arrives during a write, the visit stays pending until the next commit. Closing waits for pending changes across all profiles and warns before discarding any failed writes. A sudden process exit preserves the last completed transaction. Input still in memory or in a worker may be lost. **Termin speichern** remains available for an explicit save or retry.
 
 Each desktop window with a saved visit holds a local marker under `visit-recovery` in the app data folder. The 32-byte marker contains the visit ID and the profile ID (zero for unassigned visits). A file lock excludes live windows. A normal window close retires the marker. After an unexpected exit the next window offers the last active saved visit. The user can restore it or skip the offer. Only a confirmed restore loads and validates the payload. Skipping leaves the stored visit intact. SQLite backups contain the visits independently of window markers.
 
-A visit has a stable ID, original start time, last-save timestamp and revision. Updates require the previous revision, profile, start time and compatible source. Each update replaces one saved state. There is no revision archive. The bounded `autodiag.visit.v1` payload holds up to 16 MiB of editable fields and observations. It excludes transport traces and device permissions. Observation IDs keep acquisition contexts separate across restarts. On load, the app checks the selected profile, index metadata, schema, source and payload before switching visits. The local database and backups contain **unencrypted** user input.
+A visit has a stable ID, original start time, last-save timestamp and revision. Updates require the previous revision, profile, start time and compatible source. In **Berichte & Replay**, open the visit and choose **Versionshistorie**. Selecting a past revision previews it. Restoring it creates a higher revision with the same visit ID. The previously current state remains selectable, as do earlier notes and observations. No versions are automatically pruned. Plan for growth in the database and backups. The bounded `autodiag.visit.v1` payload holds up to 16 MiB of editable fields and observations. It excludes transport traces and device permissions. Observation IDs keep acquisition contexts separate across restarts. On load, the app checks the selected profile, index metadata, schema, source and payload before switching visits. The local database and backups contain **unencrypted** user input.
 
-`history visits PROFILE` lists visits for one vehicle. Use `-` for unassigned visits. `history visit-summary PROFILE VISIT_ID` reads a single visit without returning its notes or measurements. Both commands accept `--db PATH`. Use `history backup NEW_FILE` followed by `history verify-backup FILE` for a structural check of a private SQLite snapshot. Restore to a new file using `history restore BACKUP NEW_DB --confirm`.
+`history visits PROFILE` lists visits for one vehicle. Use `-` for unassigned visits. `history visit-summary PROFILE VISIT_ID` reads a single visit without returning its notes or measurements. Pass a revision after the visit ID to inspect a particular version. Use `history visit-versions PROFILE VISIT_ID` for the newest-first list, including the current revision. All commands accept `--db PATH`.
 
-To remove one saved visit, the CLI requires `history delete-visit PROFILE VISIT_ID REVISION --confirm`. Use `-` for an unassigned visit. Both the profile and revision must match the listing. The operation first creates a private copy under `backups` beside the database. That copy retains the original contents. The command removes the saved entry only and leaves other visits untouched.
+For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.
+
+```text
+history visit-versions - VISIT_ID
+history visit-summary - VISIT_ID 2
+history restore-visit - VISIT_ID 2 5 --confirm
+```
+
+Use `history backup NEW_FILE` followed by `history verify-backup FILE` for a structural check of a private SQLite snapshot. Restore to a new file using `history restore BACKUP NEW_DB --confirm`.
+
+To remove one saved visit, the CLI requires `history delete-visit PROFILE VISIT_ID REVISION --confirm`. Use `-` for an unassigned visit. Both the profile and revision must match the listing. The operation first creates a private copy under `backups` beside the database. That copy retains the original contents. The command removes the visit, all its archived versions and their data blocks. Other visits are unaffected.
 
 ## GUI
 

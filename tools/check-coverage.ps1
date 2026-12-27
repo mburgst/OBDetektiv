@@ -14,7 +14,7 @@ try {
         $folder = [IO.Directory]::CreateTempSubdirectory('OBDetektiv-Coverage-')
         try {
             $visits = Join-Path $folder.FullName 'visits'
-            foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip') {
+            foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
                 dotnet $app --visit-roundtrip $stage $visits
                 if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
             }

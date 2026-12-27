@@ -27,7 +27,7 @@ internal static class VisitPersistenceChecks
 
         string path = Path.Combine(root, "visits.db");
         var store = new HistoryStore(path);
-        check(store.Visits(null).Count == 0 && !File.Exists(path), "Listing visits does not create a database");
+        check(store.Visits(null).Count == 0 && store.VisitVersions(Guid.NewGuid(), null).Count == 0 && !File.Exists(path), "Listing visits does not create a database");
         string a = store.AddVehicle("A", "Test", "unknown", 2010, "unknown").Id;
         string b = store.AddVehicle("B", "Test", "unknown", 2011, "unknown").Id;
         var item = store.Maintenance(a, "offline", "Test", 100);
@@ -37,8 +37,9 @@ internal static class VisitPersistenceChecks
         var empty = new VisitSnapshot(Guid.NewGuid(), null, started, VisitOrigin.Empty, "", "Notiz\nä", "", "", "",
             null, "", null, null, null, null);
         store.SaveVisit(empty, 0);
-        check(HistoryBackup.Verify(path).SchemaVersion == 3 && store.Get(item.Id).Item.VehicleId == a &&
+        check(HistoryBackup.Verify(path).SchemaVersion == 4 && store.Get(item.Id).Item.VehicleId == a &&
             store.LoadVisit(empty.Id, null).Snapshot == empty, "First save upgrades in place and preserves unrelated entries and unassigned visits");
+        VisitVersionChecks.Upgrade(root, empty, check);
         var old = new HistoryStore(Path.Combine(root, "reference.db"));
         var profile = old.AddVehicle("C", "Test", "unknown", 2010, "unknown");
         var reference = ReferenceScans.Demo(false);
@@ -47,7 +48,7 @@ internal static class VisitPersistenceChecks
             "Reference databases remain readable before the first visit");
         old.SaveVisit(empty with { ProfileId = profile.Id }, 0);
         old.ArchiveReference(profile.Id, reference with { CapturedAt = reference.CapturedAt.AddHours(1) }, null, "After");
-        check(HistoryBackup.Verify(old.DatabasePath).SchemaVersion == 3 && old.Get(referenceItem.Id).Item == referenceItem &&
+        check(HistoryBackup.Verify(old.DatabasePath).SchemaVersion == 4 && old.Get(referenceItem.Id).Item == referenceItem &&
             old.Entries(profile.Id).Count == 2 && old.LoadVisit(empty.Id, profile.Id).Snapshot.ProfileId == profile.Id,
             "Visit upgrade preserves reference scans and permits later imports");
 
@@ -88,9 +89,10 @@ internal static class VisitPersistenceChecks
             "An update keeps one visit with its latest revision");
         string backup = Path.Combine(root, "backup.db");
         HistoryBackup.Copy(path, backup);
-        check(HistoryBackup.Verify(backup).SchemaVersion == 3 && new HistoryStore(backup).LoadVisit(index.Id, a).Snapshot.Notes == "Weiter",
+        check(HistoryBackup.Verify(backup).SchemaVersion == 4 && new HistoryStore(backup).LoadVisit(index.Id, a).Snapshot.Notes == "Weiter",
             "Backups contain resumable visits");
 
+        VisitVersionChecks.Restore(backup, index, edit, b, check);
         var import = empty with { Origin = VisitOrigin.Import, Recording = new(run, Telemetry.MakeDemo(2, false)) };
         store.SaveVisit(import, 1);
         check(store.LoadVisit(empty.Id, null).Snapshot.Origin == VisitOrigin.Import, "A notes-only visit can continue with an unverified import");
@@ -106,12 +108,18 @@ internal static class VisitPersistenceChecks
         check(store.DeleteVisit(empty.Id, null, 2) && store.Visits(null).Count == 0 && store.Visits(a).Count == 1,
             "Removing one synthetic visit leaves the other profile intact");
         string prior = Directory.GetFiles(Path.Combine(root, "backups"), "*.db").Single();
-        check(new HistoryStore(prior).LoadVisit(empty.Id, null).Snapshot.Origin == VisitOrigin.Import,
-            "Pre-deletion backup contains the removed visit");
+        check(new HistoryStore(prior).LoadVisit(empty.Id, null).Snapshot.Origin == VisitOrigin.Import &&
+            new HistoryStore(prior).LoadVisit(empty.Id, null, 1).Snapshot == empty,
+            "Pre-deletion backup contains the removed visit and its history");
 
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         connection.Open();
         using var sql = connection.CreateCommand();
+        sql.CommandText = "SELECT (SELECT count(*) FROM visit_versions WHERE id=$deleted) + (SELECT count(*) FROM visit_blocks WHERE id=$deleted)";
+        sql.Parameters.AddWithValue("$deleted", empty.Id.ToString("N"));
+        check((long)sql.ExecuteScalar()! == 0 && store.LoadVisit(index.Id, a, 1).Snapshot.Notes == visit.Notes,
+            "Deleting a visit removes only its own versions and blocks");
+        sql.Parameters.Clear();
         sql.CommandText = "UPDATE visits SET payload=$other WHERE id=$id";
         sql.Parameters.AddWithValue("$other", VisitCodec.Encode(import));
         sql.Parameters.AddWithValue("$id", visit.Id.ToString("N"));

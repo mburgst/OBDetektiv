@@ -76,7 +76,7 @@ if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI m
 # Public offline commands only. Keep the fixtures inside the private validation directory.
 $smokeDll = Join-Path $PSScriptRoot "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
 $visitRoot = Join-Path $logDir 'private-visit-restart'
-foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip') {
+foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
     Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
 }
 $visitDb = Join-Path $visitRoot 'history.db'
@@ -96,6 +96,25 @@ if ($visitSummary.id -ne $visitId -or !$visitSummary.hasNotes -or $visitSummary.
 }
 Invoke-OfflineCheck 'visit-wrong-profile' ($cli + @('history','visit-summary','-',$visitId,'--db',$visitDb)) 1
 Invoke-OfflineCheck 'visit-delete-refused' ($cli + @('history','delete-visit',$visitProfile,$visitId,'3','--db',$visitDb)) 1
+
+Invoke-OfflineCheck 'visit-versions' ($cli + @('history','visit-versions',$visitProfile,$visitId,'--db',$visitDb))
+$versions = Read-Utf8File (Join-Path $logDir 'visit-versions.stdout.txt') | ConvertFrom-Json
+if (($versions.revision -join ',') -ne '3,2,1' -or $versions[0].notes) { throw 'Unexpected visit version index.' }
+Invoke-OfflineCheck 'visit-first' ($cli + @('history','visit-summary',$visitProfile,$visitId,'1','--db',$visitDb))
+$first = Read-Utf8File (Join-Path $logDir 'visit-first.stdout.txt') | ConvertFrom-Json
+if ($first.revision -ne 1 -or !$first.hasNotes -or $first.notes -or $first.frames -lt 1) { throw 'Unexpected visit version summary.' }
+$restoreVisit = @('history','restore-visit',$visitProfile,$visitId,'1','3','--db',$visitDb)
+Invoke-OfflineCheck 'visit-restore-unconfirmed' ($cli + $restoreVisit) 1
+Invoke-OfflineCheck 'visit-restore-version' ($cli + $restoreVisit + @('--confirm'))
+$restoredVisit = Read-Utf8File (Join-Path $logDir 'visit-restore-version.stdout.txt') | ConvertFrom-Json
+if ($restoredVisit.id -ne $visitId -or $restoredVisit.revision -ne 4 -or $restoredVisit.restoredFrom -ne 1) {
+    throw 'Restore must append a new revision of the same visit.'
+}
+Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
+Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
+if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {
+    throw 'Original visit changed after restore.'
+}
 
 Invoke-OfflineCheck 'help-visit' ($cli + @('help','visit-report'))
 if ((Read-Utf8File (Join-Path $logDir 'help-visit.stdout.txt')) -notmatch 'visit-report NEW.html') {

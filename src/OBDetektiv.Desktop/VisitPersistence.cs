@@ -5,9 +5,11 @@ namespace OBDetektiv.Desktop;
 
 public sealed partial class MainViewModel
 {
-    private enum VisitOperation { Save, Open, Restore }
+    private enum VisitOperation { Save, Open, Recover, Versions, RestoreVersion }
 
     private VisitSaveQueue _visitSaves = null!;
+    private VisitVersionsViewModel? _versionHistory;
+    private bool _restoringVisitVersion;
     private Task _visitOperation = Task.CompletedTask;
     private VisitIndex? _selectedSavedVisit;
     private bool _visitStorageBusy;
@@ -15,6 +17,27 @@ public sealed partial class MainViewModel
 
     public ICommand SaveVisitCommand { get; private set; } = null!;
     public ICommand OpenSavedVisitCommand { get; private set; } = null!;
+    public ICommand ShowVisitVersionsCommand { get; private set; } = null!;
+    public ICommand RestoreVisitVersionCommand { get; private set; } = null!;
+    public ICommand CloseVisitVersionsCommand { get; private set; } = null!;
+    public VisitVersionsViewModel? VersionHistory
+    {
+        get => _versionHistory;
+        private set
+        {
+            if (_versionHistory == value) return;
+            _versionHistory = value;
+            Notify();
+            Notify(nameof(ShowingVisitVersions));
+        }
+    }
+    public bool ShowingVisitVersions => VersionHistory != null;
+    public bool RestoringVisitVersion
+    {
+        get => _restoringVisitVersion;
+        private set { _restoringVisitVersion = value; Notify(); }
+    }
+
     public IReadOnlyList<VisitIndex> SavedVisits { get; private set; } = [];
     public VisitIndex? SelectedSavedVisit
     {
@@ -64,7 +87,10 @@ public sealed partial class MainViewModel
         _visitSaves = new VisitSaveQueue(_history.SaveVisit, VisitSaveCompleted);
         SaveVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Save));
         OpenSavedVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Open));
-        RestoreVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Restore));
+        RestoreVisitCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Recover));
+        ShowVisitVersionsCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.Versions));
+        RestoreVisitVersionCommand = new ActionCommand(_ => StartVisitOperation(VisitOperation.RestoreVersion));
+        CloseVisitVersionsCommand = new ActionCommand(_ => VersionHistory = null);
         DismissVisitRecoveryCommand = new ActionCommand(_ => { if (!VisitStorageBusy) DismissVisitRecovery(); });
     }
 
@@ -126,12 +152,19 @@ public sealed partial class MainViewModel
 
     private async Task StoreVisitAsync(VisitOperation operation)
     {
-        bool save = operation == VisitOperation.Save;
         VisitStorageBusy = true;
-        VisitStorageMessage = save ? "Termin wird gespeichert …" : "Termin wird geöffnet …";
+        VisitStorageMessage = operation switch
+        {
+            VisitOperation.Save => "Termin wird gespeichert …",
+            VisitOperation.Versions => "Versionshistorie wird geladen …",
+            VisitOperation.RestoreVersion => "Stand wird wiederhergestellt …",
+            _ => "Termin wird geöffnet …"
+        };
         try
         {
-            if (save)
+            if (operation == VisitOperation.Versions) await ShowVisitVersionsAsync();
+            else if (operation == VisitOperation.RestoreVersion) await RestoreVisitVersionAsync();
+            else if (operation == VisitOperation.Save)
             {
                 var current = ActiveVisit;
                 _visitSaves.Request(current);
@@ -139,14 +172,57 @@ public sealed partial class MainViewModel
                 VisitStorageMessage = "";
                 if (ActiveVisit == current && current.SaveError == null) SelectSavedVisit(current.Id);
             }
-            else await ResumeVisitAsync(recovering: operation == VisitOperation.Restore);
+            else await ResumeVisitAsync(recovering: operation == VisitOperation.Recover);
         }
         catch (Exception ex)
         {
-            VisitStorageMessage = (save ? "Termin nicht gespeichert · " : "Termin nicht geöffnet · ") + ex.Message;
-            if (operation == VisitOperation.Restore) VisitRecoveryError = VisitStorageMessage;
+            string failure = operation switch
+            {
+                VisitOperation.Save => "Termin nicht gespeichert",
+                VisitOperation.Versions => "Versionshistorie nicht verfügbar",
+                VisitOperation.RestoreVersion => "Stand nicht wiederhergestellt",
+                _ => "Termin nicht geöffnet"
+            };
+            VisitStorageMessage = failure + " · " + ex.Message;
+            if (operation == VisitOperation.Recover) VisitRecoveryError = VisitStorageMessage;
         }
         finally { VisitStorageBusy = false; }
+    }
+
+    private async Task ShowVisitVersionsAsync()
+    {
+        VersionHistory = null;
+        var current = ActiveVisit;
+        await _visitSaves.Completion;
+        if (current != ActiveVisit || current.Persisted is not { } index || current.IsDirty || current.SaveError != null)
+            throw new InvalidOperationException("Bitte zuerst den geöffneten Termin speichern.");
+        var versions = await Task.Run(() => _history.VisitVersions(current.Id, current.ProfileId));
+        VisitStorageMessage = "";
+        if (ActiveVisit == current && !current.IsDirty && current.Persisted == index)
+            VersionHistory = new(_history, index, versions);
+    }
+
+    private async Task RestoreVisitVersionAsync()
+    {
+        if (VersionHistory is not { CanRestore: true, Selected: { } source } history ||
+            ActiveVisit.Persisted != history.Current || ActiveVisit.IsDirty || ActiveVisit.SaveError != null)
+            throw new InvalidOperationException("Bitte die Versionshistorie erneut öffnen und einen Stand auswählen.");
+        if (_captureClock.IsRunning)
+            throw new InvalidOperationException("Bitte zuerst die Demo-Aufzeichnung anhalten.");
+
+        // Keep the editor stable while the transaction runs. A concurrent window must still match the revision.
+        RestoringVisitVersion = true;
+        try
+        {
+            var saved = await Task.Run(() => _history.RestoreVisitVersion(source.Id, source.ProfileId,
+                source.Revision, history.Current.Revision));
+            var visit = _visits.Resume(saved);
+            OpenVisit(visit);
+            VisitSaveCompleted(visit);
+            SelectSavedVisit(visit.Id);
+            VisitStorageMessage = $"Stand {source.Revision} als Stand {saved.Index.Revision} wiederhergestellt. Alle früheren Stände bleiben erhalten.";
+        }
+        finally { RestoringVisitVersion = false; }
     }
 
     private async Task ResumeVisitAsync(bool recovering)

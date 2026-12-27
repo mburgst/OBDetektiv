@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Logging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 using OBDetektiv.History;
@@ -22,7 +23,7 @@ internal static class VisitRestartSmoke
             Directory.CreateDirectory(root);
         }
         else if (stage is not ("resume" or "verify" or "interrupt" or "recover" or
-            "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip") || !File.Exists(marker))
+            "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip" or "versions" or "version-restart") || !File.Exists(marker))
             throw new InvalidDataException("Missing offline visit fixture.");
 
         Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, root);
@@ -49,6 +50,8 @@ internal static class VisitRestartSmoke
             switch (stage)
             {
                 case "create": Create(vm, marker); break;
+                case "versions": Versions(window, vm); break;
+                case "version-restart": VerifyVersions(vm); break;
                 case "interrupt": Interrupt(vm); break;
                 case "recover": Recover(window, vm); break;
                 case "interrupt-profile":
@@ -90,6 +93,9 @@ internal static class VisitRestartSmoke
         vm.ReferenceReasonText = "Referenz";
         Execute(vm, vm.SaveVisitCommand);
         Check(vm.SavedVisits.Single().Revision == 1 && !vm.ActiveVisit.IsDirty, "initial save");
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        Check(vm.VersionHistory is { HasEarlier: false, CanRestore: false }, "first save has no earlier version");
+        vm.CloseVisitVersionsCommand.Execute(null);
         File.WriteAllText(marker, vm.ActiveVisit.Id.ToString());
         vm.ClearProfileCommand.Execute(null);
         vm.VisitNotes = "Letzte Eingabe vor dem Schließen";
@@ -136,6 +142,70 @@ internal static class VisitRestartSmoke
             Check(!vm.VisitInput().FaultsMatchRecording && !vm.VisitInput().DataMatchRecording,
                 "new measurements do not absorb older evidence");
         }
+    }
+
+    private static void Versions(MainWindow window, MainViewModel vm)
+    {
+        Execute(vm, vm.OpenSavedVisitCommand);
+        var store = new HistoryStore(HistoryStore.DefaultPath);
+        var original = vm.ActiveVisit;
+        var index = original.Persisted!;
+        Check(vm.VisitNotes == "Noch zu retten" && vm.Report.HasFaultResult, "start with corrected notes and evidence");
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var history = vm.VersionHistory!;
+        Check(history.Current == index && history.HasEarlier, "version list belongs to the active visit");
+        history.Selected = history.Earlier.Single(v => v.Revision == 2);
+        WaitUntil(() => history.CanRestore, "selected preview");
+        Check(history.Notes == "Letzte Eingabe vor dem Schließen" && vm.VisitNotes == "Noch zu retten" &&
+            vm.Report.HasFaultResult && store.LoadVisit(original.Id, null).Index == index, "preview has no effect on the visit");
+        var restore = window.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.RestoreVisitVersionCommand);
+        Check(restore.IsEffectivelyEnabled && restore.IsEffectivelyVisible && (string?)restore.Content == "Stand 2 wiederherstellen",
+            "visible restore action identifies the previewed version");
+
+        // A second process writes after the preview. It must win without discarding local input.
+        store.SaveVisit(original.Snapshot() with { Notes = "Anderes Fenster" }, index.Revision);
+        vm.RestoreVisitVersionCommand.Execute(null);
+        WaitUntil(() => !vm.VisitStorageBusy, "restore conflict");
+        Check(vm.VisitStorageMessage.Contains("geändert") && vm.ActiveVisit == original && vm.VisitNotes == "Noch zu retten" &&
+            store.LoadVisit(original.Id, null).Snapshot.Notes == "Anderes Fenster", "concurrent change blocks a stale restore");
+        vm.HistoryRefreshCommand.Execute(null);
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Check(vm.VisitNotes == "Anderes Fenster" && !vm.ShowingVisitVersions, "opening a visit clears an outdated preview");
+
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        history = vm.VersionHistory!;
+        history.Selected = history.Earlier.Single(v => v.Revision == 2);
+        WaitUntil(() => history.CanRestore, "reloaded preview");
+        vm.RestoreVisitVersionCommand.Execute(null);
+        WaitUntil(() => !vm.VisitStorageBusy, "restore commit");
+        Check(vm.ActiveVisit.Id == original.Id && vm.VisitNotes == "Letzte Eingabe vor dem Schließen" &&
+            !vm.Report.HasFaultResult && vm.ActiveVisit.Persisted?.RestoredFrom == 2 && !vm.ShowingVisitVersions &&
+            vm.SelectedSavedVisit == vm.ActiveVisit.Persisted && !vm.HasPendingVisitChanges &&
+            vm.VisitChoices.Count(v => v.Id == original.Id) == 1, "restored notes without merging newer evidence or duplicating a visit");
+        Check(store.LoadVisit(original.Id, null, index.Revision + 1).Snapshot.Notes == "Anderes Fenster",
+            "previous head is accessible after restore");
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        vm.VisitNotes = "Nach der Wiederherstellung";
+        Check(!vm.ShowingVisitVersions, "an edit invalidates the preview");
+        WaitUntil(() => !vm.HasPendingVisitChanges, "continued autosave after restore");
+    }
+
+    private static void VerifyVersions(MainViewModel vm)
+    {
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Check(vm.VisitNotes == "Nach der Wiederherstellung" && vm.ActiveVisit.Persisted?.RestoredFrom == null,
+            "edited version reopened after restart");
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var history = vm.VersionHistory!;
+        Check(history.Earlier[0].RestoredFrom == 2, "restore source retained after restart");
+        history.Selected = history.Earlier[1];
+        WaitUntil(() => history.CanRestore, "previous head preview");
+        Check(history.Notes == "Anderes Fenster", "previous head preview still readable");
+        vm.RestoreVisitVersionCommand.Execute(null);
+        WaitUntil(() => !vm.VisitStorageBusy, "undo restore");
+        Check(vm.VisitNotes == "Anderes Fenster" && vm.Report.HasFaultResult && !vm.ConfirmHardware && !vm.ElmFaultConsent &&
+            vm.VisitHeading.Contains("früher erfasst") && vm.SelectedElmPort == null && !vm.HasPendingVisitChanges,
+            "returning to previous evidence never restores a connection or approvals");
     }
 
     private static void Interrupt(MainViewModel vm)

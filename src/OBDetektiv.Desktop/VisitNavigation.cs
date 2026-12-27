@@ -53,6 +53,7 @@ public sealed partial class MainViewModel
 
     private void OpenVisit(VisitSession? choice = null, bool create = false)
     {
+        VersionHistory = null;
         _timer.Stop();
         _captureClock.Stop();
         _replayClock.Stop();
@@ -86,6 +87,7 @@ public sealed partial class MainViewModel
 
     private void EditVisit()
     {
+        VersionHistory = null;
         ActiveVisit.MarkEdited();
         if (!HardwareBusy) _visitSaves.Request(ActiveVisit);
         Notify(nameof(VisitStorageStatus));

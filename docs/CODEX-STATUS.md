@@ -939,3 +939,28 @@ Die Werte beruhen auf den Trefferzahlen aus `tools/check-coverage.ps1` und `tool
 | Produktcode einschließlich CLI | 16.754 / 18.242 (91,84 %) | 16.542 / 21.189 (78,07 %) |
 
 Gegenüber `d79acfc` stieg die Zeilenabdeckung von 91,36 % auf 91,84 % und die Zweigabdeckung von 74,34 % auf 78,07 %. Die Zahl nicht durchlaufener Zweige sank von 5.407 auf 4.647. Die Angabe schließt auch Pfade ein, die ohne echte Hardware offen bleiben. Weitere Lücken liegen in alternativen Dialogabläufen, Datei- und Abbruchfehlern, defensiven Prüfungen sowie der Windows-Prozessinitialisierung. Die separate Zeitmessung instrumentiert den Desktop nicht. Die Ergebnisse sind kein Nachweis für eine Fahrt, einen realen Adapter oder eine Freigabe.
+
+## 27.12.2026 · Versionshistorie für Diagnosetermine
+
+Ausgangspunkt war der lokale Stand `b8abffc`. Die [Anleitung zur Wiederherstellung](TERMINE-UND-NACHPRUEFUNG.md) beschreibt den Ablauf und die [Speicherdokumentation](HISTORY.md) die CLI-Befehle und die Datenbank.
+
+- **Berichte & Replay** bietet für den geöffneten Termin eine Liste früherer Speicherstände an. Die Auswahl lädt eine Vorschau mit Notizen und Angaben zu den Befunden. Die Bestätigung übernimmt die vollständige Fassung als neuen Stand. Der vorherige Stand bleibt auswählbar. Termin-ID, Profil, Beginn, Herkunft und Erfassungszeiten bleiben erhalten. Die App übernimmt keine Freigaben oder Geräteverbindungen.
+- SQLite wechselt beim nächsten Speichern eines Termins in derselben Transaktion auf Schema 4. Das Lesen ändert das Schema nicht. Version 3 liefert den zuletzt vorhandenen Stand, auch wenn seine Nummer größer als eins ist. Bereits überschriebene Daten fehlen weiterhin. Ältere Programme bis Schema 3 können die aktualisierte Datenbank nicht öffnen. Vor dem Umstieg ist eine private Sicherung sinnvoll.
+- Die aktuelle Fassung bleibt eigenständig lesbar. Das Archiv teilt unveränderte Blöcke innerhalb eines Termins und prüft beim Laden Größe, Prüfsumme, Profil und Inhalt. Die CLI unterstützt `history visit-versions`, `history visit-summary` mit optionaler Standnummer und `history restore-visit` mit erwarteter aktueller Revision und Bestätigung. Beim Löschen eines Termins werden nach der Sicherung alle zugehörigen Versionen und Blöcke entfernt. Keine neue Abhängigkeit.
+
+### Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. Der Offline-Lauf vor der Erweiterung war erfolgreich. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Release-Build ohne Fehler oder Warnungen. Im ersten Lauf nach der Erweiterung schlug die bestehende Prüfung „ELM handshake rejected by J2534-only fixture“ fehl. Ursache nicht belegt. Die Prüfung und ihre Zeitgrenzen blieben unverändert. |
+| UI-Tests und `dotnet build tests/OBDetektiv.UiSmoke -c Release --no-restore --no-dependencies` | In der Entwicklung meldete die Oberfläche beim Schließen der Historie leere Bindungsziele. Die Anzeige verwendet nun eine eigene Datenvorlage. Die Prüfung der Schaltfläche verwendet den visuellen Baum, weil der logische Baum den Eintrag mehrfach enthielt. Testprojekt ohne Fehler und Warnungen gebaut. |
+| `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` | Exit 0 mit 149 protokollierten Schritten einschließlich erwarteter Ablehnungen. Die zuvor fehlgeschlagene ELM-Statusprüfung war erfolgreich. 3.750 C#-Prüfungen und 703 UI-Prüfungen bestanden, keine Bindungsfehler. Alle elf Terminprozesse bestanden. Die CLI stellte Stand 1 als Stand 4 wieder her. Stand 3 war danach unverändert lesbar. Fehlende Bestätigung und eine veraltete Standnummer wurden abgewiesen. |
+| SQLite-Prüfung mit synthetischen Testdaten | Schema 4, `quick_check` meldete `ok`, `foreign_key_check` keine Treffer. Zehn archivierte Fassungen mit zusammen 93.765 Byte Nutzdaten belegten 62.471 Byte in den gespeicherten Blöcken und 640 Byte in den Blocklisten. Diese Werte betreffen die Testdaten und schließen weitere Metadaten und den SQLite-Verwaltungsaufwand aus. |
+| Zusätzlicher Fenstertest | Ein isolierter Avalonia-Test öffnete die Versionshistorie per Mausklick. Vorschau im dunklen Design bei 1190 × 980 und im hellen Design bei 900 × 650 geprüft. Ein weiterer Mausklick stellte die erste Notiz wieder her. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1` und `-Runs 2` | Die Windows-EXE reagierte, die acht Standardregister waren verfügbar und der Prozess schloss regulär. Im Einzellauf während paralleler Tests brauchte das Fenster 34,214 s und die Navigation 36,539 s. In zwei weiteren Läufen nach Ende der Testsuite lagen die Fensterzeiten bei 9,679 und 10,521 s, die Navigationszeiten bei 13,260 und 13,112 s. Das Fünf-Sekunden-Ziel wurde in diesen Läufen verfehlt. Gemessen wurde der reguläre Build mit leerem Profil. Ein ursächlicher Zusammenhang mit der Versionshistorie ist daraus nicht ableitbar. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden. 19 Seiten, 170 direkt gebundene Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Es bleiben alle abgeschlossenen Stände bis zum Löschen des Termins erhalten. Auch frühere Notizen und Sicherungen bleiben privat und unverschlüsselt. Tastatureingaben können in einer Speicherung zusammengefasst werden. Die nächsten sinnvollen Prüfungen sind die persönliche Abnahme nach [12e und 12f](WINDOWS-KLICKTEST.md), eine Messung mit langer Historie und die Wiederholung der Startmessung auf einem unbelasteten Rechner. Keine realen Treiber, Ports, Adapter oder Fahrzeuge angesprochen. Kein Push oder Release.

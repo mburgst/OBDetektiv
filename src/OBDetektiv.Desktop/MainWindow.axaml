@@ -38,7 +38,7 @@
       </Grid>
     </Border>
     </ThemeVariantScope>
-    <Grid Grid.Row="1" RowDefinitions="Auto,*">
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" IsEnabled="{Binding !RestoringVisitVersion}">
       <StackPanel>
         <Border Classes="panel" IsVisible="{Binding ShowVisitRecovery}" Margin="18,12,18,0" BorderBrush="#469D99">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -701,11 +701,39 @@
                 <TextBlock Text="Geöffneter Termin" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
                 <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding ActiveVisit,Mode=TwoWay}" MinWidth="240" MaxWidth="460" Margin="0,0,8,6"/>
                 <Button Content="Termin speichern" Command="{Binding SaveVisitCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6"/>
+                <Button Content="Versionshistorie" Command="{Binding ShowVisitVersionsCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6" ToolTip.Tip="Frühere Speicherstände des geöffneten Termins ansehen und wiederherstellen"/>
                 <Button Content="Neuer Termin" Command="{Binding NewVisitCommand}" Margin="0,0,8,6"/>
               </WrapPanel>
               <TextBlock Text="{Binding VisitStorageStatus}" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding VisitStorageMessage}" TextWrapping="Wrap" IsVisible="{Binding VisitStorageMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Die Fahrzeugakte enthält deine Eingaben unverschlüsselt. Jede Speicherung aktualisiert denselben Termin. Für einen separaten Stand „Neuer Termin“ wählen."/>
+              <ContentControl Content="{Binding VersionHistory}" IsVisible="{Binding ShowingVisitVersions}"
+                              HorizontalContentAlignment="Stretch" IsEnabled="{Binding HardwareIdle}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate>
+                    <Border Classes="panel">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <Button Grid.Column="1" Content="Schließen" Command="{Binding $parent[Window].DataContext.CloseVisitVersionsCommand}"/>
+                        </Grid>
+                        <StackPanel Spacing="8" IsVisible="{Binding HasEarlier}">
+                          <ComboBox ItemsSource="{Binding Earlier}" SelectedItem="{Binding Selected,Mode=TwoWay}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding VersionDisplay}"/></DataTemplate></ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+                          <ScrollViewer MaxHeight="112" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Classes="muted"/>
+                          </ScrollViewer>
+                          <TextBlock Text="Beim Wiederherstellen entsteht ein neuer Stand. Die bisherige Fassung bleibt in der Liste." TextWrapping="Wrap"/>
+                          <Button Content="{Binding RestoreLabel}" Command="{Binding $parent[Window].DataContext.RestoreVisitVersionCommand}"
+                                  IsEnabled="{Binding CanRestore}" Background="#1463C6" Foreground="White" FontWeight="SemiBold"/>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Die Fahrzeugakte speichert alle Stände lokal und unverschlüsselt. Für eine separate Diagnose „Neuer Termin“ wählen."/>
               <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
               <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>

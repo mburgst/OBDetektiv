@@ -24,7 +24,9 @@ internal static class HistoryCommands
                     "history restore BACKUP NEW_DB --confirm",
                     "history vehicles",
                     "history visits PROFILE|-",
-                    "history visit-summary PROFILE|- VISIT_ID",
+                    "history visit-versions PROFILE|- VISIT_ID",
+                    "history visit-summary PROFILE|- VISIT_ID [REVISION]",
+                    "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
                     "history add-vehicle LABEL MODEL ENGINE YEAR TRANSMISSION",
                     "history bind-dossier VEHICLE_ID CASE NEW_FILE",
@@ -57,9 +59,20 @@ internal static class HistoryCommands
                 Count(3);
                 return store.Visits(a[2] == "-" ? null : a[2]).Select(v => new
                     { v.Id, v.ProfileId, v.Started, v.SavedUtc, v.Revision, v.Origin, v.Display });
-            case "visit-summary":
+            case "visit-versions":
                 Count(4);
-                var saved = store.LoadVisit(Guid.Parse(a[3]), a[2] == "-" ? null : a[2]);
+                return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
+                    .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
+            case "restore-visit":
+                Count(7);
+                if (a[6] != "--confirm") throw new ArgumentException("--confirm erforderlich");
+                var restored = store.RestoreVisitVersion(Guid.Parse(a[3]), a[2] == "-" ? null : a[2],
+                    long.Parse(a[4], CultureInfo.InvariantCulture), long.Parse(a[5], CultureInfo.InvariantCulture)).Index;
+                return new { restored.Id, restored.ProfileId, restored.Revision, restored.SavedUtc, restored.RestoredFrom };
+            case "visit-summary":
+                if (a.Count != 5) Count(4);
+                var saved = store.LoadVisit(Guid.Parse(a[3]), a[2] == "-" ? null : a[2],
+                    a.Count == 5 ? long.Parse(a[4], CultureInfo.InvariantCulture) : null);
                 var visit = saved.Snapshot;
                 return new
                 {
