@@ -53,7 +53,7 @@ dotnet tool restore
 ./tools/check-coverage.ps1
 ```
 
-The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
+The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. Coverlet can count branches in the totals without listing each one in LCOV. The local `checks.json` is the intermediate result. Use the merged `coverage.json` in the same directory for branch locations by method, including the desktop fixtures. Both JSON files contain local paths and stay out of version control and CI uploads. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
 
 ## Additional offline checks
 

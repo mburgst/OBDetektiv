@@ -25,12 +25,14 @@ try {
     }
     $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
     $report = Join-Path $work.FullName 'coverage.info'
-    $merge = Join-Path $work.FullName 'coverage.json'
+    $merge = Join-Path $work.FullName 'checks.json'
     foreach ($suite in 'Checks','UiSmoke') {
         $app = "tests/OBDetektiv.$suite/bin/Release/$tfm/OBDetektiv.$suite"
         $hostPath = if ($IsWindows) { "$app.exe" } else { $app }
         $options = if ($suite -eq 'Checks') { @('--format','json','--output',$merge) }
-                   else { @('--merge-with',$merge,'--format','lcov','--output',$report) }
+                   # LCOV totals can include branches with no BRDA entry. Keep the full
+                   # per-method map locally alongside the portable, normalized report.
+                   else { @('--merge-with',$merge,'--format','lcov','--format','json','--output',"$($work.FullName)/") }
         $target = (Resolve-Path $hostPath).Path
         if ($suite -eq 'UiSmoke') {
             $target = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
@@ -39,6 +41,9 @@ try {
         $log = Join-Path $work.FullName "$suite.log"
         dotnet tool run coverlet -- "$app.dll" --target $target --include '[OBDetektiv.*]*' @options *> $log
         if ($LASTEXITCODE) { Get-Content $log -Tail 10; throw "Coverage failed for $suite" }
+    }
+    if (!(Test-Path -LiteralPath (Join-Path $work.FullName 'coverage.json') -PathType Leaf)) {
+        throw 'Missing merged coverage details.'
     }
     # Generated Avalonia member names can contain control characters that XML
     # cannot encode. Keep LCOV and strip local roots from source file names.
