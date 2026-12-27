@@ -1,58 +1,98 @@
 namespace OBDetektiv.Core;
 
+// Ordered by evidence, not by an estimated failure probability.
+public enum CauseSupport { Corroborated, Compatible, Open, Weakened }
+
+public sealed record ManeuverHypothesis(string Id, CauseSupport Support, string Title, string Reason,
+    string NextCheck, string Interpretation)
+{
+    public int Rank { get; init; }
+}
+
 internal static class ManeuverCauses
 {
-    internal static (string Cause, string Counterevidence) Explain(ManeuverSection section, string id, bool higher,
-        ManeuverHit[] hits, int opposite, int belowThreshold)
+    internal static (ManeuverHypothesis[] Hypotheses, string Counterevidence) Explain(
+        ManeuverSection section, string id, bool higher, ManeuverHit[] hits, int opposite, int belowThreshold)
     {
-        int sameAir = hits.Count(h => h.AirflowDirection == (higher ? 1 : -1));
-        int otherAir = hits.Count(h => h.AirflowDirection == (higher ? -1 : 1));
         int changed = hits.Count(h => h.ContextChanged);
-        int supportingAir = hits.Count(h => h.AirflowDirection == -1 && !h.ContextChanged);
-        bool underLoad = section.LoadBand == OperatingState.HighLoad &&
-            section.Motion is DrivingMotion.Accelerating or DrivingMotion.Steady;
-        string cause = id switch
-        {
-            "map" when section.Motion == DrivingMotion.Stationary =>
-                "Unterschiedliche Höhenlage oder ein Versatz der Druckmessung könnten den Unterschied erklären.",
-            "map" or "maf" when changed == hits.Length =>
-                "Bei jedem Treffer unterscheiden sich auch die Betriebs- oder Umgebungsbedingungen. " +
-                "Sie könnten den Unterschied in der Luftversorgung erklären.",
-            "map" when underLoad && !higher && supportingAir >= 2 && otherAir == 0 =>
-                "Wiederholt weniger Druck und Frischluft unter hoher Last passen zu einem eingeschränkten Luftweg " +
-                "oder bei aufgeladenen Motoren zu einer abweichenden Ladedruckregelung.",
-            "map" when underLoad && higher =>
-                "Eine andere Luftanforderung unter Last oder ein niedriger Druck in der Referenz kommen infrage.",
-            "map" => "Ein anderer Umgebungsdruck, eine veränderte Luftregelung oder ein Messversatz kommen infrage.",
-            "maf" => "Geänderte Abgasrückführung, unterschiedliche Ansaugluftdichte oder ein Messversatz könnten den Frischluftstrom erklären.",
-            "voltage" when section.Motion == DrivingMotion.Stationary =>
-                "Ladezustand und eingeschaltete Verbraucher können die Versorgung bei stehendem Motor verändern.",
-            "voltage" => "Eine andere elektrische Last, die Laderegelung oder ein Spannungsabfall im Versorgungsweg kommen infrage.",
-            "coolant" when !higher && section.Temperature == EngineTemperatureState.Warm =>
-                "Kürzere Fahrtdauer oder stärkere Wärmeabgabe kommen infrage. Auch ein früh öffnender Thermostat wäre damit vereinbar.",
-            "coolant" => "Ein anderer Startzustand, die Wärmeabfuhr oder die Temperaturerfassung könnten den Verlauf verändern.",
-            "iat" or "oil" => "Umgebungstemperatur, Standzeit oder vorherige Motorlast können die thermischen Unterschiede erklären.",
-            "rpm" => "Nebenverbraucher oder eine andere Warmlaufstrategie können die Leerlaufdrehzahl verändern.",
-            "fuel-rate" => "Nebenlasten, Warmlauf oder ein anderer Betriebsmodus können den Kraftstoffdurchfluss verändern.",
-            "rail" => "Geänderte Einspritzanforderung oder Druckregelung kommen infrage. Der zugehörige Sollwert fehlt im Vergleich.",
-            "egr-error" => "Eine geänderte AGR-Anforderung, das Regelverhalten oder die Rückmeldung können den Unterschied erklären.",
-            "stft1" or "stft2" or "ltft1" or "ltft2" => higher
-                ? "Bei aktivem Regelbetrieb kommen zusätzliche ungemessene Luft oder geringere Kraftstoffzufuhr infrage."
-                : "Bei aktivem Regelbetrieb kommen eine höhere Kraftstoffzufuhr oder eine abweichende Luftmessung infrage.",
-            _ => "Eine abweichende Betriebsbedingung oder Messung bleibt als Erklärung offen."
-        };
+        int direction = higher ? 1 : -1;
+        int? Companion(ManeuverHit h) => h.AirflowDirection ?? h.PressureDirection;
+        int joint = hits.Count(h => Companion(h) == direction && !h.ContextChanged);
+        int contrary = hits.Count(h => Companion(h) == -direction);
+        string companion = id == "map" ? "Luftmasse" : "Saugrohrdruck";
+        var repeated = hits.SelectMany(h => h.ContextSignals).GroupBy(key => key)
+            .Where(g => g.Count() >= 2).Select(g => ObdMode01.Find(g.Key)!.Label).ToArray();
+        bool mixed = opposite > 0 || belowThreshold >= hits.Length;
         var limits = new List<string>();
         if (opposite > 0) limits.Add($"In {Comparisons(opposite)} kehrt sich die Richtung um.");
         if (belowThreshold > 0) limits.Add($"In {Comparisons(belowThreshold)} bleibt die Abweichung unter der Schwelle.");
-        if (changed > 0) limits.Add($"Abweichende Betriebs- oder Umgebungsbedingungen bei {changed} von {hits.Length} Treffern.");
-        if (id == "map")
+        if (changed > 0) limits.Add($"Hinweise auf andere Bedingungen bei {changed} von {hits.Length} Treffern.");
+        if (contrary > 0) limits.Add($"{companion} ist bei {contrary} von {hits.Length} Treffern gegenläufig auffällig.");
+        if (joint >= 2) limits.Add($"{companion} ist bei {joint} Treffern in gleicher Richtung auffällig.");
+        if (limits.Count == 0) limits.Add("Die Wiederholung allein trennt die möglichen Ursachen nicht.");
+
+        var conditions = new ManeuverHypothesis("conditions",
+            repeated.Length > 0 ? CauseSupport.Corroborated : changed > 0 ? CauseSupport.Compatible : CauseSupport.Open,
+            "Andere Betriebs- oder Umgebungsbedingungen",
+            repeated.Length > 0 ? $"Wiederholt abweichende Vergleichsgrößen · {string.Join(", ", repeated)}."
+                : changed > 0 ? "Die Bedingungen unterscheiden sich möglicherweise. Kein einzelner Einfluss ist wiederholt belegt."
+                : "Für einen wiederholten Wechsel der Bedingungen liegt kein Hinweis vor. Unbekannte Einflüsse bleiben offen.",
+            ManeuverChecks.Conditions(id),
+            "Verschwindet die Abweichung bei ähnlicheren Bedingungen, spricht das für deren Einfluss. Bleibt sie bestehen, die Messung selbst gegenprüfen.");
+
+        var mechanism = ManeuverChecks.Mechanism(section, id, higher, joint >= 2 || contrary > 0);
+        var support = CauseSupport.Compatible;
+        string reason = $"Mittelwert und Median weichen in {hits.Length} Aufnahmen gemeinsam nach {(higher ? "oben" : "unten")} ab.";
+        if (contrary > 0)
         {
-            if (otherAir > 0) limits.Add($"Die Luftmasse ist bei {otherAir} von {hits.Length} Treffern gegenläufig auffällig.");
-            else if (sameAir >= 2) limits.Add($"Die Luftmasse ist bei {sameAir} Treffern in gleicher Richtung auffällig.");
-            else if (underLoad) limits.Add("Eine gleichgerichtete Änderung der Luftmasse ist nicht wiederholt belegt.");
+            support = CauseSupport.Weakened;
+            reason = $"{companion} ändert sich gegenläufig. Eine einfache gemeinsame Erklärung passt schlechter.";
         }
-        if (limits.Count == 0) limits.Add("Eine gemeinsame Ursache lässt sich aus dieser Wiederholung allein nicht bestimmen.");
-        return (cause, string.Join(" ", limits));
+        else if (repeated.Length > 0 || changed == hits.Length)
+        {
+            support = CauseSupport.Open;
+            reason = "Unterschiedliche Bedingungen erschweren die Zuordnung. Zuerst deren Einfluss eingrenzen.";
+        }
+        else if (joint >= 2)
+        {
+            support = mixed ? CauseSupport.Compatible : CauseSupport.Corroborated;
+            reason = $"{companion} weicht bei {joint} Treffern ohne weiteren Kontexthinweis gleichgerichtet ab." +
+                (mixed ? " Gegenbefunde begrenzen die Aussage." : "");
+        }
+        else if (mixed || hits.Length - changed < 2)
+        {
+            support = CauseSupport.Open;
+            reason = "Der Verlauf ist uneinheitlich oder nur eingeschränkt vergleichbar. Die Ursache bleibt offen.";
+        }
+        else if (id is "map" or "maf" && section.Motion != DrivingMotion.Stationary)
+            reason += $" Eine gleichgerichtete Änderung bei {companion} ist nicht wiederholt belegt.";
+
+        var primary = new ManeuverHypothesis(mechanism.Id, support, mechanism.Title, reason,
+            mechanism.Check, mechanism.Interpretation);
+        var measurement = new ManeuverHypothesis("measurement",
+            contrary > 0 ? CauseSupport.Compatible : joint >= 2 ? CauseSupport.Weakened : CauseSupport.Open,
+            "Versatz eines einzelnen Messkanals",
+            contrary > 0 ? $"Die gegenläufige Änderung bei {companion} ist Anlass, die Messkanäle getrennt zu prüfen."
+                : joint >= 2 ? "Ein einzelner Messversatz erklärt die gemeinsame Änderung zweier Kanäle nur teilweise."
+                : "Eine unabhängige Bestätigung der Messwerte fehlt im Vergleich.",
+            ManeuverChecks.Measurement(id),
+            "Ein wiederholter Versatz zur Vergleichsmessung stützt diese Erklärung. Stimmen die Werte überein, den Betriebszustand näher prüfen.");
+
+        var reference = new ManeuverHypothesis("reference",
+            opposite == 0 && belowThreshold == 0 && changed == 0 ? CauseSupport.Compatible : CauseSupport.Open,
+            "Ungewöhnliche Referenzmessung",
+            opposite == 0 && belowThreshold == 0
+                ? "Alle Treffer beziehen sich auf dieselbe erste Aufnahme. Sie könnte den gemeinsamen Unterschied erklären."
+                : "Andere Vergleiche zeigen ein abweichendes Muster. Die Referenz allein erklärt es nur teilweise.",
+            "Zwei Treffer im selben Betriebszustand untereinander und mit einer unabhängigen Vergleichsaufnahme abgleichen.",
+            "Stimmen die Treffer mit der weiteren Aufnahme überein, die erste Messreihe prüfen. Weichen beide erneut ab, gewinnt eine gemeinsame Ursache an Gewicht.");
+
+        // Preserve the check order within ties without asserting a difference in plausibility.
+        List<ManeuverHypothesis> candidates = [primary, conditions, measurement, reference];
+        if (primary.Id == "air-path" && contrary == 0) candidates.Add(ManeuverChecks.BoostControl());
+        var ranked = candidates.OrderBy(h => h.Support).GroupBy(h => h.Support)
+            .SelectMany((group, i) => group.Select(h => h with { Rank = i + 1 })).ToArray();
+        return (ranked, string.Join(" ", limits));
     }
 
     private static string Comparisons(int count) => count == 1 ? "einem Vergleich" : $"{count} Vergleichen";

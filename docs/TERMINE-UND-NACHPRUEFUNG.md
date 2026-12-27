@@ -115,6 +115,23 @@ Die App prüft höchstens 32 gespeicherte Stände. Im Profilmodus sind dies der 
 
 Die Referenz kann selbst abweichen. Die Trefferzahl gibt keine Wahrscheinlichkeit an. Wiederholte Unterschiede begründen eine Prüfhypothese. Sie bestätigen weder die Fahrzeugidentität noch die Unabhängigkeit der Messfahrten oder eine bestimmte Fehlerursache.
 
+#### Ursachen nach Plausibilität prüfen
+
+Wähle unter **Wiederkehrende Auffälligkeiten** zuerst eine Messgröße. Die Liste zeigt die möglichen Ursachen für genau dieses Manöver und diese Richtung. Wähle eine Zeile, um die Begründung, einen gezielten Prüfschritt und die Bedeutung möglicher Ergebnisse zu sehen. Bei einem Wechsel der Messgröße oder des Vergleichsumfangs ist wieder der erste Vorschlag ausgewählt.
+
+| Einordnung | Bedeutung |
+| --- | --- |
+| Zusätzlich gestützt | Ein zweiter Messkanal oder eine bestimmte Betriebsbedingung stützt die Erklärung wiederholt. |
+| Vereinbar | Die Erklärung passt zu den Messwerten, andere Erklärungen bleiben möglich. |
+| Offen | Für die Einordnung fehlen Daten oder die Messreihen liefern ein gemischtes Bild. |
+| Abgeschwächt | Ein weiterer Messkanal spricht gegen diese einfache Erklärung. |
+
+Gleich gut gestützte Ursachen teilen sich einen Rang. Die Rangfolge gilt nur innerhalb der ausgewählten Auffälligkeit. Sie gibt keine Ausfallwahrscheinlichkeit an. Mehrere ähnliche Treffer können durch eine ungewöhnliche Referenz entstehen. Dafür gibt es einen eigenen Prüfschritt. Die Auswahl startet keine Messung und ändert keinen Termin.
+
+**Beispiel mit Saugrohrdruck und Luftmasse** · Sind beide bei hoher Last in mindestens zwei anderen Aufnahmen im selben Abschnitt niedriger, kann ein eingeschränkter Luftweg an erster Stelle stehen. Dafür dürfen die beiden Treffer keinen Hinweis auf abweichende Bedingungen enthalten. Eine gegenläufige Luftmasse schwächt diese Erklärung ab. Vergleiche dann zuerst die Messkanäle getrennt. Für die Ladedruckregelung wären bei bestätigter Aufladung zeitlich passende Soll- und Istwerte mit gleichem Druckbezug nötig.
+
+**Wann haben die Bedingungen Vorrang?** Weicht zum Beispiel die Geschwindigkeit bei mehreren Treffern deutlich ab, empfiehlt die App zuerst Abschnitte mit ähnlicherem Verlauf. Dafür müssen Mittelwert und Median die Änderung der Geschwindigkeit bestätigen. Eine einzelne Spitze reicht nicht. Fehlende Messwerte stützen keine Ursache.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

@@ -71,6 +71,58 @@ internal static class ManeuverRecurrenceChecks
         check(changed.Findings.Count == 2 && changed.Findings.All(f =>
             f.Hits.All(h => h.ContextChanged) && f.PossibleCause.Contains("Umgebungsbedingungen")),
             "Repeated context changes take priority over an air-path hypothesis");
+        var joint = Review(first, lower, Run(2, 150, 42));
+        check(joint.Findings.Count == 2 && joint.Findings.All(f =>
+            f.Hypotheses[0] is { Rank: 1, Id: "air-path", Support: CauseSupport.Corroborated } &&
+            f.Hypotheses.Single(h => h.Id == "measurement").Support == CauseSupport.Weakened &&
+            f.NextCheck == f.Hypotheses[0].NextCheck && f.PossibleCause == f.Hypotheses[0].Title),
+            "Repeated same-section pressure and airflow support the joint explanation in either channel");
+        check(map.Hypotheses[0].Support == CauseSupport.Compatible &&
+            contrary.Hypotheses.Single(h => h.Id == "air-path") is { Rank: > 1, Support: CauseSupport.Weakened } &&
+            contrary.Hypotheses[0].Id == "measurement",
+            "Counterexamples limit corroboration and conflicting airflow lowers the joint explanation");
+        check(changed.Findings.All(f => f.Hypotheses[0] is { Id: "conditions", Support: CauseSupport.Corroborated }
+            && f.Hits.All(h => h.ContextSignals.SequenceEqual(["speed"]))),
+            "Confirmed changes in the same operating condition move its check to the front");
+        var isolated = Review(first, Run(1, 140), Run(2, 140)).Findings.Single();
+        check(isolated.Hypotheses.Count(h => h.Rank == 1) == 2 &&
+            isolated.Hypotheses.Where(h => h.Rank == 1).All(h => h.Support == CauseSupport.Compatible) &&
+            isolated.Hypotheses.Any(h => h is { Rank: 1, Id: "reference" }) &&
+            isolated.Hypotheses.All(h => h.Id != "air-path"),
+            "A single affected channel cannot distinguish an atypical reference or confirm a restricted air path");
+
+        VisitSnapshot WithRpmSpikes(VisitSnapshot snapshot)
+        {
+            var data = snapshot.Recording!.Value;
+            var frames = data.Frames.Select((f, i) => i >= 4 ? f : f with
+                { Values = f.Values.Select(m => m.Id == "rpm" ? m with { Value = 2560 } : m).ToArray() }).ToArray();
+            return snapshot with { Recording = new(acquisition, data with { Frames = frames }) };
+        }
+        var uncertain = Review(first, WithRpmSpikes(lower), WithRpmSpikes(Run(2, 140, 40)));
+        check(uncertain.Findings.Count == 2 && uncertain.Findings.All(f => f.Hits.All(h =>
+            h.ContextChanged && h.ContextSignals.Count == 0) && f.Hypotheses.All(h => h.Support != CauseSupport.Corroborated)),
+            "A context notice from a mean shift alone cannot corroborate a cause");
+
+        var hypotheses = joint.Findings.Concat(changed.Findings).Append(contrary).Append(isolated).Append(map);
+        check(hypotheses.All(f => f.Hypotheses.Select(h => h.Rank).Distinct().SequenceEqual(
+                Enumerable.Range(1, f.Hypotheses.Select(h => h.Support).Distinct().Count())) &&
+            f.Hypotheses.All(h => h.Reason.Length > 0 && h.Interpretation.Length > 0) &&
+            f.Hypotheses.Select(h => h.NextCheck).Distinct().Count() == f.Hypotheses.Count),
+            "Ranks are dense with ties and every hypothesis has a reason, a distinct check and an interpretation");
+
+        VisitSnapshot AtRest(int minute, double coolant)
+        {
+            var data = Run(minute, 100, speed: 0).Recording!.Value;
+            var values = data.Frames[0].Values.Select(m => m with
+                { Value = m.Id switch { "rpm" => 0, "load" => 0, "coolant" => coolant, _ => m.Value } }).ToArray();
+            var frames = data.Frames.Select(f => f with { Values = values }).ToArray();
+            return visit with { Recording = new(acquisition, data with { Frames = frames }) };
+        }
+        var rest = Review(AtRest(0, 94), AtRest(1, 84), AtRest(2, 85)).Findings.Single();
+        check(rest.MetricId == "coolant" && rest.Hypotheses[0].Id == "stand-time" &&
+            rest.Hypotheses.All(h => !h.Title.Contains("Thermostat")),
+            "An engine-off comparison checks residual heat before interpreting a lower temperature");
+
         var doubleRun = first with { Recording = new(acquisition, template with
             { Frames = [.. first.Recording!.Value.Frames, .. Run(1, 180).Recording!.Value.Frames] }) };
         var doubleLow = lower with { Recording = new(acquisition, template with

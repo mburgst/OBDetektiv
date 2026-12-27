@@ -174,6 +174,10 @@ if ($review.count -ne 2 -or $review.recordings.Count -ne 4 -or $pressureFinding.
 Invoke-OfflineCheck 'visit-recurrence-detail' ($cli + $recurrences + @([string]$pressureFinding[0].number))
 $detail = (Read-Utf8File (Join-Path $logDir 'visit-recurrence-detail.stdout.txt') | ConvertFrom-Json).finding
 if ($detail.hits[1].difference -ne 120 -or !$detail.possibleCause -or !$detail.nextCheck) { throw 'Missing evidence or next check.' }
+$firstCause = $detail.hypotheses[0]
+if ($detail.hypotheses.Count -lt 3 -or $firstCause.rank -ne 1 -or !$firstCause.reason -or !$firstCause.interpretation -or
+    $firstCause.nextCheck -ne $detail.nextCheck -or $pressureFinding[0].leadingCauses[0].id -ne $firstCause.id -or
+    $firstCause.title -ne $detail.possibleCause) { throw 'Inconsistent ranked causes in CLI overview and detail.' }
 Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
 Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1

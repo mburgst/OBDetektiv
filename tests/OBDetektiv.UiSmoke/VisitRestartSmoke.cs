@@ -351,6 +351,20 @@ internal static class VisitRestartSmoke
             review.Evidence.Contains("Schwelle 20 kPa") && !review.CanUseProfile &&
             summary.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == review.Selected.Finding.PossibleCause && t.IsEffectivelyVisible) &&
             store.LoadVisit(saved.Id, null).Index == index, "recurring pressure and airflow findings show their evidence read-only");
+        var list = summary.GetVisualDescendants().OfType<ListBox>().Single(b => b.ItemsSource == review.Causes);
+        var alternative = review.Causes.Single(c => c.Cause.Id == "reference");
+        list.SelectedItem = alternative;
+        Dispatcher.UIThread.RunJobs();
+        Check(review.SelectedCause == alternative &&
+            summary.GetVisualDescendants().OfType<TextBlock>().Any(t =>
+                t.IsEffectivelyVisible && t.Text == alternative.Cause.Interpretation),
+            "selecting a different explanation updates the interpretation of the proposed check");
+        review.Selected = review.Choices.Single(c => c.Finding.MetricId == "maf");
+        Dispatcher.UIThread.RunJobs();
+        Check(list.SelectedIndex == 0 && list.SelectedItem == review.SelectedCause &&
+            review.SelectedCause == review.Causes[0] && review.SelectedCause?.Cause.Rank == 1 &&
+            store.LoadVisit(saved.Id, null).Index == index && !vm.HasPendingVisitChanges,
+            "changing the channel selects its first check without altering the visit");
         File.WriteAllText(AppPaths.Combine("recurrence.id"), saved.Id.ToString());
     }
 

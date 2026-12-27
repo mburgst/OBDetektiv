@@ -1,7 +1,11 @@
 namespace OBDetektiv.Core;
 
 public sealed record ManeuverAssessment(FindingLevel Level, double? Threshold, double? MedianDifference,
-    string Interpretation, string NextCheck);
+    string Interpretation, string NextCheck)
+{
+    // A notice can also mean that the mean and median disagree.
+    internal bool ConfirmedContextShift { get; init; }
+}
 
 // Screening differences between two complete sections, never testing against an ECU target.
 internal static class ManeuverDiagnostics
@@ -65,7 +69,7 @@ internal static class ManeuverDiagnostics
                 "Mittelwert und Median bestätigen die Änderung nicht gemeinsam.",
                 "In den Messdetails einzelne Spitzen, Lastwechsel und die Abtastrate vergleichen.");
         return new(rule.ContextOnly ? FindingLevel.Notice : FindingLevel.Abnormal, threshold, medianChange,
-            rule.Interpretation, rule.NextCheck);
+            rule.Interpretation, rule.NextCheck) { ConfirmedContextShift = rule.ContextOnly };
     }
 
     private static Rule? RuleFor(string id, ManeuverSection section) => id switch
