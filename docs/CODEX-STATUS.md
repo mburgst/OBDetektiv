@@ -1519,3 +1519,34 @@ Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installie
 ### Offen
 
 Startzeiten ohne parallele Prüfläufe erneut messen. Die angenommenen Zeiten mit unabhängig beobachteten Prüfabläufen abgleichen und den manuellen Windows-Klicktest 12w durchführen. Die automatisierten Prüfungen nutzten ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 28.12.2026 · Grenzfälle bei Gegenproben, Batterietest und Zwischenablage
+
+Die 19 lokalen Dateien vom Arbeitsbeginn stimmen mit den entsprechenden Dateien in `1648fbb` überein. Das wurde vor der Integration mit dem gesicherten Git-Baum geprüft. Die neun Produktdateien daraus erreichen in voller Dateilänge 966 von 993 Zweigen (97,28 %) und 955 von 955 Zeilen. Die übrigen zehn Dateien betreffen Dokumentation und Prüfungen.
+
+- Die CLI akzeptierte mit `--available` undefinierte Zahlenwerte wie `64`, `-1` und `basic,64`. Die Prüfung der definierten Einzelquellen verhindert, dass daraus eine ungewollte Auswahl entsteht. Die SQLite-Prüfung mit gültiger Vergleichskennung testet das abgelehnte Speichern, Zeitgrenzen, Notiztext und das Rücksetzen der Auswahl.
+- Der Batterietest unterscheidet einen Abbruch vor dem ersten Byte von einem Zeitlimit. Bereits erfasste Werte bleiben erhalten. Unbekannte Antwortzustände und leere Messreihen nach erfolgreicher Adapterprüfung liefern keinen Erfolg. Die Aufzeichnung und die Liste der erlaubten Anfragen bleiben unverändert.
+- Im Desktop ersetzen Kopierfehler die vorige Erfolgsmeldung. Geprüft wurden auch gesperrte lokale Dateien, unveränderte Eingaben, zurückgestellte Gegenproben, verspätete Ereignisse aus einem geschlossenen Entwurf und der Wechsel von Zeitlimit und Quellen. Synthetische Spuren decken negative und ausstehende Folgeantworten, Lücken in der Referenz sowie gemischte Profile und Evidenzrevisionen ab.
+
+### Lokale Prüfung unter Windows x64
+
+- `dotnet --info` mit SDK 10.0.116, Restore aus dem lokalen Paketbestand. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal` und der nachfolgende Build der ergänzten UI-Tests bestanden mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./tools/check-cli-coverage.ps1` auf `7d34471` mit 540 CLI-Grenzprüfungen, 70 synthetischen Beispielen und 210 Offline-Schritten. Die CLI-Quellen und die CLI-Prüfskripte blieben danach unverändert. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` wiederholte die 210 Schritte auf dem korrigierten Produktstand `821fba8` mit 6.837 C#- und 2.463 UI-Prüfungen.
+- `pwsh -NoProfile -File ./tools/check-coverage.ps1` auf `39b06cc` einschließlich der letzten UI-Testfälle mit 6.837 C#-Prüfungen, 2.465 UI-Prüfungen und elf Neustartphasen. Die Tabelle summiert die LCOV-Zähler der vier Hauptmodule und der separaten CLI. Keine zusätzlichen Ausschlüsse.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale Windows-Version. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` maß ohne parallele eigene Prüfläufe 2.495, 1.386 und 1.103 ms bis zum Fenster und 2.672, 1.588 und 1.291 ms bis zur Navigation einschließlich UI-Automatisierung. Alle drei Läufe stellten die normale Priorität wieder her und schlossen fehlerfrei. Die früher beobachteten Überschreitungen unter hoher Last bleiben relevant.
+- `tools/verify_source.py`, `tools/check_docs.py`, sieben Python-Tests und `git diff --check` bestanden.
+
+| Modul | Zweige vorher | Zweige jetzt | Treffer / Zweige | Zeilen | Treffer / Zeilen |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 95,32 % | 95,54 % | 4.713 / 4.933 | 99,21 % | 7.241 / 7.299 |
+| Core | 94,35 % | 94,85 % | 13.787 / 14.535 | 99,58 % | 10.538 / 10.582 |
+| History | 95,93 % | 95,93 % | 424 / 442 | 100,00 % | 615 / 615 |
+| J2534 | 86,83 % | 86,83 % | 2.163 / 2.491 | 91,13 % | 1.613 / 1.770 |
+| CLI | 86,17 % | 86,45 % | 1.824 / 2.110 | 83,73 % | 926 / 1.106 |
+| Gesamt | 93,11 % | 93,47 % | 22.911 / 24.511 | 97,95 % | 20.933 / 21.372 |
+
+Vergleich mit der vorigen Gesamtmessung zu `9eac615`. Die Zahl offener Zweige sank von 1.679 auf 1.600, im Desktop von 229 auf 220. Alle Zweige in `CountercheckEffort.cs` (51), `VisitCountercheckSettings.cs` (16) und `ManeuverCountercheck.cs` (92) wurden erreicht. In `CountercheckBenefit.cs` wurden 57 von 58 Zweigen erreicht.
+
+### Offen
+
+Die verbleibenden Zweige enthalten unter anderem defensive Zustandsprüfungen, generierten Code und native Treiberpfade. Ihre Offline-Erreichbarkeit ist nicht abschließend klassifiziert. Als Nächstes prüfen, welche Fehler bei der Fenstererstellung und welche weiteren Zustandswechsel im Desktop reproduzierbar sind. Die simulierten Prüfungen ersetzen weder den manuellen Klicktest 12w noch die Abnahme am GD101 und Q5. Alle Änderungen und Berichte blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung der Preview.

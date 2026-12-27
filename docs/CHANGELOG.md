@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Kurzbericht und Werkstatttext** · Ist die Zwischenablage nicht verfügbar, ersetzt ein Hinweis die frühere Erfolgsmeldung. Bei einem Schreibfehler zeigt der Desktop den Grund für den betroffenen Text an.
+
+- **Gegenproben in der CLI** · `--available` weist auch unbekannte numerische Werte in Quellenlisten zurück. Eine ungültige Auswahl lässt gespeicherte Prüfergebnisse unverändert.
+
+- **Batterietest** · Bei einer unterbrochenen Verbindung bleibt der Abbruch auch ohne Antwortbytes erkennbar. Frühere Messwerte bleiben erhalten. Eine leere Messreihe nach erfolgreicher Adapterprüfung oder ein unbekannter Antwortstatus kann keinen erfolgreichen Test mehr vortäuschen.
+
 - **Prüfzeit und verfügbare Messquellen** · Der Prüfplan schätzt den Aufwand für jede Gegenprobe. Er empfiehlt die passende Gegenprobe mit dem größten diagnostischen Nutzen und bevorzugt bei gleichem Nutzen die kürzere. Zurückgestellte Aufgaben bleiben mit Begründung sichtbar. Desktop und CLI verwenden dieselben Regeln.
 
 - **Gegenproben nach Nutzen ordnen** · Der Prüfplan empfiehlt die nächste Gegenprobe und zeigt, wie sich die beiden möglichen eindeutigen Antworten auf die Rangfolge auswirken würden. Fehlende Vergleichswerte und gleichwertige Alternativen bleiben sichtbar. Die CLI liefert Priorität, Begründung und die Kennung der Empfehlung.
