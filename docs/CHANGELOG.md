@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Diagnosedaten** · Unvollständige ELM-Antworten und widersprüchliche Zeitangaben werden beim Einlesen abgewiesen. Nach einer ungültigen Mode-03-Antwort bleibt sichtbar, dass keine Aussage über Fehlerfreiheit möglich ist.
+- **Wartungsplan und Berichte** · Nicht darstellbare Folgetermine werden beim Bearbeiten erkannt. Das Fahrdiagramm entfällt bei unbrauchbarer Achsenskalierung. Die gespeicherten Werte bleiben erhalten.
+- **Offline-Tests** · Synthetische Antworten prüfen die Desktop-Freigaben, den Abbruch und die feste Reihenfolge der Motorabfragen. Weitere Tests decken unter anderem fehlende Messwerte, Zündzyklen, lokale Datenbankeinträge, Archivgrenzen und die CLI ab.
+
 - **Start unter Windows** · Beim Öffnen entsteht zunächst nur die Übersicht. Weitere Seiten werden beim ersten Aufruf erstellt und behalten ihren Zustand. Für Windows x64 bereitet `.\start.ps1 -Prepare` einen lokalen ReadyToRun-Build vor. [Startzeiten messen](DEVELOPMENT-CHECKS.md#windows-x64-startup).
 - **Fahrzeughistorie** · Fehlt der letzte Status der Motorkontrollleuchte, bleibt er unbekannt. Ein Zähler an seiner Messgrenze liefert keinen Beleg für einen Rückgang oder eine Abweichung vom Kilometerstand.
 - **Freigaben** · Abwählen und Wechseln des ELM-Anschlusses verwerfen auch die Zustimmung zu Live-Messung, Batterietest und Fahrzeugdaten. Die Offline-Prüfungen decken den Bindungswechsel, fehlerhafte gespeicherte Beobachtungen, unterbrochene Antworten, CSV-Grenzen, fehlende Signalphasen und ungültige CLI-Argumente ab.

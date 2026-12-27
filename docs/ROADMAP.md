@@ -2,6 +2,8 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
+- **Testabdeckung** · Die [Offline-Prüfungen](DEVELOPMENT-CHECKS.md) testen die Desktop-Freigaben und die Motorabfragen mit vorbereiteten Antworten. Offene Softwarefälle anhand der LCOV-Dateien priorisieren. Native Treiberfreigabe und tatsächliches Fahrzeugverhalten bleiben eigene Abnahmeschritte.
+
 - **Offline umgesetzt** aus der [Codeprüfung](REVIEW-2026-12-26.md). [Termine und adaptive Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md) mit automatischer lokaler Speicherung geänderter Termine, einer Versionshistorie mit Vorschau, Vergleich zweier Stände einschließlich aller Messabweichungen mit Filter und Seitenwahl sowie Wiederherstellung als neuem Stand, Prüfung beim Schließen und einem Wiederherstellungsangebot nach unerwartetem Programmende, getrennter Einwilligung, profilbezogenen Verläufen, gemeinsam genutzten Auswertungen, Intervallverbrauch, Messqualität, Gegenbefunden, Betriebsbedingungen und Zyklusserien.
 - **Nächste Abnahme** an privaten Referenzaufnahmen prüfen, wie viele Druckpaare mit echten Einzelzeiten tatsächlich nutzbar sind. Vor einer Änderung der strengen Zeitgrenze die konkrete Messfrage und die beobachteten Abstände dokumentieren. Eine belastbare GRA-Aussage setzt unabhängig belegte Identitäten, Definitionen und Bedienphasen voraus. Freigabe für echte Hardware vorher einholen.
 

@@ -78,6 +78,14 @@ py -3.12 -B tools/distribution_sbom.py $archive $expectedSha256 $output
 
 The sidecar augments the embedded SBOM with hashes of the documentation, licenses and SBOM itself. It preserves the native linkage limitations. It does not modify the candidate or publish an asset.
 
+## What the offline branch tests cover
+
+The desktop smoke suite uses a test implementation of `IDesktopWorker` to check approvals, cancellation, driver and port mismatches, malformed responses, and loss of a confirmed close. It creates a zero-byte marker in the temporary profile. The test implementation never starts it. The application constructor still selects the production client. The response fixtures run on Windows.
+
+`EngineSessionChecks` feeds the existing fixed session sequence through the real receive loop using synthetic delivery envelopes and a virtual clock. It verifies request order, the single-write rule, pending and late replies, and stops on incomplete bitmaps. These tests do not load a driver or establish a vehicle route. The offline checks also validate archived input, missing samples, report provenance, comparison thresholds and consistency between SQLite metadata and payloads.
+
+For a combined local result, use the four-module LCOV report and the separate CLI LCOV report from the same CLI sources. Sum the covered and total counts before dividing. Keep generated branches and native integration paths in the denominator. The files identify uncovered locations, but they do not establish which branches require physical hardware.
+
 ## Before packaging
 
 ```powershell
