@@ -179,13 +179,13 @@ internal static class ManeuverSuggestionChecks
         check(extension.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } future &&
             future.Reason.Contains("automatische Auswertung"), "An unfamiliar cause remains open");
 
-        ManeuverRecurrence Idle(double coolant, int sections, bool loadAlsoChanges) => Compare((r, s) =>
+        ManeuverRecurrence Idle(double coolant, int sections, bool loadAlsoChanges, bool shiftIdleSpeed = false) => Compare((r, s) =>
         {
             var d = Drive();
             if (s == 0)
             {
                 d["speed"] = 0;
-                d["rpm"] = r == 0 || sections > 1 ? 800 : 920;
+                d["rpm"] = shiftIdleSpeed && r != 0 ? 920 : 800;
                 d["load"] = 20;
                 d["coolant"] = coolant;
                 d["fuel-rate"] = r == 0 ? 1 : 1.5;
@@ -193,7 +193,7 @@ internal static class ManeuverSuggestionChecks
             else d["fuel-rate"] = loadAlsoChanges && r != 0 ? 11 : 8;
             return d;
         }, sections: sections);
-        var idleOnly = Idle(88, 1, false);
+        var idleOnly = Idle(88, 1, false, shiftIdleSpeed: true);
         check(Suggest(idleOnly, "rpm", "idle").Reason.Contains("Klimabetrieb") &&
             Suggest(idleOnly, "rpm", "conditions").Outcome == CheckOutcome.Inconclusive,
             "Idle speed cannot disclose accessory load");
@@ -350,6 +350,70 @@ internal static class ManeuverSuggestionChecks
         }, sections: 2);
         check(Suggest(drivingShift, "fuel-rate", "fuel-demand").Outcome == CheckOutcome.Inconclusive,
             "Stable consumption under load needs comparable driving conditions");
+
+        var notice = pressure with { Notices = 1 };
+        check(notice.Plan.Suggestion is { Outcome: CheckOutcome.Inconclusive } ambiguous &&
+            ambiguous.Reason.Contains("kein einheitliches Muster"),
+            "A further recording with disagreement between mean and median prevents a favorable verdict");
+        var differentRpm = Compare((r, s) =>
+        {
+            var d = Air(r, s);
+            d["rpm"] = r switch { 0 => 2100, 1 => 1950, _ => 2250 };
+            return d;
+        }, rows: 4);
+        check(Suggest(differentRpm, "map", "reference").Reason.Contains("untereinander"),
+            "Peers within 150 rpm of the original can be outside the 250 rpm window of each other");
+        check(Suggest(same, "map", "reference").Reason.Contains("Abweichende") &&
+            Suggest(biased, "map", "reference").Reason.Contains("beiden Treffer"),
+            "Stationary zero rpm is compatible while shifted ambient pressure is not");
+
+        var noBarometer = Compare((r, s) =>
+        {
+            var d = Air(r, s);
+            if (s == 0) d.Remove("baro");
+            return d;
+        }, sections: 2);
+        check(Suggest(noBarometer, "map", "air-path").Reason.Contains("Umgebungsdruck"),
+            "A lower-load barometer cannot replace the missing high-load measurement");
+        var differentPressure = Compare((r, _) =>
+        {
+            var d = Drive();
+            d["baro"] = r == 0 ? 100 : 110;
+            d["egr-error"] = r == 0 ? 0 : 14;
+            d["fuel-rate"] = r == 0 ? 8 : 11;
+            return d;
+        });
+        check(Suggest(differentPressure, "egr-error", "conditions").Reason.Contains("vollständig abgleichen") &&
+            Suggest(differentPressure, "egr-error", "egr-control").Reason.Contains("vergleichbaren Bedingungen"),
+            "A changed pressure context also limits EGR comparisons with stable command and airflow");
+        check(Suggest(differentPressure, "fuel-rate", "fuel-demand").Reason.Contains("warmer Leerlauf"),
+            "A driving-only comparison cannot identify idle demand");
+        check(Suggest(Idle(88, 2, false, shiftIdleSpeed: true), "fuel-rate", "fuel-demand").Reason.Contains("nicht eindeutig"),
+            "A changed idle speed prevents attribution even with stable driving consumption");
+
+        check(Suggest(unchanged, "egr-error", "conditions").Outcome == CheckOutcome.Contradicts,
+            "Stable measured conditions argue against a context explanation for changed EGR feedback");
+        check(Suggest(changed, "maf", "conditions").Outcome == CheckOutcome.Supports &&
+            Suggest(joint, "maf", "conditions").Outcome == CheckOutcome.Contradicts,
+            "An EGR command change is evidence for a context change in airflow comparisons");
+        var unknownPressure = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r != 0) d["maf"] = 80;
+            d.Remove("baro");
+            return d;
+        });
+        check(Suggest(unknownPressure, "maf", "air-control").Outcome == CheckOutcome.Inconclusive &&
+            Suggest(unknownPressure, "maf", "conditions").Outcome == CheckOutcome.Inconclusive,
+            "Missing ambient pressure prevents a negative verdict based on otherwise stable conditions");
+        var egrContext = Compare((r, _) =>
+        {
+            var d = Drive();
+            if (r != 0) { d["maf"] = 80; d["baro"] = 110; }
+            return d;
+        });
+        check(Suggest(egrContext, "maf", "air-control").Outcome == CheckOutcome.Inconclusive,
+            "An ambient pressure shift prevents attributing higher airflow to the control system");
 
         var mixture = Suggest(limited, "stft1", "mixture");
         check(mixture.Outcome == CheckOutcome.Inconclusive && mixture.Evidence.Contains("Bank 1") &&
