@@ -110,9 +110,33 @@ internal static partial class OfflineWorkflows
         check(vm.LocalDataStatus.Length == 0, "unarmed-delete-blocked", "");
         if (!AppPaths.IsOverridden || !Path.GetFullPath(vm.BatteryHistoryPath()).StartsWith(AppPaths.Root))
             throw new InvalidOperationException("History isolation");
+        var export = DesktopFiles.DefaultPath("offline-test.html");
+        if (export.Length > 0)
+        {
+            if (Path.GetDirectoryName(export) != AppPaths.Combine("private"))
+                throw new InvalidOperationException("Export isolation");
+            check(DesktopFiles.PrepareExport(export) == export && Directory.Exists(Path.GetDirectoryName(export)),
+                "default-export-creates-private-folder", "");
+        }
+        var batteryPath = vm.BatteryHistoryPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(batteryPath)!);
+        if (!File.Exists(batteryPath)) File.WriteAllText(batteryPath, "[]");
+        if (OperatingSystem.IsWindows())
+        {
+            using var locked = File.Open(batteryPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            vm.LocalDataDeleteArmed = true;
+            Run(vm.DeleteBatteryHistoryCommand);
+            check(!vm.LocalDataDeleteArmed && vm.LocalDataStatus.StartsWith("Nicht gelöscht") && File.Exists(batteryPath),
+                "locked-history-delete-preserves-data-and-consumes-confirmation", vm.LocalDataStatus);
+        }
         vm.LocalDataDeleteArmed = true;
         Run(vm.DeleteBatteryHistoryCommand);
-        check(!vm.LocalDataDeleteArmed && vm.LocalDataStatus.Length > 0, "battery-delete-once", "");
+        check(!vm.LocalDataDeleteArmed && vm.LocalDataStatus == "Batterie-Verlauf gelöscht." && !File.Exists(batteryPath),
+            "battery-delete-once", vm.LocalDataStatus);
+        vm.LocalDataDeleteArmed = true;
+        Run(vm.DeleteBatteryHistoryCommand);
+        check(!vm.LocalDataDeleteArmed && vm.LocalDataStatus.Contains("keinen Batterie-Verlauf"),
+            "empty-history-delete-is-distinct", vm.LocalDataStatus);
         vm.LocalDataDeleteArmed = true;
         Run(vm.DeleteVehicleHistoryCommand);
         check(!vm.LocalDataDeleteArmed && vm.LocalDataStatus.Contains("0 Lesung"), "simulation-not-archived", vm.LocalDataStatus);
@@ -172,10 +196,17 @@ internal static partial class OfflineWorkflows
             "reference-grants-no-access", vm.DossierStatus);
         check(vm.DossierReferenceCaption.StartsWith("Zugeordnet") && vm.DossierReferenceText.Length>0 &&
             vm.DossierVehicleProfileText.Contains(profile.Id), "case-presents-bound-reference",vm.DossierReferenceCaption);
+        vm.DossierDefinitionPath = null!;
+        Run(vm.DossierCheckDefinitionsCommand);
+        check(!vm.DossierCanCheckDefinitions && vm.DossierDefinitionPath == "" && vm.DossierDefinitionStatus == "",
+            "missing-definition-file-cannot-authorize-a-match", vm.DossierDefinitionStatus);
         vm.DossierDefinitionPath = Example("definitions-demo.json");
         Run(vm.DossierCheckDefinitionsCommand);
         check(vm.DossierDefinitionStatus.Contains("unbestätigtes Profil") && !vm.CanQueryRoute,
             "definition-offline-only", vm.DossierDefinitionStatus);
+        var matched = vm.DossierDefinitionStatus;
+        vm.DossierDefinitionPath = Example("definitions-demo.json");
+        check(vm.DossierDefinitionStatus == matched, "same-definition-keeps-current-comparison", matched);
         vm.DossierDefinitionPath = vm.HistoryInputPath;
         check(vm.DossierDefinitionStatus.Length == 0, "definition-selection-invalidates", "");
         Run(vm.DossierCheckDefinitionsCommand);
@@ -185,6 +216,10 @@ internal static partial class OfflineWorkflows
         vm.DossierRecheckAfterConditions = "synthetic B";
         Run(vm.DossierRefreshRecheckCommand);
         check(vm.DossierRecheckAvailable && vm.DossierRecheckSummary.Contains("synthetic B"), "case-recheck-context", vm.DossierRecheckSummary);
+        var comparison = vm.DossierRecheckSummary;
+        vm.DossierRecheckBeforeConditions = "synthetic A";
+        vm.DossierRecheckAfterConditions = "synthetic B";
+        check(vm.DossierRecheckSummary == comparison, "unchanged-conditions-do-not-discard-result", vm.DossierRecheckSummary);
         vm.DossierRecheckAfterConditions = new string('X', CruiseRecheckPlan.MaxConditionsLength + 1);
         Run(vm.DossierRefreshRecheckCommand);
         check(vm.DossierRecheckSummary.Contains("konnte nicht"), "case-recheck-length", vm.DossierRecheckSummary);

@@ -5,6 +5,29 @@ using OBDetektiv.History;
 
 internal static partial class OfflineWorkflows
 {
+    internal static void LogUnavailable(string dataRoot, Action<bool, string> check)
+    {
+        if (!AppPaths.IsOverridden || AppPaths.Root != dataRoot)
+            throw new InvalidOperationException("Temporary profile required.");
+        const string variable = "OBDETEKTIV_OPERATION_LOG";
+        var prior = Environment.GetEnvironmentVariable(variable);
+        var path = OperationalLog.DefaultDirectory;
+        // A regular file in place of the log directory simulates an inaccessible destination.
+        using (File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, "1");
+            check(OperationalLog.Enabled &&
+                !OperationalLog.Record(OperationCategory.OtherWorker, OperationOutcome.Completed, 1) &&
+                new FileInfo(path).Length == 0, "logging-failure-does-not-block-or-overwrite");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, prior);
+            File.Delete(path);
+        }
+    }
+
     private static void GarageFiles(MainViewModel vm, string dir, Action<bool,string,string> check)
     {
         if (!AppPaths.IsOverridden) throw new InvalidOperationException("Temporary profile required.");

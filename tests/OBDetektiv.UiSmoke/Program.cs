@@ -34,6 +34,7 @@ var sink = new BindingErrorSink();
 try
 {
     OfflineWorkflows.StartupCleanup((ok, name) => Check(ok, name));
+    OfflineWorkflows.LogUnavailable(dataRoot, (ok, name) => Check(ok, name));
     using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
     session.Dispatch(() =>
     {

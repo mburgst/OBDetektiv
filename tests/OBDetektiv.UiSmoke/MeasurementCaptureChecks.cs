@@ -50,6 +50,7 @@ internal static class MeasurementCaptureChecks
         var answered = finding.Hypotheses.Select(h =>
             h.WithResult(new(CheckOutcome.Inconclusive, "Original note", DateTimeOffset.UnixEpoch))).ToArray();
         var finished = report with { Findings = [finding with { Hypotheses = answered }] };
+        ResourceSelection(finished, check);
         int visits = 0;
         ManeuverCountercheck? opened = null;
         void Navigate(VisitCheckGuide owner, ManeuverCountercheck? review)
@@ -146,6 +147,68 @@ internal static class MeasurementCaptureChecks
             "aligning-the-draft-removes-the-warning-without-changing-history");
     }
 
+    private static void ResourceSelection(ManeuverRecurrence finished, Action<bool, string> check)
+    {
+        static void NoSave(VisitCheckGuide _) => throw new Exception("Changing filters cannot save an answer");
+        ManeuverCountercheck? opened = null;
+        var guide = new VisitCheckGuide(finished, 1, NoSave, (_, item) => opened = item);
+        var settings = guide.Settings;
+        var original = guide.Plan;
+        var flags = settings.Sources.Select(s => s.Source).ToArray();
+        check(flags.Distinct().Count() == 6 && !flags.Contains(CountercheckSource.None) &&
+            !flags.Contains(CountercheckSource.All) && flags.Aggregate((a, b) => a | b) == CountercheckSource.All &&
+            settings.Sources.All(s => s.Label == CountercheckEffort.Describe(s.Source)),
+            "every-individual-source-has-its-own-switch-and-label");
+        int updates = 0;
+        guide.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(guide.Plan)) updates++; };
+        settings.Limit = null!;
+        settings.Limit = new(12);
+        settings.Limit = settings.Limit;
+        check(updates == 0 && guide.Plan == original && guide.SettingsSummary.Contains("Ohne Zeitlimit") &&
+            settings.Sources.Select(s => s.Label).Distinct().Count() == 6, "empty-unknown-and-unchanged-limits-ignored");
+
+        guide.Note = "pending";
+        guide.CountercheckCommand.Execute("next");
+        settings.Limit = new(3);
+        check(updates == 1 && guide.SettingsSummary.Contains("Bis 3 Min.") &&
+            guide.Countercheck?.Effort is { Source: CountercheckSource.Context, Minutes: 3 } &&
+            guide.Effort.StartsWith("Ca. 3 Min.") && !guide.BrowsingAlternatives && guide.Note == "pending",
+            "budget-restarts-at-first-eligible-check-without-losing-draft");
+        foreach (var choice in settings.Sources)
+        {
+            choice.Available = false;
+            choice.Available = false;
+        }
+        check(updates == 7 && guide.SettingsSummary.Contains("0 von 6") && !guide.CanOpenCountercheck &&
+            guide.Plan.RecommendedCountercheckId == null && guide.CountercheckHeading.Contains("Keine passende") &&
+            guide.CountercheckPosition.StartsWith("Zurückgestellt · 1 von"), "deselecting-all-sources-clears-priorities-once");
+        guide.Note = "";
+        guide.CountercheckCommand.Execute("next");
+        guide.CountercheckCommand.Execute("recommended");
+        guide.CountercheckCommand.Execute("open");
+        check(opened != null && opened == guide.Plan.Counterchecks[1] && !guide.BrowsingAlternatives &&
+            guide.Effort.Contains(opened.DeferredReason!) && guide.CountercheckPosition.Contains("2 von"),
+            "deferred-check-can-be-reviewed-but-has-no-recommended-shortcut");
+        var review = new VisitCheckGuide(finished, 1, NoSave, (_, _) => { }, opened, settings);
+        check(review.Reviewing && review.Effort == guide.Effort && review.Benefit == guide.Benefit &&
+            review.SettingsSummary == guide.SettingsSummary && review.Note == "Original note" && !review.CanSubmit,
+            "manual-review-retains-constraints-and-original-result");
+        settings.Limit = settings.Limits[0];
+        foreach (var source in settings.Sources) source.Available = true;
+        check(updates == 14 && guide.Plan.RecommendedCountercheckId == original.RecommendedCountercheckId &&
+            guide.SettingsSummary.Contains("6 von 6") && guide.Plan.Completed.SequenceEqual(original.Completed),
+            "restoring-sources-keeps-completed-checks");
+
+        var empty = finished with { Findings = [finished.Findings.Single() with { Hits = [] }] };
+        var unavailable = new VisitCheckGuide(empty, 1, NoSave, (_, _) => { });
+        unavailable.Settings.Limit = new(5);
+        check(unavailable.SettingsSummary.Contains("Bis 5 Min.") &&
+            unavailable.Countercheck is { Capture: null, Effort.Minutes: null } &&
+            unavailable.Effort.StartsWith("Keine Erfassung") && !unavailable.Effort.Contains("Min.") &&
+            unavailable.Benefit.Contains("Abschnittswerte") && unavailable.Plan.RecommendedCountercheckId == null,
+            "unavailable-capture-never-displays-a-zero-minute-estimate");
+    }
+
     internal static void Verify(string root, Action<bool, string> check)
     {
         var report = Create(root);
@@ -153,6 +216,8 @@ internal static class MeasurementCaptureChecks
         CountercheckNavigation(report, Number("rail"), check);
         var guide = new VisitCheckGuide(report, Number("map"),
             _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
+        check(!guide.HasCounterchecks && guide.Effort == "" && guide.CountercheckPosition == "" && guide.Benefit == "",
+            "unanswered-plan-does-not-display-countercheck-details");
         var draft = guide.Capture!;
         var plan = draft.Plan;
         var good = Path.Combine(root, "capture.json");

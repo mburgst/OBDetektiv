@@ -30,6 +30,9 @@ internal static partial class OfflineWorkflows
         vm.MeasurementB=75;
         check(ReferenceEquals(selected,vm.ExportMeasurement()),"ignore-invalid-or-unchanged-track",vm.MeasurementStatus);
         vm.MeasurementReference="10";
+        var anchored=vm.ExportMeasurement();
+        vm.MeasurementReference="10";
+        check(ReferenceEquals(anchored,vm.ExportMeasurement()),"same-reference-keeps-reviewed-measurement",vm.MeasurementStatus);
         vm.MeasurementMetric4=1;
         check(vm.MeasurementReference=="10","keep-primary-reference",vm.MeasurementStatus);
         vm.MeasurementMetric1=0;
