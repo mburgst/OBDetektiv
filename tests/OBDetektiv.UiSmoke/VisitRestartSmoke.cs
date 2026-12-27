@@ -54,6 +54,7 @@ internal static class VisitRestartSmoke
                 case "version-restart":
                     VerifyVersions(vm);
                     CheckSeriesPages(window, vm);
+                    MeasurementCaptureChecks.Create(root);
                     break;
                 case "interrupt": Interrupt(vm); break;
                 case "recover": Recover(window, vm); break;

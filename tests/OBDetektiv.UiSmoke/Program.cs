@@ -258,6 +258,7 @@ try
         Check(true, "visit-autosave-during-write");
         VisitRestartSmoke.CheckRecoveryMarkers(dataRoot);
         Check(true, "visit-recovery-marker-validation");
+        MeasurementCaptureChecks.Verify(dataRoot, (ok, name) => Check(ok, name));
         OfflineWorkflows.WorkerResponses(dataRoot,Check);
         OfflineWorkflows.LateEvents(window,dataRoot,Check);
         OfflineWorkflows.ServiceInput(Check);

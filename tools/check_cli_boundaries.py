@@ -476,6 +476,18 @@ def run(work):
     require(history("list", profile) == [])
     require(history("delete-vehicle", profile, "--confirm")["deleted"] and not history("vehicles"))
     require("synthetic-only" in history("show", note, db="copy.db")["payload"])
+    # Reuse the isolated backup. A manual note cannot be used as evidence in a fault comparison.
+    history("fault-case", note, note, db="copy.db", refuse="InvalidDataException")
+    history("compare", note, note, db="copy.db", refuse="InvalidDataException")
+    history("compare", note, note, "rpm", db="copy.db", refuse="InvalidDataException")
+    history("advise", note, "cruise", db="copy.db", refuse="InvalidDataException")
+    require(history("list-dossier-references", profile, db="copy.db") == [])
+    simulated = history("import", profile, "cruise", "cruise.json", "Demo", db="copy.db")
+    advice = history("advise", simulated["id"], "cruise", db="copy.db")
+    require(advice["historical"] is True and advice["entryId"] == simulated["id"])
+    history("import", profile, "cruise", "cruise.json", "Demo", "120", db="copy.db")
+    history("import", profile, "cruise", "cruise.json", "Demo", "120", "extra", db="copy.db",
+            refuse="ArgumentException")
     print(f"Passed {count} CLI process checks including expected refusals.")
 
 
