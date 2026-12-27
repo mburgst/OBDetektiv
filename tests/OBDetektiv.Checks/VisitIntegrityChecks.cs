@@ -20,6 +20,38 @@ internal static class VisitIntegrityChecks
             var visit=new VisitSnapshot(Guid.NewGuid(),null,DateTimeOffset.UnixEpoch,VisitOrigin.Empty,
                 "","first","","","",null,"",null,null,null,null);
             check(store.VisitVersions(visit.Id,null).Count==0 && !File.Exists(path),"Listing never creates a visit database");
+            var missing = new HistoryStore(Path.Combine(dir.FullName, "missing.db"));
+            var id = Guid.NewGuid().ToString("N");
+            var manual = DiagnosticDossier.NewCruise(SignalMatrix.Template, "unknown");
+            Reject(() => missing.BindDossierVehicle(manual, id), "Binding requires an existing vehicle database");
+            Reject(() => missing.AttachDossierReference(manual, id), "A reference needs an assigned case");
+            Reject(() => missing.AttachDossierReference(manual with { VehicleProfileId = id }, id),
+                "A reference cannot be loaded from a missing database");
+            check(!File.Exists(missing.DatabasePath), "Failed associations do not create an empty database");
+            var oldPath = Path.Combine(dir.FullName, "original.db");
+            var old = new HistoryStore(oldPath);
+            old.AddVehicle("test", "test", "test", 2010, "unknown");
+            var before = File.ReadAllBytes(oldPath);
+            check(old.VisitVersions(visit.Id, null).Count == 0, "Original history has no archived visits");
+            Reject(() => old.LoadVisit(visit.Id, null), "Original history contains no visit payload");
+            Reject(() => old.RestoreVisitVersion(visit.Id, null, 1, 2), "Cannot restore from the original history schema");
+            check(File.ReadAllBytes(oldPath).SequenceEqual(before), "Visit queries do not migrate an old database");
+            try { old.LoadVisit(visit.Id, null, 0); check(false, "Zero visit number"); }
+            catch (ArgumentOutOfRangeException) { check(true, "Revision numbering starts at one"); }
+            foreach (var number in new[] { 0, 2, 3 })
+            {
+                try { old.InspectVisitVersions(visit.Id, null, number, 2); check(false, "Invalid revision pair"); }
+                catch (InvalidOperationException) { check(true, "Reject invalid comparison order " + number); }
+                try { old.RestoreVisitVersion(visit.Id, null, number, 2); check(false, "Invalid restore target"); }
+                catch (InvalidOperationException) { check(true, "Reject invalid restore order " + number); }
+            }
+            try { HistoryBackup.Copy(oldPath, oldPath); check(false, "Backup to same file"); }
+            catch (IOException) { check(true, "Backup cannot replace its own source"); }
+            foreach (var stamp in new[] { "2026-03-19T13:42:00.123", "2026-03-19T13:42:00+0100",
+                "2026-03-19T13:42:00-11X00", "2026-02-31T12:00:00Z" })
+                Reject(() => HistoryStore.ParseCapture(stamp), "Invalid capture time " + stamp);
+            check(HistoryStore.ParseCapture("2026-03-19T13:42:00-04:00") ==
+                HistoryStore.ParseCapture("2026-03-19T17:42:00Z"), "Explicit negative offset preserves the instant");
             store.SaveVisit(visit,0);
             store.SaveVisit(visit with { Notes="current" },1);
 
@@ -58,6 +90,15 @@ internal static class VisitIntegrityChecks
                 Reject(()=>store.LoadVisit(visit.Id,null),"Current index and payload disagree: "+change);
                 Execute("UPDATE visits SET "+undo);
             }
+            // The column values can be individually well formed but still contradict the payload.
+            var foreignId = Guid.NewGuid();
+            Execute($"UPDATE visits SET id='{foreignId:N}'");
+            Reject(() => store.LoadVisit(foreignId, null), "Valid but conflicting visit id");
+            Execute($"UPDATE visits SET id='{visit.Id:N}',vehicle_id='{id}'");
+            Reject(() => store.LoadVisit(visit.Id, id), "Valid but conflicting vehicle id");
+            Reject(() => HistoryBackup.Verify(path), "Reject a database with an orphaned visit");
+            Execute("UPDATE visits SET vehicle_id=NULL");
+            check(HistoryBackup.Verify(path).Integrity == "ok", "Fixture valid again after restoring vehicle link");
             Execute("CREATE TEMP TABLE pristine AS SELECT * FROM visit_versions");
             foreach (var change in new[] { "size=0","size=16777217","size=1","size=size+1","blocks=zeroblob(0)",
                 "blocks=zeroblob(33)","blocks=zeroblob(16417)","blocks=zeroblob(32)","digest=zeroblob(31)",
@@ -78,6 +119,11 @@ internal static class VisitIntegrityChecks
             check(HistoryAdvice.Review(store,cruise.Id,"cruise").Historical,"No-data cruise session remains historical");
             Reject(()=>HistoryAdvice.Review(store,cruise.Id,"battery"),"Incompatible history topic");
             Reject(()=>HistoryFaultCases.Create(store,demo.Id,cruise.Id),"Different entry types cannot establish a fault timeline");
+            // Unknown future schemas cannot be opened, copied or silently converted.
+            Execute("PRAGMA user_version=999");
+            Reject(() => HistoryBackup.Verify(path), "Unknown schema cannot be certified");
+            try { store.Vehicles(); check(false, "Unknown schema opened"); }
+            catch (NotSupportedException) { check(true, "Unknown schema refused before reading vehicles"); }
         }
         finally { dir.Delete(true); }
     }

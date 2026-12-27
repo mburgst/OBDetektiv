@@ -15,6 +15,25 @@ internal static class StandSessionChecks
         var a=StandSessions.Example("A");
         var b=StandSessions.Example("B");
         var pair=StandSessions.Review(a,b);
+        var utf8 = Encoding.UTF8.GetBytes(ReportJson.Serialize(a));
+        var bom = StandSessions.Parse([..Encoding.UTF8.Preamble, ..utf8]);
+        check(bom.CycleId == a.CycleId && StandSessions.Review(bom).A.Revision == pair.A.Revision,
+            "An optional UTF-8 preamble keeps stand evidence unchanged");
+        Reject(() => StandSessions.Review(b with { IgnitionUtc = "2026-01-02T08:29:00Z" }, a),
+            "an overlap when the later cycle is selected first");
+        Reject(() => StandSessions.Review(a with { ReportedCruise = "failed" }), "changed function within a linked cycle");
+        Reject(() => StandSessions.Review(a with { Supply = null, IgnitionUtc = "2026-01-02T08:31:00Z" }),
+            "signals alone already precede ignition");
+        var at = DateTimeOffset.Parse("2026-01-02T08:26:00Z");
+        var conflict = new SupplyReview("simulation",
+            [new(at, 12.5m, "within-development-limits"), new(at, 12.4m, "within-development-limits")],
+            12.4m, 12.5m, "Synthetic duplicate time");
+        var duplicate = StandSessions.Review(a with { Supply = JsonSerializer.SerializeToElement(conflict, ReportJson.Options) });
+        check(duplicate.A.Supply is { TimeConflict: true } && duplicate.Findings.Any(s => s.Contains("Zeitfolge")),
+            "Duplicate measurement times remain visible in stand log findings");
+        var single = StandSessions.Review(a, b with { Gra = null });
+        check(single.Signals is null && single.A.Gra != null && single.B?.Gra == null &&
+            single.Findings.Any(s => s.Contains("kein Vergleich")), "One linked cycle provides no signal comparison");
         check(pair is {Source:"simulation",Signals.Changed:1,B.ReportedCruise:"failed"} &&
             pair.Findings.Any(s=>s.Contains("Beide Male Hebel EIN") && s.Contains("nur in B")),"Matched switch position does not explain intermittent failure");
         check(StandSessions.Review(b,a).Findings.Any(s=>s.Contains("nur in A")),"Reversed selection preserves failed slot");

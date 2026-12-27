@@ -82,6 +82,28 @@ internal static class FaultHistoryChecks
                   Rejected(R(2, true, "P0128\n")) && Rejected(R(2, true, "bad")) && Rejected(R(2, true, null!, "P0128")),
                 "Reject zero, duplicate, malformed and null codes");
             var json = FaultHistoryStore.Serialize(pending);
+            var mode03 = elm with { Additional = null, Report = elm.Report! with { Source = "offline-unverified" } };
+            check(FaultHistory.FromElm(mode03, false) is { Simulated: false, Sets.Count: 1 } &&
+                FaultHistory.FromElm(mode03, true) is { Simulated: true, Sets.Count: 1 },
+                "No extra fault lists or unrequested simulation status inferred for Mode 03 alone");
+            var mixed = mode03 with { Additional = [new("07", "pending", "ok", "", elm.CapturedUtc, elm.Report)] };
+            check(FaultHistory.FromElm(mixed, false) is { Simulated: true, Sets.Count: 2 },
+                "A simulated additional list prevents treating the combined result as real");
+            check(FaultHistory.Analyze([partial, again]).Codes.Single() is
+                { Trend: FaultTrend.Once, Level: FindingLevel.Notice } &&
+                FaultHistory.Analyze([R(0, false), R(1, true, "P0420")]).Codes.Single() is
+                { Trend: FaultTrend.Once, Level: FindingLevel.Abnormal },
+                "First pending or confirmed finding after an unread list has no known onset");
+            check(FaultHistoryStore.ForProfile(dir, null).Directory == dir &&
+                FaultHistoryStore.ForProfile(dir, new string('a', 32)).Directory == Path.Combine(dir, new string('a', 32)),
+                "Unassigned memory remains outside profile history");
+            try { FaultHistoryStore.ForProfile(dir, "../other"); check(false, "Unsafe fault profile accepted"); }
+            catch (ArgumentException) { check(true, "No parent segments in fault memory profiles"); }
+            check(Invalid(() => FaultHistoryStore.Parse(new string('ä', FaultHistoryStore.MaxBytes / 2 + 1))) &&
+                Invalid(() => FaultHistoryStore.Parse(json.Replace(FaultHistoryStore.Schema, "unknown-schema"))) &&
+                Rejected(pending with { CapturedUtc = default }) && Rejected(pending with { Sets = [] }) &&
+                Rejected(pending with { Sets = [..pending.Sets, ..pending.Sets] }),
+                "Fault envelopes reject oversized UTF-8 data, unknown schemas, missing times and invalid list counts");
             check(Invalid(() => FaultHistoryStore.Parse(json.Replace("+00:00", ""))) &&
                   Invalid(() => FaultHistoryStore.Parse(json.Replace("\"simulated\": false,", ""))) &&
                   Invalid(() => FaultHistoryStore.Parse(json.Replace("\"simulated\": false", "\"simulated\": true, \"simulated\": false"))),

@@ -9,7 +9,7 @@ internal static class ThermostatChecks
         {
             var v = values(i);
             bool external = source == ExternalMeasurements.Source;
-            return new TelemetryFrame(start.AddSeconds(i * seconds), ObdMode01.Pids.Select(p =>
+            return new TelemetryFrame(start.AddSeconds(i * seconds), ObdMode01.Live(v.ContainsKey("oil")).Select(p =>
                 v.TryGetValue(p.Key, out var x) && x is double d
                     ? external ? new Measurement(p.Key, p.Label, p.Unit, d, "external-unverified") : new Measurement(p.Key, p.Label, p.Unit, d, "ok", "00")
                     : ObdMode01.Missing(p, external ? "external-missing" : v.ContainsKey(p.Key) ? "no-response" : "unsupported")).ToArray());
@@ -106,6 +106,30 @@ internal static class ThermostatChecks
         check(A(noCoolant).Verdict == ThermostatVerdict.NotAssessable && A(noCoolant).Findings[0].Level == FindingLevel.NotAssessable, "Unsupported coolant PID is not assessable");
         bool rejected = false; try { A(ok, 80); } catch (ArgumentException) { rejected = true; }
         check(rejected, "Implausible ambient temperature rejected");
+        foreach (var ambient in new[] { double.NaN, -40.01, double.NegativeInfinity, double.PositiveInfinity })
+        {
+            try { A(ok, ambient); check(false, $"Invalid ambient accepted: {ambient}"); }
+            catch (ArgumentException) { check(true, $"Reject ambient {ambient}"); }
+        }
+        check(ThermostatAnalysis.Describe("P0126") is { Length: > 0 } && ThermostatAnalysis.Describe("Z0000") is null,
+            "Do not invent temperature code descriptions");
+        check(L(A(ok, null, ["P0125", "P0126"]), "Fehlerspeicher") == FindingLevel.Notice,
+            "Two advisory codes do not become an abnormal code");
+        check(A(noCoolant, null, ["P0128"]).Explanation.Contains("reicht") &&
+            A(open, null, ["P0217"]).Explanation.Contains("anderen Befund"),
+            "Missing and conflicting measurements remain distinct from fault memory");
+        var shorted = A(Make(15, 10, _ => P(ThermostatAnalysis.SensorShortC)));
+        check(shorted.Verdict == ThermostatVerdict.SensorSuspected &&
+            L(shorted, "Überhitzung") == FindingLevel.NotAssessable, "Upper sensor boundary is not overheating");
+        var idle = A(Make(60, 10, i => P(i < 20 ? 88 : 80)));
+        check(L(idle, "Regelverhalten") == FindingLevel.Abnormal &&
+            !idle.Findings.Single(f => f.Area.StartsWith("Regelverhalten")).Observation.Contains("km/h"),
+            "Exact eight-degree drop while stationary has no driving attribution");
+        foreach (var (oil, level) in new[] { (69d, FindingLevel.Notice), (70d, FindingLevel.Normal), (78d, FindingLevel.Abnormal) })
+        {
+            var pair = Make(10, 10, _ => { var d = P(68); d["oil"] = oil; return d; });
+            check(L(A(pair), "Öl und Kühlmittel") == level, $"Oil at {oil} and coolant at 68 °C");
+        }
 
         // Lab scenarios go through the real decoder and supervisor review.
         foreach (var (id, verdict) in new[] { ("thermostat-ok", ThermostatVerdict.NoFinding), ("thermostat-open", ThermostatVerdict.StuckOpenSuspected),

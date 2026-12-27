@@ -40,6 +40,18 @@ internal static class GatewayRehearsalChecks
             receipt with {Calls=receipt.Calls[..^1]},receipt with {Calls=[..receipt.Calls,"write"]},
             receipt with {Errors=["close"]},receipt with {Frames=[..receipt.Frames,receipt.Frames[^1]]}})
             Refuse(ReportJson.Serialize(bad),"reject inconsistent metadata or lifecycle");
+        foreach (var bad in new[] { receipt with { SupplyMv = null! }, receipt with { Frames = null! },
+            receipt with { Calls = null! }, receipt with { Errors = null! } })
+            Refuse(ReportJson.Serialize(bad), "missing required collection");
+        Refuse("", "empty result");
+        Refuse(null!, "missing result");
+        foreach (var (id, architecture) in new[] { (Guid.Empty, arch), (run, "anycpu") })
+        {
+            try { GatewayRehearsal.Review(json, id, architecture, "ok"); Test(false, "unbound response"); }
+            catch (InvalidDataException) { Test(true, "reject unbound run or architecture"); }
+        }
+        try { GatewayRehearsal.Simulate(Guid.Empty, "ok"); Test(false, "empty run id"); }
+        catch (ArgumentException) { Test(true, "require simulation id"); }
         for (int i=0;i<receipt.Frames.Length;i++)
         {
             var copy=receipt.Frames.ToArray();

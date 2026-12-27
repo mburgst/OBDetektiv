@@ -49,6 +49,28 @@ internal static class VehicleHistoryChecks
         {
             Values = stable[i].Values.Select(v => v.Key == key ? v with { Value = value } : v).ToArray()
         };
+        var noOdo = first with { Values = first.Values.Where(v => v.Key != "odometer").ToArray() };
+        var noOdo2 = second with { Values = second.Values.Where(v => v.Key != "odometer").ToArray() };
+        foreach (var readings in new[] { new[] { noOdo, second }, new[] { first, noOdo2 },
+                     new[] { first, SetCounter(1, "clear-distance", 65535) } })
+            check(VehicleHistory.Analyze(readings).Findings.All(f => f.Area != "Zähler"),
+                "No distance comparison without two odometers and two unsaturated distance counters");
+        foreach (var (drop, expected) in new[] { (0.5, FindingLevel.Normal), (0.6, FindingLevel.Abnormal) })
+        {
+            var distance = VehicleHistory.Analyze([SetCounter(0, "odometer", 50000),
+                SetCounter(1, "odometer", 50000 - drop)]);
+            check(distance.Findings.Single(f => f.Area == "Kilometerstand").Level == expected,
+                $"Odometer tolerance at {drop} km");
+        }
+        foreach (bool earlier in new[] { true, false })
+        {
+            // A reset on either side of two sightings does not separate them.
+            var reads = Enumerable.Range(0, 3).Select(i => SetCounter(i, "clear-distance",
+                i < (earlier ? 1 : 2) ? 300 + i : i) with
+                { FreezeFrameDtc = (i == (earlier ? 0 : 2)) ? null : "P0401" }).ToArray();
+            check(VehicleHistory.Analyze(reads).Findings.Single(f => f.Area == "Wiederkehrender Fehler").Level
+                == FindingLevel.Notice, $"Counter reset outside both freeze-frame observations ({earlier})");
+        }
         var drops = VehicleHistory.Analyze([first, SetCounter(1, "warmups", 30), SetCounter(2, "warmups", 20)]);
         check(drops.Findings.Single(f => f.Area == "Löschen").Level == FindingLevel.Abnormal, "Two separate warmup drops across three visits");
         var saturated = VehicleHistory.Analyze([SetCounter(0, "clear-distance", 65535), second]);
@@ -70,6 +92,13 @@ internal static class VehicleHistoryChecks
             check(monitored.Findings.Any(f => f.Area == "Bereitschaft") == supported, "Only a supported monitor can regress");
         }
 
+        foreach (var previous in new[] { progress with { Supported = false }, progress with { State = "incomplete" } })
+        {
+            var then = first with { Readiness = first.Readiness! with { Monitors = [previous] } };
+            var now = second with { Readiness = second.Readiness! with { Monitors = [progress with { State = "incomplete" }] } };
+            check(VehicleHistory.Analyze([then, now]).Findings.All(f => f.Area != "Bereitschaft"),
+                "Regression requires a previously supported, complete monitor");
+        }
         // Two independent limits must both be crossed for a narrowing Mode 06 margin.
         VehicleDataSnapshot Sample(int i, int value) => stable[i] with
         {
@@ -85,6 +114,9 @@ internal static class VehicleHistoryChecks
             check(trend.Level == expected && !trend.Text.Contains("vorher in Ordnung"), $"Mode 06 margin boundary {start}/{mid}/{end}");
             check(VehicleHistory.Summary(series).Level == expected, "Summary carries monitor finding");
         }
+        var failedAfterGap = VehicleHistory.Analyze([Sample(0, 101), unavailable, Sample(2, 102)]);
+        check(!failedAfterGap.Trends.Single().Text.Contains("vorher in Ordnung"),
+            "Missing tests between failures do not count as a prior pass");
         var interrupted = VehicleHistory.Analyze([Sample(0, 35), unavailable, Sample(2, 20)]);
         check(interrupted.Trends.Single().MarginPercent.SequenceEqual(new double?[] { 35, null, 20 }), "Monitor gaps remain visible");
         check(VehicleHistory.RenderHtml(interrupted, "Simulation", DateTimeOffset.UnixEpoch).Contains("—"), "Sparse monitor history renders");
@@ -154,6 +186,12 @@ internal static class VehicleHistoryChecks
             check(VehicleDataAnalysis.UsedCarVerdict(empty).Level == FindingLevel.NotAssessable &&
                   VisitReport.Render(new(DateTimeOffset.Now, "Test", "", null, false, null, null, empty)).Contains("Fahrzeugdaten nicht bewertbar"),
                 "Empty vehicle data cannot give the all-clear, even with an ECU name");
+            var undated = new VehicleHistoryStore(Path.Combine(dir, "undated"));
+            undated.Add(real[0] with { CapturedUtc = null });
+            var unknownTime = undated.LoadAll().Readings.Single();
+            var undatedPage = VehicleHistory.RenderHtml(VehicleHistory.Analyze([unknownTime]), "Test", DateTimeOffset.UnixEpoch);
+            check(unknownTime.CapturedUtc == null && !undatedPage.Contains("SIMULATION"),
+                "A file timestamp cannot substitute for a missing reading time");
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         check(new VehicleHistoryStore(dir).LoadAll().Readings.Count == 0, "Missing store folder is an empty history");

@@ -118,6 +118,61 @@ internal static class ManeuverComparisonChecks
             Values = f.Values.Select(m => m.Id == id ? m with { Value = value } : m).ToArray()
         }).ToArray();
 
+        // Include all optional PIDs on an otherwise unchanged steady section. Out-of-range
+        // samples remain visible but may not turn a raw delta into diagnostic evidence.
+        TelemetryFrame[] Extended(string id, double value)
+        {
+            var pid = ObdMode01.Find(id)!;
+            return steady.Select(f => f with
+            {
+                Values = [.. f.Values.Where(m => m.Id != id), new Measurement(id, pid.Label, pid.Unit, value, "ok")]
+            }).ToArray();
+        }
+        foreach (var (id, minimum, maximum) in new (string, double, double)[]
+        {
+            ("map",0,255), ("baro",0,255), ("iat",-40,215), ("ambient",-40,215), ("oil",-40,215),
+            ("maf",0,655.35), ("voltage",0,65.535), ("rail",0,6553.5), ("fuel-rate",0,3276.75),
+            ("egr-cmd",0,100), ("egr-error",-100,99.21875), ("stft1",-100,99.21875),
+            ("stft2",-100,99.21875), ("ltft1",-100,99.21875), ("ltft2",-100,99.21875)
+        })
+        {
+            var low = Extended(id, minimum);
+            var high = Extended(id, maximum);
+            var limits = Metric(low, high, id);
+            check(limits.Before?.Median == minimum && limits.After?.Median == maximum &&
+                limits.Assessment?.Level is FindingLevel.Abnormal or FindingLevel.Notice,
+                $"Maneuver comparison accepts both representable ends of {id}");
+            var tooLow = Metric(Extended(id, minimum - 1), high, id);
+            var tooHigh = Metric(low, Extended(id, maximum == 99.21875 ? 100 : maximum + 1), id);
+            check(tooLow is { Before.Median: null, Difference: not null, Assessment.Level: FindingLevel.NotAssessable } &&
+                tooHigh is { After.Median: null, Difference: not null, Assessment.Level: FindingLevel.NotAssessable },
+                $"Maneuver comparison does not assess an out-of-range {id} on either side");
+        }
+        foreach (var (id, minimum, maximum) in new (string, double, double)[]
+        {
+            ("rpm",0,16383.75), ("speed",0,255), ("coolant",-40,215), ("load",0,100)
+        })
+        {
+            foreach (var value in new[] { minimum - 1, maximum + 1 })
+                check(Compare(steady, With(steady, id, value)) is { Matched: 0, OnlyAfter: 0, UnknownAfter: 9 },
+                    $"Unusable motion context {id} = {value} cannot produce a segment");
+        }
+        var stopped = Run(0, 0, rpm: 0, load: 0);
+        check(Metric(stopped, Run(0, 0, rpm: 0, load: 0, map: 125), "map").Assessment is
+            { Threshold: 5, Level: FindingLevel.Abnormal } &&
+            Metric(stopped, stopped, "rpm").Assessment?.Level == FindingLevel.NotAssessable &&
+            Metric(stopped, stopped, "maf").Assessment?.Level == FindingLevel.NotAssessable,
+            "Stopped engine has its own pressure threshold and no running rpm or air rule");
+        foreach (var step in new[] { -5, 0, 5 })
+            check(Metric(Run(0, 80, step, load: 85), Run(0, 80, step, load: 85, map: 137), "map")
+                .Assessment?.Threshold == (step < 0 ? 15 : 20), $"High load pressure context with speed slope {step}");
+        foreach (int lowValue in new[] { 95, 50 })
+        {
+            var split = steady.Select((f, i) => Sample(i, 80, map: i < 5 ? 140 : lowValue)).ToArray();
+            check(Metric(steady, split, "map").Assessment is { Level: FindingLevel.Notice, MedianDifference: 20 },
+                $"Median alone cannot support a pressure shift when remaining samples read {lowValue}");
+        }
+
         var spike = Compare(steady, [.. steady[..8], Sample(48, 80, map: 255)]);
         check(spike is { AbnormalPairs: 0, NoticeOnlyPairs: 1 } &&
             spike.Sections.Single().Metrics.Single(m => m.Id == "map").Assessment is
@@ -148,6 +203,51 @@ internal static class ManeuverComparisonChecks
             Metric(baseAir, With(moreAir, "maf", 30), "map").Assessment!.Interpretation.Contains("gegenläufig") &&
             !Metric(baseAir, With(moreAir, "maf", 45), "map").Assessment!.Interpretation.Contains("Luftmasse"),
             "Pressure interpretation distinguishes corroborating, conflicting and inconclusive airflow");
+        // Use genuinely disjoint recording windows. Each candidate is compared with the same reference.
+        ManeuverRecurrence Repeated(TelemetryFrame[] baseline, params TelemetryFrame[][] series)
+        {
+            var versions = series.Prepend(baseline).Select((frames, i) =>
+                ((long)i + 1, Save(frames.Select(f => f with { CapturedAt = f.CapturedAt.AddHours(i) }).ToArray())));
+            return ManeuverRecurrence.Analyze(visit, false, 0, versions);
+        }
+        void Reason(string id, TelemetryFrame[] a, TelemetryFrame[] b, double expected)
+        {
+            var result = Repeated(a, b, b);
+            var finding = result.Findings.SingleOrDefault(f => f.MetricId == id);
+            check(finding is { Assessed: 2, Hits.Count: 2, Opposite: 0 } &&
+                finding.Higher == (expected > 0) && finding.Hits.Select(h => h.Recording).SequenceEqual([2, 3]) &&
+                finding.Hits.All(h => Math.Abs(h.Difference - expected) < 1e-8 &&
+                    h.MedianDifference == expected && h.Threshold <= Math.Abs(expected)) &&
+                !string.IsNullOrWhiteSpace(finding.PossibleCause) && !string.IsNullOrWhiteSpace(finding.Counterevidence) &&
+                !string.IsNullOrWhiteSpace(finding.NextCheck),
+                $"Repeated {id} needs two independent changes of {expected} and an explanation with a next check");
+        }
+        Reason("map", stopped, With(stopped, "map", 130), 10);
+        Reason("map", Run(0, 80, load: 85), Run(0, 80, load: 85, map: 150), 30);
+        Reason("voltage", With(stopped, "voltage", 12), With(stopped, "voltage", 13), 1);
+        Reason("voltage", With(steady, "voltage", 13), With(steady, "voltage", 14), 1);
+        Reason("coolant", With(steady, "coolant", 96), steady, -8);
+        Reason("coolant", steady, With(steady, "coolant", 97), 9);
+        Reason("rpm", idle, With(idle, "rpm", 930), 130);
+        foreach (var (id, from, to) in new (string, double, double)[]
+        {
+            ("iat", 30, 45), ("oil", 90, 75),
+            ("fuel-rate", 2, 4), ("rail", 200, 300),
+            ("egr-error", 5, -10), ("stft1", 0, 12),
+            ("stft2", 12, 0), ("ltft1", 12, -1), ("ltft2", 0, 12)
+        })
+            Reason(id, Extended(id, from), Extended(id, to), to - from);
+        var lower = With(steady, "map", 90);
+        var higher = With(steady, "map", 150);
+        var directions = Repeated(steady, lower, higher, steady, lower, higher, steady).Findings;
+        check(directions.Count == 2 && directions.Select(f => f.Higher).Distinct().Count() == 2 &&
+            directions.All(f => f is { Opposite: 2, BelowThreshold: 2, Assessed: 6 } &&
+                f.Counterevidence.Contains("2 Vergleichen")), "Repeated deviations in opposite directions stay separate");
+        var context = Repeated(steady, With(higher, "load", 49), With(higher, "load", 49));
+        check(context.Findings.SingleOrDefault(f => f.MetricId == "map") is { } contextual &&
+            contextual.Hits.All(h => h.ContextChanged) && contextual.PossibleCause.Contains("Betriebs-"),
+            "Recurring pressure change is qualified by different load");
+
         var even = new[] { Sample(0, 80, map: 81), Sample(2, 80, map: 115), Sample(4, 80, map: 125), Sample(6, 80, map: 159) };
         check(Metric(steady, even, "map") is { After.Median: 120, Assessment.Level: FindingLevel.Normal },
             "Even-length segments use the midpoint of the two central readings");

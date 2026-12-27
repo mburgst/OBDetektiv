@@ -106,6 +106,57 @@ internal static class GraCycleChecks
         Reject(()=>Local(a,""),"missing profile");
         Reject(()=>GraCycles.Compare(x,b),"mixed sources");
         Reject(()=>GraCycles.Compare(x,Local(b,Guid.NewGuid().ToString("N"))),"mixed vehicle profiles");
+        check(lows.Investigation is { Quality: null, Alternatives.Count: 0, Question: "Versorgung ungeklärt" },
+            "Supply stop postpones any directional hypothesis");
+        var reverse = GraCycles.Compare(b, a).Investigation;
+        check(reverse.Next == pair.Investigation.Next && reverse.Alternatives.SequenceEqual(pair.Investigation.Alternatives) &&
+            reverse.Revision == pair.B.Revision + "/" + pair.A.Revision, "Reversed cycle order preserves symptom direction");
+        check(flat.Investigation is { Quality.Pairs: 6, Alternatives.Count: 2 } &&
+            flat.Investigation.Alternatives[0].Against.Contains("stimmen überein"),
+            "A constant anomaly in both cycles is counterevidence for the difference");
+        foreach (var missing in new[] { GraCycles.Compare(a, absent), GraCycles.Compare(absent, a) })
+            check(missing.Investigation is { Alternatives.Count: 0, Quality: { Pairs: 3, Complete: 3, Gaps.Count: 1 } },
+                "One missing engine track retains just the column pairs on either side");
+        GraCycle Keep(GraCycle cycle, string step, params string[] modules) => cycle with
+        {
+            Capture = cycle.Capture with
+            {
+                Sequences = cycle.Capture.Sequences.Where(s => modules.Contains(s.Module) &&
+                    s.Bindings.Any(binding => binding.Step == step)).ToArray()
+            }
+        };
+        var engineOnly = GraCycles.Compare(Keep(a, "set", "01"), Keep(b, "set", "01")).Investigation;
+        check(engineOnly is { Alternatives.Count: 0, Quality: { Complete: 2, Pairs: 3, Gaps.Count: 1 } } &&
+            engineOnly.Quality.Gaps[0].Contains("fehlt"), "No inference of column reaction from motor-only pair");
+        var resumeOnly = GraCycles.Compare(Keep(a, "resume", "01", "16"), Keep(b, "resume", "01", "16")).Investigation;
+        check(resumeOnly is { Quality: { Complete: 4, Pairs: 6 }, Alternatives.Count: 2 } &&
+            resumeOnly.Question.Contains("RESUME", StringComparison.OrdinalIgnoreCase),
+            "No fabricated SET when only RESUME was recorded");
+        check(GraCycles.Compare(partialSet, a).Investigation is { Quality.Pairs: 5, Alternatives.Count: 0 },
+            "A timeout on the first observation removes exactly one phase pair");
+
+        Reject(() => GraRecording.Parse("null"u8), "null capture document");
+        GraCapture Identity(GraModule m) => a.Capture with { Modules = [m], Sequences = [] };
+        foreach (var invalid in new GraModule[] { null!, mod with { Responder = "12" }, mod with { Responder = "ab1" },
+            mod with { Responder = "G12" }, mod with { Responder = "FFF" }, mod with { Module = "02" } })
+            Reject(() => GraRecording.Review(Identity(invalid)), "invalid module or response address");
+        foreach (var hex in new string[] { null!, "", " ", "01E", "GG", new('A', 8192), new(' ', 16001) })
+            Reject(() => GraRecording.Review(Identity(mod with { Part = new(mod.Responder, hex) })),
+                "invalid part-number response");
+        foreach (var (hex, quality) in new[] { ("7F2278","pending"), ("7F2211","unsupported"),
+            ("7F2212","unsupported"), ("7F2231","negative-31"), ("62F18941","unrelated") })
+        {
+            var review = GraRecording.Review(Identity(mod with { Part = new(mod.Responder, hex) }));
+            check(review.Identities.Single().Part.Quality == quality && review.NextCheck.Contains("F187") &&
+                review.Identities.Single().Candidate == null, "Identity remains incomplete for " + quality);
+        }
+        check(GraRecording.Review(Identity(a.Capture.Modules.Single(m => m.Module == "16"))).NextCheck.Contains("F187 und"),
+            "Column identity alone cannot stand in for motor identity");
+        foreach (var prefix in new[] { "62F187", "62F188", "62F189" })
+            Reject(() => GraRecording.Review(x.Capture, x.Catalog with
+            {
+                Signals = x.Catalog.Signals.Select(d => d with { ResponsePrefixHex = prefix }).ToArray()
+            }), "identity prefix as a switch reading");
         var file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json");
         Reject(()=>GraCycles.SaveNew(a,file+".txt"),"invalid output extension");
         GraCycles.SaveNew(x,file);
