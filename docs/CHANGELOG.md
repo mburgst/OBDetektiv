@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Offline-Tests** · Neue Prüfungen unterscheiden fehlende, abgebrochene und vollständige Messungen. Sie prüfen außerdem das Verhalten bei Profilwechseln, beim Wiederöffnen gespeicherter Termine und bei widersprüchlichen Messreihen. Weitere Fälle betreffen unvollständige Gateway-Spuren, die CSV-Vorschau, beschädigte Datenbanken und ungültige CLI-Eingaben.
+
 - **Ursachen nach Plausibilität** · Für wiederkehrende Auffälligkeiten ordnen Desktop und CLI die Erklärungen nach Beleglage. Jede Ursache hat eine Begründung, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Gleich gut belegte Ursachen teilen sich einen Rang.
 
 - **Wiederkehrende Auffälligkeiten** · Die Versionshistorie erkennt gleichgerichtete Abweichungen beim selben Referenzmanöver in mehreren Messreihen. Sie zeigt mögliche Ursachen, Gegenbefunde, Treffer und nächste Prüfschritte. Optional lassen sich die letzten Stände mehrerer Termine desselben Profils vergleichen. Die CLI unterstützt `history visit-recurrences`.
