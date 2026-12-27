@@ -286,10 +286,13 @@ if ($neutral.result.outcome -ne 'inconclusive' -or $neutral.result.note -ne '' -
 $counterchecks = @($uncertain.finding.plan.counterchecks)
 if ($counterchecks.Count -ne 1 -or $counterchecks[0].causeId -ne $firstCause.id -or
     $counterchecks[0].trigger -ne 'inconclusive' -or !$counterchecks[0].step -or !$counterchecks[0].reason -or
-    $counterchecks[0].capture.causeId -ne $firstCause.id) { throw 'Expected a separate countercheck for the unclear result.' }
+    $uncertain.finding.plan.recommendedCountercheckId -ne $firstCause.id -or $counterchecks[0].priority -ne 1 -or
+    !$counterchecks[0].benefit.explanation -or $counterchecks[0].benefit.rankIfSupported -lt 1 -or
+    $counterchecks[0].benefit.rankIfContradicted -lt 1 -or $counterchecks[0].capture.causeId -ne $firstCause.id) { throw 'Expected a separate countercheck for the unclear result.' }
 Invoke-OfflineCheck 'visit-check-remove' ($cli + $record + @($uncertain.reviewId,'clear'))
 $removed = Read-Utf8File (Join-Path $logDir 'visit-check-remove.stdout.txt') | ConvertFrom-Json
-if ($removed.reviewId -ne $review.reviewId -or $removed.finding.plan.counterchecks.Count -ne 0) { throw 'Cleared review must recover the original assessment.' }
+if ($removed.reviewId -ne $review.reviewId -or $removed.finding.plan.counterchecks.Count -ne 0 -or
+    $null -ne $removed.finding.plan.recommendedCountercheckId) { throw 'Cleared review must recover the original assessment.' }
 Invoke-OfflineCheck 'visit-check-already-clear' ($cli + $record + @($removed.reviewId,'clear')) 1
 Invoke-OfflineCheck 'visit-check-profile-without-findings' ($cli + @('history','visit-check',$visitProfile,$visitId,
     '--profile','1',$firstCause.id,$removed.reviewId,'supports','--db',$visitDb)) 1

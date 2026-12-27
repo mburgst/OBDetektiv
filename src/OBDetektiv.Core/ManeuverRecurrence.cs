@@ -18,6 +18,7 @@ public sealed record RecurringManeuverFinding(ManeuverSection Reference, string 
     public ManeuverRecommendation Recommendation => ManeuverRecommendation.For(this);
     public string NextCheck => Recommendation.Step;
     public ManeuverCheckPlan Plan => ManeuverCheckPlan.For(this);
+    internal IReadOnlyList<ManeuverMeasurements> ReferenceSections { get; init; } = [];
     internal bool Conflicting => Opposite > 0 || Notices > 0 || BelowThreshold >= Hits.Count;
     public int Assessed => Hits.Count + Opposite + BelowThreshold + Notices;
 }
@@ -111,7 +112,8 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
 
         var findings = tracks.Values.SelectMany(t => t.Findings(recordings.Count - 1))
             .OrderByDescending(f => f.Hits.Count).ThenBy(f => f.Opposite).ThenBy(f => f.Reference.FirstFrame)
-            .ThenBy(f => f.MetricId, StringComparer.Ordinal).ToArray();
+            .ThenBy(f => f.MetricId, StringComparer.Ordinal)
+            .Select(f => f with { ReferenceSections = referenceSections }).ToArray();
         return new(acrossProfile, anchor.Origin, source, recordings, outsideWindow, withoutData, incompatible, overlapping, findings)
             { RecordedVehicle = vehicle, Baseline = referenceSections };
     }

@@ -5,7 +5,10 @@
   <StackPanel Spacing="10">
     <Border IsVisible="{Binding HasCounterchecks}" Padding="12" Background="#20E9A43A" CornerRadius="6">
       <StackPanel Spacing="6">
-        <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="1" Text="{Binding CountercheckPosition}" Classes="muted"/>
+        </Grid>
         <ContentControl Content="{Binding Countercheck}" HorizontalContentAlignment="Stretch">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="core:ManeuverCountercheck">
@@ -17,11 +20,14 @@
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
+        <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap" Classes="muted"/>
         <WrapPanel>
           <Button Content="Gegenprobe öffnen" Command="{Binding CountercheckCommand}" CommandParameter="open"
                   IsEnabled="{Binding CanOpenCountercheck}" Margin="0,0,8,0"/>
           <Button Content="Weitere Gegenprobe" Command="{Binding CountercheckCommand}" CommandParameter="next"
-                  IsVisible="{Binding HasOtherCounterchecks}"/>
+                  IsVisible="{Binding HasOtherCounterchecks}" Margin="0,0,8,0"/>
+          <Button Content="Zur Empfehlung" Command="{Binding CountercheckCommand}" CommandParameter="recommended"
+                  IsVisible="{Binding BrowsingAlternatives}"/>
         </WrapPanel>
         <TextBlock Text="Schließe zunächst die laufende Eingabe ab oder leere den Entwurf." Classes="muted"
                    IsVisible="{Binding !CanOpenCountercheck}" TextWrapping="Wrap"/>
@@ -45,6 +51,7 @@
       </StackPanel>
     </Border>
     <StackPanel IsVisible="{Binding Reviewing}" Spacing="5">
+      <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap"/>
       <TextBlock Text="Du prüfst ein vorhandenes Ergebnis. Erst beim Aktualisieren ersetzt du es und die zugehörige Notiz."
                  TextWrapping="Wrap" Classes="muted"/>
       <Button Content="Ohne Änderung zurück zum Prüfplan" Command="{Binding CountercheckCommand}"

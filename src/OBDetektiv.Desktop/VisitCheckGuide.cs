@@ -16,13 +16,14 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     private bool _usingSuggestion;
     private readonly string _channel;
     private int _countercheckIndex;
+    private readonly ManeuverCountercheck? _review;
 
     internal VisitCheckGuide(ManeuverRecurrence report, int number, Action<VisitCheckGuide> submit,
         Action<VisitCheckGuide, ManeuverCountercheck?> navigate, ManeuverCountercheck? review = null)
     {
         var finding = report.Findings[number - 1];
         Plan = finding.Plan;
-        Reviewing = review != null;
+        _review = review;
         _channel = finding.Label;
         if ((review == null ? Plan.Capture : review.Capture) is { } plan)
         {
@@ -40,10 +41,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
                 case "open" when CanOpenCountercheck: navigate(this, Countercheck); break;
                 case "return" when Reviewing && Capture?.Active != true: navigate(this, null); break;
                 case "next" when HasOtherCounterchecks:
-                    _countercheckIndex = (_countercheckIndex + 1) % Plan.Counterchecks.Count;
-                    PropertyChanged?.Invoke(this, new(nameof(Countercheck)));
-                    PropertyChanged?.Invoke(this, new(nameof(CountercheckHeading)));
+                    ShowCountercheck((_countercheckIndex + 1) % Plan.Counterchecks.Count);
                     break;
+                case "recommended" when BrowsingAlternatives: ShowCountercheck(0); break;
             }
         });
         UseSuggestionCommand = new ActionCommand(_ =>
@@ -65,11 +65,43 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string Results { get; }
     public string Preview { get; }
     public ICommand CountercheckCommand { get; }
-    public bool Reviewing { get; }
+    public bool Reviewing => _review != null;
     public bool HasCounterchecks => !Reviewing && Plan.Counterchecks.Count > 0;
     public bool HasOtherCounterchecks => HasCounterchecks && Plan.Counterchecks.Count > 1;
     public ManeuverCountercheck? Countercheck => HasCounterchecks ? Plan.Counterchecks[_countercheckIndex] : null;
-    public string CountercheckHeading => $"Gezielte Gegenprobe · {_countercheckIndex + 1} von {Plan.Counterchecks.Count}";
+    public bool BrowsingAlternatives => HasCounterchecks && _countercheckIndex != 0;
+    public string CountercheckHeading => BrowsingAlternatives ? "Weitere Gegenprobe" : "Als nächste Gegenprobe empfohlen";
+    public string CountercheckPosition
+    {
+        get
+        {
+            if (Countercheck == null) return "";
+            int priority = Countercheck.Priority;
+            bool shared = Plan.Counterchecks.Count(c => c.Priority == priority) > 1;
+            return $"Priorität {priority}{(shared ? " (geteilt)" : "")} · {_countercheckIndex + 1} von {Plan.Counterchecks.Count}";
+        }
+    }
+
+    public string Benefit
+    {
+        get
+        {
+            var benefit = (_review ?? Countercheck)?.Benefit;
+            if (benefit == null) return "";
+            return benefit.Limitation == null ? benefit.Explanation : $"{benefit.Limitation} {benefit.Explanation}";
+        }
+    }
+
+    private void ShowCountercheck(int index)
+    {
+        _countercheckIndex = index;
+        PropertyChanged?.Invoke(this, new(nameof(Countercheck)));
+        PropertyChanged?.Invoke(this, new(nameof(CountercheckHeading)));
+        PropertyChanged?.Invoke(this, new(nameof(CountercheckPosition)));
+        PropertyChanged?.Invoke(this, new(nameof(Benefit)));
+        PropertyChanged?.Invoke(this, new(nameof(BrowsingAlternatives)));
+    }
+
     public bool CanNavigate => Capture?.Active != true;
     public bool CanOpenCountercheck => HasCounterchecks && CanNavigate && SelectedAnswer == null && Note.Length == 0;
     public bool HasStep => Current != null;

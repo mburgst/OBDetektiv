@@ -479,7 +479,10 @@ internal static class VisitRestartSmoke
             review.Recommendation?.CauseId == null, "completion requires new evidence and prevents further submissions");
         GuideMode(false);
         Check(review.GuideLabel == "Prüfplan ansehen", "completed plan is available for review");
-        // Make an unresolved result explicit even when all regular steps have been answered.
+        // Leave two causes unresolved after finishing the regular steps.
+        review.SelectedCause = review.Causes.Single(c => c.Cause.Id == "reference");
+        review.RecordCheckCommand.Execute("inconclusive");
+        WaitUntil(() => !review.SavingCheck, "save unresolved reference");
         review.SelectedCause = review.Causes.Single(c => c.Cause.Id == "measurement");
         review.CheckNote = "Gegenprobe offen";
         review.RecordCheckCommand.Execute("inconclusive");
@@ -496,6 +499,18 @@ internal static class VisitRestartSmoke
             button.Command!.Execute(action);
             Dispatcher.UIThread.RunJobs();
         }
+
+        var recommended = completed.Countercheck!;
+        Check(completed.HasOtherCounterchecks && recommended.Priority == 1 &&
+            completed.Plan.RecommendedCountercheckId == recommended.CauseId && !completed.BrowsingAlternatives &&
+            summary.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == completed.Benefit),
+            "the recommended countercheck and its diagnostic benefit are visible after completion");
+        Navigate(completed, "next");
+        Check(completed.BrowsingAlternatives && completed.Countercheck != recommended &&
+            completed.Plan.RecommendedCountercheckId == recommended.CauseId, "browsing alternatives does not change the recommendation");
+        Navigate(completed, "recommended");
+        Check(completed.Countercheck == recommended && !completed.BrowsingAlternatives && !completed.CanSubmit,
+            "returning to the recommended countercheck never submits or prefills a decision");
 
         void OpenMeasurement()
         {
@@ -524,7 +539,8 @@ internal static class VisitRestartSmoke
         Dispatcher.UIThread.RunJobs();
         Check(!review.Guide!.Reviewing && review.Guide.Plan.Completed.Count == visited.Count &&
             review.Guide.Plan.Completed.Single(c => c.CauseId == "measurement").Outcome == CheckOutcome.Contradicts &&
-            review.Guide.Plan.Counterchecks.All(c => c.CauseId != "measurement"),
+            review.Guide.Plan.Counterchecks.All(c => c.CauseId != "measurement") &&
+            review.Guide.Countercheck?.CauseId == review.Guide.Plan.RecommendedCountercheckId,
             "a resolved countercheck replaces the decision and does not add another step");
         GuideMode(false);
         foreach (var id in visited)

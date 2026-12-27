@@ -1433,3 +1433,27 @@ Vergleichbarkeit und Schwellen an unabhängig markierten privaten Aufnahmen prü
 ### Offen
 
 Unabhängig markierte reale Aufnahmen zur Prüfung der Zuordnung und Vergleichsschwellen heranziehen. Die manuellen Klicktests 12t und 12u mit realen Bedienabläufen ergänzen. Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 27.12.2026 · Gegenproben nach diagnostischem Nutzen priorisieren
+
+### Prüfplan
+
+- Für jede offene Gegenprobe ersetzt der Diagnosekern die bisherige Antwort probeweise einmal durch „stützt“ und einmal durch „spricht dagegen“. Beide Varianten nutzen die reguläre Ursachenbewertung und verändern weder gespeicherte Ergebnisse noch den Fortschritt im Prüfplan.
+- Zuerst zählt, ob sich die Gegenprobe mit den vorhandenen Vergleichsdaten auswerten lässt. Bei gleicher Grundlage erhalten direkte Widersprüche Vorrang. Anschließend zählt, ob die Antwort die führende Ursache wechseln, einen Gleichstand an der Spitze verändern oder lediglich nachrangige Ursachen verschieben könnte. Bei gleichem Einfluss entscheidet der Anlass. Gleichwertige Gegenproben teilen sich die Priorität. Die Ursachenkennung bestimmt dann einen stabilen Einstieg. Die Reihenfolge schätzt keine Fehlerwahrscheinlichkeit.
+- Der Desktop zeigt die Empfehlung, beide möglichen Auswirkungen auf die Rangfolge und bekannte Einschränkungen. „Weitere Gegenprobe“ und „Zur Empfehlung“ wechseln die Ansicht. Eine bestätigte Korrektur berechnet die Empfehlung neu. Die CLI liefert im nummerierten Vergleich `finding.plan.recommendedCountercheckId` sowie `priority` und `benefit` für jede Gegenprobe. Die Angaben werden aus den bestehenden Daten berechnet. Keine zusätzlichen Abhängigkeiten oder Änderungen am Speicherformat.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 201 Prozessprüfungen einschließlich der JSON-CLI, 6.700 C#-Prüfungen, 2.422 UI-Prüfungen und elf Neustartphasen. Drei weitere Tests prüfen fehlende Abschnittsdaten, eine Leerlaufreferenz ohne Lastfahrt und ein fehlendes zeitgleiches Druckpaar. `dotnet build tests/OBDetektiv.Checks --no-dependencies -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` war fehlerfrei. Ein direkter DLL-Testlauf überschritt das Zeitlimit des synthetischen Echo-Prozesses. Mit dem regulären `dotnet run --project tests/OBDetektiv.Checks -c Release --no-build` bestanden alle 6.703 Prüfungen einschließlich dieses Prozesses bei unverändertem Zeitlimit.
+- Eine getrennte temporäre C#-Prüfung verglich 2.560 synthetische Ergebniskombinationen und 11.956 Rangvorschauen mit der jeweiligen Neuberechnung. 1.892 Fälle boten mehrere Gegenproben, davon 316 mit geteilter erster Priorität. Geänderte Notizen und Zeitstempel änderten die Auswahl nicht.
+- Die Kombination dieser Fälle mit 263 gezielten Prüfungen erreichte mit Coverlet für die beiden Kernklassen `CountercheckBenefit` und `ManeuverCountercheck` 108 von 108 ausführbaren Zeilen und 143 von 148 Zweigen (96,62 %). Die Messung gilt nur für diese beiden Klassen.
+- Ein separater Avalonia-Test mit fünf simulierten Messreihen prüfte die Anzeige im hellen und dunklen Design, Wechsel und Rückkehr zur Empfehlung, unvollständige und vollständige Zusatzaufnahmen, den Erhalt der Notiz und den Wechsel der empfohlenen Ursache nach einer bestätigten Korrektur. Die Anzahl der Ergebnisse und die sechs Terminstände blieben erhalten.
+- Die CLI prüfte zusätzlich in getrennten Prozessen mit temporärer SQLite-Datenbank die Rangfolge nach Neustart und Korrektur, Vorrang bei Widerspruch, unvollständige und vollständige Zusatzaufnahmen, veraltete Vergleichskennungen, manuelle Wertepaare und vier Gegenproben im abgeschlossenen Plan. Die Terminrevision blieb unverändert und die SQLite-Integritätsprüfung war erfolgreich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale Windows-Version. Die erste Messung mit `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` überschritt das Zeitlimit für die Navigation. Die Wiederholung bei hoher Systemlast (100 % CPU beim Start) erreichte in allen drei Durchgängen die Navigation, stellte die normale Priorität wieder her und schloss fehlerfrei. Median und Maximum lagen für das Fenster bei 6.311 und 21.653 ms, für die Navigation einschließlich UI-Automatisierung bei 8.447 und 26.164 ms. Das Fünf-Sekunden-Ziel wurde unter dieser Last verfehlt.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Geprüft wurden 103 Dokumente, 458 lokale Verweise, vier Beispiele und Preview 7.
+
+### Offen
+
+Die Startzeiten auf einem unbelasteten System erneut messen. Den praktischen Nutzen der Reihenfolge mit unabhängig beurteilten Aufnahmen prüfen und den manuellen Windows-Klicktest 12v ergänzen. Die automatisierten Prüfungen nutzten ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
