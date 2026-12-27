@@ -365,6 +365,28 @@ internal static class VisitRestartSmoke
             review.SelectedCause == review.Causes[0] && review.SelectedCause?.Cause.Rank == 1 &&
             store.LoadVisit(saved.Id, null).Index == index && !vm.HasPendingVisitChanges,
             "changing the channel selects its first check without altering the visit");
+        var originalCause = review.SelectedCause!.Cause;
+        var note = summary.GetVisualDescendants().OfType<TextBox>()
+            .Single(t => t.PlaceholderText == "Optionale Notiz zum Prüfschritt");
+        note.Text = "Prüfung im Stand";
+        Dispatcher.UIThread.RunJobs();
+        void Submit(string action)
+        {
+            var button = summary.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.Command == review.RecordCheckCommand && b.CommandParameter as string == action);
+            Check(button.IsEffectivelyEnabled, "available review action " + action);
+            button.Command!.Execute(button.CommandParameter);
+            WaitUntil(() => !review.SavingCheck, "persist manual result");
+            Dispatcher.UIThread.RunJobs();
+        }
+        Submit("contradicts");
+        Check(review.SelectedCause?.Cause is { Rank: > 1, Result.Note: "Prüfung im Stand" } updated &&
+            updated.Id == originalCause.Id && list.SelectedItem == review.SelectedCause &&
+            review.CheckMessage.Contains("gespeichert") && !vm.HasPendingVisitChanges,
+            "manual counterevidence reorders the list while keeping the selected cause");
+        Submit("clear");
+        Check(review.SelectedCause?.Cause == originalCause && !review.CanResetCheck && note.Text == "" &&
+            store.LoadVisit(saved.Id, null).Index == index, "reset removes the result without a visit write");
         File.WriteAllText(AppPaths.Combine("recurrence.id"), saved.Id.ToString());
     }
 

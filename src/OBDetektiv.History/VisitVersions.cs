@@ -33,8 +33,8 @@ public sealed partial class HistoryStore
     public IReadOnlyList<VisitChange> CompareVisitVersions(Guid id, string? profileId, long earlier, long later) =>
         InspectVisitVersions(id, profileId, earlier, later).Summary;
 
-    public ManeuverRecurrence ReviewVisitManeuvers(Guid id, string? profileId, bool acrossProfile = false,
-        long? expectedRevision = null, CancellationToken cancellation = default)
+    private ManeuverRecurrence AnalyzeManeuvers(Guid id, string? profileId, bool acrossProfile,
+        long? expectedRevision, CancellationToken cancellation, Action<VisitSnapshot> onRecording)
     {
         if (acrossProfile && profileId == null)
             throw new InvalidOperationException("Bitte zuerst ein Fahrzeugprofil wählen.");
@@ -45,7 +45,7 @@ public sealed partial class HistoryStore
         var selected = others.Take(ManeuverRecurrence.WindowSize - 1).Append(anchor.Index)
             .OrderBy(v => v.SavedUtc).ThenBy(v => v.Revision).ThenBy(v => v.Id);
         return ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
-            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation);
+            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation, onRecording);
 
         IEnumerable<(long, VisitSnapshot)> Read()
         {

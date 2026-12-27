@@ -1235,3 +1235,24 @@ Mittelwert und Median müssen die Änderung derselben Betriebsbedingung in minde
 ### Grenzen und nächster Schritt
 
 Die Rangfolge ist eine qualitative Prüfhilfe. Die Stufen sind keine Fehlerwahrscheinlichkeiten und gelten nicht über verschiedene Manöver hinweg. Die Beispiele sind synthetisch. Als Nächstes die Erklärungen und die Trennschärfe der vorgeschlagenen Prüfungen mit unabhängig markierten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Prüfergebnisse und automatische Neubewertung
+
+**Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** und `history visit-check` speichern den letzten manuellen Befund je Ursache mit optionaler Notiz und Speicherzeit. Stützende Ergebnisse heben die Bewertung um höchstens eine Stufe an. Gegenbefunde führen zu „Abgeschwächt“. „Unklar“ übernimmt die ursprüngliche Bewertung. Zurücksetzen löscht Ergebnis und Notiz. Die automatische Auswertung der Messwerte bleibt getrennt sichtbar. Alle Vorschläge derselben Auffälligkeit werden erneut geordnet, gleiche Stufen behalten denselben Rang.
+
+Die Datenbank wechselt mit dem ersten erfolgreichen Eintrag in derselben Transaktion auf Schema 5. Vorher bei Bedarf privat sichern, da ältere Builds bis Schema 4 die erweiterte Datei nicht öffnen können. Ein Prüfergebnis erzeugt keine Terminversion. Es gilt für die verwendeten Aufnahmen in ihrer Reihenfolge, Vergleichsmodus, Fahrzeug, Referenzabschnitt, Messgröße, Richtung und Ursache. Veraltete Eingaben werden abgewiesen. Die Datenbank und ihre Sicherungen enthalten die unverschlüsselten Notizen.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File ./tools/check-nuget.ps1` für alle sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Nach dem ersten Build wurden die Initialisierung der Rückmeldung und die Kompatibilität mit den parallel hinzugekommenen UI-Tests aus `7b3f603` korrigiert.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` nach dem Release-Build mit allen 175 Schritten, 5.874 C#-Prüfungen, 2.288 UI-Prüfungen, elf Neustartphasen und vier CLI-Prüfungen für Eingabe, Konflikt, Wiederöffnen und Zurücksetzen. Im ersten Durchlauf erfasste der UI-Test auch ein internes Textfeld der Auswahlliste. Die Testauswahl wurde auf die Prüfergebnisnotiz begrenzt.
+- Nach den weiteren Tests aus `4b4d9a9` kollidierte ein zusätzlicher Build mit Dateien der laufenden CLI. Nach Ende der Suite war der Release-Build ohne Warnungen und Fehler erfolgreich. `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` und `dotnet tests/OBDetektiv.UiSmoke/bin/Release/net10.0/OBDetektiv.UiSmoke.dll` bestanden separat mit 5.888 und 2.290 Prüfungen.
+- Separater Test mit zwei Avalonia-Prozessen, synthetischen Aufnahmen und eigener Datenbank. Beim Wiederöffnen blieben Gegenbefund, Notiz und Rang 2 erhalten. Zurücksetzen stellte Rang 1 wieder her. Auch Auswahl, Wechsel der Messgröße, Wechsel zum Fahrzeugprofil und Ranggleichheit beim Aufwerten wurden im gerenderten Fenster geprüft.
+- Zusätzliche CLI-Prozesse prüften alle drei Ergebnisse und Zurücksetzen im Profilvergleich. Bei zwei konkurrierenden Eingaben mit derselben Vergleichskennung wurde genau eine angenommen. Datenbankintegrität, Fremdschlüssel und unveränderte Terminversion geprüft. Beim Löschen des Referenztermins in einer separaten Testkopie wurden die Einträge entfernt. Die vorherige Sicherung enthielt weiterhin den lesbaren Befund mit Unicode-Notiz. Separater C#-Test mit 64 Ergebniswechseln, 256 Rangfolgekombinationen und Grenzfällen für die Notiz.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` sowie `-Runs 2` mit leeren Testprofilen unter wechselnder Last. Fenster nach 5,523, 2,388 und 2,461 s, Navigation nach 6,417, 2,781 und 2,916 s. Alle Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde im ersten Lauf überschritten.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Je Ursache und Vergleich bleibt der aktuelle Befund erhalten. Korrekturen ersetzen die frühere Eingabe. Die manuelle Beobachtung bleibt ungeprüft und beweist weder einen Defekt noch eine Reparatur. Die Bewertungsregeln mit unabhängig beurteilten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.

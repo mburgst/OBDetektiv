@@ -132,6 +132,27 @@ Gleich gut gestützte Ursachen teilen sich einen Rang. Die Rangfolge gilt nur in
 
 **Wann haben die Bedingungen Vorrang?** Weicht zum Beispiel die Geschwindigkeit bei mehreren Treffern deutlich ab, empfiehlt die App zuerst Abschnitte mit ähnlicherem Verlauf. Dafür müssen Mittelwert und Median die Änderung der Geschwindigkeit bestätigen. Eine einzelne Spitze reicht nicht. Fehlende Messwerte stützen keine Ursache.
 
+#### Prüfergebnisse erfassen und Rangfolge aktualisieren
+
+1. Öffne unter **Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** die gewünschte Messgröße und wähle eine Ursache aus.
+2. Lies den Prüfschritt und die Hinweise zur Auswertung. Nach der Prüfung kannst du eine einzeilige Notiz mit bis zu 400 Zeichen eingeben. Die Notiz wird erst mit dem Ergebnis gespeichert.
+3. Wähle die passende Schaltfläche. Die Liste sortiert sich neu. Die bearbeitete Ursache bleibt ausgewählt. Unter der Liste stehen die ursprüngliche Bewertung der Messwerte und der Speicherzeitpunkt. Die Rückmeldung zeigt den bisherigen und den neuen Rang.
+
+| Auswahl | Wirkung auf die Bewertung der ausgewählten Ursache |
+| --- | --- |
+| **Stützt die Ursache** | Um eine Stufe anheben, höchstens bis „Zusätzlich gestützt“. |
+| **Spricht dagegen** | Auf „Abgeschwächt“ setzen. |
+| **Unklar** | Prüfung dokumentieren und bei der Bewertung der Messwerte bleiben. |
+| **Ergebnis zurücksetzen** | Ergebnis und Notiz entfernen. Wieder allein die Messwerte für diese Ursache auswerten. |
+
+Pro Ursache und Vergleich gilt die letzte Eingabe. Zum Korrigieren die Notiz ändern und das passende Ergebnis erneut wählen. Die App rechnet immer von den Messwerten aus. Mehrfaches Speichern verstärkt den Befund nicht. Der Rang kann gleich bleiben, etwa wenn mehrere Ursachen dieselbe Stufe erreichen. Alle Eingaben bleiben als manuell und ungeprüft gekennzeichnet.
+
+**Beispiel** · Der Luftweg steht bei niedrigerem Saugrohrdruck und geringerer Luftmasse auf Rang 1. Du stellst beim Gegenvergleich fest, dass der Druck schon bei stehendem Motor abweicht. Dokumentiere die Beobachtung als Notiz. Wenn sie gegen eine reine Einschränkung unter Last spricht, wähle **Spricht dagegen**. Die App stuft diese Erklärung zurück. Die Druckmessung lässt sich anschließend separat prüfen. Eine bestimmte Fehlerursache ist damit weiterhin offen.
+
+**Gültigkeit** · Prüfergebnisse gehören zur ausgewerteten Folge der Aufnahmen, zum Vergleichsmodus, zum Referenzabschnitt, zur Messgröße, zur Richtung und zur gewählten Ursache. Reine Terminnotizen ändern das Ergebnis bei unveränderter Messgrundlage nicht. Ändert sich die verwendete Aufnahmereihenfolge oder kommt eine andere Messreihe hinzu, fließen die alten Ergebnisse nicht in die neue Bewertung ein. Der Profilvergleich und der Vergleich eines einzelnen Termins bleiben getrennt. Bei einem Konflikt mit einer anderen Eingabe die Versionshistorie erneut öffnen und das gespeicherte Ergebnis prüfen.
+
+**Lokale Speicherung** · Der erste gespeicherte Prüfbefund erweitert die private SQLite-Datenbank auf Schema 5. Ältere Programmstände mit Unterstützung bis Schema 4 können sie danach nicht mehr öffnen. Bei Bedarf vorher eine lokale Sicherung anlegen. Notizen und Ergebnisse liegen unverschlüsselt in der Datenbank und in ihren Sicherungen. Die Eingabe ändert keine Messwerte und erzeugt keinen neuen Terminstand.
+
 ### Einen früheren Speicherstand wiederherstellen
 
 1. Unter **Berichte & Replay** den gewünschten Termin mit **Termin öffnen** laden. Die **Versionshistorie** bezieht sich auf den geöffneten Termin. Die Auswahl in der Liste der gespeicherten Termine allein wechselt den Termin noch nicht.

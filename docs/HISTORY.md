@@ -72,6 +72,20 @@ Each overview entry lists all tied first choices in `leadingCauses`. Request a n
 
 For pressure and airflow, the companion direction refers to the same section. A null direction leaves the association open. `contextChanged` includes notices, while `contextSignals` lists only context channels with a confirmed shift of both mean and median. No check starts a measurement or marks a cause as verified.
 
+### Recording a manual check (schema 5)
+
+```text
+history visit-check PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]
+```
+
+Use `history visit-recurrences` to obtain the one-based finding number, then request that numbered finding to see all `hypotheses[].id` values and `reviewId`. For example, `history visit-check - VISIT_ID 1 air-path REVIEW_ID contradicts "Offset at zero rpm"` updates the air-path check if it exists. Replace both placeholders. Use the same profile and mode as the review. The command returns the new review ID and the numbered finding. A stale ID is rejected. Refresh the review before retrying. Notes are optional single-line text up to 400 characters. Shell history may retain command arguments.
+
+The latest result replaces the previous entry for that cause. `supports` raises the original support by one level up to `corroborated`. `contradicts` sets it to `weakened`. `inconclusive` records the check without changing the original support. `clear` removes both result and note and takes no note argument. The detail keeps `measurementSupport` separate from `support`. A saved `result` has an outcome, note, UTC entry time and source `manual-unverified`. The time refers to saving the result. The overview includes `recordedChecks` per finding.
+
+Checks are scoped to the comparison mode, ordered recording content and acquisition identities, vehicle and visit identities, reference frame, channel, direction and cause. Changes to ordinary notes alone preserve a check when the recordings and their order remain unchanged. Other evidence sets do not inherit results. A matching earlier comparison can use its own checks again. Results are private local observations, separate from the visit snapshots. They do not create revisions or start hardware operations.
+
+The first successful check write migrates the database to schema 5 in the same transaction. Reading comparisons leaves older databases untouched. Schema 5 adds `maneuver_checks` linked to the reference visit. Deleting that visit also removes its checks. Older applications supporting only schemas 1 to 4 cannot open the upgraded file. Keep a private backup before upgrading. The database and its backups include the unencrypted results and notes.
+
 ### Restoring a saved version
 
 For example, to bring back version 2 of an unassigned visit currently at version 5, use the commands below. Replace `VISIT_ID` with the full ID. The last command requires confirmation and fails if the current version has changed. Success creates version 6 with `restoredFrom` set to 2.

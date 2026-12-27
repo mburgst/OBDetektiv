@@ -20,6 +20,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     IReadOnlyList<ManeuverRecording> Recordings, int OutsideWindow, int WithoutData, int Incompatible,
     int Overlapping, IReadOnlyList<RecurringManeuverFinding> Findings)
 {
+    public string? ReviewId { get; init; }
     public const int WindowSize = 32;
     public const string Limitation = "Auch die erste Messreihe kann abweichen. Wiederholungen sind keine " +
         "unabhängige Bestätigung einer Ursache und kein Nachweis eines Defekts oder einer Reparatur.";
@@ -27,7 +28,8 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     // The store supplies validated versions in save order. Keep only the reference and the current
     // candidate in memory. A visit acquisition can span several distinct recordings.
     public static ManeuverRecurrence Analyze(VisitSnapshot anchor, bool acrossProfile, int outsideWindow,
-        IEnumerable<(long Revision, VisitSnapshot Visit)> versions, CancellationToken cancellation = default)
+        IEnumerable<(long Revision, VisitSnapshot Visit)> versions, CancellationToken cancellation = default,
+        Action<VisitSnapshot>? onRecording = null)
     {
         if (acrossProfile && anchor.ProfileId == null)
             throw new InvalidOperationException("Für den Vergleich mehrerer Termine ist ein Fahrzeugprofil erforderlich.");
@@ -68,6 +70,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
                 withoutData++;
                 continue;
             }
+            onRecording?.Invoke(visit);
             int number = recordings.Count + 1;
             recordings.Add(new(number, visit.Id, revision, observation.Acquisition, start, end));
             if (reference == null)

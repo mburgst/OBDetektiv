@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Prüfergebnisse** · In der Versionshistorie und per `history visit-check` lassen sich stützende, widersprechende und unklare Ergebnisse mit einer Notiz speichern, korrigieren oder zurücksetzen. Die Rangfolge wird neu berechnet. Der erste gespeicherte Befund erweitert die lokale Datenbank auf Schema 5. Ältere Programmstände bis Schema 4 können sie danach nicht mehr öffnen.
+
 - **Offline-Tests** · Neue Prüfungen unterscheiden fehlende, abgebrochene und vollständige Messungen. Sie prüfen außerdem das Verhalten bei Profilwechseln, beim Wiederöffnen gespeicherter Termine und bei widersprüchlichen Messreihen. Weitere Fälle betreffen unvollständige Gateway-Spuren, die CSV-Vorschau, beschädigte Datenbanken und ungültige CLI-Eingaben.
 
 - **Ursachen nach Plausibilität** · Für wiederkehrende Auffälligkeiten ordnen Desktop und CLI die Erklärungen nach Beleglage. Jede Ursache hat eine Begründung, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Gleich gut belegte Ursachen teilen sich einen Rang.

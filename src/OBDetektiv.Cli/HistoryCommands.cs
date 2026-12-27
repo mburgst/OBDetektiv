@@ -11,6 +11,28 @@ internal static class HistoryCommands
     private const string RecurrenceSyntax =
         "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]";
 
+    private const string CheckSyntax =
+        "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
+
+    private static object RecordCheck(HistoryStore store, List<string> args)
+    {
+        bool profile = args.Count > 4 && args[4] == "--profile";
+        int next = profile ? 5 : 4;
+        if (args.Count < next + 4 || args.Count > next + 5) throw new ArgumentException(CheckSyntax);
+        int number = int.Parse(args[next], CultureInfo.InvariantCulture);
+        CheckOutcome? outcome = args[next + 3] switch
+        {
+            "supports" => CheckOutcome.Supports,
+            "contradicts" => CheckOutcome.Contradicts,
+            "inconclusive" => CheckOutcome.Inconclusive,
+            "clear" when args.Count == next + 4 => null,
+            _ => throw new ArgumentException(CheckSyntax)
+        };
+        var report = store.SetManeuverCheck(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile,
+            args[next + 2], number, args[next + 1], outcome, args.ElementAtOrDefault(next + 4) ?? "");
+        return RecurrenceReport(report, number);
+    }
+
     private static object Recurrences(HistoryStore store, List<string> args)
     {
         bool profile = args.Count > 4 && args[4] == "--profile";
@@ -18,10 +40,15 @@ internal static class HistoryCommands
         if (args.Count < next || args.Count > next + 1) throw new ArgumentException(RecurrenceSyntax);
         int? number = args.Count == next ? null : int.Parse(args[next], CultureInfo.InvariantCulture);
         var report = store.ReviewVisitManeuvers(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile);
+        return RecurrenceReport(report, number);
+    }
+
+    private static object RecurrenceReport(ManeuverRecurrence report, int? number)
+    {
         if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
         return new
         {
-            report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
+            report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
             report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
             count = report.Findings.Count, number,
             finding = number is int index ? report.Findings[index - 1] : null,
@@ -30,6 +57,7 @@ internal static class HistoryCommands
                 number = i + 1, f.MetricId, f.Label, f.Unit, f.Higher, f.Reference.FirstFrame, f.Reference.LastFrame,
                 hits = f.Hits.Count, f.Assessed, f.Opposite, f.BelowThreshold, f.Notices, f.Unassessed, f.WithoutMatch,
                 f.PossibleCause, f.Counterevidence, f.NextCheck,
+                recordedChecks = f.Hypotheses.Count(h => h.Result != null),
                 leadingCauses = f.Hypotheses.Where(h => h.Rank == 1).Select(h => new { h.Id, h.Title, h.Support })
             })
         };
@@ -118,7 +146,7 @@ internal static class HistoryCommands
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
                     ManeuverSyntax,
-                    RecurrenceSyntax,
+                    RecurrenceSyntax, CheckSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -159,6 +187,7 @@ internal static class HistoryCommands
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
             case "compare-visit": return CompareVisit(store, a);
             case "visit-recurrences": return Recurrences(store, a);
+            case "visit-check": return RecordCheck(store, a);
             case "restore-visit":
                 Count(7);
                 if (a[6] != "--confirm") throw new ArgumentException("--confirm erforderlich");

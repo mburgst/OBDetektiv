@@ -1,22 +1,36 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using OBDetektiv.Core;
 using OBDetektiv.History;
 
 namespace OBDetektiv.Desktop;
 
-public sealed record RecurrenceChoice(string Title, RecurringManeuverFinding Finding);
+public sealed record RecurrenceChoice(string Title, RecurringManeuverFinding Finding, int Number = 0);
 
 public sealed class HypothesisChoice(ManeuverHypothesis cause)
 {
     public ManeuverHypothesis Cause { get; } = cause;
-    public string Rank => $"Rang {Cause.Rank} · " + (Cause.Support switch
+    public string Rank => $"Rang {Cause.Rank} · {Describe(Cause.Support)}";
+    public string Outcome => Cause.Result?.Outcome switch
+    {
+        CheckOutcome.Supports => "Stützt",
+        CheckOutcome.Contradicts => "Dagegen",
+        CheckOutcome.Inconclusive => "Unklar",
+        _ => ""
+    };
+    public string ResultInfo => Cause.Result is { } result
+        ? $"Manuell · ungeprüft · {Outcome} · gespeichert am {result.SavedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss} · " +
+          $"Messwerte allein · {Describe(Cause.MeasurementSupport)}"
+        : "Noch kein Prüfergebnis. Die Bewertung beruht auf den Messreihen.";
+
+    private static string Describe(CauseSupport support) => support switch
     {
         CauseSupport.Corroborated => "Zusätzlich gestützt",
         CauseSupport.Compatible => "Vereinbar",
         CauseSupport.Open => "Offen",
         CauseSupport.Weakened => "Abgeschwächt",
-        _ => throw new ArgumentOutOfRangeException(nameof(Cause))
-    });
+        _ => throw new ArgumentOutOfRangeException(nameof(support))
+    };
 }
 
 public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
@@ -33,6 +47,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     {
         _history = history;
         _current = current;
+        RecordCheckCommand = new ActionCommand(action => _ = SaveCheckAsync(action as string));
         if (Available) _ = RefreshAsync();
     }
 
@@ -56,7 +71,56 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         {
             if (value == null || value == _selectedCause || !Causes.Contains(value)) return;
             _selectedCause = value;
+            CheckNote = value.Cause.Result?.Note ?? "";
+            CheckMessage = "";
             Notify(nameof(SelectedCause));
+            Notify(nameof(CheckNote));
+            Notify(nameof(CanResetCheck));
+        }
+    }
+
+    public ICommand RecordCheckCommand { get; }
+    public string CheckNote { get; set; } = "";
+    public bool CanResetCheck => SelectedCause?.Cause.Result != null;
+    public bool SavingCheck { get; private set; }
+    public string CheckMessage
+    {
+        get;
+        private set { field = value; Notify(nameof(CheckMessage)); }
+    } = "";
+
+    private async Task SaveCheckAsync(string? action)
+    {
+        if (SavingCheck || Selected is not { } choice || SelectedCause is not { Cause: var cause } ||
+            _report?.ReviewId is not { } reviewId) return;
+        try
+        {
+            CheckOutcome? outcome = action switch
+            {
+                "supports" => CheckOutcome.Supports,
+                "contradicts" => CheckOutcome.Contradicts,
+                "inconclusive" => CheckOutcome.Inconclusive,
+                "clear" when CanResetCheck => null,
+                _ => throw new InvalidOperationException("Bitte ein gültiges Ergebnis wählen.")
+            };
+            bool profile = AcrossProfile;
+            string note = outcome == null ? "" : CheckNote;
+            SavingCheck = true;
+            Notify(nameof(SavingCheck));
+            CheckMessage = "Prüfergebnis wird gespeichert …";
+            var report = await Task.Run(() => _history.SetManeuverCheck(
+                _current.Id, _current.ProfileId, profile, reviewId, choice.Number, cause.Id, outcome, note));
+            Show(report, Describe(report), choice.Number);
+            var saved = Causes.Single(c => c.Cause.Id == cause.Id);
+            SelectedCause = saved;
+            string status = outcome == null ? "Zurückgesetzt" : "Ergebnis gespeichert";
+            CheckMessage = $"{status} · vorher Rang {cause.Rank}, jetzt Rang {saved.Cause.Rank}.";
+        }
+        catch (Exception ex) { CheckMessage = "Nicht gespeichert · " + ex.Message; }
+        finally
+        {
+            SavingCheck = false;
+            Notify(nameof(SavingCheck));
         }
     }
 
@@ -113,18 +177,18 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         }
     }
 
-    private void Show(ManeuverRecurrence? report, string status)
+    private void Show(ManeuverRecurrence? report, string status, int number = 1)
     {
         _report = report;
         Status = status;
-        Choices = report?.Findings.Select(f => new RecurrenceChoice(
+        Choices = report?.Findings.Select((f, i) => new RecurrenceChoice(
             $"{f.Label} {(f.Higher ? "höher" : "niedriger")} · {f.Hits.Count} von {f.Assessed} · " +
-            VisitManeuversViewModel.DescribeState(f.Reference) + $" · ab Rahmen {f.Reference.FirstFrame}", f)).ToArray() ?? [];
+            VisitManeuversViewModel.DescribeState(f.Reference) + $" · ab Rahmen {f.Reference.FirstFrame}", f, i + 1)).ToArray() ?? [];
         Notify(nameof(Heading));
         Notify(nameof(Status));
         Notify(nameof(Choices));
         Notify(nameof(HasFindings));
-        Select(Choices.FirstOrDefault());
+        Select(Choices.ElementAtOrDefault(number - 1));
     }
 
     private void Select(RecurrenceChoice? choice)

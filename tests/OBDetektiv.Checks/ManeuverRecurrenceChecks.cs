@@ -159,5 +159,7 @@ internal static class ManeuverRecurrenceChecks
             check(false, "Unassigned visits must not be joined");
         }
         catch (InvalidOperationException) { check(true, "Unassigned visits must not be joined"); }
+
+        ManeuverCheckResultChecks.Verify(store, first, lower, Run(2, 150, 42), head, check);
     }
 }

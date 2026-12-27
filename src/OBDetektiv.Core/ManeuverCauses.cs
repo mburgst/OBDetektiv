@@ -3,10 +3,43 @@ namespace OBDetektiv.Core;
 // Ordered by evidence, not by an estimated failure probability.
 public enum CauseSupport { Corroborated, Compatible, Open, Weakened }
 
+public enum CheckOutcome { Supports, Contradicts, Inconclusive }
+
+public sealed record ManeuverCheckResult(CheckOutcome Outcome, string Note, DateTimeOffset SavedUtc)
+{
+    public const int MaxNoteLength = 400;
+    public string Source => "manual-unverified";
+
+    public void Validate()
+    {
+        if (!Enum.IsDefined(Outcome) || Note == null || Note.Length > MaxNoteLength || Note.Any(char.IsControl) ||
+            SavedUtc == default || SavedUtc.Offset != TimeSpan.Zero)
+            throw new InvalidDataException("Ungültiges Prüfergebnis. Die Notiz darf höchstens 400 Zeichen in einer Zeile enthalten.");
+    }
+}
+
 public sealed record ManeuverHypothesis(string Id, CauseSupport Support, string Title, string Reason,
     string NextCheck, string Interpretation)
 {
     public int Rank { get; init; }
+    public CauseSupport MeasurementSupport { get; } = Support;
+    public ManeuverCheckResult? Result { get; private init; }
+
+    // Always start from the measurements. Editing a check must never accumulate weight.
+    public ManeuverHypothesis WithResult(ManeuverCheckResult? result)
+    {
+        var support = result?.Outcome switch
+        {
+            CheckOutcome.Contradicts => CauseSupport.Weakened,
+            CheckOutcome.Supports when MeasurementSupport != CauseSupport.Corroborated => MeasurementSupport - 1,
+            _ => MeasurementSupport
+        };
+        return this with { Result = result, Support = support };
+    }
+
+    public static ManeuverHypothesis[] RankBySupport(IEnumerable<ManeuverHypothesis> candidates) =>
+        candidates.OrderBy(h => h.Support).GroupBy(h => h.Support)
+            .SelectMany((group, i) => group.Select(h => h with { Rank = i + 1 })).ToArray();
 }
 
 internal static class ManeuverCauses
@@ -90,9 +123,7 @@ internal static class ManeuverCauses
         // Preserve the check order within ties without asserting a difference in plausibility.
         List<ManeuverHypothesis> candidates = [primary, conditions, measurement, reference];
         if (primary.Id == "air-path" && contrary == 0) candidates.Add(ManeuverChecks.BoostControl());
-        var ranked = candidates.OrderBy(h => h.Support).GroupBy(h => h.Support)
-            .SelectMany((group, i) => group.Select(h => h with { Rank = i + 1 })).ToArray();
-        return (ranked, string.Join(" ", limits));
+        return (ManeuverHypothesis.RankBySupport(candidates), string.Join(" ", limits));
     }
 
     private static string Comparisons(int count) => count == 1 ? "einem Vergleich" : $"{count} Vergleichen";

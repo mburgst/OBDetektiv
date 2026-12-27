@@ -10,6 +10,7 @@
         <Button Grid.Column="2" Content="Schließen" Command="{Binding $parent[Window].DataContext.CloseVisitVersionsCommand}"/>
       </Grid>
       <Expander DataContext="{Binding Recurrences}" IsVisible="{Binding Available}" Header="{Binding Heading}"
+                IsEnabled="{Binding !SavingCheck}"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
         <StackPanel Spacing="8">
           <TextBlock Text="Auswertung der Terminversionen unabhängig von der Auswahl für den Einzelvergleich."
@@ -32,9 +33,10 @@
                      AutomationProperties.Name="Ursache nach Plausibilität auswählen">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Grid ColumnDefinitions="186,*" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="186,*,Auto" ColumnSpacing="10">
                     <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Grid.Column="1" Text="{Binding Cause.Title}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Outcome}" FontWeight="SemiBold"/>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -44,7 +46,8 @@
                 <DataTemplate>
                   <Border Padding="12,9" CornerRadius="5" Background="#28E59723">
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Warum dieser Rang?" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding ResultInfo}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Text="Einordnung der Messwerte" FontWeight="SemiBold" Margin="0,3,0,0"/>
                       <TextBlock Text="{Binding Cause.Reason}" TextWrapping="Wrap"/>
                       <TextBlock Text="Gezielter Prüfschritt" FontWeight="SemiBold" Margin="0,3,0,0"/>
                       <TextBlock Text="{Binding Cause.NextCheck}" TextWrapping="Wrap"/>
@@ -55,6 +58,19 @@
                 </DataTemplate>
               </ContentControl.ContentTemplate>
             </ContentControl>
+            <TextBlock Text="Prüfergebnis erfassen · manuell, ungeprüft" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding CheckNote,Mode=TwoWay}" MaxLength="400"
+                     PlaceholderText="Optionale Notiz zum Prüfschritt" AutomationProperties.Name="Notiz zum Prüfergebnis"/>
+            <TextBlock Text="Ein Klick speichert das Ergebnis und die Notiz für die ausgewählte Ursache."
+                       TextWrapping="Wrap" Classes="muted"/>
+            <WrapPanel>
+              <Button Content="Stützt die Ursache" Command="{Binding RecordCheckCommand}" CommandParameter="supports" Margin="0,0,6,4"/>
+              <Button Content="Spricht dagegen" Command="{Binding RecordCheckCommand}" CommandParameter="contradicts" Margin="0,0,6,4"/>
+              <Button Content="Unklar" Command="{Binding RecordCheckCommand}" CommandParameter="inconclusive" Margin="0,0,6,4"/>
+              <Button Content="Ergebnis zurücksetzen" Command="{Binding RecordCheckCommand}" CommandParameter="clear"
+                      IsEnabled="{Binding CanResetCheck}" Margin="0,0,0,4"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding CheckMessage}" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock Text="Einordnung und Gegenbefunde" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding Counterevidence}" TextWrapping="Wrap"/>
             <TextBlock Text="Treffer und Abweichungen zur Referenz" FontWeight="SemiBold"/>

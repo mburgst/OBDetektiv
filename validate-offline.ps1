@@ -180,6 +180,21 @@ if ($detail.hypotheses.Count -lt 3 -or $firstCause.rank -ne 1 -or !$firstCause.r
     $firstCause.title -ne $detail.possibleCause) { throw 'Inconsistent ranked causes in CLI overview and detail.' }
 Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
 Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
+$record = @('history','visit-check','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-check-record' ($cli + $record + @($review.reviewId,'contradicts','Test im Stand'))
+$recorded = Read-Utf8File (Join-Path $logDir 'visit-check-record.stdout.txt') | ConvertFrom-Json
+$tested = $recorded.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($tested.rank -le 1 -or $tested.result.note -ne 'Test im Stand' -or $tested.result.source -ne 'manual-unverified' -or
+    $tested.measurementSupport -ne $firstCause.support -or $tested.support -ne 'weakened') { throw 'Check did not change rank.' }
+Invoke-OfflineCheck 'visit-check-stale' ($cli + $record + @($review.reviewId,'supports')) 1
+Invoke-OfflineCheck 'visit-check-reopen' ($cli + $recurrences)
+$reopened = Read-Utf8File (Join-Path $logDir 'visit-check-reopen.stdout.txt') | ConvertFrom-Json
+if ($recorded.reviewId -ne $reopened.reviewId -or ($reopened.findings | Where-Object metricId -eq 'map').recordedChecks -ne 1) {
+    throw 'Reopened check differs.'
+}
+Invoke-OfflineCheck 'visit-check-clear' ($cli + $record + @($recorded.reviewId,'clear'))
+$cleared = Read-Utf8File (Join-Path $logDir 'visit-check-clear.stdout.txt') | ConvertFrom-Json
+if ($cleared.reviewId -ne $review.reviewId -or $cleared.finding.hypotheses[0].id -ne $firstCause.id) { throw 'Reset differs.' }
 Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
 Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
 if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {
