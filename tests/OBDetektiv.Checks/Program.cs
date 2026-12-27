@@ -31,6 +31,7 @@ OfflineFrameChecks.Run(Assert);
 StoredEvidenceChecks.Run(Assert);
 ReportIntegrityChecks.Run(Assert);
 SnapshotAssessmentChecks.Run(Assert);
+VisitComparisonChecks.Run(Assert);
 EvidenceBoundaryChecks.Run(Assert);
 OfflineStandMatrix.Run(Assert);
 CsvBoundaryChecks.Run(Assert);
