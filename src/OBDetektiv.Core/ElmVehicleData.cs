@@ -313,8 +313,8 @@ public static class ElmVehicleData
         for (int i = 0; i < trace.Requests.Length; i++)
         {
             var item = trace.Requests[i];
-            if (planner.Next() != item.Command) throw new InvalidDataException("Unerwartete Abfrage in der Reihenfolge.");
             Time(item);
+            if (planner.Next() != item.Command) throw new InvalidDataException("Unerwartete Abfrage in der Reihenfolge.");
             var d = Decode(item);
             answers.Add((item.Command, d, item.ReceivedUtc));
             if (!planner.Feed(item.Command, d))

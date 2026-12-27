@@ -73,14 +73,18 @@ public static class ElmBatteryTest
             return new(trace, a.State, msg, [], [], source);
         }
         var points = new List<BatteryPoint>();
-        long previous = -1;
+        long previous = 0;
+        DateTimeOffset? previousUtc = a.VoltageUtc;
         string state = "ok", message = "";
         for (int i = 0; i < trace.Samples.Length; i++)
         {
             var s = trace.Samples[i];
-            if (s.Ms < previous || s.Ms > trace.Seconds * 1000L + 5000 || (s.Exchange.ReceivedUtc != null) != (!simulation && s.Exchange.Outcome == "received"))
+            if (s is null || s.Ms < previous || s.Ms > trace.Seconds * 1000L + 5000 ||
+                (s.Exchange.ReceivedUtc != null) != (!simulation && s.Exchange.Outcome == "received") ||
+                s.Exchange.ReceivedUtc is { } time && (time.Offset != TimeSpan.Zero || time < previousUtc))
                 throw new InvalidDataException("Zeitfolge widersprüchlich.");
             previous = s.Ms;
+            previousUtc = s.Exchange.ReceivedUtc ?? previousUtc;
             if (Volts(s.Exchange) is { } v) points.Add(new(s.Ms / 1000.0, v));
             else
             {

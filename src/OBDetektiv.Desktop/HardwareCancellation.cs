@@ -55,7 +55,8 @@ public sealed partial class MainViewModel
         HardwareOperationInfo=ex is WorkerTerminationException?ex.Message:ex is OperationCanceledException or TimeoutException?"Abbruch/Timeout. Adapter manuell prüfen und neu verbinden. "+ex.Message:"Worker-Prüfung fehlgeschlagen: "+ex.Message;
     }
     private async Task<WorkerResult> RunHardwareWorker(string path,IEnumerable<string> args,TimeSpan timeout,WorkerJournalRequest? journal=null){
-        var result=await ProbeWorker.RunAsync(path,args,timeout,HardwareToken,journal);
+        HardwareToken.ThrowIfCancellationRequested();
+        var result=await _worker.RunAsync(path,args,timeout,HardwareToken,journal);
         HardwareToken.ThrowIfCancellationRequested();
         HardwareOperationInfo=$"Worker beendet · Exitcode {result.ExitCode}"+(result.RunId is null?" · Stage-Journal aus":" · Journal-ID: "+result.RunId);
         return result;

@@ -40,8 +40,12 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
     private string _reportStatus="Aktuelle Simulation";public string ReportStatus{get=>_reportStatus;private set{_reportStatus=value;Notify();}}
     public string Footer=>"Tempomat: Simulation · Hardware und Aufzeichnungen getrennt";
     public ICommand NavigateCommand{get;} public ICommand ThemeCommand{get;} public ICommand ResetCommand{get;} public ICommand NextCommand{get;} public ICommand AllCommand{get;} public ICommand DriversCommand{get;} public ICommand SaveCommand{get;} public ICommand LoadCommand{get;} public ICommand RefreshReportCommand{get;}
-    public MainViewModel()
+    private readonly IDesktopWorker _worker;
+    public MainViewModel() : this(new DesktopWorker()) { }
+
+    internal MainViewModel(IDesktopWorker worker)
     {
+        _worker = worker ?? throw new ArgumentNullException(nameof(worker));
         InitializeVisitCommands();
         NavigateCommand=new ActionCommand(p=>{if(int.TryParse(p?.ToString(),out var i))Page=i;});
         ThemeCommand=new ActionCommand(_=>ThemeIndex=Application.Current?.ActualThemeVariant==ThemeVariant.Dark?1:0);

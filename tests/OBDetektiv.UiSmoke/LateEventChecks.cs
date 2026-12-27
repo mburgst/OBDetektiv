@@ -1,0 +1,72 @@
+using System.Reflection;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using OBDetektiv.Core;
+using OBDetektiv.Desktop;
+
+internal static partial class OfflineWorkflows
+{
+    internal static void LateEvents(MainWindow closed, string root, Action<bool,string,string> check)
+    {
+        if (!AppPaths.IsOverridden || closed.IsVisible) throw new InvalidOperationException("Closed test window required");
+        // A routed callback queued before teardown must not reopen a picker or change the old view model.
+        var model = (MainViewModel)closed.DataContext!;
+        var mode = model.ElmFaultMode;
+        var requests = SmokeApp.Picker.Requests;
+        closed.DataContext = null;
+        string[] actions = [
+            "OpenAdapter", "OpenElmFaults", "SavePreferences", "SaveSupply", "SaveProbeResponse",
+            "OpenWorkerJournal", "OpenReferenceScan", "OpenCandidateScan", "SaveReferenceComparison",
+            "OpenInventory", "SaveInventory", "OpenDigital", "SaveDigital", "OpenMeasurement", "OpenCsvWizard",
+            "OpenExternalCsv", "OpenWorkspace", "SaveWorkspace", "SaveMeasurement", "OpenFaultCase", "SaveFaultCase",
+            "OpenWorkflow", "ResetWorkflow", "RemoveWorkflow", "ArchiveDossier", "OpenDossier", "SaveDossier",
+            "SaveDossierHtml", "CompareDossier", "OpenEventPackage", "AnalyzeEvents", "AttachEvents",
+            "CompareEvents", "MarkEvents", "SaveEventReview"
+        ];
+        foreach (var name in actions)
+        {
+            var handler = typeof(MainWindow).GetMethod(name + "_Click",BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? throw new MissingMethodException(name);
+            var click = handler.CreateDelegate<EventHandler<RoutedEventArgs>>(closed);
+            Dispatch(() => click(closed, new RoutedEventArgs(Button.ClickEvent)));
+            check(SmokeApp.Picker.Requests == requests && closed.DataContext is null && !closed.IsVisible &&
+                !model.HardwareBusy && model.ElmFaultMode == mode, "detached-" + name, "");
+        }
+
+        // Deliver actual demo/replay timer callbacks on the UI thread, without manipulating the capture clock.
+        var vm = new MainViewModel { TelemetryPath = Path.Combine(root, "ticks.json"), ColdDemo = true };
+        var tick = typeof(MainViewModel).GetMethod("TickTelemetry",BindingFlags.NonPublic | BindingFlags.Instance)!
+            .CreateDelegate<Action>(vm);
+        tick();
+        check(!vm.HasLiveTiles && vm.MetricSummary=="Keine Messwerte", "tick-empty",vm.FrameCount);
+        int period = vm.DemoIntervals.Min();
+        vm.DemoInterval = period;
+        vm.LiveStartCommand.Execute(null);
+        try
+        {
+            var first = vm.VisibleFrames.Single().CapturedAt;
+            Thread.Sleep(period * 2 + 20);
+            tick();
+            check(vm.VisibleFrames.Count == 2 && vm.VisibleFrames[1].CapturedAt > first &&
+                vm.SamplingInfo.Contains("Demo-Zielintervall") && vm.TelemetrySource.StartsWith("SIMULATION"),
+                "tick-late-single-sample",vm.SamplingInfo);
+        }
+        finally { vm.LiveStopCommand.Execute(null); }
+        var demo = Telemetry.MakeDemo(3);
+        var t = demo.Frames[0].CapturedAt;
+        Telemetry.SaveNew(demo with { Frames = demo.Frames.Select((f,i)=>f with
+            { CapturedAt=t.AddMilliseconds(i) }).ToArray() }, vm.TelemetryPath);
+        vm.LiveLoadCommand.Execute(null);
+        vm.LiveReplayCommand.Execute(null);
+        try
+        {
+            check(vm.VisibleFrames.Count==1 && vm.VisibleFrames[0].CapturedAt==t, "replay-start",vm.FrameCount);
+            Thread.Sleep(20);
+            tick();
+            check(vm.VisibleFrames.Count==3 && vm.TelemetryStatus.Contains("abgeschlossen") &&
+                vm.VisibleFrames[^1].CapturedAt==t.AddMilliseconds(2),"replay-exact-timestamps",vm.TelemetryStatus);
+        }
+        finally { vm.LiveStopCommand.Execute(null); }
+        Dispatch(async () => await vm.FlushVisitsForCloseAsync());
+    }
+}

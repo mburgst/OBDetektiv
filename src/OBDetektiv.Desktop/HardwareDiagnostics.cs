@@ -47,7 +47,7 @@ public sealed partial class MainViewModel
         if(driver is null||!OperatingSystem.IsWindows()||!File.Exists(path)){PreflightText="Treiber wählen und passenden Windows-Worker aus dem lokalen Paket verwenden.";return;}
         BeginHardware();
         try{
-            await WorkerCompatibility.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
+            await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,["driver-check",driver.Id],TimeSpan.FromSeconds(10));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
             if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker geändert.");
@@ -66,7 +66,7 @@ public sealed partial class MainViewModel
         if(driver is null||!File.Exists(path)||!OperatingSystem.IsWindows()){InvalidateHardware();EcuStatus="Zuerst erfolgreichen Adaptertest durchführen.";return;}
         BeginHardware();EcuStatus="Einzelne PID-00-Abfrage läuft …";
         try{
-            await WorkerCompatibility.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
+            await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,["_route-worker",driver.Id,"--internal-worker",..binding.Options()],TimeSpan.FromSeconds(35));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
             if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker geändert.");
@@ -92,12 +92,12 @@ public sealed partial class MainViewModel
         if(faults){_lastFaultReport=null;RealFaultText="Abfrage läuft; vorheriges Ergebnis nicht mehr aktuell.";}
         else _snapshotDriverId=null;
         try{
-            await WorkerCompatibility.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
+            await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,[faults?"_fault-worker":"_obd-worker",driver.Id,"--internal-worker",..binding.Options()],TimeSpan.FromSeconds(35));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
             if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker während der Abfrage geändert; Ergebnis nicht übernommen.");
             if(faults){var f=JsonSerializer.Deserialize<ObdFaultReport>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Antwort.");var decoded=ObdFaults.ParseHex(f.Raw);if(f.Source!="obd-mode03-experimental"||f.Responder!="7E8"||f.Status!="positive-response"||f.Codes is null||!f.Codes.SequenceEqual(decoded.Codes))throw new InvalidDataException("Inkonsistente DTC-Antwort.");_lastFaultReport=f;_lastFaultCaptured=DateTimeOffset.UtcNow;RealFaultText=$"EXPERIMENTELL · Antwortgeber {f.Responder}\n"+(f.Codes.Count==0?"Positive Antwort ohne bestätigte Standard-DTCs":string.Join("\n",f.Codes))+"\nRohdaten: "+f.Raw+"\n"+decoded.Limitation;EcuStatus="Mode 03 abgeschlossen; kein OEM-Komplettscan.";}
             else {var snapshot=JsonSerializer.Deserialize<TelemetryRecording>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Antwort.");Telemetry.Validate(snapshot);if(snapshot.Source!="obd-mode01-experimental"||snapshot.Frames.Count!=1)throw new InvalidDataException("Falscher Snapshot-Typ.");PrepareVisit(VisitOrigin.Experimental);_timer.Stop();_recording=snapshot;_replaying=false;UpdateTelemetry();TelemetryStatus="Experimentelle ECU-Momentaufnahme · nicht verifizierte Fahrzeugidentität.";bool complete=snapshot.Frames[0].Values.Any(x=>x.Quality=="ok")&&snapshot.Frames[0].Values.All(x=>x.Quality is "ok" or "unsupported");if(complete)_snapshotDriverId=driver.Id;else {_standStop="Stopp · Momentaufnahme unvollständig. Kommunikation prüfen.";InvalidateHardware();}EcuStatus=complete?"Standard-OBD-Antwort erhalten. Messwerte im Live-Daten-Tab.":"Unvollständige oder fehlende Antwort. Keine weitere ECU-Abfrage; Adapter/Verbindung prüfen.";}
-        }catch(Exception ex){HandleHardwareFailure(ex);EcuStatus="Abfrage fehlgeschlagen: "+ex.Message;if(faults)RealFaultText="Keine gültige Antwort; keine Aussage über Fehlerfreiheit.";InvalidateHardware();}finally{EndHardware();}
+        }catch(Exception ex){HandleHardwareFailure(ex);EcuStatus="Abfrage fehlgeschlagen: "+ex.Message;InvalidateHardware();if(faults)RealFaultText="Keine gültige Antwort; keine Aussage über Fehlerfreiheit.";}finally{EndHardware();}
     }
 }

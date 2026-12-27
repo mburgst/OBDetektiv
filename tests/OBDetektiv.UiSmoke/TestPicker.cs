@@ -10,13 +10,20 @@ using OBDetektiv.Core;
 internal sealed class TestPicker : IStorageProviderFactory
 {
     private readonly Queue<string> _next = new();
+    public int Requests { get; private set; }
+    private string Track(string name)
+    {
+        if (name is "OpenFilePickerAsync" or "SaveFilePickerAsync") Requests++;
+        return name;
+    }
+
     public void Select(params string[] paths)
     {
         if (_next.Count != 0) throw new InvalidOperationException("Previous selection not consumed.");
         foreach (var path in paths) _next.Enqueue(path);
     }
 
-    public IStorageProvider CreateProvider(TopLevel topLevel) => PickerProxy.Mock<IStorageProvider>(name => name switch
+    public IStorageProvider CreateProvider(TopLevel topLevel) => PickerProxy.Mock<IStorageProvider>(name => Track(name) switch
     {
         "get_CanOpen" or "get_CanSave" => true,
         "OpenFilePickerAsync" => Task.FromResult<IReadOnlyList<IStorageFile>>(

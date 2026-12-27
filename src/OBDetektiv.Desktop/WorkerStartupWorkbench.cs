@@ -37,7 +37,7 @@ public sealed partial class MainViewModel
         HardwareOperationInfo=StartupText="Lokaler Worker-Status wird geprüft …";
         try
         {
-            var result=await WorkerCompatibility.InspectAsync(path,arch,HardwareToken,requireElm:elm,requireEcuBinding:!elm);
+            var result=await _worker.InspectAsync(path,arch,HardwareToken,requireElm:elm,requireEcuBinding:!elm);
             HardwareToken.ThrowIfCancellationRequested();
             StartupText=result.Summary+"\n"+result.Limit;
             if(!result.Compatible)InvalidateStartup();
