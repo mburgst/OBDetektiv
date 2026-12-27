@@ -1889,3 +1889,4 @@ Console.WriteLine("Dossier signal editing checks passed.");
 Console.WriteLine("Dossier definition matching checks passed.");
 
 OfflineBoundaryChecks.Run(Assert, Reject);
+Console.WriteLine("OBDetektiv.Checks completed.");

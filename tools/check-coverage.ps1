@@ -21,6 +21,7 @@ try {
         } finally {
             $folder.Delete($true)
         }
+        Write-Output 'OBDetektiv.UiSmoke completed.'
         return
     }
     $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
@@ -40,7 +41,12 @@ try {
         }
         $log = Join-Path $work.FullName "$suite.log"
         dotnet tool run coverlet -- "$app.dll" --target $target --include '[OBDetektiv.*]*' @options *> $log
-        if ($LASTEXITCODE) { Get-Content $log -Tail 10; throw "Coverage failed for $suite" }
+        # A terminated test host can leave Coverlet with a zero exit code and an empty report.
+        # Require the final message from each suite before accepting its contribution.
+        if ($LASTEXITCODE -or !(Select-String -LiteralPath $log -Quiet -SimpleMatch "OBDetektiv.$suite completed.")) {
+            Get-Content $log -Tail 35
+            throw "Coverage failed or did not finish for $suite"
+        }
     }
     if (!(Test-Path -LiteralPath (Join-Path $work.FullName 'coverage.json') -PathType Leaf)) {
         throw 'Missing merged coverage details.'
