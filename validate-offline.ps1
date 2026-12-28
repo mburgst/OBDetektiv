@@ -68,6 +68,7 @@ if (!$NoBuild) {
     Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
 }
 Invoke-OfflineCheck 'checks' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
+Invoke-OfflineCheck 'cli-checks' @('run','--project','tests/OBDetektiv.CliChecks','-c','Release','--no-build')
 Invoke-OfflineCheck 'ui-smoke' @('run','--project','tests/OBDetektiv.UiSmoke','-c','Release','--no-build')
 # Run the freshly built CLI in a separate process per check, without re-evaluating MSBuild each time.
 $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.TargetFramework

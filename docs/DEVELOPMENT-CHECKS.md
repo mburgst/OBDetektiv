@@ -23,16 +23,17 @@ For a source-aware launch, use `.\start.ps1`. It checks the source, project and 
 dotnet test OBDetektiv.slnx -c Release
 ```
 
-[The test target](../tests/Directory.Build.targets) starts two console suites, checks their exit codes and requires PASS output from each. The counts are successful checks, including individual assertions. These programs run as a whole. VSTest discovery, per-method filters and TRX loggers do not apply. A failed process fails the build. After a Release build, run either executable directly to see individual checks.
+[The test target](../tests/Directory.Build.targets) starts three console suites, checks their exit codes and requires PASS output from each. The counts are successful checks, including individual assertions. These programs run as a whole. VSTest discovery, per-method filters and TRX loggers do not apply. A failed process fails the build. After a Release build, run any of the executables directly to see individual checks.
 
 ```powershell
 dotnet run --project tests/OBDetektiv.Checks -c Release --no-build
+dotnet run --project tests/OBDetektiv.CliChecks -c Release --no-build
 dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build
 ```
 
 ## Full checks
 
-The [build workflow](../.github/workflows/build.yml) uses Windows and Ubuntu, Release builds with warnings treated as errors, both C# suites, Python reference checks and the same CLI examples. The Windows job also runs the full local validation script, coverage and a separate online NuGet review. Ubuntu checks the portable components. Actual vehicle communication is outside CI.
+The [build workflow](../.github/workflows/build.yml) uses Windows and Ubuntu, Release builds with warnings treated as errors, all three C# suites, Python reference checks and the same CLI examples. The Windows job also runs the full local validation script, coverage and a separate online NuGet review. Ubuntu checks the portable components. Actual vehicle communication is outside CI.
 
 ```powershell
 .\validate-offline.ps1
@@ -53,7 +54,7 @@ dotnet tool restore
 ./tools/check-coverage.ps1
 ```
 
-The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. Coverlet can count branches in the totals without listing each one in LCOV. The local `checks.json` is the intermediate result. Use the merged `coverage.json` in the same directory for branch locations by method, including the desktop fixtures. Both JSON files contain local paths and stay out of version control and CI uploads. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
+The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. Coverlet can count branches in the totals without listing each one in LCOV. The local `checks.json` is the intermediate result. Use the merged `coverage.json` in the same directory for branch locations by method, including the desktop fixtures. Both JSON files contain local paths and stay out of version control and CI uploads. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the repository-relative CLI report, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
 
 ## Additional offline checks
 
@@ -68,7 +69,7 @@ py -3.12 -B tools/test_distribution.py
 py -3.12 -B tools/check_source_history.py
 ```
 
-The [CLI coverage script](../tools/check-cli-coverage.ps1) reports only the managed CLI assembly in `artifacts/coverage/<run>/cli.info`. It runs the CLI examples, process contract tests and Windows offline validation. The validation option `-NoBuild` reuses the instrumented build and retains all test cases. The regular validation command still restores and builds. The [history scanner](../tools/check_source_history.py) needs a full local clone. It checks reachable Git objects and historical file names, including deleted files. It reports object identifiers and categories without printing matched data. It cannot determine authorship or review uncommitted files.
+The [CLI coverage script](../tools/check-cli-coverage.ps1) reports only the managed CLI assembly in `artifacts/coverage/<run>/cli.info`. It first runs `OBDetektiv.CliChecks` against a byte-identical copy of the CLI. This suite checks confirmations, argument parsing, response handling and serial framing in memory without invoking the internal dispatcher or accessing a device. Coverlet merges those hits with the CLI examples, process contract tests and Windows offline validation. Each branch counts once. The validation option `-NoBuild` reuses the instrumented build and retains all test cases. The regular validation command still restores and builds. The [history scanner](../tools/check_source_history.py) needs a full local clone. It checks reachable Git objects and historical file names, including deleted files. It reports object identifiers and categories without printing matched data. It cannot determine authorship or review uncommitted files.
 
 For a reviewed Windows candidate with its original sidecar, draft notes, unpacked directory and local package cache, generate a separate, file-complete inventory. Supply the trusted ZIP digest and a fresh output path outside the package.
 
@@ -84,7 +85,7 @@ The desktop smoke suite uses a test implementation of `IDesktopWorker` to check 
 
 `EngineSessionChecks` feeds the existing fixed session sequence through the real receive loop using synthetic delivery envelopes and a virtual clock. It verifies request order, the single-write rule, pending and late replies, and stops on incomplete bitmaps. These tests do not load a driver or establish a vehicle route. The offline checks also validate archived input, missing samples, report provenance, comparison thresholds and consistency between SQLite metadata and payloads.
 
-For a combined local result, use the four-module LCOV report and the separate CLI LCOV report from the same CLI sources. Sum the covered and total counts before dividing. Keep generated branches and native integration paths in the denominator. The files identify uncovered locations, but they do not establish which branches require physical hardware.
+Run `./tools/check-coverage.ps1 -IncludeCli` for the combined result used on Windows CI. This runs the four-module suite, then the CLI contracts, examples and full offline validation against the same Release build. It adds covered and total counts before dividing and retains separate LCOV files. Keep generated branches and native integration paths in the denominator. The files identify uncovered locations, but they do not establish which branches require physical hardware.
 
 ## Before packaging
 

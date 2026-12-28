@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 # Separate metric for CLI.exe's managed entry assembly. Never scans a port or loads a driver.
-param([switch]$RunFixtures)
+param([switch]$RunFixtures, [ref]$ReportPath)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
@@ -21,13 +21,27 @@ try {
     $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
     $log = Join-Path $work.FullName 'Cli.log'
     $report = Join-Path $work.FullName 'cli.info'
+    # The checks reference a byte-identical copy of the CLI. Merge by module and
+    # source location so each branch has one denominator across both processes.
+    $tests = "tests/OBDetektiv.CliChecks/bin/Release/$tfm/OBDetektiv.CliChecks.dll"
+    $copy = Join-Path (Split-Path $tests) 'OBDetektiv.Cli.dll'
+    if ((Get-FileHash $app).Hash -ne (Get-FileHash $copy).Hash) { throw 'Rebuild the solution before measuring the CLI' }
+    $policy = Join-Path $work.FullName 'policies.json'
+    $policyLog = Join-Path $work.FullName 'policies.log'
+    dotnet tool run coverlet -- "$tests" --target dotnet --targetargs "$tests" --include '[OBDetektiv.Cli]*' `
+        --format json --output $policy *> $policyLog
+    if ($LASTEXITCODE -or !(Test-Path $policy)) {
+        Get-Content $policyLog -Tail 30
+        throw 'CLI policy coverage failed'
+    }
     $target = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
     dotnet tool run coverlet -- "$app" --target "$target" --include-test-assembly --include '[OBDetektiv.Cli]*' `
-        --targetargs '-NoProfile -File tools/check-cli-coverage.ps1 -RunFixtures' --format lcov --output $report *> $log
-    if ($LASTEXITCODE) {
+        --targetargs '-NoProfile -File tools/check-cli-coverage.ps1 -RunFixtures' --merge-with $policy --format lcov --output $report *> $log
+    if ($LASTEXITCODE -or !(Select-String -Path $log -SimpleMatch 'Offline checks completed.' -Quiet)) {
         Get-Content $log -Tail 38
         throw 'CLI coverage failed'
     }
+    if (!(Select-String -Path $policyLog -Pattern '^PASS ' -Quiet)) { throw 'No CLI policy checks ran' }
     $lines = [IO.File]::ReadAllLines($report)
     $prefix = (Get-Location).Path + [IO.Path]::DirectorySeparatorChar
     $lines = foreach ($line in $lines) {
@@ -39,4 +53,5 @@ try {
     [IO.File]::WriteAllLines($report, [string[]]$lines)
     Get-Content $log -Tail 17
     Write-Output "CLI LCOV report $report"
+    if ($PSBoundParameters.ContainsKey('ReportPath')) { $ReportPath.Value = $report }
 } finally { Pop-Location }

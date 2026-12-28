@@ -1,7 +1,7 @@
 <Project>
   <!-- These are self-contained console suites. Start the app host (also used by
        process fixtures) and propagate its exit code. Never run NativeCanFixture. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OBDetektiv.Checks' Or '$(MSBuildProjectName)' == 'OBDetektiv.UiSmoke'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OBDetektiv.Checks' Or '$(MSBuildProjectName)' == 'OBDetektiv.CliChecks' Or '$(MSBuildProjectName)' == 'OBDetektiv.UiSmoke'">
     <OfflineSuite>true</OfflineSuite>
     <OfflineBuild Condition="'$(VSTestNoBuild)' != 'true'">Build</OfflineBuild>
   </PropertyGroup>

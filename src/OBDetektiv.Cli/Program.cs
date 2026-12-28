@@ -39,11 +39,8 @@ int Run(string[] args)
     void RequireDemo(){if(!args.Contains("--demo")) throw new ArgumentException("Dieser Befehl unterstützt nur Simulation. --demo explizit angeben.");}
     Scenario GetScenario(){var raw=Option("--scenario")??"healthy";return Enum.TryParse<Scenario>(raw,true,out var s)&&Enum.IsDefined(s)&&!char.IsDigit(raw[0])?s:throw new ArgumentException("Unbekanntes Szenario.");}
     void Worker(string operation,string id,string? output=null,string? udsOperation=null,string[]? probeOptions=null){
-        var exe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");var workerArgs=new List<string>();
-        if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))workerArgs.Add(Assembly.GetEntryAssembly()!.Location);
-        workerArgs.AddRange([operation,id,"--internal-worker"]);
-        if(udsOperation is not null)workerArgs.Add(udsOperation);
-        if(probeOptions is not null)workerArgs.AddRange(probeOptions);
+        var exe = Environment.ProcessPath;
+        var workerArgs = WorkerProtocol.Arguments(exe, Assembly.GetEntryAssembly()!.Location, operation, id, udsOperation, probeOptions);
         using var cancellation=new CancellationTokenSource();
         ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
         Console.CancelKeyPress+=handler;
@@ -51,32 +48,15 @@ int Run(string[] args)
         bool elmFaults=operation=="_elm-faults-worker";
         try{result=ProbeWorker.RunAsync(exe,workerArgs,TimeSpan.FromSeconds(elmFaults?ElmFaults.WorkerSeconds:25),cancellation.Token).GetAwaiter().GetResult();}
         finally{Console.CancelKeyPress-=handler;}
-        if(result.ExitCode!=0)throw new InvalidOperationException(result.Error.Trim()+(result.RunId is null?"":" Journal-ID: "+result.RunId));
-        if(elmFaults)
+        var json = WorkerProtocol.RequireSuccess(result);
+        if (elmFaults)
         {
-            Print(ElmFaults.ParseWorker(result.Output,new(id,probeOptions![0])));
+            Print(ElmFaults.ParseWorker(json, new(id, probeOptions![0])));
             return;
         }
-        if(output is not null){var r=System.Text.Json.JsonSerializer.Deserialize<TelemetryRecording>(result.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Ausgabe.");Telemetry.SaveNew(r,output);}
-        Console.WriteLine(result.Output.Trim());
+        Console.WriteLine(WorkerProtocol.SnapshotOutput(json, output));
     }
-    (string? Hash,string? Path) ProbeOptions(string confirmation)
-    {
-        if(args.Length<3||args[2]!=confirmation)
-            throw new ArgumentException(confirmation=="--confirm"?"probe <driver-id> --confirm erforderlich.":"Interner Worker; öffentliche Befehle verwenden.");
-        if(args.Length==3)return (null,null);
-        if(args.Length is not (5 or 7)||args[3]!="--sha256"||args.Length==7&&args[5]!="--dll-path")
-            throw new ArgumentException("probe DRIVER --confirm [--sha256 HASH [--dll-path PATH]]");
-        string? path=args.ElementAtOrDefault(6);
-        ProbeDriverBinding.ValidateExpectation(args[4],path);
-        return (args[4],path);
-    }
-    ProbeDriverBinding EcuWorkerBinding(int start)
-    {
-        if(args.Length < start || args[2] != "--internal-worker")
-            throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
-        return ProbeDriverBinding.ForEcu(args[1],args[start..]);
-    }
+
     switch(args[0]) {
         case "session-review": if(args.Length!=2)throw new ArgumentException("session-review CASE");Print(DiagnosticSession.Review(DiagnosticDossier.Load(args[1])));break;
         case "module-history": if(args.Length is <3 or >33)throw new ArgumentException("module-history FILE FILE [FILE ...]");Print(ModuleHistory.Review(args.Skip(1).Select(ReferenceScans.Load).ToArray()));break;
@@ -250,24 +230,18 @@ int Run(string[] args)
             break;
         case "elm-battery":
         {
-            if(args is not [_,_,_,var secText,"--confirm-stationary","--confirm-start-test"] || !new ElmPort(args[1],args[2]).Valid() ||
-               !int.TryParse(secText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int batSeconds) || !ElmBatteryTest.ValidSeconds(batSeconds))
-                throw new ArgumentException("elm-battery COMn BINDING SEKUNDEN(15-60) --confirm-stationary --confirm-start-test erforderlich.");
-            var batExe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
-            var batArgs=new List<string>();
-            if(Path.GetFileNameWithoutExtension(batExe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))batArgs.Add(Assembly.GetEntryAssembly()!.Location);
-            batArgs.AddRange(["_elm-battery-worker",args[1],"--internal-worker",args[2],secText,"--confirm-stationary","--confirm-start-test"]);
+            var (port, batSeconds, options) = AdapterOptions.Battery(args);
+            var batExe = Environment.ProcessPath;
+            var batArgs = WorkerProtocol.Arguments(batExe, Assembly.GetEntryAssembly()!.Location,
+                "_elm-battery-worker", port.Port, options: options);
             var batResult=ProbeWorker.RunAsync(batExe,batArgs,TimeSpan.FromSeconds(ElmBatteryTest.WorkerSeconds(batSeconds)),CancellationToken.None).GetAwaiter().GetResult();
-            if(batResult.ExitCode!=0)throw new InvalidOperationException(batResult.Error.Trim());
-            Print(ElmBatteryTest.ParseWorker(batResult.Output,new(args[1],args[2]),batSeconds));
+            Print(ElmBatteryTest.ParseWorker(WorkerProtocol.RequireSuccess(batResult), port, batSeconds));
             break;
         }
         case "_elm-battery-worker":
-            if(args is not [_,_,"--internal-worker",_,_,"--confirm-stationary","--confirm-start-test"] || !new ElmPort(args[1],args[3]).Valid() ||
-               !int.TryParse(args[4],out int workerSeconds) || !ElmBatteryTest.ValidSeconds(workerSeconds))
-                throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
-            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Battery(new(args[1],args[3]),workerSeconds));
+            var (batteryPort, workerSeconds) = WorkerProtocol.Battery(args);
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Battery(batteryPort, workerSeconds));
             break;
         case "battery-lab":
             if(args is [_,"list"])Print(ElmBatteryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
@@ -324,23 +298,19 @@ int Run(string[] args)
             Print(VehicleDataFile.Compare(VehicleDataFile.Load(args[1]),VehicleDataFile.Load(args[2])));break;
         case "elm-data":
         {
-            if(args is not [_,_,_,"--confirm-stationary-stable","--confirm-standard-read"] || !new ElmPort(args[1],args[2]).Valid())
-                throw new ArgumentException("elm-data COMn BINDING --confirm-stationary-stable --confirm-standard-read erforderlich.");
-            var dataExe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
-            var dataArgs=new List<string>();
-            if(Path.GetFileNameWithoutExtension(dataExe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))dataArgs.Add(Assembly.GetEntryAssembly()!.Location);
-            dataArgs.AddRange(["_elm-data-worker",args[1],"--internal-worker",args[2],"--confirm-stationary-stable","--confirm-standard-read"]);
+            var selected = AdapterOptions.Select(args);
+            var dataExe = Environment.ProcessPath;
+            var dataArgs = WorkerProtocol.Arguments(dataExe, Assembly.GetEntryAssembly()!.Location,
+                "_elm-data-worker", selected.Port, options: [selected.Binding,"--confirm-stationary-stable","--confirm-standard-read"]);
             var dataResult=ProbeWorker.RunAsync(dataExe,dataArgs,TimeSpan.FromSeconds(ElmVehicleData.WorkerSeconds),CancellationToken.None).GetAwaiter().GetResult();
-            if(dataResult.ExitCode!=0)throw new InvalidOperationException(dataResult.Error.Trim());
-            var vehicleData=ElmVehicleData.ParseWorker(dataResult.Output,new(args[1],args[2]));
+            var vehicleData = ElmVehicleData.ParseWorker(WorkerProtocol.RequireSuccess(dataResult), selected);
             Print(new{result=vehicleData,findings=vehicleData.Data is {} vd?VehicleDataAnalysis.Analyze(vd):null});
             break;
         }
         case "_elm-data-worker":
-            if(args is not [_,_,"--internal-worker",_,"--confirm-stationary-stable","--confirm-standard-read"] || !new ElmPort(args[1],args[3]).Valid())
-                throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
-            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Data(new(args[1],args[3])));
+            var dataPort = WorkerProtocol.Data(args);
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Data(dataPort));
             break;
         case "elm-live-lab":
             if(args is [_,"list"])Print(new{source="simulation",scenarios=ElmLiveLab.Scenarios.Select(x=>new{id=x.Id,description=x.Description})});
@@ -355,53 +325,36 @@ int Run(string[] args)
             else throw new ArgumentException("elm-live-lab list | run SCENARIO | suite");
             break;
         case "elm-faults":
-            if(args is not [_,_,_,"--confirm-stationary-stable","--confirm-0100-03"] || !new ElmPort(args[1],args[2]).Valid())
-                throw new ArgumentException("elm-faults COMn BINDING --confirm-stationary-stable --confirm-0100-03 erforderlich.");
-            Worker("_elm-faults-worker",args[1],probeOptions:[args[2],"--confirm-stationary-stable","--confirm-0100-03"]);
+            var faultsPort = AdapterOptions.Select(args);
+            Worker("_elm-faults-worker", faultsPort.Port, probeOptions: [faultsPort.Binding, "--confirm-stationary-stable", "--confirm-0100-03"]);
             break;
         case "_elm-faults-worker":
-            if(args is not [_,_,"--internal-worker",_,"--confirm-stationary-stable","--confirm-0100-03"] ||
-                !new ElmPort(args[1],args[3]).Valid())throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
-            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Faults(new(args[1],args[3])));
+            var faultPort = WorkerProtocol.Faults(args);
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+            Print(ElmWindows.Faults(faultPort));
             break;
         case "elm-live":
         {
-            bool liveExtended=args.Contains("--extended");
-            if(liveExtended)args=args.Where(a=>a!="--extended").ToArray();
-            string? liveOut=args.Length==9 && args[7]=="--out"?args[8]:null;
-            if(args.Length is not (7 or 9) || args.Length==9 && liveOut==null ||
-                args[..7] is not [_,_,_,var countText,var intervalText,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] || !new ElmPort(args[1],args[2]).Valid() ||
-                !int.TryParse(countText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int count) ||
-                !int.TryParse(intervalText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int interval) ||
-                !new ElmLivePlan(count,interval,liveExtended).Valid)
-                throw new ArgumentException("elm-live COMn BINDING MESSUNGEN(1-300) ABSTAND_S(1-10, erweitert ab 2) --confirm-stationary-stable|"+ElmLive.DriveConsent+" --confirm-mode01 [--extended] [--out NEU.json] erforderlich.");
-            var plan=new ElmLivePlan(count,interval,liveExtended);
-            var exe=Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt.");
-            var workerArgs=new List<string>();
-            if(Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))workerArgs.Add(Assembly.GetEntryAssembly()!.Location);
-            workerArgs.AddRange(["_elm-live-worker",args[1],"--internal-worker",args[2],countText,intervalText,args[5],"--confirm-mode01"]);
-            if(liveExtended)workerArgs.Add("--extended-values");
+            var (port, plan, liveOut, options) = AdapterOptions.Live(args);
+            var exe = Environment.ProcessPath;
+            var workerArgs = WorkerProtocol.Arguments(exe, Assembly.GetEntryAssembly()!.Location,
+                "_elm-live-worker", port.Port, options: options);
             using var cancellation=new CancellationTokenSource();
             ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
             Console.CancelKeyPress+=handler;
             WorkerResult result;
             try{result=ProbeWorker.RunAsync(exe,workerArgs,TimeSpan.FromSeconds(ElmLive.WorkerSeconds(plan)),cancellation.Token).GetAwaiter().GetResult();}
             finally{Console.CancelKeyPress-=handler;}
-            if(result.ExitCode!=0)throw new InvalidOperationException(result.Error.Trim());
-            var live=ElmLive.ParseWorker(result.Output,new(args[1],args[2]),plan);
-            if(liveOut!=null && live.Recording!=null)DiagnosticDossier.SaveNewText(liveOut,ReportJson.Serialize(live.Recording));
+            var live = ElmLive.ParseWorker(WorkerProtocol.RequireSuccess(result), port, plan);
+            WorkerProtocol.SaveLive(liveOut, live.Recording);
             Print(live);
             break;
         }
         case "_elm-live-worker":
         {
-            bool workerExtended=args.Length==9&&args[8]=="--extended-values";
-            if(args[..Math.Min(args.Length,8)] is not [_,_,"--internal-worker",_,_,_,"--confirm-stationary-stable" or ElmLive.DriveConsent,"--confirm-mode01"] || args.Length is not (8 or 9) || args.Length==9&&!workerExtended ||
-                !new ElmPort(args[1],args[3]).Valid() || !int.TryParse(args[4],out int liveCount) || !int.TryParse(args[5],out int liveInterval) ||
-                !new ElmLivePlan(liveCount,liveInterval,workerExtended).Valid)throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
-            if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Live(new(args[1],args[3]),new(liveCount,liveInterval,workerExtended)));
+                var (livePort, livePlan) = WorkerProtocol.Live(args);
+                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+                Print(ElmWindows.Live(livePort, livePlan));
         }
             break;
         case "elm-ports":
@@ -410,15 +363,13 @@ int Run(string[] args)
             Print(ElmWindows.Discover());
             break;
         case "elm-probe":
-            if (args is not [_, _, _, "--confirm-stationary"] || !new ElmPort(args[1], args[2]).Valid())
-                throw new ArgumentException("elm-probe COMn BINDING --confirm-stationary erforderlich (einmal ATI und bei gültiger Kennung ATRV).");
-            Worker("_elm-worker", args[1], probeOptions: [args[2]]);
+            var adapterPort = AdapterOptions.Select(args);
+            Worker("_elm-worker", adapterPort.Port, probeOptions: [adapterPort.Binding]);
             break;
         case "_elm-worker":
-            if (args is not [_, _, "--internal-worker", _] || !new ElmPort(args[1], args[3]).Valid())
-                throw new ArgumentException("Interner Worker. Öffentliche Befehle verwenden.");
+            var probePort = WorkerProtocol.Probe(args);
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
-            Print(ElmWindows.Probe(new(args[1], args[3])));
+            Print(ElmWindows.Probe(probePort));
             break;
         case "probe-lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",scenarios=VirtualProbeLab.Scenarios});
@@ -558,12 +509,10 @@ int Run(string[] args)
         case "uds-demo": if(args.Length!=3)throw new ArgumentException("uds-demo OP SCENARIO");Print(UdsRead.Demo(UdsRead.ParseOperation(args[1]),args[2]));break;
         case "uds-offline": if(args.Length!=3)throw new ArgumentException("uds-offline OP HEX");Print(UdsRead.Offline(UdsRead.ParseOperation(args[1]),args[2]));break;
         case "engine-uds":
-            if(args.Length<5||args[3]!="--confirm-stationary"||args[4]!="--confirm-engine-route")throw new ArgumentException("engine-uds DRIVER OP --confirm-stationary --confirm-engine-route --sha256 HASH --dll-path PATH. Nur nach geprüfter Adapterprobe und bestätigter Motorroute.");
-            _=UdsRead.ParseOperation(args[2]);
-            var engineBinding=ProbeDriverBinding.ForEcu(args[1],args[5..]);
+            var engineBinding = AdapterOptions.Engine(args);
             Worker("_engine-uds-worker",args[1],udsOperation:args[2],probeOptions:engineBinding.Options());break;
         case "_engine-uds-worker":
-            Print(StandardObd.ReadEngineUds(EcuWorkerBinding(4),UdsRead.ParseOperation(args[3])));break;
+            Print(StandardObd.ReadEngineUds(WorkerProtocol.EcuWorkerBinding(args, 4),UdsRead.ParseOperation(args[3])));break;
         case "modules": if(args.Length!=1)throw new ArgumentException("modules");Print(VehicleCatalog.Describe());break;
         case "plan": if(args.Length>2)throw new ArgumentException("plan [ID]");if(args.Length==2)Print(Workshop.Get(args[1]));else Print(Workshop.Plans);break;
         case "signal-assess": if(args.Length!=2)throw new ArgumentException("signal-assess FILE");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");Print(SignalMatrix.Analyze(File.ReadAllText(args[1])));break;
@@ -617,25 +566,21 @@ int Run(string[] args)
             break;
         case "route-decode": if(args.Length!=2||args[1].Length>64)throw new ArgumentException("route-decode HEX");Print(RouteCheck.Interpret(Convert.FromHexString(args[1]),"offline-unverified"));break;
         case "obd-route": case "obd-faults": case "obd-snapshot":
-            if(args.Length<3||args[2]!="--confirm-stationary")
-                throw new ArgumentException(args[0]+" DRIVER --confirm-stationary --sha256 HASH --dll-path PATH. Erst nach geprüfter Adapterprobe im Stand.");
-            bool saveSnapshot=args[0]=="obd-snapshot" && args.Length==9 && args[7]=="--out" &&
-                !string.IsNullOrWhiteSpace(args[8]) && !args[8].StartsWith("--");
-            var ecuBinding=ProbeDriverBinding.ForEcu(args[1],saveSnapshot?args[3..7]:args[3..]);
-            string operation=args[0] switch {"obd-route"=>"_route-worker","obd-faults"=>"_fault-worker",_=>"_obd-worker"};
-            Worker(operation,args[1],saveSnapshot?args[8]:null,probeOptions:ecuBinding.Options());break;
-        case "_route-worker": Print(StandardObd.ReadRoute(EcuWorkerBinding(3)));break;
+            var standard = AdapterOptions.Standard(args);
+            Worker(standard.Command, standard.Binding.DriverId, standard.Output, probeOptions: standard.Binding.Options());
+            break;
+        case "_route-worker": Print(StandardObd.ReadRoute(WorkerProtocol.EcuWorkerBinding(args, 3)));break;
         case "drivers": Print(new {source="windows-registry",supported=OperatingSystem.IsWindows(),drivers=Drivers.Discover()});break;
         case "probe":
-            _=ProbeOptions("--confirm");
+            _=WorkerProtocol.ProbeOptions(args, "--confirm");
             Worker("_probe-worker",args[1],probeOptions:args[3..]);
             break;
         case "_probe-worker":
-            var (probeHash,probePath)=ProbeOptions("--internal-worker");
+            var (probeHash,probePath)=WorkerProtocol.ProbeOptions(args, "--internal-worker");
             Print(Drivers.Probe(args[1],probeHash,probePath) with{JournalRunId=WorkerStageJournal.CurrentRun});
             break;
-        case "_fault-worker": Print(StandardObd.ReadFaults(EcuWorkerBinding(3)));break;
-        case "_obd-worker": Print(StandardObd.ReadSnapshot(EcuWorkerBinding(3)));break;
+        case "_fault-worker": Print(StandardObd.ReadFaults(WorkerProtocol.EcuWorkerBinding(args, 3)));break;
+        case "_obd-worker": Print(StandardObd.ReadSnapshot(WorkerProtocol.EcuWorkerBinding(args, 3)));break;
         case "scan": RequireDemo();Print(new {source=Demo.Source,vehicle=Demo.Vehicle,modules=Demo.Modules});break;
         case "faults": RequireDemo();Print(new {source=Demo.Source,scenario=GetScenario(),faults=Demo.Faults(GetScenario())});break;
         case "cruise": RequireDemo();var session=new CruiseSession(GetScenario());var step=Option("--step");if(step is not null) session.Capture(step);else foreach(var s in CruiseSession.Steps) session.Capture(s.Id);var report=session.Report();var path=Option("--out");if(path is not null) DiagnosticDossier.SaveNewText(path, ReportJson.Serialize(report));Print(report);break;
