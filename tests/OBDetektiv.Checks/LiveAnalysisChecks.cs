@@ -133,6 +133,14 @@ internal static class LiveAnalysisChecks
                 mixture.Observation.Contains("Bank 2") == (pairs == 5),
                 $"Bank 2 needs five complete warm pairs above the idle threshold ({pairs} eligible pairs)");
         }
+        var selective = Make(6, 2, i => Idle(800, i == 0 ? 69 : 70, 14));
+        var subset = selective with { Frames = selective.Frames.Select((f, i) => f with
+            { Values = i == 0 ? f.Values : [.. f.Values, ObdMode01.Missing(ObdMode01.Find("stft1")!, "unsupported")] }).ToArray() };
+        check(Get(subset, "Datenqualität").Level == FindingLevel.Normal &&
+            Get(subset, "Datenqualität").Observation.Contains("Nicht unterstützt") &&
+            Get(subset, "Gemisch").Level == FindingLevel.NotAssessable,
+            "A later unsupported optional PID does not imply a gap or a usable trim pair");
+
         foreach (int demand in new[] { 5, 6 })
         {
             var series = baseline with { Frames = baseline.Frames.Select(f => f with

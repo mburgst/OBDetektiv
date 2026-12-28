@@ -58,6 +58,12 @@ internal static class OfflineReportChecks
             null, [], [], [], [], null, []);
         var partial = input with { Data = unread, FaultHistory = FaultHistory.Analyze([one]), Service = [services[^1]] };
         var incomplete = VisitReport.Render(partial);
+        var statusOnly = unread with { Values = [
+            new("01", "readiness", "Status", null, "", "unsupported", null, null),
+            new("02", "ff-dtc", "Standbild", null, "", "unsupported", null, null)] };
+        var minimal = VisitReport.Render(partial with { Data = statusOnly, Service = [] });
+        check(!minimal.Contains("<h3>Gelesene Werte") && !minimal.Contains("<h2>Wartung") &&
+            minimal.Contains("<h2>Fahrzeugdaten"), "No empty service or value tables for a status-only snapshot");
         check(incomplete.Contains("Temperatur &lt;Test&gt;</td><td>—</td>") && incomplete.Contains("750 1/min"),
             "A missing reading stays distinct from a measured number with a unit in the same report");
         check(!incomplete.Contains("<h2>Fehlercode-Verlauf") && !incomplete.Contains("<h2>Wartung"),

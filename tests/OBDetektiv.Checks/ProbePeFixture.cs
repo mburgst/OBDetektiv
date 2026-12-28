@@ -24,6 +24,24 @@ internal static class ProbePeFixture
                 return OBDetektiv.J2534.DriverInspection.InspectFile(path);
             }
 
+            // The same export names in an executable cannot qualify it as a driver.
+            var application = (byte[])original.Clone();
+            BinaryPrimitives.WriteUInt16LittleEndian(application.AsSpan(OptionalHeader - 2), 0x0002);
+            File.WriteAllBytes(path, application);
+            var app = OBDetektiv.J2534.DriverInspection.InspectFile(path);
+            check(!app.IsDll && app.PeArchitecture == architecture && app.Sha256 != null &&
+                app.ProbeExports == null && app.CanExports == null && !app.ProbeCandidate,
+                $"{architecture} non-library metadata cannot offer a probe");
+            if (architecture == "x86")
+            {
+                var other = (byte[])original.Clone();
+                BinaryPrimitives.WriteUInt16LittleEndian(other.AsSpan(OptionalHeader - 20), 0x01c4); // ARM Thumb-2
+                File.WriteAllBytes(path, other);
+                check(OBDetektiv.J2534.DriverInspection.InspectFile(path) is
+                    { PeArchitecture: "unknown", IsDll: true, MatchesProcess: false, ProbeCandidate: false },
+                    "Unsupported PE machine is distinct from a missing file");
+            }
+
             foreach (var empty in new[] { Inspect((directory, 0), (directory + 4, 0)), Inspect((ExportData + 24, 0)) })
                 check(empty.ProbeExports is { State: "read", RequiredPresent: false } probe &&
                     probe.Entries.All(e => e.State == "missing" && e.Rva == null) &&

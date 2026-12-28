@@ -19,6 +19,29 @@ internal static class OfflineRevisionChecks
         var blank = DiagnosticDossier.NewCruise(SignalMatrix.Template, "manual");
         var old = Marked("set", true, true);
         var saved = DiagnosticDossier.MergeDigital(blank, old);
+        Invalid(() => DiagnosticDossier.Review(blank with { DigitalCaptures = [null!] }),
+            "An absent capture cannot turn into a phase with an unknown signal");
+        Invalid(() => DiagnosticDossier.Review(blank with { DigitalCaptures = Enumerable.Repeat(old, 11).ToArray() }),
+            "Oversize digital evidence rejected before combining steps");
+        var package = new OfflineDiagnosticPackage("autodiag.offline-package.v1", "test.offline", "1.0", "Synthetic",
+            "OBDetektiv", "MIT", "Original test fixture", "offline-heuristic",
+            [new("low", "Low", "Synthetic threshold", "Inspect data", 0, 2, 2, 2, [new("coolant", "°C", "lt", 75)])]);
+        Invalid(() => DiagnosticDossier.Review(blank with { EventPackage = package }),
+            "An event rule requires measurements even if the case already has digital evidence");
+
+        var profile = Guid.NewGuid().ToString("N");
+        var reference = new DossierReferenceSnapshot(Guid.NewGuid().ToString("N"), profile, ReferenceScans.Demo(false));
+        var replaced = reference with { EntryId = Guid.NewGuid().ToString("N") };
+        var revised = reference with { Capture = ReferenceScans.Demo(true) };
+        check(DossierComparison.CompareReference(reference, null) is { Kind: "removed", AfterEntryId: null } &&
+            DossierComparison.CompareReference(null, reference) is { Kind: "added", BeforeEntryId: null } &&
+            DossierComparison.CompareReference(reference, replaced)?.Kind == "replaced" &&
+            DossierComparison.CompareReference(reference, revised)?.Kind == "snapshot-differs" &&
+            DossierComparison.CompareReference(reference, reference with { }) == null,
+            "Reference identity and changes to a stored snapshot are independent");
+        var automatic = DiagnosticDossier.NewCruise(SignalMatrix.Template, "automatic");
+        check(DossierComparison.Compare(blank, automatic).RepeatSignals == null,
+            "Different gearbox contexts cannot establish a repeated signal observation");
         foreach (var next in new[] { Marked("set", true, false), Marked("set", false, true), Marked("set", false, false) })
             Invalid(() => DiagnosticDossier.MergeDigital(saved, next), "Unknown cannot erase either recorded unsupported channel");
         check(DigitalSignals.PhaseSummary(DigitalSignals.Review(old)).Contains("STG 16 nicht unterstützt (gemeldet)") &&
