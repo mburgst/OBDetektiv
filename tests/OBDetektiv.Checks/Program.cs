@@ -11,15 +11,17 @@ if(args is ["status"])
 if(args.Length==1&&args[0]=="--worker-fixture-echo"){Console.Write("fixture-ok");return;}
 if(args.Length==1&&args[0]=="--worker-fixture-journal")
 {
-    if(!OperationalLog.Enabled || WorkerStageJournal.CurrentRun is not {} run)throw new Exception("Missing fixture journal");
-    WorkerStageJournal.Append(WorkerStageJournal.DirectoryPath,run,WorkerStage.Open,StageState.Enter);
-    WorkerStageJournal.Append(WorkerStageJournal.DirectoryPath,run,WorkerStage.Open,StageState.Failed);
+    if(!OperationalLog.Enabled || WorkerStageJournal.CurrentRun is null)throw new Exception("Missing fixture journal");
+    WorkerStageJournal.Record(WorkerStage.Open,StageState.Enter);
+    WorkerStageJournal.Record(WorkerStage.Open,StageState.Failed);
     Environment.ExitCode=1;
     return;
 }
 if(args.Length==1&&args[0]=="--worker-fixture-hang"){Thread.Sleep(10000);return;}
 if(args.Length==1&&args[0]=="--worker-fixture-large"){Console.Write(new string('x',2*1024*1024+1));return;}
 void Assert(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS: "+message);}
+SnapshotContractChecks.Run(Assert);
+if (args is ["--snapshot-contracts"]) return; // Isolated subset, no child processes.
 GatewayContractChecks.Run(Assert);
 OfflineStorageChecks.Run(Assert);
 SnapshotReplyChecks.Run(Assert);

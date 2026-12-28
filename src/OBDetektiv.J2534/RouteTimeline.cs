@@ -40,12 +40,9 @@ public static class RouteTimelineReview
     public static RouteEvidence Load(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > MaxFile) throw new InvalidDataException("Route-Datei zu groß.");
-        // Bounded even if the source grows after the initial length check.
-        var buffer = new byte[MaxFile + 1];
-        var count = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-        if (count > MaxFile) throw new InvalidDataException("Route-Datei zu groß.");
-        var evidence = JsonSerializer.Deserialize<RouteEvidence>(buffer.AsSpan(0,count), ReportJson.Options)
+        var bytes = OBDetektiv.Core.BoundedSnapshot.Read(stream, MaxFile, "Route-Datei zu groß.",
+            "Route-Datei während des Lesens verändert.");
+        var evidence = JsonSerializer.Deserialize<RouteEvidence>(bytes, ReportJson.Options)
             ?? throw new InvalidDataException("Leere Route-Datei.");
         return Replay(evidence);
     }

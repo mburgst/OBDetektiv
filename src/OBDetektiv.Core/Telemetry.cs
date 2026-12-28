@@ -73,11 +73,9 @@ public static class Telemetry
     {
         const int maxBytes=16*1024*1024;
         using var stream=File.OpenRead(path);
-        if(stream.Length>maxBytes)throw new InvalidDataException("Aufzeichnung zu groß.");
-        var bytes=new byte[checked((int)stream.Length)+1];
-        int count=stream.ReadAtLeast(bytes,bytes.Length,false);
-        if(count!=bytes.Length-1)throw new InvalidDataException("Aufzeichnung während des Lesens verändert.");
-        try{return Parse(new UTF8Encoding(false,true).GetString(bytes,0,count).TrimStart('\uFEFF'));}
+        var bytes = BoundedSnapshot.Read(stream, maxBytes, "Aufzeichnung zu groß.",
+            "Aufzeichnung während des Lesens verändert.");
+        try{return Parse(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));}
         catch(DecoderFallbackException ex){throw new InvalidDataException("Aufzeichnung ist kein gültiges UTF-8.",ex);}
     }
     public static TelemetryRecording Parse(string json)

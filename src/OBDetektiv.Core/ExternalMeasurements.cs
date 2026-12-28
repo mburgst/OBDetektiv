@@ -48,10 +48,10 @@ public static class ExternalMeasurements
     }
     public static string ReadSnapshot(string path)
     {
-        using var s=File.OpenRead(path);long length=s.Length;if(length>MaxBytes)throw new InvalidDataException("CSV-Datei zu groß (4 MiB).");
-        var bytes=new byte[checked((int)length)+1];int count=s.ReadAtLeast(bytes,bytes.Length,throwOnEndOfStream:false);
-        if(count>=bytes.Length||count>MaxBytes)throw new InvalidDataException("CSV-Datei zu groß oder während des Lesens gewachsen.");
-        using var memory=new MemoryStream(bytes,0,count,false);
+        using var stream = File.OpenRead(path);
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "CSV-Datei zu groß (4 MiB).",
+            "CSV-Datei während des Lesens verändert.");
+        using var memory=new MemoryStream(bytes, writable: false);
         using var r=new StreamReader(memory,new UTF8Encoding(false,true),detectEncodingFromByteOrderMarks:true);
         var text=r.ReadToEnd();CheckSize(text);return text;
     }

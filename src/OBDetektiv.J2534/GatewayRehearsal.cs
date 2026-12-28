@@ -69,7 +69,7 @@ public static class GatewayRehearsal
             cancel.ThrowIfCancellationRequested();
             var run=Guid.NewGuid();
             var args=new List<string>();
-            if (path==Environment.ProcessPath && Path.GetFileNameWithoutExtension(path).Equals("dotnet",StringComparison.OrdinalIgnoreCase))
+            if (ProbeWorker.UsesEntryAssembly(path, Environment.ProcessPath))
                 args.Add(Assembly.GetEntryAssembly()!.Location);
             args.AddRange(["_gateway-lab",run.ToString("N"),scenario]);
             var worker=await simulate(args);

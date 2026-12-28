@@ -20,11 +20,8 @@ public static class OfflineEvidenceFiles
     public static byte[] ReadJson(string path, int maxBytes)
     {
         using var stream = File.OpenRead(JsonPath(path));
-        if (stream.Length < 1 || stream.Length > maxBytes) throw new InvalidDataException("Aufzeichnung leer oder zu groß.");
-        var bytes = new byte[(int)stream.Length];
-        stream.ReadExactly(bytes);
-        if (stream.ReadByte() != -1) throw new InvalidDataException("Dateigröße geändert.");
-        return bytes;
+        return BoundedSnapshot.Read(stream, maxBytes, "Aufzeichnung leer oder zu groß.",
+            "Dateigröße geändert.", minBytes: 1);
     }
 
     public static string JsonPath(string path) => LocalPath(path,".json");

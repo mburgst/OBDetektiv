@@ -80,8 +80,8 @@ public static class WorkerCompatibility
         try
         {
             // A framework-dependent CLI may be running under dotnet. Only its own entry assembly is allowed.
-            string[] args=Path.GetFileNameWithoutExtension(path).Equals("dotnet",StringComparison.OrdinalIgnoreCase)
-                && path==Environment.ProcessPath ? [Assembly.GetEntryAssembly()!.Location,"status"] : ["status"];
+            string[] args = ProbeWorker.UsesEntryAssembly(path, Environment.ProcessPath)
+                ? [Assembly.GetEntryAssembly()!.Location, "status"] : ["status"];
             var result=await ProbeWorker.RunAsync(path,args,TimeSpan.FromSeconds(StatusTimeoutSeconds),cancel);
             cancel.ThrowIfCancellationRequested();
             if(result.ExitCode!=0)return Report("exit-error",$"Statusprozess mit Exitcode {result.ExitCode}. Paket und Laufzeit prüfen.");

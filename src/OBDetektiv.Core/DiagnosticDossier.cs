@@ -64,12 +64,9 @@ public static class DiagnosticDossier
     public static DossierInput Load(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > MaxBytes) throw new InvalidDataException("Diagnoseakte zu groß.");
-        // Fixed-size read also bounds a file that grows after opening.
-        var bytes = new byte[checked((int)stream.Length)+1];
-        int count = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream:false);
-        Require(count == bytes.Length-1 && count <= MaxBytes, "Diagnoseakte zu groß oder während des Lesens verändert.");
-        return Parse(new UTF8Encoding(false,true).GetString(bytes, 0, count).TrimStart('\uFEFF'));
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "Diagnoseakte zu groß.",
+            "Diagnoseakte zu groß oder während des Lesens verändert.");
+        return Parse(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));
     }
     // Stage a complete UTF-8 document beside the destination, then publish without overwriting.
     public static void SaveNew(string path,DossierInput input)

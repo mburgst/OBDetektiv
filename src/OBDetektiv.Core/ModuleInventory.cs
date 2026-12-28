@@ -42,10 +42,9 @@ public static class ModuleInventory
     public static InventoryCapture Load(string path)
     {
         using var stream=File.OpenRead(path);
-        if(stream.Length>MaxBytes)throw new InvalidDataException("Inventardatei zu groß.");
-        var bytes=new byte[checked((int)stream.Length)+1];int n=stream.ReadAtLeast(bytes,bytes.Length,false);
-        if(n!=bytes.Length-1)throw new InvalidDataException("Dateigröße während des Lesens verändert.");
-        try{return Parse(new UTF8Encoding(false,true).GetString(bytes,0,n).TrimStart('\uFEFF'));}
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "Inventardatei zu groß.",
+            "Dateigröße während des Lesens verändert.");
+        try{return Parse(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));}
         catch(DecoderFallbackException ex){throw new InvalidDataException("Ungültiges UTF-8.",ex);}
     }
     public static InventoryCapture Empty() => new("autodiag.inventory.v1", "manual-unverified",

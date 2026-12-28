@@ -17,6 +17,19 @@ public sealed class WorkerJournalRequest
 public static class ProbeWorker
 {
     private const int OutputLimit=2*1024*1024, ErrorLimit=64*1024;
+
+    internal static OperationCategory Category(string[] values) =>
+        values.Any(x => x is "driver-check") ? OperationCategory.DriverInspection :
+        values.Any(x => x is "probe" or "_probe-worker" or "_elm-worker") ? OperationCategory.AdapterProbe :
+        values.Any(x => x is "engine-uds" or "_engine-uds-worker") ? OperationCategory.EngineUds :
+        values.Any(x => x is "obd-route" or "obd-snapshot" or "obd-faults" or "_route-worker" or
+            "_obd-worker" or "_fault-worker" or "elm-faults" or "_elm-faults-worker")
+            ? OperationCategory.StandardObd : OperationCategory.OtherWorker;
+
+    // Only the current dotnet host may re-use our entry assembly.
+    internal static bool UsesEntryAssembly(string path, string? current) =>
+        path == current && Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+
     // Continue draining over-limit output so the child cannot deadlock on a full pipe.
     private static async Task<(string Text,bool Excess)> DrainAsync(StreamReader reader,int limit,CancellationToken cancel)
     {
@@ -33,7 +46,7 @@ public static class ProbeWorker
     {
         if(timeout<=TimeSpan.Zero||timeout>TimeSpan.FromMinutes(2))throw new ArgumentOutOfRangeException(nameof(timeout));
         var values=args.ToArray();
-        var category=values.Any(x=>x is "driver-check")?OperationCategory.DriverInspection:values.Any(x=>x is "probe" or "_probe-worker" or "_elm-worker")?OperationCategory.AdapterProbe:values.Any(x=>x is "engine-uds" or "_engine-uds-worker")?OperationCategory.EngineUds:values.Any(x=>x is "obd-route" or "obd-snapshot" or "obd-faults" or "_route-worker" or "_obd-worker" or "_fault-worker" or "elm-faults" or "_elm-faults-worker")?OperationCategory.StandardObd:OperationCategory.OtherWorker;
+        var category = Category(values);
         var watch=Stopwatch.StartNew();var outcome=OperationOutcome.Failed;
         string? runId=journalRequest?.Claim() ?? (OperationalLog.Enabled?Guid.NewGuid().ToString("N"):null);
         void Journal(StageState state){if(runId is null)return;try{WorkerStageJournal.Append(WorkerStageJournal.DirectoryPath,runId,WorkerStage.Process,state);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException){}}

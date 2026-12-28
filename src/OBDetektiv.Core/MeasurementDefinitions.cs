@@ -21,10 +21,9 @@ public static class MeasurementDefinitions
     public static DefinitionCatalog Load(string path)
     {
         using var stream=File.OpenRead(path);
-        if(stream.Length>MaxBytes)throw new InvalidDataException("Definitionsdatei zu groß.");
-        var buffer=new byte[checked((int)stream.Length)+1];int n=stream.ReadAtLeast(buffer,buffer.Length,false);
-        if(n!=buffer.Length-1)throw new InvalidDataException("Dateigröße während des Lesens verändert.");
-        try{return Parse(new UTF8Encoding(false,true).GetString(buffer,0,n).TrimStart('\uFEFF'));}
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "Definitionsdatei zu groß.",
+            "Dateigröße während des Lesens verändert.");
+        try{return Parse(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));}
         catch(DecoderFallbackException ex){throw new InvalidDataException("Ungültiges UTF-8.",ex);}
     }
     public static DefinitionCatalog Parse(string text)
