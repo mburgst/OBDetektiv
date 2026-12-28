@@ -29,7 +29,7 @@ internal static class ElmWindows
             string instance = UsbKey + "\\" + key;
             if (CM_Locate_DevNodeW(out uint node, instance, 0) != 0 ||
                 CM_Get_DevNode_Status(out uint status, out uint problem, node, 0) != 0 ||
-                (status & 8) == 0 || problem != 0) continue; // DN_STARTED, no reported problem
+                !ElmSelection.Started(status, problem)) continue;
             using var device = root.OpenSubKey(key);
             using var parameters = device?.OpenSubKey("Device Parameters");
             if (parameters?.GetValue("PortName") is not string port) continue;
@@ -38,7 +38,7 @@ internal static class ElmWindows
             if (ElmPort.FromWindows(instance, device?.GetValue("Service") as string, port, mapped) is { } found)
                 candidates.Add(found);
         }
-        return candidates.GroupBy(x => x.Port).Where(g => g.Count() == 1).Select(g => g.Single()).OrderBy(x => x.Port).ToArray();
+        return ElmSelection.Unique(candidates);
     }
 
     public static ElmReading Probe(ElmPort selected)=>WithPort(selected,link=>Elm327.Probe(link,selected));
@@ -64,7 +64,7 @@ internal static class ElmWindows
             {
                 var apps = Process.GetProcessesByName(name);
                 foreach (var app in apps) app.Dispose();
-                if (apps.Length > 0) throw new InvalidOperationException($"{name} zuerst schließen.");
+                ElmSelection.CheckConflict(name, apps.Length);
             }
             ElmPort.RequireSelected(Discover(), selected);
             using var link = new SerialLink(selected.Port);
@@ -73,7 +73,7 @@ internal static class ElmWindows
         finally { if (held) mutex.ReleaseMutex(); }
     }
 
-    private sealed class SerialLink(string port) : IElmLiveLink, IElmDataLink, IDisposable
+    private sealed class SerialLink(string port) : ElmSerialLink, IDisposable
     {
         private readonly SerialPort _port = new(port, ElmPort.Baud, Parity.None, 8, StopBits.One)
         {
@@ -81,46 +81,14 @@ internal static class ElmWindows
             ReadTimeout = 200, WriteTimeout = 1000
         };
         private readonly Stopwatch _clock = Stopwatch.StartNew();
-        public long Milliseconds => _clock.ElapsedMilliseconds;
-        public void Wait() => Thread.Sleep(12);
-        public void Open() => _port.Open();
-        public void Close()
-        {
-            _port.Close();
-            if (_port.IsOpen) throw new IOException("Schließen des GD101 nicht bestätigt.");
-        }
+        public override long Milliseconds => _clock.ElapsedMilliseconds;
+        public override void Wait() => Thread.Sleep(12);
+        public override void Open() => _port.Open();
+        protected override void ClosePort() => _port.Close();
+        protected override bool IsOpen => _port.IsOpen;
+        protected override int Pending => _port.BytesToRead;
+        protected override int ReadByte() => _port.ReadByte();
+        protected override void WriteFrame(string frame) => _port.Write(frame);
         public void Dispose() => _port.Dispose();
-        public int ReadAvailableByte()
-        {
-            if (_port.BytesToRead == 0) return -1;
-            var b = _port.ReadByte();
-            return b >= 0 ? b : throw new IOException("Serielle Eingabe unterbrochen.");
-        }
-        public void Send(ElmRequest request)
-        {
-            if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
-            _port.Write(request switch
-            {
-                ElmRequest.Identify => "ATI\r",
-                ElmRequest.ReadVoltage => "ATRV\r",
-                _ => throw new ArgumentOutOfRangeException(nameof(request))
-            });
-        }
-        public void Send(ElmFaultStep step)
-        {
-            if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
-            _port.Write(ElmFaults.Command(step)+"\r");
-        }
-        public void SendCommand(string command)
-        {
-            if (!ElmVehicleData.Allowed(command)) throw new ArgumentOutOfRangeException(nameof(command));
-            if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
-            _port.Write(command+"\r");
-        }
-        public void SendPid(byte pid)
-        {
-            if (_port.BytesToRead != 0) throw new IOException("Unerwartete Eingangsdaten. Abbruch.");
-            _port.Write(ElmLive.PidCommand(pid)+"\r");
-        }
     }
 }

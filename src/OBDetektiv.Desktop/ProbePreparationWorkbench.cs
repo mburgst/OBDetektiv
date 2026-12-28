@@ -15,8 +15,7 @@ public sealed partial class MainViewModel
 
     private void ApplyProbePreparation(Driver selected,string workerPath,DriverInspectionResult inspection)
     {
-        if(SelectedDriver!=selected||WorkerPath!=workerPath)
-            throw new InvalidOperationException("Treiber oder Worker geändert.");
+        RequireCurrentSelection(selected, workerPath);
         _probePreparation=new(ProbeDriverBinding.FromInspection(selected,inspection),workerPath);
         NotifyProbePreparation();
     }

@@ -5,6 +5,13 @@ using OBDetektiv.J2534;
 namespace OBDetektiv.Desktop;
 public sealed partial class MainViewModel
 {
+    // Reject stale responses even if a different registration reuses the same ID.
+    internal void RequireCurrentSelection(Driver expected, string workerPath)
+    {
+        if (SelectedDriver != expected || WorkerPath != workerPath)
+            throw new InvalidOperationException("Treiber oder Worker während der Abfrage geändert. Ergebnis nicht übernommen.");
+    }
+
     private ObdFaultReport? _lastFaultReport;
     private DateTimeOffset _lastFaultCaptured;
     private ProbeDriverBinding? _probedBinding;
@@ -50,7 +57,7 @@ public sealed partial class MainViewModel
             await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,["driver-check",driver.Id],TimeSpan.FromSeconds(10));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
-            if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker geändert.");
+            RequireCurrentSelection(driver, path);
             var info=JsonSerializer.Deserialize<DriverInspectionResult>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Antwort.");
             if(info.DriverId!=driver.Id||info.Source!="offline-driver-inspection")throw new InvalidDataException("Falscher Prüftyp.");
             PreflightText=DriverInspection.Summary(info);
@@ -69,7 +76,7 @@ public sealed partial class MainViewModel
             await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,["_route-worker",driver.Id,"--internal-worker",..binding.Options()],TimeSpan.FromSeconds(35));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
-            if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker geändert.");
+            RequireCurrentSelection(driver, path);
             var evidence=JsonSerializer.Deserialize<RouteEvidence>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Antwort.");
             if(evidence.Source!="obd-route-experimental"||evidence.Timeline is null)throw new InvalidDataException("Worker-Trace fehlt oder falsche Quelle; passenden Worker neu erstellen.");
             var review=RouteTimelineReview.Analyze(new ScriptedRouteTransport(evidence));
@@ -95,7 +102,7 @@ public sealed partial class MainViewModel
             await _worker.CheckAsync(path,driver.Architecture,HardwareToken,requireEcuBinding:true);
             var r=await RunHardwareWorker(path,[faults?"_fault-worker":"_obd-worker",driver.Id,"--internal-worker",..binding.Options()],TimeSpan.FromSeconds(35));
             HardwareToken.ThrowIfCancellationRequested();if(r.ExitCode!=0)throw new IOException(r.Error);
-            if(SelectedDriver?.Id!=driver.Id||WorkerPath!=path)throw new InvalidOperationException("Treiber oder Worker während der Abfrage geändert; Ergebnis nicht übernommen.");
+            RequireCurrentSelection(driver, path);
             if(faults){var f=JsonSerializer.Deserialize<ObdFaultReport>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Antwort.");var decoded=ObdFaults.ParseHex(f.Raw);if(f.Source!="obd-mode03-experimental"||f.Responder!="7E8"||f.Status!="positive-response"||f.Codes is null||!f.Codes.SequenceEqual(decoded.Codes))throw new InvalidDataException("Inkonsistente DTC-Antwort.");_lastFaultReport=f;_lastFaultCaptured=DateTimeOffset.UtcNow;RealFaultText=$"EXPERIMENTELL · Antwortgeber {f.Responder}\n"+(f.Codes.Count==0?"Positive Antwort ohne bestätigte Standard-DTCs":string.Join("\n",f.Codes))+"\nRohdaten: "+f.Raw+"\n"+decoded.Limitation;EcuStatus="Mode 03 abgeschlossen; kein OEM-Komplettscan.";}
             else {var snapshot=JsonSerializer.Deserialize<TelemetryRecording>(r.Output,ReportJson.Options)??throw new InvalidDataException("Leere Worker-Antwort.");Telemetry.Validate(snapshot);if(snapshot.Source!="obd-mode01-experimental"||snapshot.Frames.Count!=1)throw new InvalidDataException("Falscher Snapshot-Typ.");PrepareVisit(VisitOrigin.Experimental);_timer.Stop();_recording=snapshot;_replaying=false;UpdateTelemetry();TelemetryStatus="Experimentelle ECU-Momentaufnahme · nicht verifizierte Fahrzeugidentität.";bool complete=snapshot.Frames[0].Values.Any(x=>x.Quality=="ok")&&snapshot.Frames[0].Values.All(x=>x.Quality is "ok" or "unsupported");if(complete)_snapshotDriverId=driver.Id;else {_standStop="Stopp · Momentaufnahme unvollständig. Kommunikation prüfen.";InvalidateHardware();}EcuStatus=complete?"Standard-OBD-Antwort erhalten. Messwerte im Live-Daten-Tab.":"Unvollständige oder fehlende Antwort. Keine weitere ECU-Abfrage; Adapter/Verbindung prüfen.";}
         }catch(Exception ex){HandleHardwareFailure(ex);EcuStatus="Abfrage fehlgeschlagen: "+ex.Message;InvalidateHardware();if(faults)RealFaultText="Keine gültige Antwort; keine Aussage über Fehlerfreiheit.";}finally{EndHardware();}

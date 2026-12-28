@@ -1,0 +1,245 @@
+using OBDetektiv.Cli;
+using OBDetektiv.Core;
+using OBDetektiv.J2534;
+
+namespace OBDetektiv.CliChecks;
+
+// No CLI dispatch, worker process, Windows discovery or serial port. These are
+// synthetic contract checks, including successful inputs that would require hardware in the app.
+internal static class Suite
+{
+    private static readonly string Hash = new('A', 64);
+    private static readonly ElmPort Port = new("COM7", Hash);
+    private const string Marker = "--internal-worker";
+    private const string Parked = "--confirm-stationary-stable";
+    private const string Mode01 = "--confirm-mode01";
+
+    private static void Check(bool ok, string description)
+    {
+        if (!ok) throw new InvalidOperationException(description);
+        Console.WriteLine("PASS " + description);
+    }
+
+    private static T Reject<T>(Action action, string description) where T : Exception
+    {
+        try { action(); }
+        catch (T error) { Console.WriteLine("PASS " + description); return error; }
+        throw new InvalidOperationException("Expected " + typeof(T).Name + " for " + description);
+    }
+
+    public static void Main()
+    {
+        Contracts();
+        Supervisor();
+        Serial();
+    }
+
+    private static void Contracts()
+    {
+        static void Validate(string[] fields, Func<string[], bool> parse)
+        {
+            string label = fields[0] + "/" + fields.Length;
+            Check(parse(fields), label + " valid");
+            Reject<ArgumentException>(() => parse(null!), label + " missing array");
+            Reject<ArgumentException>(() => parse(fields[..^1]), label + " truncated");
+            Reject<ArgumentException>(() => parse([.. fields, "extra"]), label + " trailing");
+            for (int i = 0; i < fields.Length; i++)
+            {
+                string[] bad = [.. fields];
+                bad[i] = "invalid";
+                Reject<ArgumentException>(() => parse(bad), label + " invalid field " + i);
+            }
+        }
+
+        Validate(["_elm-worker", Port.Port, Marker, Hash], a => WorkerProtocol.Probe(a) == Port);
+        Validate(["_elm-faults-worker", Port.Port, Marker, Hash, Parked, "--confirm-0100-03"],
+            a => WorkerProtocol.Faults(a) == Port);
+        Validate(["_elm-data-worker", Port.Port, Marker, Hash, Parked, "--confirm-standard-read"],
+            a => WorkerProtocol.Data(a) == Port);
+
+        string[] Battery(string seconds) =>
+            ["_elm-battery-worker", Port.Port, Marker, Hash, seconds, "--confirm-stationary", "--confirm-start-test"];
+        Validate(Battery("15"), a => WorkerProtocol.Battery(a) == (Port, 15));
+        Check(WorkerProtocol.Battery(Battery("60")) == (Port, 60), "maximum battery duration");
+        foreach (var seconds in new[] { "14", "61", "2147483648" })
+            Reject<ArgumentException>(() => WorkerProtocol.Battery(Battery(seconds)), "battery duration " + seconds);
+
+        string[] Live(string count, string interval, string consent = Parked) =>
+            ["_elm-live-worker", Port.Port, Marker, Hash, count, interval, consent, Mode01];
+        const string extended = "--extended-values";
+        var battery = AdapterOptions.Battery(["elm-battery", Port.Port, Hash, "30", "--confirm-stationary", "--confirm-start-test"]);
+        Check(battery.Port == Port && battery.Seconds == 30 &&
+            WorkerProtocol.Battery(["_elm-battery-worker", battery.Port.Port, Marker, .. battery.Options]) == (Port, 30),
+            "battery options round trip");
+        Reject<ArgumentException>(() => AdapterOptions.Battery(["elm-battery", Port.Port, Hash, "+30",
+            "--confirm-stationary", "--confirm-start-test"]), "battery requires unsigned duration");
+        Reject<ArgumentException>(() => AdapterOptions.Battery(["elm-battery", Port.Port, Hash, "30",
+            ElmLive.DriveConsent, "--confirm-start-test"]), "no passive consent for battery test");
+        Reject<ArgumentException>(() => AdapterOptions.Battery(["wrong", Port.Port, Hash, "30",
+            "--confirm-stationary", "--confirm-start-test"]), "wrong battery action");
+
+        string[] fields = ["elm-live", Port.Port, Hash, "2", "2", ElmLive.DriveConsent, Mode01];
+        var capture = AdapterOptions.Live([.. fields, "--extended", "--out", "only-supervisor.json"]);
+        Check(capture.Port == Port && capture.Plan == new ElmLivePlan(2, 2, true) &&
+            capture.Output == "only-supervisor.json" &&
+            capture.Options.SequenceEqual([Hash, "2", "2", ElmLive.DriveConsent, Mode01, extended]) &&
+            WorkerProtocol.Live(["_elm-live-worker", Port.Port, Marker, .. capture.Options]) == (Port, capture.Plan),
+            "extended passive consent retained without leaking output path");
+        fields[5] = Parked;
+        var normal = AdapterOptions.Live(fields);
+        Check(normal.Output == null && normal.Options.SequenceEqual([Hash, "2", "2", Parked, Mode01]),
+            "standard stationary live options");
+        foreach (int i in Enumerable.Range(0, fields.Length))
+        {
+            string[] bad = [.. fields];
+            bad[i] = "invalid";
+            Reject<ArgumentException>(() => AdapterOptions.Live(bad), "invalid public live field " + i);
+        }
+        Validate(Live("1", "1"), a => WorkerProtocol.Live(a) == (Port, new ElmLivePlan(1, 1)));
+        Check(WorkerProtocol.Live([.. Live("300", "10", ElmLive.DriveConsent), extended]) ==
+            (Port, new ElmLivePlan(300, 10, true)), "bounded extended passive recording");
+        Check(WorkerProtocol.Live([.. Live("2", "2"), extended]).Plan.Extended, "stationary extended recording");
+        Reject<ArgumentException>(() => WorkerProtocol.Live(Live("0", "1")), "zero samples");
+        Reject<ArgumentException>(() => WorkerProtocol.Live(Live("301", "1")), "excess samples");
+        Reject<ArgumentException>(() => WorkerProtocol.Live(Live("1", "11")), "interval too long");
+        Reject<ArgumentException>(() => WorkerProtocol.Live([.. Live("1", "1"), extended]), "extended interval too short");
+        Reject<ArgumentException>(() => WorkerProtocol.Live([.. Live("1", "2"), extended, extended]), "duplicate suffix");
+        Reject<ArgumentException>(() => WorkerProtocol.Faults(
+            ["_elm-faults-worker", Port.Port, Marker, Hash, ElmLive.DriveConsent, "--confirm-0100-03"]),
+            "passive consent cannot authorize fault reading");
+    }
+
+    private static void Supervisor()
+    {
+        string path = Path.GetFullPath("synthetic.dll");
+        string[] opts = ["--sha256", Hash, "--dll-path", path];
+        var expected = new ProbeDriverBinding("fixture", path, Hash);
+        Reject<ArgumentException>(() => AdapterOptions.Standard([]), "missing OBD action");
+        Reject<ArgumentException>(() => AdapterOptions.Select([]), "missing ELM action");
+        string[] Standard(string action, params string[] tail) =>
+            [action, "fixture", "--confirm-stationary", .. opts, .. tail];
+        Check(AdapterOptions.Standard(Standard("obd-route")) == ("_route-worker", expected, (string?)null), "bound route");
+        Check(AdapterOptions.Standard(Standard("obd-faults")) == ("_fault-worker", expected, (string?)null), "bound faults");
+        Check(AdapterOptions.Standard(Standard("obd-snapshot", "--out", "demo.json")) ==
+            ("_obd-worker", expected, "demo.json"), "snapshot output stays with supervisor");
+        Reject<ArgumentException>(() => AdapterOptions.Standard(Standard("unknown")), "unknown OBD action");
+        Reject<ArgumentException>(() => AdapterOptions.Standard(Standard("obd-route", "--out", "demo.json")), "no route output");
+        Reject<ArgumentException>(() => AdapterOptions.Standard(Standard("obd-snapshot", "--out", " ")), "empty output path");
+        Reject<ArgumentException>(() => AdapterOptions.Standard(Standard("obd-snapshot", "--out", "--flag")), "flag as output path");
+        Check(AdapterOptions.Engine(["engine-uds", "fixture", "part", "--confirm-stationary",
+            "--confirm-engine-route", .. opts]) == expected, "bound engine route");
+        Reject<ArgumentException>(() => AdapterOptions.Engine(["engine-uds", "fixture", "part",
+            ElmLive.DriveConsent, "--confirm-engine-route", .. opts]), "no engine route with passive consent");
+
+        foreach (var fields in new string[][]
+        {
+            ["elm-probe", Port.Port, Hash, "--confirm-stationary"],
+            ["elm-faults", Port.Port, Hash, Parked, "--confirm-0100-03"],
+            ["elm-data", Port.Port, Hash, Parked, "--confirm-standard-read"]
+        })
+        {
+            Check(AdapterOptions.Select(fields) == Port, "confirmed " + fields[0]);
+            Reject<ArgumentException>(() => AdapterOptions.Select(fields[..^1]), "missing consent " + fields[0]);
+            fields[2] = "invalid";
+            Reject<ArgumentException>(() => AdapterOptions.Select(fields), "wrong binding " + fields[0]);
+        }
+        Reject<ArgumentException>(() => AdapterOptions.Select(["unknown"]), "unknown ELM action");
+        var engine = WorkerProtocol.Arguments("dotnet", "cli.dll", "_engine-uds-worker", "fixture", "dtc", opts);
+        Check(engine.SequenceEqual(["cli.dll", "_engine-uds-worker", "fixture", Marker, "dtc", .. opts]) &&
+              WorkerProtocol.EcuWorkerBinding(engine.Skip(1).ToArray(), 4) == expected, "managed host UDS option positions");
+        var obd = WorkerProtocol.Arguments("cli.exe", "cli.dll", "_obd-worker", "fixture", options: opts);
+        Check(obd.SequenceEqual(["_obd-worker", "fixture", Marker, .. opts]) &&
+              WorkerProtocol.EcuWorkerBinding(obd.ToArray(), 3) == expected, "app host snapshot option positions");
+        Reject<ArgumentException>(() => WorkerProtocol.EcuWorkerBinding([], 3), "missing binding");
+        Reject<ArgumentException>(() => WorkerProtocol.EcuWorkerBinding(["x", "fixture", "--confirm", .. opts], 3),
+            "public consent is not an internal marker");
+        Reject<ArgumentException>(() => WorkerProtocol.EcuWorkerBinding(["x", "fixture", Marker, .. opts, "extra"], 3),
+            "trailing binding argument");
+        Reject<InvalidOperationException>(() => WorkerProtocol.Arguments(null, "", "x", "fixture"), "missing process");
+        var probe = WorkerProtocol.Arguments("cli", "cli.dll", "_probe-worker", "fixture");
+        Check(WorkerProtocol.ProbeOptions(probe.ToArray(), Marker) == (null, null), "unbound probe");
+        Check(WorkerProtocol.ProbeOptions([.. probe, .. opts], Marker) == (Hash, path), "bound probe");
+        Check(WorkerProtocol.ProbeOptions([.. probe, .. opts[..2]], Marker) == (Hash, (string?)null), "hash-only probe");
+        Reject<ArgumentException>(() => WorkerProtocol.ProbeOptions(["x"], Marker), "probe requires marker");
+        Reject<ArgumentException>(() => WorkerProtocol.ProbeOptions([.. probe, "--sha256", "bad"], Marker), "bad probe hash");
+        var failed = Reject<InvalidOperationException>(() =>
+            WorkerProtocol.RequireSuccess(new(2, "stale", " error ")), "failed child");
+        var journal = Reject<InvalidOperationException>(() =>
+            WorkerProtocol.RequireSuccess(new(1, "stale", " error ", "fixture")), "failed child with journal");
+        Check(failed.Message == "error" && journal.Message == "error Journal-ID: fixture", "errors preserve journal only when present");
+        Check(WorkerProtocol.RequireSuccess(new(0, " data ", "")) == " data ", "raw success output");
+        Check(WorkerProtocol.SnapshotOutput(" ok ", null) == "ok", "console-only output");
+
+        string dir = Directory.CreateTempSubdirectory("obd-contract-").FullName;
+        try
+        {
+            string file = Path.Combine(dir, "recording.json");
+            var demo = Telemetry.MakeDemo(10);
+            var json = ReportJson.Serialize(demo);
+            WorkerProtocol.SaveLive(null, demo);
+            WorkerProtocol.SaveLive(file, null);
+            Reject<InvalidDataException>(() => WorkerProtocol.SnapshotOutput("null", file), "empty snapshot");
+            Check(!File.Exists(file), "missing recording creates no file");
+            WorkerProtocol.SaveLive(file, demo);
+            Check(Telemetry.Load(file).Frames.Count == 10, "save simulated live recording");
+            Reject<IOException>(() => WorkerProtocol.SaveLive(file, demo), "do not overwrite recording");
+            string snapshot = Path.Combine(dir, "snapshot.json");
+            Check(WorkerProtocol.SnapshotOutput(json, snapshot) == json.Trim() &&
+                Telemetry.Load(snapshot).Frames.Count == 10, "save simulated snapshot");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    private static void Serial()
+    {
+        Check(ElmSelection.Started(0x18, 0) && !ElmSelection.Started(0, 0) &&
+            !ElmSelection.Started(8, 1), "only started devices without problems");
+        var other = Port with { Port = "COM3" };
+        var duplicate = Port with { Binding = new string('B', 64) };
+        Check(ElmSelection.Unique([Port, other, duplicate]).SequenceEqual([other]), "exclude ambiguous mapping");
+        Check(ElmSelection.Unique([Port, other]).SequenceEqual([other, Port]), "stable port order");
+        ElmSelection.CheckConflict("CarPort", 0);
+        Reject<InvalidOperationException>(() => ElmSelection.CheckConflict("CarPort", 1), "concurrent diagnostics");
+        var link = new FakeLink();
+        Check(link.ReadAvailableByte() == -1 && link.Reads == 0, "empty buffer does not read");
+        link.Available = 1;
+        Check(link.ReadAvailableByte() == 0 && link.Reads == 1, "zero is a received byte");
+        link.Next = -1;
+        Reject<IOException>(() => link.ReadAvailableByte(), "unexpected end of input");
+        Reject<IOException>(() => link.Send(ElmRequest.Identify), "pending data before ATI");
+        Reject<IOException>(() => link.Send(ElmFaultStep.Route), "pending data before route");
+        Reject<IOException>(() => link.SendCommand("0904"), "pending data before vehicle data");
+        Reject<IOException>(() => link.SendPid(0x0C), "pending data before PID");
+        link.Available = 0;
+        Reject<ArgumentOutOfRangeException>(() => link.Send((ElmRequest)99), "unknown adapter operation");
+        Reject<ArgumentOutOfRangeException>(() => link.Send((ElmFaultStep)99), "unknown fault step");
+        Reject<ArgumentOutOfRangeException>(() => link.SendCommand("0904\r0904"), "multiple commands");
+        Reject<ArgumentOutOfRangeException>(() => link.SendPid(0xff), "unlisted PID");
+        Check(link.Frames.Count == 0, "no frames on refusal");
+        link.Send(ElmRequest.Identify);
+        link.Send(ElmRequest.ReadVoltage);
+        link.Send(ElmFaultStep.Route);
+        link.SendCommand("0904");
+        link.SendPid(0x5E);
+        Check(link.Frames.SequenceEqual(["ATI\r", "ATRV\r", "0100\r", "0904\r", "015E\r"]), "exact serial framing");
+        link.Close();
+        link.Stuck = true;
+        Reject<IOException>(link.Close, "unconfirmed port closure");
+        Check(link.CloseCalls == 2, "one close attempt per request");
+    }
+
+    private sealed class FakeLink : ElmSerialLink
+    {
+        public int Available, Next, Reads, CloseCalls;
+        public bool Stuck;
+        public List<string> Frames { get; } = [];
+        public override long Milliseconds => 0;
+        public override void Open() => throw new NotSupportedException();
+        public override void Wait() => throw new NotSupportedException();
+        protected override int Pending => Available;
+        protected override int ReadByte() { Reads++; return Next; }
+        protected override void WriteFrame(string frame) => Frames.Add(frame);
+        protected override bool IsOpen => Stuck;
+        protected override void ClosePort() => CloseCalls++;
+    }
+}

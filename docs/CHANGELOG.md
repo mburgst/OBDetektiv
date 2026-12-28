@@ -6,7 +6,9 @@
 
 - **Lokale Sicherungen** · Die schreibgeschützte Prüfung erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Ungültige Datentypen in Kontrollmessungen, auch bei Zeitangaben und Kontext, verhindern das Anlegen einer Sicherung.
 - **Standtest-Simulation** · Ein späterer erwarteter Stopp kann eine widersprüchliche erste Adapterprobe nicht mehr verdecken.
-- **Offline-Tests** · Neue Gegenproben für ELM, GRA, simulierte Treiberantworten, TP 2.0, Profilverläufe und verspätete Desktop-Ereignisse. Die [Auswertung der 1.000 Zweige](CODEX-STATUS.md) umfasst auch die CLI.
+- **Import und Desktop** · Elf Lesewege nutzen dieselbe begrenzte Momentaufnahme. Wächst oder schrumpft eine Datei beim Einlesen, bricht der Import ab. Der Desktop verwirft auch dann eine verspätete Antwort, wenn sich die Treiberregistrierung unter derselben Kennung geändert hat.
+- **Offline-Tests** · Die neue CLI-Suite prüft Bestätigungen, Bindungen, Messgrenzen, serielle Rahmen und die Verarbeitung von Antworten im Speicher. Die Windows-Prüfung zählt alle fünf Module zusammen. Die [Zweigprüfung](CODEX-STATUS.md) dokumentiert die Grenzen der Simulation.
+- **Testprofile und Prozessfehler** · Die C#-Prüfungen verwenden einen eigenen temporären Datenordner. Die Tests prüfen die Zuordnung eines Timeouts zum Prozessjournal, fehlerhafte Statusprozesse mit gültiger Ausgabe und den Erhalt der beim Desktopstart vorgegebenen Prozesspriorität.
 
 - **Lokale Belegdateien** · OBDetektiv weist Windows-Freigabepfade und benannte Datenströme auch unter Linux zurück.
 
@@ -91,7 +93,7 @@
 - **Thermostat und Bericht** zeigen einen Gegenbefund, wenn die Temperaturkurve einen gespeicherten Hinweis nicht bestätigt. Bei unvereinbaren Vorher-/Nachher-Messungen bleiben die Einzelwerte sichtbar und der Trend entfällt. Übersicht und HTML-Bericht verwenden dieselbe fachliche Auswertung.
 - [Windows-Prüfung und Produktvergleich vom 26. Dezember](REVIEW-2026-12-26.md) mit Laufzeitmessungen, Grenzen der Terminzuordnung und nächsten Schritten für die Fehlereingrenzung.
 
-- **Einstieg und Tests** · Zweisprachiger Schnellstart mit animiertem SET-Beispiel und Kompatibilitätsübersicht. `dotnet test` startet beide Offline-Programme. CI prüft die Anleitungen, zusätzliche CLI-Fälle, den Windows-Ablauf und die Codeabdeckung. [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md)
+- **Einstieg und Tests** · Zweisprachiger Schnellstart mit animiertem SET-Beispiel und Kompatibilitätsübersicht. `dotnet test` startet alle drei Offline-Programme. CI prüft die Anleitungen, zusätzliche CLI-Fälle, den Windows-Ablauf und die Codeabdeckung. [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md)
 - **Paketprüfung** · Lokaler Standard und Workflow verwenden Preview 7. Der [geprüfte Entwurf](WINDOWS-PREVIEW-7-REVIEW.md) bleibt unveröffentlicht. Pull Requests prüfen das Paket ohne Schreibrechte oder ZIP-Upload.
 
 - **GitHub-Auftritt:** README auf Deutsch und Englisch mit Funktionsübersicht und neuen Bildschirmfotos. Die Anleitungen zum Tempomatbeispiel führen jetzt auch in der einfachen Ansicht zum Ziel. SECURITY und CONTRIBUTING an das öffentliche Repository angepasst.

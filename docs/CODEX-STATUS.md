@@ -1796,6 +1796,17 @@ Im separaten Arbeitsverzeichnis unter `artifacts` übersprang der bisherige Quel
 
 **Windows mit .NET SDK 10.0.116** · `dotnet restore OBDetektiv.slnx` und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. In `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestanden 8.178 C#-Prüfungen, 2.613 UI-Prüfungen und alle 13 Neustartphasen. Der Desktop startete mit leerem Profil und schloss regulär (`tools/measure-startup.ps1 -RegularBuild -Runs 1 -Verbose`). Bei hoher Systemlast dauerte es 10.912 ms bis zum Fenster und 12.056 ms bis zur Navigation. Der Einzellauf verfehlte das Fünf-Sekunden-Ziel. Die Prüfung war offline. Manuelle Klicktests und der Fahrzeugtest stehen noch aus.
 
+## 28.12.2026 · Erneute Prüfung der 728 offenen Zweige
+
+Ausgangspunkt ist die gemeinsame Messung zu `fcf983d` mit 24.371 von 25.099 Zweigen (97,10 %). Die Durchsicht umfasst alle 728 offenen Einträge einschließlich 262 in der CLI. Für die Umsetzung ab `83d2b6d` wurden zugängliche Prüfungen von Gerätezugriffen getrennt. Zusammengelegte Bedingungen verändern die Zahl der Zweige. Die Differenz der offenen Zweige ist daher keine Anzahl neuer Testfälle.
+
+- **CLI** · Öffentliche Bestätigungen, Verarbeitung interner Argumentlisten, Portbindung, Messintervalle, Rückgabecodes, Journalhinweise und Dateiausgabe werden im Speicher geprüft. Der serielle Testanschluss prüft unter anderem die exakten Rahmen, unerwartete Restdaten, ein Nullbyte, Lesefehler und einen nicht bestätigten Abschluss. Kein direkter Aufruf interner Gerätebefehle.
+- **Dateien** · Elf Lesewege übernehmen die geprüfte Länge genau einmal. Die Tests simulieren eine fragmentierte Lieferung, Verkürzung, nachträglich hinzugekommene Bytes unterhalb und oberhalb der Grenze sowie leere Eingaben. Gleich lange Änderungen am Inhalt erkennt diese Prüfung nicht.
+- **Diagnose und Desktop** · Ein virtuelles Modul verweigert eine vorgezogene Fehlerspeicherabfrage und Anfragen nach Skriptende. Die Fahrzeugdatenplanung lehnt unbestellte und falsch zugeordnete Antworten ab. Die Desktopprüfung umfasst geänderte Treiberregistrierungen mit gleicher Kennung, abweichende Workerpfade, negative Laborergebnisse und den Abbruch einer simulierten Identifikation.
+- **Grenzen** · Windows-Registrierung, echte Ports, native Bibliotheken und Fahrzeugantworten bleiben ungeprüft. Weitere Restzweige betreffen unter anderem vorgelagerte Validierung, feste Szenariokataloge, generierten Code und von der Plattform oder vom Prozessende abhängige Fehler. Dieser Lauf erteilt keine Hardware- oder Veröffentlichungsfreigabe für die Preview.
+
+Unter Windows mit .NET SDK 10.0.116 bestanden `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen, 137 Prüfungen in `OBDetektiv.CliChecks`, 38 isolierte Prüfungen in `OBDetektiv.Checks --snapshot-contracts`, `status`, alle 21 Szenarien in `elm-live-lab suite` und die Ablehnung einer ungebundenen Routenabfrage. Die 38 Prüfungen gehören auch zum regulären Gesamtlauf mit 8.216 bestandenen Prüfungen. Vor der Integration der Startoptimierung bestanden 2.625 UI-Prüfungen. Mit parallelem Coverage-Lauf öffnete der reguläre Desktop in 18,7 s und erreichte die Navigation in 22,117 s. Er schloss regulär. Die CLI-Messung prüft die Binärgleichheit der CLI-Kopie und führt die Treffer der Vertrags- und Prozesstests zusammen. `./tools/check-coverage.ps1 -IncludeCli` summiert die fünf Module anhand der Rohzahlen. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt Ablauf und Berichte.
+
 ## 28.12.2026 · Start der Windows-Navigation
 
 Der Start erzeugte unter anderem eine virtuelle Fahrzeugsimulation, drei JSON-Vorlagen und den Demobericht. Diese Inhalte entstehen nun beim ersten Zugriff. Die Übersicht und die Navigation verwenden kompilierte Bindungen. Die Funktionssuche und der Hinweis auf unterbrochene Termine verwenden die vorhandene verzögerte Seitenerstellung. Das Erkennen eines unterbrochenen Termins läuft weiterhin beim Öffnen. Die Suche behält ihre Eingabe, wenn sie geschlossen und wieder geöffnet wird.
@@ -1811,3 +1822,25 @@ Der Start erzeugte unter anderem eine virtuelle Fahrzeugsimulation, drei JSON-Vo
 Der erste Paketlauf in PR #5 lehnte die vorkompilierte `Avalonia.Desktop.dll` ab. Beim Packen müssen externe Dateien bytegenau mit ihren NuGet-Archiven übereinstimmen. Das Desktop-Projekt schließt daher DLLs mit einer NuGet-Paketkennung von ReadyToRun aus. Nur die private lokale Vorbereitung über `start.ps1 -Prepare` kompiliert diese Abhängigkeiten ebenfalls vor. Der Paketprüfer blieb unverändert.
 
 Der lokale Release-Publish für win-x64 mit `--self-contained false` erzeugte vorkompilierte Assemblies für die vier OBDetektiv-Projekte. Ein Vergleich aller 34 anderen DLLs mit den jeweiligen Dateien im NuGet-Archiv ergab vollständige Bytegleichheit. Der separate Lauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 234 Prozessprüfungen einschließlich der 13 Neustartphasen, 8.178 C#-Prüfungen und 2.620 UI-Prüfungen. Keine Hardwarezugriffe.
+
+### Integrierter Windows-Teststand
+
+Nach Übernahme der beiden Startzeit-Commits bestanden der Release-Build mit Warnungen als Fehler, 8.216 C#-Prüfungen, 137 CLI-Vertragsprüfungen, 2.637 Avalonia-Prüfungen und alle 13 Neustartphasen. Die UI prüft zusätzlich geleerte Eingaben vor dem ersten Seitenwechsel und verworfene Simulationsauswahlen. Die Quelltextprüfung, die Dokumentationsprüfung und sieben Python-Tests bestanden. Das reguläre Desktopfenster erreichte nach dem Coverage-Lauf mit leerem Profil die Navigation in 15,380 s und schloss ordnungsgemäß. Nach `./start.ps1 -Prepare` brauchte das Fenster in drei lokalen Starts 6.526, 3.588 und 3.469 ms. Die Navigation war nach 8.393, 5.538 und 6.163 ms erreichbar. Alle Prozesse schlossen regulär. Die fünf Sekunden bis zur Navigation sind damit auf diesem Rechner nicht belegt. Der [Paketlauf der Startoptimierung](https://github.com/mburgst/OBDetektiv/actions/runs/52392517217) maß auf dem Windows-Runner 1.122, 1.119 und 1.081 ms. Rechner, Systemlast und Buildvarianten unterscheiden sich.
+
+| Modul | Getroffene Zweige | Anteil | Offen |
+| --- | ---: | ---: | ---: |
+| Core | 14.579 / 14.801 | 98,50 % | 222 |
+| Desktop | 5.007 / 5.111 | 97,97 % | 104 |
+| History | 509 / 520 | 97,88 % | 11 |
+| J2534 | 2.428 / 2.503 | 97,00 % | 75 |
+| Vier Module | 22.523 / 22.935 | 98,20 % | 412 |
+
+Die vier lokal gemessenen Module hatten zuvor 466 offene Zweige. Die Zahl der offenen Desktop-Zweige sank von 124 auf 104. Die Gesamtquote mit der separat instrumentierten CLI steht in der Windows-Zusammenfassung des [Build-Workflows](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml). Die Berichte `coverage.info` und `cli.info` desselben Laufs sind die Grundlage dafür. Die Prüfung umfasst keine reale Fahrzeugdiagnose.
+
+### Nachprüfung der Prozess- und Profilgrenzen
+
+Der [erste gemeinsame Windows-Lauf in PR #6](https://github.com/mburgst/OBDetektiv/actions/runs/52394174906) traf 24.554 von 25.065 Zweigen, darunter 2.032 von 2.130 in der CLI. Die Prozesspriorität des UI-Testprogramms unterschied sich vom lokalen Lauf. Daher prüft die Windows-Suite zusätzlich die vom Aufrufer vorgegebene Priorität und stellt die Ausgangseinstellung im Testprozess wieder her. Auf Systemen mit eingeschränkten Rechten kann der Wechsel entfallen.
+
+Der lokale Nachtest bestand mit 8.224 C#-Prüfungen und 2.640 UI-Prüfungen. Der C#-Lauf verwendet ein temporäres Profil. Die Anwendung wertet die Pfadvorgabe für Anzeige und erste Initialisierung gemeinsam aus. Eine gültige Vorgabe umgeht die Abfrage des Benutzerprofils. Ein eigener Test stellt sicher, dass eine explizite Abschaltung der Protokollierung Vorrang vor der früheren Umgebungsvariable hat.
+
+Die simulierten Kindprozesse prüfen den automatischen Journaleintrag, die Journal-ID beim Timeout und einen fehlerhaften Exitcode trotz gültiger Statusausgabe. Dafür laufen ausschließlich die Testprogramme. Für den abschließenden Stand gelten die Zähler des Windows-Laufs zum jeweiligen Commit. Die tatsächliche Freigabe des Adapters nach einem Abbruch bleibt eine Hardwareprüfung.

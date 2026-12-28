@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # Run after dotnet tool restore and a Release build. Each invocation gets its
 # own merge file. The report covers the product DLLs loaded by both suites.
-param([switch]$RunUiFixtures)
+param([switch]$RunUiFixtures, [switch]$IncludeCli)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
@@ -77,7 +77,22 @@ try {
         if (!$modules.Contains($module)) { throw "Coverage missing for $module." }
     }
     [IO.File]::WriteAllLines($report, [string[]]$lines)
-    $summary = @('### Product code covered by the C# and UI suites', '',
+    $scope = 'Core, Desktop, History and J2534. Separate CLI processes and real hardware are outside this metric.'
+    if ($IncludeCli) {
+        if ($modules.Contains('Cli')) { throw 'CLI already included in module coverage' }
+        $cliReport = $null
+        & "$PSScriptRoot/check-cli-coverage.ps1" -ReportPath ([ref]$cliReport)
+        $cli = @{LF=0; LH=0; BRF=0; BRH=0}
+        foreach ($line in [IO.File]::ReadLines($cliReport)) {
+            if ($line -match '^(LF|LH|BRF|BRH):(\d+)$') { $cli[$Matches[1]] += [int]$Matches[2] }
+        }
+        if ($cli.LH -le 0 -or $cli.BRH -le 0 -or $cli.LH -gt $cli.LF -or $cli.BRH -gt $cli.BRF) {
+            throw 'Invalid CLI coverage totals'
+        }
+        foreach ($key in $cli.Keys) { $totals[$key] += $cli[$key] }
+        $scope = "Core, Desktop, History, J2534 and CLI. CLI branches $($cli.BRH) / $($cli.BRF). Offline only."
+    }
+    $summary = @('### Product code covered by offline tests', '',
         '| Metric | Covered | Total | Coverage |', '| --- | ---: | ---: | ---: |')
     foreach ($metric in 'Lines','Branches') {
         if ($metric -eq 'Lines') { $total=$totals.LF; $hits=$totals.LH }
@@ -85,7 +100,7 @@ try {
         if ($total -le 0 -or $hits -le 0 -or $hits -gt $total) { throw "Invalid $metric report." }
         $summary += "| $metric | $hits | $total | $([math]::Round(100*$hits/$total,2))% |"
     }
-    $summary += '', 'Core, Desktop, History and J2534. Separate CLI processes and real hardware are outside this metric.'
+    $summary += '', $scope
     $summary | Write-Output
     if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content $env:GITHUB_STEP_SUMMARY }
     Write-Output "LCOV report $report"

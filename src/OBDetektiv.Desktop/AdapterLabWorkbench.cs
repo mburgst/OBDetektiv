@@ -55,18 +55,14 @@ public sealed partial class MainViewModel
         ProbeLabSuiteCommand=new ActionCommand(_=>
         {
             var suite=VirtualProbeLab.Suite();
-            ProbeLabText=$"SIMULATION · {suite.Count(r=>r.MatchesExpectation)} / {suite.Count} Szenarien bestanden\n"+
-                string.Join("\n",suite.Select(r=>$"{(r.MatchesExpectation?"OK":"Abweichung")} · {r.Scenario} · {r.Outcome}"));
+            ProbeLabText=LabText.Probes(suite);
         });
         AdapterLabRunCommand = new ActionCommand(_ =>
         {
             try
             {
                 var r = VirtualAdapterLab.Run(SelectedAdapterScenario);
-                AdapterLabText = $"SIMULATION · {r.Scenario}\nErwartet: {r.ExpectedOutcome} · Erhalten: {r.Outcome}\n" +
-                    $"{(r.MatchesExpectation ? "Erwartung erfüllt" : "Abweichung")} · {r.Writes} Schreibversuch(e), {r.Reads} Leseaufrufe, {r.ElapsedMs} virtuelle ms\n" +
-                    string.Join("\n", r.Timeline.Events.Select(e => $"{e.ElapsedMs} ms · {e.Kind}")) +
-                    $"\nNicht gespeicherte Ereignisse: {r.Timeline.OmittedEvents}\n{r.Error}\nKeine reale Verbindung oder Freigabe.";
+                AdapterLabText = LabText.Adapter(r);
             }
             catch (Exception ex) { AdapterLabText = "Virtueller Test fehlgeschlagen: " + ex.Message; }
         });
@@ -75,8 +71,7 @@ public sealed partial class MainViewModel
             try
             {
                 var suite = VirtualAdapterLab.Suite();
-                AdapterLabText = $"SIMULATION · {suite.Count(r => r.MatchesExpectation)} / {suite.Count}\n" +
-                    string.Join("\n", suite.Select(r => $"{(r.MatchesExpectation ? "OK" : "FAIL")} · {r.Scenario} · {r.Outcome}")) + "\nKeine Hardwarevalidierung.";
+                AdapterLabText = LabText.Adapters(suite);
             }
             catch (Exception ex) { AdapterLabText = "Virtuelle Suite fehlgeschlagen: " + ex.Message; }
         });

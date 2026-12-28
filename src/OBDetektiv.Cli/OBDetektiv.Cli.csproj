@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OBDetektiv.CliChecks" />
     <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
     <ProjectReference Include="../OBDetektiv.J2534/OBDetektiv.J2534.csproj" />
     <ProjectReference Include="../OBDetektiv.History/OBDetektiv.History.csproj" />

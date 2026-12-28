@@ -10,9 +10,9 @@ public static class WorkerJournalReview
     public static JournalReview Load(string path)
     {
         using var stream=File.OpenRead(path);
-        if(stream.Length>MaxBytes)throw new InvalidDataException("Journal zu groß.");
-        var bytes=new byte[checked((int)stream.Length)+1];int n=stream.ReadAtLeast(bytes,bytes.Length,false);
-        if(n!=bytes.Length-1)throw new InvalidDataException("Journal während des Lesens verändert.");
+        var bytes = OBDetektiv.Core.BoundedSnapshot.Read(stream, MaxBytes, "Journal zu groß.",
+            "Journal während des Lesens verändert.");
+        int n = bytes.Length;
         // Decode complete lines only; interrupted UTF-8 at the very end is not a complete event.
         int last=n==0?-1:Array.LastIndexOf(bytes,(byte)10,n-1);
         return Parse(new UTF8Encoding(false,true).GetString(bytes,0,last+1),last+1<n);

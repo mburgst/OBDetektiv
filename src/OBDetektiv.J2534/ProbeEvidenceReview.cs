@@ -37,11 +37,9 @@ public static class ProbeEvidenceReview
     private static ProbeResult LoadResult(string path)
     {
         using var stream=File.OpenRead(path);
-        if(stream.Length>MaxResultBytes)throw new InvalidDataException("Adapterantwort zu groß.");
-        var bytes=new byte[checked((int)stream.Length)+1];
-        int read=stream.ReadAtLeast(bytes,bytes.Length,false);
-        if(read!=bytes.Length-1)throw new InvalidDataException("Adapterantwort während des Lesens verändert.");
-        return ParseResult(new UTF8Encoding(false,true).GetString(bytes,0,read).TrimStart('\uFEFF'));
+        var bytes = OBDetektiv.Core.BoundedSnapshot.Read(stream, MaxResultBytes, "Adapterantwort zu groß.",
+            "Adapterantwort während des Lesens verändert.");
+        return ParseResult(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));
     }
 
     internal static ProbeResult ParseResult(string text)

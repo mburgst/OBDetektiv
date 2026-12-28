@@ -1,25 +1,31 @@
 using OBDetektiv.Core;
 using OBDetektiv.History;
 using OBDetektiv.J2534;
+const string statusFailureVariable="OBDETEKTIV_TEST_STATUS_FAILURE";
 // Child process fixtures only: no driver calls or vehicle access.
 if(args is ["status"])
 {
     Console.Write(ReportJson.Serialize(new{version=AppVersion.Value,architecture="X86",nativeMessageSize=4152,
         mode="read-only-development",pinnedEcu=true,hardwareProbe=true}));
+    if(Environment.GetEnvironmentVariable(statusFailureVariable)=="1") Environment.ExitCode=17;
     return;
 }
 if(args.Length==1&&args[0]=="--worker-fixture-echo"){Console.Write("fixture-ok");return;}
 if(args.Length==1&&args[0]=="--worker-fixture-journal")
 {
-    if(!OperationalLog.Enabled || WorkerStageJournal.CurrentRun is not {} run)throw new Exception("Missing fixture journal");
-    WorkerStageJournal.Append(WorkerStageJournal.DirectoryPath,run,WorkerStage.Open,StageState.Enter);
-    WorkerStageJournal.Append(WorkerStageJournal.DirectoryPath,run,WorkerStage.Open,StageState.Failed);
+    if(!OperationalLog.Enabled || WorkerStageJournal.CurrentRun is null)throw new Exception("Missing fixture journal");
+    WorkerStageJournal.Record(WorkerStage.Open,StageState.Enter);
+    WorkerStageJournal.Record(WorkerStage.Open,StageState.Failed);
     Environment.ExitCode=1;
     return;
 }
 if(args.Length==1&&args[0]=="--worker-fixture-hang"){Thread.Sleep(10000);return;}
 if(args.Length==1&&args[0]=="--worker-fixture-large"){Console.Write(new string('x',2*1024*1024+1));return;}
 void Assert(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS: "+message);}
+// Set the root before the first access. Test children inherit it from this process.
+using var checkProfile = new CheckProfile();
+SnapshotContractChecks.Run(Assert);
+if (args is ["--snapshot-contracts"]) return; // Isolated subset, no child processes.
 GatewayContractChecks.Run(Assert);
 OfflineStorageChecks.Run(Assert);
 SnapshotReplyChecks.Run(Assert);
@@ -1257,6 +1263,15 @@ Assert(statusTest is {Compatible:true,Mode:"J2534",Source:"offline-worker-status
     "Fresh status-only test child is compatible without adapter access");
 var elmMismatch=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireElm:true).GetAwaiter().GetResult();
 Assert(elmMismatch is {Compatible:false,State:"incompatible",Mode:"ELM327"},"ELM handshake rejected by J2534-only fixture");
+var originalStatusFailure=Environment.GetEnvironmentVariable(statusFailureVariable);
+try
+{
+    Environment.SetEnvironmentVariable(statusFailureVariable,"1");
+    var failedStatus=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireEcuBinding:true).GetAwaiter().GetResult();
+    Assert(failedStatus is {Compatible:false,State:"exit-error"} && failedStatus.Detail.Contains("17",StringComparison.Ordinal),
+        "A failed status process cannot establish compatibility even with a valid payload");
+}
+finally{Environment.SetEnvironmentVariable(statusFailureVariable,originalStatusFailure);}
 var absent=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"),"OBDetektiv.Cli.exe");
 try{WorkerCompatibility.CheckAsync(absent,"x86",requireEcuBinding:true).GetAwaiter().GetResult();throw new Exception("Missing worker accepted");}
 catch(WorkerStatusException ex){Assert(ex.Result.State=="missing"&&!ex.Result.Compatible,"Missing worker is a startup problem before the adapter stage");}
@@ -1264,6 +1279,18 @@ try{WorkerCompatibility.InspectAsync(absent,"x86",new CancellationToken(true)).G
 catch(OperationCanceledException){Assert(true,"Pre-cancelled worker status remains cancelled");}
 string[] ChildArgs20(string flag)=>Path.GetFileNameWithoutExtension(testExe20).Equals("dotnet",StringComparison.OrdinalIgnoreCase)?[System.Reflection.Assembly.GetExecutingAssembly().Location,flag]:[flag];
 var echo20=ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-echo"),TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+const string operationLogVariable="OBDETEKTIV_OPERATION_LOG";
+var originalLogSetting=Environment.GetEnvironmentVariable(operationLogVariable);
+try
+{
+    Environment.SetEnvironmentVariable(operationLogVariable,"1");
+    var logged=ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-echo"),TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+    Assert(logged is {ExitCode:0,Output:"fixture-ok"} && Guid.TryParseExact(logged.RunId,"N",out var id) &&
+        WorkerJournalReview.Load(Path.Combine(WorkerStageJournal.DirectoryPath,id.ToString("N")+".jsonl"))
+            is {ProcessStatus:"Completed",Events.Count:2,Warnings.Count:0},
+        "Opt-in logging assigns an independent journal to a process without a ticket");
+}
+finally{Environment.SetEnvironmentVariable(operationLogVariable,originalLogSetting);}
 var journalTicket=new WorkerJournalRequest();
 var globalBefore=OperationalLog.Enabled;
 try
@@ -1284,7 +1311,21 @@ try
 finally{File.Delete(journalTicket.FilePath);}
 Assert(echo20.ExitCode==0&&echo20.Output=="fixture-ok","Worker captures output and confirms direct exit");
 try{ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-large"),TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();throw new Exception("Oversize stdout accepted");}catch(InvalidDataException){Console.WriteLine("PASS: Oversize stdout rejected");}
-try{ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-hang"),TimeSpan.FromMilliseconds(500)).GetAwaiter().GetResult();throw new Exception("Hanging worker accepted");}catch(TimeoutException){Console.WriteLine("PASS: Hanging worker terminated");}
+var timeoutTicket=new WorkerJournalRequest();
+try
+{
+    ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-hang"),TimeSpan.FromMilliseconds(500),
+        journalRequest:timeoutTicket).GetAwaiter().GetResult();
+    throw new Exception("Hanging worker accepted");
+}
+catch(TimeoutException ex)
+{
+    Assert(ex.Message.EndsWith("Journal-ID: "+timeoutTicket.RunId,StringComparison.Ordinal) &&
+        WorkerJournalReview.Load(timeoutTicket.FilePath) is {ProcessStatus:"TimedOut",PartialTail:false,
+            Events:[{Stage:"Process",State:"Enter"},{Stage:"Process",State:"TimedOut"}]},
+        "Hanging worker terminated and timeout linked to its own complete journal");
+}
+finally{File.Delete(timeoutTicket.FilePath);}
 using(var stop20=new CancellationTokenSource(TimeSpan.FromMilliseconds(500))){try{ProbeWorker.RunAsync(testExe20,ChildArgs20("--worker-fixture-hang"),TimeSpan.FromSeconds(15),stop20.Token).GetAwaiter().GetResult();throw new Exception("Cancelled worker accepted");}catch(OperationCanceledException){Console.WriteLine("PASS: Running worker cancellation");}}
 
 // v0.9.21: offline guidance, safe evidence replacement, recovery and worker-journal analysis.
@@ -1940,3 +1981,17 @@ Console.WriteLine("Dossier definition matching checks passed.");
 
 OfflineBoundaryChecks.Run(Assert, Reject);
 Console.WriteLine("OBDetektiv.Checks completed.");
+
+file sealed class CheckProfile : IDisposable
+{
+    private readonly string? previous=Environment.GetEnvironmentVariable(AppPaths.DataRootVariable);
+    private readonly DirectoryInfo folder=Directory.CreateTempSubdirectory("OBDetektiv-checks-");
+
+    public CheckProfile() => Environment.SetEnvironmentVariable(AppPaths.DataRootVariable,folder.FullName);
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(AppPaths.DataRootVariable,previous);
+        folder.Delete(recursive:true);
+    }
+}

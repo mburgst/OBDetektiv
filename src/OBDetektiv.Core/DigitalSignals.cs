@@ -80,10 +80,10 @@ public static class DigitalSignals
     }
     public static DigitalCapture Load(string path)
     {
-        using var stream=File.OpenRead(path);if(stream.Length>MaxBytes)throw new InvalidDataException("Signaldatei zu groß.");
-        var buffer=new byte[checked((int)stream.Length)+1];int n=stream.ReadAtLeast(buffer,buffer.Length,false);
-        if(n!=buffer.Length-1)throw new InvalidDataException("Signaldatei während des Lesens verändert.");
-        return Parse(new UTF8Encoding(false,true).GetString(buffer,0,n).TrimStart('\uFEFF'));
+        using var stream = File.OpenRead(path);
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "Signaldatei zu groß.",
+            "Signaldatei während des Lesens verändert.");
+        return Parse(new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF'));
     }
     public static void SaveNew(DigitalCapture c,string path)
     {

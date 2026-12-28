@@ -79,10 +79,10 @@ public static class ReferenceScans
     public static ReferenceScanCapture Load(string path)=>Parse(ReadText(path));
     internal static string ReadText(string path)
     {
-        using var s=File.OpenRead(path);if(s.Length>MaxBytes)throw new InvalidDataException("Referenzscan zu groß.");
-        var b=new byte[checked((int)s.Length)+1];int n=s.ReadAtLeast(b,b.Length,false);
-        if(n!=b.Length-1)throw new InvalidDataException("Dateigröße während des Lesens verändert.");
-        try{return new UTF8Encoding(false,true).GetString(b,0,n).TrimStart('\uFEFF');}
+        using var stream = File.OpenRead(path);
+        var bytes = BoundedSnapshot.Read(stream, MaxBytes, "Referenzscan zu groß.",
+            "Dateigröße während des Lesens verändert.");
+        try{return new UTF8Encoding(false,true).GetString(bytes).TrimStart('\uFEFF');}
         catch(DecoderFallbackException ex){throw new InvalidDataException("Ungültiges UTF-8.",ex);}
     }
     public static ReferenceScanCapture Template(string tool)=>new("autodiag.reference-scan.v1","manual-unverified",tool,"unbekannt","lokaler-q5",default,[]);

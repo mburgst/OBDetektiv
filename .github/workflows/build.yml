@@ -45,33 +45,31 @@ jobs:
         shell: pwsh
         run: ./tools/check-nuget.ps1 -NoRestore
       - run: dotnet build OBDetektiv.slnx --configuration Release --no-restore -warnaserror
-      - name: Run both offline suites via dotnet test
+      - name: Run offline suites via dotnet test
         shell: pwsh
         run: |
           dotnet test OBDetektiv.slnx -c Release --no-build
           if ($LASTEXITCODE) { throw 'Offline test run failed' }
-          foreach ($suite in 'Checks','UiSmoke') {
+          foreach ($suite in 'Checks','CliChecks','UiSmoke') {
             Get-Content "tests/OBDetektiv.$suite/obj/Release/net10.0/offline-result.txt" -ErrorAction Stop >> $env:GITHUB_STEP_SUMMARY
             "" >> $env:GITHUB_STEP_SUMMARY
           }
       - name: Exercise all CLI examples in a temporary directory
+        if: runner.os != 'Windows'
         shell: pwsh
         run: |
           python -B tools/check_cli_examples.py
           if ($LASTEXITCODE) { throw 'CLI examples failed' }
           python -B tools/check_cli_boundaries.py
           if ($LASTEXITCODE) { throw 'CLI contract tests failed' }
-      - name: Full Windows validation including exit codes and negative cases
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./validate-offline.ps1
-      - name: Measure product code coverage
+      # Windows runs the same CLI tests and full offline validation under Coverlet.
+      - name: Validate Windows offline workflows and measure all five modules
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           dotnet tool restore
           if ($LASTEXITCODE) { throw 'Tool restore failed' }
-          ./tools/check-coverage.ps1
+          ./tools/check-coverage.ps1 -IncludeCli
       - name: Inventory dependencies
         shell: pwsh
         run: |
@@ -84,6 +82,7 @@ jobs:
             artifacts/ci/benchmark.json
             artifacts/ci/dependencies.json
             artifacts/coverage/*/coverage.info
+            artifacts/coverage/*/cli.info
           retention-days: 7
           if-no-files-found: error
       - name: Summarize failure

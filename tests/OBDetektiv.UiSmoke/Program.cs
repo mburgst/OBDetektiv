@@ -67,6 +67,29 @@ try
     early.InventoryInput = "local input";
     Check(early.ReferenceScanInput == "edited before the tab opened" && early.CandidateScanInput == "" &&
         early.InventoryInput == "local input", "initial-templates-never-overwrite-existing-input");
+    early.InventoryInput = null!;
+    early.ReferenceScanInput = null!;
+    early.CandidateScanInput = null!;
+    Check(early.InventoryInput == "" && early.ReferenceScanInput == "" && early.CandidateScanInput == "",
+        "cleared-inputs-never-repopulate-from-templates");
+    var scenario = early.VehicleLabSelectedScenario;
+    early.VehicleLabReplaceConfirmed = true;
+    early.VehicleLabSelectedScenario = null;
+    early.VehicleLabRunCommand.Execute(null);
+    Check(early.VehicleLabChoices.Count == 0 && early.VehicleLabSelectedCheck == null &&
+        !early.VehicleLabReplaceConfirmed && early.VehicleLabSummary.Contains("Szenario auswählen"),
+        "missing-scenario-clears-selection-and-consent");
+    early.VehicleLabSelectedScenario = new("unknown-fixture", "unknown");
+    Check(early.VehicleLabChoices.Count == 0 && early.VehicleLabSummary.Contains("Keine gültige Simulation"),
+        "unknown-scenario-stays-empty");
+    early.VehicleLabSelectedScenario = scenario;
+    early.VehicleLabSelectedCheck = initialChoices[0] with { CheckId = "unknown-check" };
+    var unchanged = early.VehicleLabChoices;
+    early.VehicleLabRunCommand.Execute(null);
+    Check(ReferenceEquals(unchanged, early.VehicleLabChoices) && unchanged.Count > 0,
+        "stale-lab-selection-cannot-add-observation");
+    early.VehicleLabResetCommand.Execute(null);
+    Check(early.VehicleLabSelectedCheck == early.VehicleLabChoices[0], "reset-restores-lab-selection");
     var initialReport = early.ReportText;
     Check(ReferenceEquals(initialReport, early.ReportText), "initial-demo-report-is-stable");
     early.NextCommand.Execute(null);

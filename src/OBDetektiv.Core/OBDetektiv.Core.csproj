@@ -3,5 +3,6 @@
     <InternalsVisibleTo Include="OBDetektiv.Desktop" />
     <InternalsVisibleTo Include="OBDetektiv.Checks" />
     <InternalsVisibleTo Include="OBDetektiv.History" />
+    <InternalsVisibleTo Include="OBDetektiv.J2534" />
   </ItemGroup>
 </Project>
