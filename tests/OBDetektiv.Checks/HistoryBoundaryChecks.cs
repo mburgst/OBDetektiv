@@ -11,7 +11,7 @@ internal static class HistoryBoundaryChecks
         check(HistoryStore.ParseCapture("2026-12-01T00:00:00Z").Offset == TimeSpan.Zero &&
             HistoryStore.ParseCapture("2026-11-30T21:00:00-03:00").ToUniversalTime() ==
             HistoryStore.ParseCapture("2026-12-01T00:00:00Z"), "A negative offset preserves the same capture instant");
-        foreach (string time in new[] { "2026-30-31T12:00:00Z", "2026-12-01T12:00:00+0000", "2026-12-01T12:00:00.000" })
+        foreach (string time in new[] { "2026-12-01", "2026-30-31T12:00:00Z", "2026-12-01T12:00:00+0000", "2026-12-01T12:00:00.000" })
         {
             try { HistoryStore.ParseCapture(time); check(false, "Invalid capture timestamp"); }
             catch (InvalidDataException) { check(true, $"Reject an invalid or ambiguous local time {time}"); }
@@ -65,9 +65,18 @@ internal static class HistoryBoundaryChecks
             var series = demo with { Source = ElmLive.SimulationSource, Frames = [frame] };
             return store.Add(profile, "telemetry", ReportJson.Serialize(series), "Demo");
         }
+        var faultsOnly = store.Add(profile, "faults", ReportJson.Serialize(
+            ObdFaults.Parse([0x43, 0], "obd-mode03-experimental", "7E8")), "Demo", captured: start.AddMinutes(2));
+        foreach (var (a,b) in new[] { (faultsOnly, faultsOnly), (note, faultsOnly), (faultsOnly, other) })
+        {
+            try { HistoryFaultCases.Create(store, a.Id, b.Id); check(false, "Non-comparable history pair"); }
+            catch (InvalidDataException) { check(true, "Refuse self-comparison and either non-fault slot"); }
+        }
         var measured = Series(1, false);
         var gap = Series(2, true);
         var repeated = Series(3, false);
+        using var equal = JsonDocument.Parse(ReportJson.Serialize(store.Compare(measured.Id, repeated.Id).Result));
+        check(equal.RootElement.GetProperty("meanChange").GetDouble() == 0, "Equal measurements produce a known zero change");
         foreach (var (before, after) in new[] { (measured, gap), (gap, repeated) })
         {
             using var reading = JsonDocument.Parse(ReportJson.Serialize(store.Compare(before.Id, after.Id).Result));

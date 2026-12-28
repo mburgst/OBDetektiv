@@ -129,6 +129,12 @@ if ($visitSummary.id -ne $visitId -or !$visitSummary.hasNotes -or $visitSummary.
     $visitSummary.battery -lt 1 -or $visitSummary.origin -ne 'example' -or $visitSummary.notes) {
     throw 'Unexpected saved visit summary.'
 }
+Invoke-OfflineCheck 'visit-draft-summary' ($cli + @('history','visit-summary',$visitProfile,$drafts[0].id,'--db',$visitDb))
+$draftSummary = Read-Utf8File (Join-Path $logDir 'visit-draft-summary.stdout.txt') | ConvertFrom-Json
+if ($draftSummary.origin -ne 'empty' -or !$draftSummary.hasNotes -or $null -ne $draftSummary.frames -or
+    $null -ne $draftSummary.battery -or $null -ne $draftSummary.vehicleData -or $null -ne $draftSummary.faults) {
+    throw 'A notes-only draft must not turn missing observations into zero or a fault result.'
+}
 Invoke-OfflineCheck 'visit-wrong-profile' ($cli + @('history','visit-summary','-',$visitId,'--db',$visitDb)) 1
 Invoke-OfflineCheck 'visit-delete-refused' ($cli + @('history','delete-visit',$visitProfile,$visitId,'3','--db',$visitDb)) 1
 
@@ -197,6 +203,7 @@ if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.thr
     $pressure[0].assessment.medianDifference -ne 120 -or !$pressure[0].assessment.nextCheck) {
     throw 'Expected the pressure finding, comparison threshold, median difference and next check.'
 }
+Invoke-OfflineCheck 'visit-maneuver-zero' ($cli + $compareVisit + @('1','3','--maneuvers','0')) 1
 Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
 Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
 # Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
@@ -273,6 +280,7 @@ if ($assessment.causeId -ne $firstCause.id -or $assessment.source -ne 'recording
     $assessment.outcome -notin @('supports','contradicts','inconclusive') -or !$assessment.reason -or
     $assessment.evidence -notmatch 'kPa' -or $firstCause.result) { throw 'Expected an unsaved measurement suggestion.' }
 Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
+Invoke-OfflineCheck 'visit-recurrence-zero' ($cli + $recurrences + @('0')) 1
 Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
 $record = @('history','visit-check','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
 Invoke-OfflineCheck 'visit-check-record' ($cli + $record + @($review.reviewId,'contradicts','Test im Stand'))

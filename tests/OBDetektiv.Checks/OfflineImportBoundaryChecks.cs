@@ -4,6 +4,11 @@ internal static class OfflineImportBoundaryChecks
 {
     internal static void Verify(string root, Action<bool, string> check)
     {
+        OfflineContractChecks.Verify(root, check);
+        OfflineSeriesChecks.Verify(check);
+        OfflineBitmapChecks.Verify(check);
+        OfflineReportChecks.Verify(root, check);
+        OfflineTransportChecks.Verify(root, check);
         ProbePeFixture.VerifyTables(Path.Combine(root, "export-metadata.bin"), check);
 
         void Invalid(Action load, string what)

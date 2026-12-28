@@ -12,6 +12,7 @@ internal static class ElmLinkChecks
             new[] { ("ATI", source.IdentityHex), ("ATRV", source.VoltageHex) }.Concat(rows.Select(e => (e.Command, e.Hex))));
         public int Opens, Closes, Sent;
         public int FailAt = -1;
+        public int DelayAt = -1;
         public bool FailOpen, FailClose;
         public int Remaining => _responses.Count;
         public long Milliseconds { get; private set; }
@@ -33,6 +34,7 @@ internal static class ElmLinkChecks
             var next = _responses.Dequeue();
             if (cmd != next.Command || _bytes.Count != 0) throw new Exception("Unexpected simulated command " + cmd);
             if (++Sent == FailAt) throw new IOException("Synthetic interruption");
+            if (Sent == DelayAt) Milliseconds += 300_000;
             foreach (var b in Convert.FromHexString(next.Hex)) _bytes.Enqueue(b);
         }
     }
@@ -52,6 +54,12 @@ internal static class ElmLinkChecks
         }
 
         // Even entering the in-memory open operation requires a valid selection and plan.
+        string prefix = ElmPort.Gd101UsbKey + "\\";
+        string[] devices = [@"\Device\USBSER1"];
+        check(ElmPort.FromWindows(prefix, "usbser", port.Port, devices) == null &&
+            ElmPort.FromWindows(prefix + "test", "usbser", "COM01", devices) == null,
+            "Reject missing instance and leading-zero port even with one serial mapping");
+        Reject<InvalidOperationException>(() => ElmPort.RequireSelected([bad], bad), "Invalid binding cannot select itself");
         var unopened = new Script(setup, []);
         foreach (Action read in new Action[] {
             () => Elm327.Probe(unopened, bad), () => ElmFaults.Read(unopened, bad),
@@ -65,7 +73,31 @@ internal static class ElmLinkChecks
         check(!none.Opened && denied.Sent == 0 && denied.Closes == 0 && none.State == "port-unavailable", "Unavailable fake link");
         var good = Elm327.Probe(new Script(setup, []), port);
         check(ElmEvidence.ParseWorker(Json(good), port) == good && good.IdentityUtc <= good.VoltageUtc, "Timestamped synthetic adapter roundtrip");
+        foreach (var id in new[] { "ELM327 V10.22Z", "ELM327 v0.0", "ELM327 v11.0", "ELM327 v1.23" })
+        {
+            var reading = Elm327.Probe(new Script(setup with { IdentityHex = Hex(id + ">") }, []), port);
+            check(reading.Identity == id && reading.Voltage == good.Voltage, "Accept bounded version " + id);
+        }
+        foreach (var id in new[] { "ELM327 v000.0", "ELM327 v1.", "ELM327 v.2a", "ELM327 V1x2", "ELM327 v1.123",
+            "ELM327 11.01", "ELM327 V1.1aa", "ELM327 v1.0#", "ELM328 v1.2", "ELM327 X2.00" })
+        {
+            var fake = new Script(setup with { IdentityHex = Hex(id + ">") }, []);
+            check(Elm327.Probe(fake, port).State == "identity-invalid" && fake.Sent == 1, "Reject identity before voltage " + id);
+        }
+        foreach (var (value, expected) in new (string, decimal?)[] {
+            ("0v", 0m), ("11.800  V", 11.8m), ("15.50V", 15.5m), ("40 V", 40m),
+            ("40.001V", null), ("0.1.1V", null), ("1.V", null), ("1.2", null), ("111V", null),
+            ("+12V", null), ("1.1234V", null), ("1.0VV", null), ("12!V", null), ("1  x", null) })
+        {
+            var reading = Elm327.Probe(new Script(setup with { VoltageHex = Hex(value + ">") }, []), port);
+            check(reading.Voltage == expected && reading.State == (expected == null ? "voltage-invalid" :
+                expected is >= 11.8m and <= 15.5m ? "within-development-limits" : "voltage-out-of-range"), "Voltage grammar " + value);
+        }
         var utc = good.IdentityUtc!.Value;
+        check(ElmEvidence.Parse(Encoding.UTF8.GetBytes("\uFEFF" + Json(none))).State == "port-unavailable",
+            "BOM accepted without inferring an open connection");
+        Reject<InvalidDataException>(() => ElmEvidence.Parse("null"u8), "Null archive");
+        Reject<InvalidDataException>(() => ElmEvidence.ParseWorker(new string(' ', ElmEvidence.MaxBytes + 1), port), "Excessive input");
         var archive = Directory.CreateTempSubdirectory("OBDetektiv-evidence-");
         try
         {
@@ -78,7 +110,15 @@ internal static class ElmLinkChecks
                 good with { VoltageUtc=utc.AddMilliseconds(-1) }, good with { Identity=null }, good with { Voltage=null },
                 good with { IdentityHex=null! }, good with { InitialHex=new string('0',Elm327.MaxBytes*2+2) },
                 good with { State="voltage-invalid" }, good with { State="voltage-invalid", Voltage=null, VoltageUtc=null, VoltageHex="" },
-                unavailable with { Closed=true }, unavailable with { InitialHex="0D" },
+                unavailable with { State="voltage-timeout", Opened=true, Closed=true },
+            unavailable with { State="identity-invalid", Opened=true, Closed=true },
+            unavailable with { State="voltage-unsupported", Opened=true, Closed=true },
+            unavailable with { IdentityHex=Hex("?>") },
+            good with { State="identity-timeout" }, good with { State="voltage-timeout" },
+            good with { Identity=null, Voltage=null, IdentityUtc=null, VoltageUtc=null },
+            good with { Voltage=null, IdentityUtc=null, VoltageUtc=null, VoltageHex="", State="communication-error",
+                InitialHex=Hex("unexpected>") },
+            unavailable with { Closed=true }, unavailable with { InitialHex="0D" },
                 unavailable with { VoltageHex="0D" }, unavailable with { Voltage=12m } })
             {
                 Reject<InvalidDataException>(() => ElmEvidence.SaveNew(invalid,target), "Invalid evidence rejected on save");
@@ -164,7 +204,10 @@ internal static class ElmLinkChecks
         var missing = complete with { Adapter = none, Setup = [], Bitmaps = [], Samples = [] };
         check(Live(missing).State == none.State, "No live reading on adapter failure");
         var stoppedPage = complete.Bitmaps[0] with { Hex = "", ReceivedUtc = null, Outcome = "interrupted" };
-        foreach (var invalid in new[] { missing with { Setup = complete.Setup }, complete with { Plan = new(0, 1) },
+        foreach (var invalid in new[] { complete with { Plan = null! },
+            complete with { Setup = [complete.Setup[0] with { Hex = Hex("?>") }] },
+            complete with { Samples = [[first[0] with { Hex = Hex("?>") }, first[1]]] },
+            missing with { Setup = complete.Setup }, complete with { Plan = new(0, 1) },
             complete with { Bitmaps = [null!] }, complete with { Bitmaps = [complete.Bitmaps[1]] },
             complete with { Bitmaps = [stoppedPage] }, complete with { Bitmaps = [stoppedPage, complete.Bitmaps[1]], Samples = [] },
             complete with { Bitmaps = [..complete.Bitmaps,stoppedPage] }, complete with { Samples = [null!] },
@@ -196,6 +239,19 @@ internal static class ElmLinkChecks
                     mode.Report?.Codes.Count > 0, "Additional mode language " + id + " " + mode.Kind);
         }
         var fault = ElmFaultLab.Run("multi").Result.Trace;
+        // Advancing the scripted clock during the first setup command exhausts each
+        // operation's total budget without delaying the test or sending the next command.
+        var lateData = new Script(d.Adapter, d.Setup) { DelayAt = 3 };
+        var lateLive = new Script(l.Adapter, l.Setup) { DelayAt = 3 };
+        var lateFault = new Script(fault.Adapter, fault.Exchanges) { DelayAt = 3 };
+        check(Data(ElmVehicleData.Read(lateData, port)) is { State: "deadline", Data: null },
+            "Expired setup cannot create vehicle data");
+        check(Live(ElmLive.Read(lateLive, port, l.Plan)) is { State: "deadline", Recording: null },
+            "Expired setup cannot start a measurement");
+        check(Faults(ElmFaults.Read(lateFault, port)) is { State: "deadline", Report: null },
+            "Expired setup cannot establish a fault list");
+        check(new[] { lateData, lateLive, lateFault }.All(x => x is { Sent: 3, Closes: 1 }),
+            "Every expired setup stops before another command, then closes once");
         var raw = ElmFaults.Read(new Script(fault.Adapter, fault.Exchanges), port);
         foreach (var time in new DateTimeOffset?[] { null, utc.AddDays(-1), utc.ToOffset(TimeSpan.FromHours(1)) })
             Reject<InvalidDataException>(() => Faults(raw with { Exchanges = [raw.Exchanges[0] with { ReceivedUtc = time }] }), "Fault timestamps");
