@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets/OBDetektiv.ico</ApplicationIcon>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OBDetektiv.UiSmoke" />

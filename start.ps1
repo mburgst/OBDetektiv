@@ -42,7 +42,7 @@ try {
         if (!$win64) { throw 'The optimized local build requires Windows x64.' }
         $before = Get-DesktopInputStamp
         if (Test-Path -LiteralPath $stamp) { [IO.File]::WriteAllText($stamp, '') }
-        dotnet publish $project -c Release -r win-x64 --self-contained false -p:PublishReadyToRun=true -warnaserror -o $folder
+        dotnet publish $project -c Release -r win-x64 --self-contained false -warnaserror -o $folder
         if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Desktop compilation failed.' }
         if ($before -ne (Get-DesktopInputStamp)) { throw 'Source changed during compilation. Run -Prepare again.' }
         [IO.File]::WriteAllText($stamp, $before)
