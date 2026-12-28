@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Offline-Prüfungen** · Zusätzliche Tests prüfen unter anderem Zeitschranken beim Adapteraufbau, unvollständige Bordprüfungen, widersprüchliche Signalphasen, fehlende Verlaufsdaten und die Zuordnung von Messreihen im Desktop. Die Profiltests lesen alle 64 Kombinationen der Messquellen erneut ein und prüfen, dass unzulässige Eingaben die gespeicherten Werte unverändert lassen.
+
 - **Kurzbericht und Werkstatttext** · Ist die Zwischenablage nicht verfügbar, ersetzt ein Hinweis die frühere Erfolgsmeldung. Bei einem Schreibfehler zeigt der Desktop den Grund für den betroffenen Text an.
 
 - **Prüfplan je Fahrzeugprofil** · Zeitbudget und Messquellen bleiben über Termine und Neustarts hinweg erhalten. Die erste gespeicherte Abweichung von den Standardwerten erweitert die lokale Historie auf Schema 6. Vor dem Wechsel kann eine private Sicherung für ältere Programmstände sinnvoll sein. Die CLI unterstützt `history countercheck-settings` zum Anzeigen, Ändern und Zurücksetzen.

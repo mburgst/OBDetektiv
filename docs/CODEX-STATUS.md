@@ -1573,3 +1573,37 @@ Die verbleibenden Zweige enthalten unter anderem defensive Zustandsprüfungen, g
 ### Offen
 
 Die Startzeiten bei geringerer Systemlast erneut messen, den manuellen Windows-Klicktest 12x durchführen und die angenommenen Prüfzeiten mit unabhängig beobachteten Abläufen vergleichen. Ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 2026-12-28 · Offline-Prüfung der 1.600 offenen Zweige
+
+### Vergleich mit demselben Produktcode
+
+Für den Ausgangsstand `d5ced7c` wurden die 1.600 offenen Zweige anhand der Coverlet-Daten und der jeweiligen Quellstelle eingeordnet. Für Core, Desktop, J2534 und History wurden die JSON-Einträge mit Zeile, IL-Offset, Sprungziel, Pfad, Ordinal und Methode verglichen. In der normalisierten LCOV-Datei fehlen für 41 der offenen Zweige einzelne BRDA-Einträge. Für die separat ausgeführte CLI gelten Datei, Zeile, Block und Zweignummer. Kurzschlussbedingungen können sich dieselbe Quellzeile teilen. Die Einschätzung der Offline-Testbarkeit ist daher stellenweise eine Zuordnung zur Bedingung, kein Beweis der Unerreichbarkeit.
+
+Die Tests bis `ce28c88` erreichten 234 vorher offene Zweige. Das waren 179 in Core, 24 in J2534, 22 in der CLI, sieben im Desktop und zwei in History. Kein zuvor getroffener Zweig ging verloren. Die Abdeckung stieg bei unveränderten 24.511 Zweigen von 22.911 (93,47 %) auf 23.145 (94,43 %). Von 21.372 Zeilen wurden 20.939 getroffen (97,97 %). Auf diesem Stand bestanden 7.219 C#-Prüfungen, 2.487 Desktop-Prüfungen, elf Neustartphasen, 558 CLI-Prozessprüfungen, 70 Beispiele und 213 Schritte der Offline-Validierung.
+
+Die lokale Liste ordnet die 1.366 verbliebenen Zweige nach Quellstelle ein. 621 sind weitere Offline-Kandidaten, 60 betreffen Zeit- oder Fehlerfälle und 47 die Systemumgebung. Bei 239 greifen Vorbedingungen oder feste Laborerwartungen, 29 entfallen auf erzeugten Code. Weitere 245 liegen an Geräte- und Treiberpfaden, 125 an internen Worker-Grenzen. Die Kategorien helfen bei der Auswahl weiterer Tests. Keine Kategorie wurde von der Messung ausgeschlossen.
+
+### Integrierter Stand mit Profileinstellungen aus `82aab59`
+
+Die zusätzliche Profilfunktion änderte den Umfang des Produktcodes. Die folgende Messung wurde separat erhoben. Sie umfasst unter anderem die 64 Kombinationen der sechs Messquellen, die Zeitgrenzen und beschädigte Einstellungen in einer isolierten Datenbankkopie. Der CLI-Test akzeptiert die neuen Optionen `--available all` und `--minutes unlimited`. Er verwirft widersprüchliche Listen und prüft nach einer Ablehnung den zuvor gespeicherten Wert. Die Profileinstellungen für Gegenproben erreichen in `VisitCountercheckSettings.cs` 44 von 44 und in `CountercheckSettingsHistory.cs` 26 von 26 Zweigen. Weitere Tests prüfen wiederholte Speicherversuche im Desktop, fehlende Druckpaare, Grenzwerte der Manövererkennung, lückenhafte Messreihen und unvollständige Termine.
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 14023 / 14545 | 96,41 % | 10548 / 10585 | 99,65 % |
+| Desktop | 4791 / 5011 | 95,61 % | 7310 / 7369 | 99,20 % |
+| History | 437 / 454 | 96,26 % | 652 / 652 | 100,00 % |
+| J2534 | 2195 / 2491 | 88,12 % | 1614 / 1770 | 91,19 % |
+| CLI | 1870 / 2132 | 87,71 % | 943 / 1122 | 84,05 % |
+| Gesamt | 23316 / 24633 | 94,65 % | 21067 / 21498 | 98,00 % |
+
+Bei 1.569 der ursprünglich offenen Zweige blieb die jeweilige Produktdatei unverändert. Die Folgemessung trifft davon 282, darunter 56 zusätzliche Treffer seit dem ersten Vergleichslauf. Für 31 Einträge hat sich die Quelldatei geändert. Acht davon wurden bereits im Vergleichslauf erreicht. Die neue Messung zählt alle Zweige der geänderten Dateien und setzt sie nicht einzeln mit früheren Sprüngen gleich.
+
+### Verifikation und Grenzen
+
+- Windows, .NET SDK 10.0.116, Wiederherstellung aus dem lokalen Paketcache. `dotnet build OBDetektiv.slnx -c Release --no-restore --no-incremental -warnaserror -m:2` ohne Warnungen und Fehler. Die geänderten Testprojekte wurden danach separat mit `--no-dependencies --no-incremental` im Release-Modus neu gebaut.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 7.426 bestandenen C#-Prüfungen, 2.495 Avalonia-Prüfungen im Headless-Modus und elf Neustartphasen. Ein früherer Lauf scheiterte beim Start des Status-Testprozesses. Drei separate Starts benötigten 13.567, 3.052 und 4.059 ms. Die Zehn-Sekunden-Grenze blieb unverändert. Nur der vollständige Lauf nach dem Neubau zählt.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` in einem separaten Arbeitsverzeichnis auf Teststand `f4c2765` mit dem gleichen Produktcode wie im Modullauf (`cfbd5c8`). Dazu gehören ein fehlender Messverlauf in einer älteren Terminversion sowie die Kennzeichnung einer simulierten ELM-Aufzeichnung. Die Ergänzungen in vier weiteren C#-Testdateien wurden im Modullauf geprüft. 574 Prozessprüfungen, 70 Beispiele und 227 erfolgreiche Schritte über `validate-offline.ps1 -NoBuild`.
+- `tools/verify_source.py`, `tools/check_docs.py`, die sieben Python-Hilfstests und `git diff --check` bestanden. Detailberichte, CSV, Messdaten und Protokolle bleiben außerhalb der versionierten Quellen.
+
+Im integrierten Stand bleiben 1.317 Zweige offen. Die Einordnung nennt 544 weitere Offline-Kandidaten, 73 Zeit- oder Fehlerfälle und 50 plattformabhängige Fälle. Die übrigen Zweige verteilen sich auf Vorbedingungen (251), erzeugten Code (29), Geräte- und Treiberpfade (245) und interne Worker (125). Von den 544 Offline-Kandidaten liegen 343 in Core, 132 im Desktop, 64 in J2534 und fünf in History. Die Zuordnung ist eine Arbeitshypothese. Bei Kurzschlussbedingungen können sich mehrere Zweige dieselbe Quellstelle teilen. Besonders zu untersuchen bleiben verkettete Prüfungen von Aktenrevisionen und der Wechsel einer geöffneten Ansicht während einer Auswertung. Die Simulation bestätigt weder echte Treiberkommunikation noch das Verhalten am Fahrzeug. Keine Veröffentlichung der Preview, kein Push.
