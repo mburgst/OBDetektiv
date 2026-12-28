@@ -9,6 +9,7 @@ internal static partial class OfflineWorkflows
     {
         if (AppPaths.Root != root || !AppPaths.IsOverridden)
             throw new InvalidOperationException("The private UI fixture must be isolated.");
+        LabFailureDisplays(check);
         foreach (var test in new Action<MainViewModel, string, Action<bool, string, string>>[] {
             Archive, Measurements, Diagnosis, Identity, Modules, StationaryLog, AdapterRecordings, Presets, Events, ManualSignals, ReferenceFiles,
             Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations,

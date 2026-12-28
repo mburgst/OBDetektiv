@@ -18,7 +18,7 @@ public sealed partial class MainViewModel
         CancelHardwareCommand=new ActionCommand(_=>RequestHardwareCancellation());
         LifecycleSuiteCommand=new ActionCommand(_=>{
             var runs=VirtualLifecycleLab.Suite();
-            AdapterLabText=$"SIMULATION · Lifecycle {runs.Count(x=>x.MatchesExpectation)}/{runs.Count}\n"+string.Join("\n",runs.Select(x=>$"{(x.MatchesExpectation?"OK":"FAIL")} · {x.Scenario}: {string.Join(" → ",x.Stages)} · Fehler {x.Errors}"));
+            AdapterLabText=LabText.Lifecycle(runs);
         });
     }
     private void BeginHardware(){_standStop=null;ResetStandDemo();_hardwareCancellation=new();HardwareOperationInfo="Worker läuft. Abbruch möglich; keine automatische Wiederholung.";HardwareBusy=true;}

@@ -36,12 +36,14 @@ public sealed partial class MainViewModel
         Notify(nameof(HasFirstIdRows));
     }
 
-    public void SimulateFirstId()
+    public void SimulateFirstId() => SimulateFirstId(address => Gd101IdentityLab.Run(address));
+
+    internal void SimulateFirstId(Func<string, Gd101IdReport> simulate)
     {
         var rows = new List<FirstIdRow>();
         foreach (var address in new[] { "19","03","16" })
         {
-            var report = Gd101IdentityLab.Run(address);
+            var report = simulate(address);
             rows.Add(ToRow(report));
             if (!report.Complete)
             {
@@ -65,18 +67,20 @@ public sealed partial class MainViewModel
             string.Join("\n",reports.Select(TpDetail)) + "\nKeine bestätigte ECU-Identität.");
     }
 
-    private static string TpDetail(Tp20Report r) =>
+    internal static string TpDetail(Tp20Report r) =>
         $"{r.Address} · {r.FramesChecked} Frames · {r.Detail}" +
         (r.Closed ? "" : " Treiberabschluss offen.");
 
-    public void SimulateCan()
+    public void SimulateCan() => SimulateCan(address => Tp20NativeLab.Run(address));
+
+    internal void SimulateCan(Func<string, Tp20AbiResult> simulate)
     {
         try
         {
             var lines=new List<string>();
             foreach (var t in Gd101Tp20.Plan())
             {
-                var test=Tp20NativeLab.Run(t.Address);
+                var test = simulate(t.Address);
                 if (!test.Complete)
                 {
                     SetFirstId($"SIMULATION · Stopp bei {t.Address} · {string.Join(", ",test.Errors)}");

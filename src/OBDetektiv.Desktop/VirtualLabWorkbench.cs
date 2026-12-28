@@ -26,15 +26,12 @@ public sealed partial class MainViewModel
             LabResult="Keine gültige Auswertung.";
             try {
                 var result=VirtualEcuLab.Run(LabOperation,(LabScenario??throw new InvalidOperationException("Szenario auswählen.")).Id);
-                LabResult=$"SIMULATION · {result.Operation} / {result.Scenario}\nErwartet: {result.ExpectedOutcome}\nErhalten: {result.Outcome}\n"+
-                    (result.MatchesExpectation?"Test entspricht Erwartung.":"Abweichung von Erwartung!")+"\n\n"+
-                    string.Join("\n",result.Events.Select(e=>$"{e.ElapsedMs} ms · {e.Reply.Kind} · {e.Reply.Hex} · {e.Reply.Detail}"))+"\n\n"+result.Limit;
+                LabResult=LabText.Ecu(result);
             }catch(Exception ex){LabResult="Labortest fehlgeschlagen: "+ex.Message;}
         });
         LabSuiteCommand=new ActionCommand(_=>{
             LabResult="Keine gültige Suite-Auswertung.";
-            try {var suite=VirtualEcuLab.Suite();LabResult=$"SIMULATION · {suite.Count(r=>r.MatchesExpectation)} / {suite.Count} erwartete Ergebnisse\n\n"+
-                string.Join("\n",suite.Select(r=>$"{(r.MatchesExpectation?"OK":"FAIL")} · {r.Operation} / {r.Scenario} · {r.Outcome}"))+"\n\nNur Offline-Logik; keine Treiber- oder Fahrzeugvalidierung.";}
+            try {var suite=VirtualEcuLab.Suite();LabResult=LabText.Ecus(suite);}
             catch(Exception ex){LabResult="Laborsuite fehlgeschlagen: "+ex.Message;}
         });
     }

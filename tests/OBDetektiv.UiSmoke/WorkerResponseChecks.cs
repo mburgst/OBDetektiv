@@ -655,7 +655,18 @@ internal static partial class OfflineWorkflows
             check(vm.CanQueryFaults && !vm.CanQueryRoute && !vm.CanQuerySnapshot,"only-faults-after-snapshot",vm.EcuStatus);
         }
         Reset(false);
-        vm.SelectedDriver=driver;
+        vm.SelectedDriver = driver;
+        void RequireStale(Driver expected, string path, string name)
+        {
+            try { vm.RequireCurrentSelection(expected, path); }
+            catch (InvalidOperationException ex) { check(ex.Message.Contains("nicht übernommen"), name, ex.Message); return; }
+            throw new Exception(name);
+        }
+        RequireStale(driver with { LibraryPath = "changed.dll" }, marker, "same-id-changed-registration");
+        RequireStale(driver, marker + ".other", "changed-worker-path");
+        vm.SelectedDriver = null;
+        RequireStale(driver, marker, "driver-deselected");
+        vm.SelectedDriver = driver;
         foreach (var invalid in new[] { Reply(inspection with { Source="offline" }),Reply(inspection with { DriverId="other" }),
             Reply(inspection with { Candidate=false }),Reply(inspection with { Sha256=null }), Reply(inspection with { ProbeExports=null }),
             Reply(inspection with { RegisteredLibraryPath="relative" }),new(1,"","failed"),new(0,"null","") })
