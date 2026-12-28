@@ -1851,6 +1851,10 @@ Ausgangspunkt ist die Windows-Messung zu `7fe7bc0` mit 24.562 von 25.065 Zweigen
 
 Unter Windows bestand `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror` ohne Warnungen. Der letzte lokale Einzeltest umfasste 8.298 C#-Prüfungen. Dazu kamen 179 CLI-Vertragsprüfungen, 2.744 Desktop-Prüfungen und 13 Neustartphasen. Die CLI lieferte den Status und bestand `elm-live-lab suite`. Sie verweigerte eine ungebundene Routenabfrage vor dem Gerätezugriff.
 
+Der [Windows-Lauf zu `550a355`](https://github.com/mburgst/OBDetektiv/actions/runs/52406173266/job/162106576230) maß 24.643 von 25.025 Zweigen (98,47 %). Davon entfielen 5.024 von 5.105 auf den Desktop. Die Zahl der offenen Zweige sank von 503 auf 382. Die Bibliotheken stimmen in beiden Messungen je Datei überein. Für zehn offene Zweige ohne einzelne LCOV-Zeile ergänzen die lokalen Coverlet-Daten die Zuordnung.
+
+Im Ubuntu-Lauf zu `550a355` konnte ein schneller Datenbankzugriff vor der Bearbeitung des Entwurfs enden. Der Test startet jetzt den Terminwechsel bei einer ausstehenden automatischen Sicherung und kontrolliert den zuletzt geschriebenen Text zusätzlich in SQLite. Beide lokalen Nachläufe bestanden mit je 2.746 Desktop-Prüfungen.
+
 `pwsh -NoProfile -File ./tools/check-coverage.ps1` maß in Core, Desktop, History und J2534 zusammen 22.589 von 22.919 Zweigen (98,56 %). Die zwölf zusätzlichen Negativbeispiele im C#-Einzeltest prüfen gemeinsam gezählte Fehlerziele. Für den Vergleich über alle fünf Module zählt die Windows-CI mit `-IncludeCli` auch die separaten CLI-Prozesse.
 
 Eine blockierte Sicherung hinterlässt keine temporäre Datei. Die Versionsprüfung hält den Taktgeber der Demo an, während die Aufzeichnung aktiv bleibt. So kann während des Lesens keine neue Probe die gewählte Version überholen. Beim Wiederöffnen dürfen neue Fahrzeugdaten den früheren Fehlerspeicher im Werkstattbericht nicht ergänzen.

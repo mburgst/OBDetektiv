@@ -89,15 +89,22 @@ internal static partial class OfflineWorkflows
         var saved=vm.ActiveVisit.Persisted!;
         Run(vm.NewVisitCommand);
         var draft=vm.ActiveVisit;
+        // A fast SQLite read may finish before the first await. Queue a real
+        // autosave first. The save queue yields to the UI before taking its
+        // snapshot, so the second edit always occurs while opening is pending.
+        vm.VisitNotes="first local draft";
         vm.SelectedSavedVisit=saved;
         Run(vm.OpenSavedVisitCommand);
-        // Keep new edits while the I/O result is still queued on the UI thread.
+        check(vm.VisitStorageBusy && vm.ActiveVisit==draft,"switch-awaits-draft-autosave",vm.VisitStorageMessage);
         Run(vm.SaveVisitCommand);
         vm.VisitNotes="later local draft";
         WaitUntil(()=>!vm.VisitStorageBusy,"edited during resume");
         check(vm.ActiveVisit==draft && vm.VisitNotes=="later local draft" &&
             vm.VisitStorageMessage.Contains("geändert"),"switch-cannot-discard-edits",vm.VisitStorageMessage);
         Dispatch(async()=>await vm.FlushVisitsForCloseAsync());
+        check(draft.Persisted is { } index && !draft.IsDirty &&
+            new HistoryStore(HistoryStore.DefaultPath).LoadVisit(index.Id,index.ProfileId).Snapshot.Notes=="later local draft",
+            "interrupted-switch-retains-latest-stored-edit",vm.VisitStorageStatus);
     }
 
     private static void ComparisonLimits(MainViewModel vm,string dir,Action<bool,string,string> check)
