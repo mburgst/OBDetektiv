@@ -33,9 +33,11 @@ public static class HistoryBackup
         // reader cannot consume, even when SQLite reports a successful integrity_check.
         if (version >= HistorySchema.WithMeasurementControls)
             Require("""
-                SELECT 1 FROM measurement_controls WHERE length(context)<>64
+                SELECT 1 FROM measurement_controls
+                WHERE typeof(context)<>'text' OR length(context)<>64
                     OR typeof(revision)<>'integer' OR revision<=0
                     OR typeof(frame)<>'integer' OR frame NOT BETWEEN 1 AND 3600
+                    OR typeof(start_utc)<>'text' OR typeof(end_utc)<>'text' OR typeof(captured_utc)<>'text'
                     OR captured_utc NOT BETWEEN start_utc AND end_utc
                     OR typeof(channels)<>'text' OR length(channels) NOT BETWEEN 1 AND 512
                     OR typeof(pressure)<>'integer' OR pressure NOT IN (0,1) LIMIT 1
@@ -75,6 +77,7 @@ public static class HistoryBackup
                 OR typeof(sources)<>'integer' OR sources NOT BETWEEN 0 AND 63 LIMIT 1
             """);
     }
+
     private static BackupInspection Inspect(SqliteConnection c, bool readOnly)
     {
         using var transaction=c.BeginTransaction(deferred:true);

@@ -4,6 +4,8 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Data model and privacy
 
+Backup verification and copying check the database structure and reject invalid stored values. For schema 7 this includes the storage types of measurement times, context, channels, revision, frame and pressure flag. A successful check does not establish that the recorded measurements are accurate. A failed copy leaves no new backup at the requested destination.
+
 - Default DB: `%LOCALAPPDATA%/OBDetektiv/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. Editing a visit or creating a history entry can create this database. An untouched, empty visit causes no write. All data stays local.
 - `vehicles`: manually assigned internal random ID, label, model, engine, model year, transmission, creation time. No VIN required. Q5 defaults are suggestions, not a detected profile. Mileage is optional per entry.
 - `entries`: profile link, random ID, kind, source, UTC capture/entry timestamps, optional mileage, title, bounded JSON payload. SQLite foreign keys and transactional initialization starting at schema version 1. Unknown newer versions are rejected. Parameterized queries; 500 recent entries shown, internal list limit up to 5000. No automatic pruning.

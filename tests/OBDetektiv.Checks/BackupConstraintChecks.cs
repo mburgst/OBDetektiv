@@ -21,6 +21,16 @@ internal static class BackupConstraintChecks
             migrate(db,transaction);
             transaction.Commit();
         }
+        void Reject(Action operation, string description)
+        {
+            try { operation(); }
+            catch (InvalidDataException ex)
+            {
+                check(ex.Message.Contains("Integritätsprüfung"), description);
+                return;
+            }
+            check(false, description);
+        }
         void Refuse(string table,string invalid,string restore)
         {
             var version=HistorySchema.Version(db);
@@ -28,11 +38,11 @@ internal static class BackupConstraintChecks
             Sql("PRAGMA ignore_check_constraints=ON");
             try { Sql($"UPDATE {table} SET {invalid}"); }
             finally { Sql("PRAGMA ignore_check_constraints=OFF"); }
-            try { HistoryBackup.Verify(path); check(false,"Invalid "+table+" in schema "+version); }
-            catch (InvalidDataException ex)
-            {
-                check(ex.Message.Contains("Integritätsprüfung"),"Read-only verification rejects "+table+" "+invalid);
-            }
+            var destination = Path.Combine(root, "rejected-backup.db");
+            var value = $"{table} {invalid} (v{version})";
+            Reject(() => HistoryBackup.Verify(path), "Read-only verification rejects " + value);
+            Reject(() => HistoryBackup.Copy(path, destination), "Backup copy rejects " + value);
+            check(!File.Exists(destination), "No invalid backup published for " + value);
             Sql($"UPDATE {table} SET {restore}");
             check(HistoryBackup.Verify(path).Integrity=="ok","Repaired test row in "+table);
         }
@@ -73,12 +83,17 @@ internal static class BackupConstraintChecks
                 '2026-01-01T10:00:00Z','2026-01-01T11:00:00Z',1,'2026-01-01T10:00:00Z','map',0);
             """);
         Refuse("measurement_controls","context='short'","context=hex(zeroblob(32))");
+        Refuse("measurement_controls","context=zeroblob(64)","context=hex(zeroblob(32))");
         Refuse("measurement_controls","revision=0","revision=1");
+        Refuse("measurement_controls","revision=1.5","revision=1");
         Refuse("measurement_controls","frame=0","frame=3600");
         Refuse("measurement_controls","frame=3601","frame=1");
+        Refuse("measurement_controls","frame=1.5","frame=1");
+        Refuse("measurement_controls","end_utc=zeroblob(1)","end_utc='2026-01-01T11:00:00Z'");
         Refuse("measurement_controls","captured_utc='2026-01-01T09:59:59Z'","captured_utc=end_utc");
         Refuse("measurement_controls","captured_utc='2026-01-01T11:00:01Z'","captured_utc=start_utc");
         Refuse("measurement_controls","channels=''","channels=hex(zeroblob(256))");
+        Refuse("measurement_controls","channels=zeroblob(3)","channels='map'");
         Refuse("measurement_controls","channels=hex(zeroblob(257))","channels='map'");
         Refuse("measurement_controls","pressure=2","pressure=1");
     }

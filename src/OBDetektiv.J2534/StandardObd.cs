@@ -34,8 +34,8 @@ public static class StandardObd
                     ()=>WorkerStageJournal.Run(WorkerStage.Open,()=>{Check(open(IntPtr.Zero,out var device),"Open");return device;}),
                     device=>WorkerStageJournal.Run(WorkerStage.Close,()=>Check(close(device),"Close")),
                     device=>WorkerStageJournal.Run(WorkerStage.Voltage,()=>{
-                    var status = ioctl(device,3,IntPtr.Zero,out var mv);
-                    RequireSupply(status, mv);
+                        var status = ioctl(device, 3, IntPtr.Zero, out var mv);
+                        RequireSupply(status, mv);
                     }),
                     device=>WorkerStageJournal.Run(WorkerStage.Connect,()=>{Check(connect(device,Iso15765,0,500000,out var channel),"Connect");return channel;}),
                     channel=>WorkerStageJournal.Run(WorkerStage.Disconnect,()=>Check(disconnect(channel),"Disconnect")),

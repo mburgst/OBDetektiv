@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
-- **Lokale Sicherungen** · Die schreibgeschützte Verifikation erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Unlesbare Datentypen in gespeicherten Kontrollmessungen verhindern auch das Anlegen einer Sicherung.
+- **Lokale Sicherungen** · Die schreibgeschützte Prüfung erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Ungültige Datentypen in Kontrollmessungen, auch bei Zeitangaben und Kontext, verhindern das Anlegen einer Sicherung.
 - **Standtest-Simulation** · Ein späterer erwarteter Stopp kann eine widersprüchliche erste Adapterprobe nicht mehr verdecken.
 - **Offline-Tests** · Neue Gegenproben für ELM, GRA, simulierte Treiberantworten, TP 2.0, Profilverläufe und verspätete Desktop-Ereignisse. Die [Auswertung der 1.000 Zweige](CODEX-STATUS.md) umfasst auch die CLI.
 
