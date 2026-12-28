@@ -107,6 +107,7 @@ try
         probe.Show(); Pump();
         Check(sink.Errors.Count > 0, "binding-error-sink-works");
         probe.Close(); sink.Errors.Clear();
+        OfflineWorkflows.StartupInput((ok, name) => Check(ok, name));
         OfflineWorkflows.UnreadableHistory(dataRoot, Check);
         var window = new MainWindow { Width = 1366, Height = 900 };
         window.Show();
