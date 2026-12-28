@@ -1845,6 +1845,28 @@ Der lokale Nachtest bestand mit 8.224 C#-Prüfungen und 2.640 UI-Prüfungen. Der
 
 Die simulierten Kindprozesse prüfen den automatischen Journaleintrag, die Journal-ID beim Timeout und einen fehlerhaften Exitcode trotz gültiger Statusausgabe. Dafür laufen ausschließlich die Testprogramme. Für den abschließenden Stand gelten die Zähler des Windows-Laufs zum jeweiligen Commit. Die tatsächliche Freigabe des Adapters nach einem Abbruch bleibt eine Hardwareprüfung.
 
+## 29.12.2026 · Navigation bei CPU-Volllast unter Windows x64
+
+Der erste Leerlauf des Avalonia-Dispatchers konnte die Startpriorität freigeben, bevor die Navigation bedient wurde. OBDetektiv gibt sie nun nach dem ersten Loslassen der Maustaste oder der ersten Tastenbetätigung zurück. Das Zielelement erhält das Ereignis zuerst. Der Fünf-Sekunden-Timer und die Freigabe bei Fehler oder Programmende bleiben bestehen. Die Prozesspriorität anderer Programme und ausdrücklich gewählte Prioritäten bleiben unverändert.
+
+Der [Lasttest](DEVELOPMENT-CHECKS.md#windows-x64-startup) misst vom direkten Prozessstart bis zur Abfrage der acht Standardreiter und des aktivierten ersten Reiters über Windows UI Automation. Er prüft für jeden Lauf die CPU-Zeitanteile des Systems, die Rückkehr zur normalen Priorität und das reguläre Schließen. Der optionale Schalter `-UnderLoad` macht 5.000 ms oder mehr in einem einzelnen Lauf zum Fehler. Die Paketprüfung auf GitHub läuft weiter ohne künstliche Last.
+
+**Messung mit leeren Profilen** · Windows 11, Ryzen 7 PRO 4750U mit 16 logischen Prozessoren, lokaler ReadyToRun-Build nach `pwsh -NoProfile -File ./start.ps1 -Prepare`. Vier Serien mit `pwsh -NoProfile -File ./tools/measure-startup.ps1 -UnderLoad -Runs 10 -Verbose`, anschließend eine mit `-Runs 20`. Gleiche EXE, wechselnde Hintergrundlast, keine Bereinigung der Windows-Caches zwischen Starts. Die mittlere CPU-Belegung je Start lag zwischen 99,97 und 100 %.
+
+| Serie | Unter 5 s | Median | Maximum |
+| --- | ---: | ---: | ---: |
+| 1 · Offline-Prüfungen parallel | 5/10 | 4.578 ms | 8.006 ms |
+| 2 · Offline-Prüfungen parallel | 9/10 | 3.681 ms | 6.413 ms |
+| 3 · Ohne parallele Offline-Prüfungen | 9/10 | 3.167,5 ms | 5.938 ms |
+| 4 · Ohne parallele Offline-Prüfungen | 10/10 | 3.063,5 ms | 3.886 ms |
+| 5 · Ohne parallele Offline-Prüfungen | 20/20 | 3.368 ms | 4.745 ms |
+
+Insgesamt lagen 53 von 60 Starts unter fünf Sekunden. Der Median betrug 3.322 ms. Alle 60 Prozesse kehrten zur normalen Priorität zurück und schlossen regulär. Die letzten 30 Starts bestanden. Die sieben Überschreitungen zeigen, dass die Grenze unter wechselnder Konkurrenz um CPU-Zeit noch nicht verlässlich eingehalten wird. Beim vorherigen vorbereiteten Build von `0aad2d6` brach die Kontrollserie vor Serie 5 schon im ersten Lauf nach Überschreiten des 45-Sekunden-Limits für die Navigation ab. Daraus lässt sich kein belastbarer Faktor für den Geschwindigkeitsgewinn ableiten.
+
+Eine getrennte Instrumentierung zeigte Unterschiede bereits vor dem Konstruktor des Hauptfensters und Wartezeiten der externen Abfrage nach dem ersten Layout. Die Messung schließt beides ein. Alternative Windows-Grafikpfade und ein gemeinsames ReadyToRun-Abbild mit eingebetteter Laufzeit zeigten keine zuverlässige Verbesserung. Beim Wechsel der Buildart übernahm das SDK einmal unpassende Zwischendateien und die EXE beendete sich vor dem ersten Fenster. Für die fünf Serien wurden die ReadyToRun-Zwischendateien vollständig neu erzeugt. Die Messinstrumentierung und die alternativen Buildarten waren nur lokale Versuche. Den Start mit großer Historie, die erste Nutzung umfangreicher Unterseiten und weitere Rechner separat prüfen.
+
+**Verifikation** · .NET SDK 10.0.116, `dotnet restore OBDetektiv.slnx`, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 235 Schritte einschließlich 13 Neustartphasen, 8.224 C#-Prüfungen und 2.642 UI-Prüfungen. Die zusätzlichen UI-Tests bestätigen, dass der erste Klick und die erste Tasteneingabe die Schaltfläche jeweils genau einmal auslösen und die Priorität wiederhergestellt ist. Keine Hardwarezugriffe.
+
 ## 29.12.2026 · Offline-Prüfung der 503 offenen Zweige
 
 Ausgangspunkt ist die Windows-Messung zu `7fe7bc0` mit 24.562 von 25.065 Zweigen in fünf Modulen. Die Prüfung umfasst auch die Zweige ohne eigene LCOV-Zeile. Wo mehrere Bedingungen dasselbe Sprungziel haben, prüfen separate Fehleingaben die Reaktion. Zusammengeführte Bedingungen verändern die Gesamtzahl. Die Messregeln blieben unverändert.

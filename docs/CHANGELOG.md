@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Navigation bei hoher CPU-Last** · Die erhöhte Windows-Startpriorität bleibt bis zur ersten Bedienung oder bis zum Ablauf des Fünf-Sekunden-Timers aktiv. Der optionale [Lasttest](DEVELOPMENT-CHECKS.md#windows-x64-startup) misst die CPU-Auslastung während jedes Starts und prüft auch den langsamsten Lauf.
+
 - **Start unter Windows x64** · Die Navigation und die Übersicht verwenden kompilierte Datenbindungen. Die Funktionssuche und der Wiederherstellungshinweis entstehen erst beim Einblenden. Die Simulation des virtuellen Fahrzeugs und die JSON-Vorlagen werden erst beim ersten Zugriff berechnet. Auch die Windows-x64-Pakete enthalten jetzt vorkompilierten Desktop-Code.
 
 - **Lokale Sicherungen** · Die schreibgeschützte Prüfung erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Ungültige Datentypen in Kontrollmessungen, auch bei Zeitangaben und Kontext, verhindern das Anlegen einer Sicherung.
