@@ -1822,3 +1822,17 @@ Der Start erzeugte unter anderem eine virtuelle Fahrzeugsimulation, drei JSON-Vo
 Der erste Paketlauf in PR #5 lehnte die vorkompilierte `Avalonia.Desktop.dll` ab. Beim Packen müssen externe Dateien bytegenau mit ihren NuGet-Archiven übereinstimmen. Das Desktop-Projekt schließt daher DLLs mit einer NuGet-Paketkennung von ReadyToRun aus. Nur die private lokale Vorbereitung über `start.ps1 -Prepare` kompiliert diese Abhängigkeiten ebenfalls vor. Der Paketprüfer blieb unverändert.
 
 Der lokale Release-Publish für win-x64 mit `--self-contained false` erzeugte vorkompilierte Assemblies für die vier OBDetektiv-Projekte. Ein Vergleich aller 34 anderen DLLs mit den jeweiligen Dateien im NuGet-Archiv ergab vollständige Bytegleichheit. Der separate Lauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 234 Prozessprüfungen einschließlich der 13 Neustartphasen, 8.178 C#-Prüfungen und 2.620 UI-Prüfungen. Keine Hardwarezugriffe.
+
+### Integrierter Windows-Teststand
+
+Nach Übernahme der beiden Startzeit-Commits bestanden der Release-Build mit Warnungen als Fehler, 8.216 C#-Prüfungen, 137 CLI-Vertragsprüfungen, 2.637 Avalonia-Prüfungen und alle 13 Neustartphasen. Die UI prüft zusätzlich geleerte Eingaben vor dem ersten Seitenwechsel und verworfene Simulationsauswahlen. Die Quelltextprüfung, die Dokumentationsprüfung und sieben Python-Tests bestanden. Das reguläre Desktopfenster erreichte nach dem Coverage-Lauf mit leerem Profil die Navigation in 15,380 s und schloss ordnungsgemäß. Das Fünf-Sekunden-Ziel ist damit lokal nicht belegt.
+
+| Modul | Getroffene Zweige | Anteil | Offen |
+| --- | ---: | ---: | ---: |
+| Core | 14.579 / 14.801 | 98,50 % | 222 |
+| Desktop | 5.007 / 5.111 | 97,97 % | 104 |
+| History | 509 / 520 | 97,88 % | 11 |
+| J2534 | 2.428 / 2.503 | 97,00 % | 75 |
+| Vier Module | 22.523 / 22.935 | 98,20 % | 412 |
+
+Die vier lokal gemessenen Module hatten zuvor 466 offene Zweige. Die Zahl der offenen Desktop-Zweige sank von 124 auf 104. Die Gesamtquote mit der separat instrumentierten CLI steht in der Windows-Zusammenfassung des [Build-Workflows](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml). Die Berichte `coverage.info` und `cli.info` desselben Laufs sind die Grundlage dafür. Die Prüfung umfasst keine reale Fahrzeugdiagnose.
