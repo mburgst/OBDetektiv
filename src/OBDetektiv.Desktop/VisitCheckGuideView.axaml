@@ -6,7 +6,7 @@
     <Expander Header="{Binding ProfileSummary}" IsVisible="{Binding HasProfile}" HorizontalAlignment="Stretch">
       <StackPanel Spacing="6">
         <TextBlock Text="{Binding ProfileDetails}" TextWrapping="Wrap"/>
-        <TextBlock Text="Bei gleichem diagnostischem Nutzen haben bereits gemeinsam erfasste Messwerte Vorrang. Deine Auswahl und dein Zeitlimit gelten weiterhin. Die heutige Verfügbarkeit bleibt offen."
+        <TextBlock Text="Bei gleichem Nutzen haben Belege unter 30 Tagen Vorrang vor 30 bis 89 Tage alten Belegen. Innerhalb dieser Gruppen zählen wiederholte Messungen stärker. Lückenhafte oder ältere Belege geben keinen Vorrang. Deine Auswahl und dein Zeitlimit gelten weiterhin."
                    Classes="muted" TextWrapping="Wrap"/>
       </StackPanel>
     </Expander>

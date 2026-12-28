@@ -102,6 +102,8 @@ if ($seen.finding.plan.recommendedCountercheckId -ne 'measurement') { throw 'CLI
 $air = $seen.finding.plan.counterchecks | Where-Object causeId -eq 'air-path'
 if (($seen.detectedSources.source -join ',') -ne 'basic,extended' -or
     $air.observation.source -ne 'extended' -or $air.observation.revision -ne 3 -or $air.observation.frame -ne 12 -or
+    $air.observation.recency -ne 'recent' -or $air.observation.reliability -ne 'repeated' -or
+    $air.observation.recordingsInWindow -ne 3 -or !$air.observation.preferred -or
     $null -ne $air.priority -or $seen.unreadableProfileVersions -ne 0) {
     throw 'Observed channels must be traceable and cannot override manual exclusions.'
 }
