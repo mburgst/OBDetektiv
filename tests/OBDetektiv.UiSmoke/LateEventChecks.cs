@@ -9,6 +9,32 @@ internal static partial class OfflineWorkflows
     internal static void LateEvents(MainWindow closed, string root, Action<bool,string,string> check)
     {
         if (!AppPaths.IsOverridden || closed.IsVisible) throw new InvalidOperationException("Closed test window required");
+        // Shortcuts can arrive before lazy pages have a visual tree.
+        var unopened = new MainWindow();
+        try
+        {
+            var pending = (MainViewModel)unopened.DataContext!;
+            void Invoke(string action, object? sender)
+            {
+                var handler=typeof(MainWindow).GetMethod(action+"_Click",BindingFlags.NonPublic|BindingFlags.Instance)!
+                    .CreateDelegate<EventHandler<RoutedEventArgs>>(unopened);
+                handler(sender,new RoutedEventArgs(Button.ClickEvent));
+            }
+            int initialPage = pending.Page;
+            Invoke("Jump",null);
+            Invoke("Jump",new Button {Tag="JumpLive"});
+            check(pending.Page==initialPage && !unopened.IsVisible,"jump-before-attachment","");
+            Invoke("AttachEvents",unopened);
+            check(pending.EventStatus.Contains("Kein Diagnosepaket"),"attach-before-package",pending.EventStatus);
+            Invoke("OpenElmFaults",unopened);
+            check(pending.Page==4 && pending.ElmFaultMode && !pending.ElmConsent && !pending.HardwareBusy,
+                "fault-shortcut-before-page-attachment","");
+            Invoke("OpenAdapter",unopened);
+            check(pending.Page==4 && !pending.ElmFaultMode && !pending.HardwareBusy,
+                "adapter-shortcut-before-page-attachment","");
+        }
+        finally { unopened.Close(); }
+
         // A routed callback queued before teardown must not reopen a picker or change the old view model.
         var model = (MainViewModel)closed.DataContext!;
         var mode = model.ElmFaultMode;

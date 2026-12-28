@@ -69,8 +69,11 @@ public static class VirtualAdapterLab
         catch (ExchangeFailure ex) { outcome = ex.Reason; error = ex.Message; }
         catch (InvalidDataException ex) { outcome = "invalid-envelope"; error = ex.Message; }
         return new("simulation", id, scenario.ExpectedOutcome, outcome,
-            outcome == scenario.ExpectedOutcome && writes == 1 && (evidence is null || !RouteCheck.IsPositive(evidence)),
+            Matches(scenario, outcome, writes, evidence),
             writes, reads, clock, trace.Finish(), evidence, error);
     }
+    internal static bool Matches(AdapterLabScenario scenario, string outcome, int writes, RouteEvidence? evidence) =>
+        outcome == scenario.ExpectedOutcome && writes == 1 && (evidence is null || !RouteCheck.IsPositive(evidence));
+
     public static IReadOnlyList<AdapterLabResult> Suite() => Scenarios.Select(s => Run(s.Id)).ToArray();
 }

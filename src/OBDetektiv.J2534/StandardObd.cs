@@ -18,10 +18,7 @@ public static class StandardObd
     private static object Read(ProbeDriverBinding binding,bool faultsOnly,UdsReadOperation? uds=null,bool routeOnly=false)
     {
         if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("Windows erforderlich.");
-        var d=Drivers.Discover().SingleOrDefault(x=>x.Id==binding.DriverId)??throw new ArgumentException("Treiber nicht gefunden.");
-        binding.RequireRegistration(d);
-        if(d.Api!="04.04"||!d.FileExists||!Path.IsPathFullyQualified(d.LibraryPath)||d.Architecture!=RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant())throw new InvalidOperationException("J2534 04.04, absoluter DLL-Pfad und passende Prozessarchitektur erforderlich.");
-        if(NativeMessageSize!=4152)throw new InvalidOperationException("PASSTHRU_MSG Layout ungültig.");
+        var d = SelectDriver(Drivers.Discover(), binding, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(), NativeMessageSize);
         using var mutex=new Mutex(false,OBDetektiv.Core.AppPaths.AdapterMutex);bool held=false;
         try{
             try{held=mutex.WaitOne(0);}catch(AbandonedMutexException){held=true;throw new InvalidOperationException("Vorheriger Worker abgebrochen. Adapter manuell prüfen und neu verbinden.");}
@@ -37,8 +34,8 @@ public static class StandardObd
                     ()=>WorkerStageJournal.Run(WorkerStage.Open,()=>{Check(open(IntPtr.Zero,out var device),"Open");return device;}),
                     device=>WorkerStageJournal.Run(WorkerStage.Close,()=>Check(close(device),"Close")),
                     device=>WorkerStageJournal.Run(WorkerStage.Voltage,()=>{
-                        Check(ioctl(device,3,IntPtr.Zero,out var mv),"READ_VBATT");
-                        if(mv<11800||mv>15500)throw new InvalidOperationException($"Versorgung {mv/1000.0:0.00#} V außerhalb der konservativen OBDetektiv-Freigabe (11,8–15,5 V).");
+                        var status = ioctl(device, 3, IntPtr.Zero, out var mv);
+                        RequireSupply(status, mv);
                     }),
                     device=>WorkerStageJournal.Run(WorkerStage.Connect,()=>{Check(connect(device,Iso15765,0,500000,out var channel),"Connect");return channel;}),
                     channel=>WorkerStageJournal.Run(WorkerStage.Disconnect,()=>Check(disconnect(channel),"Disconnect")),
@@ -103,6 +100,22 @@ public static class StandardObd
             var bytes=Query(p.Id);var value=bytes is null?ObdMode01.Missing(p,"no-response"):ObdMode01.Decode(p,bytes);values.Add(value);if(value.Quality!="ok")stop=true;
         }
         return new TelemetryRecording("autodiag.telemetry.v1","obd-mode01-experimental","Nicht verifiziertes Fahrzeug (standardisierte Motor-PIDs)",[new(DateTimeOffset.UtcNow,values)]);
+    }
+
+    internal static Driver SelectDriver(IEnumerable<Driver> registrations, ProbeDriverBinding binding, string arch, int messageSize)
+    {
+        var d=registrations.SingleOrDefault(x=>x.Id==binding.DriverId)??throw new ArgumentException("Treiber nicht gefunden.");
+        binding.RequireRegistration(d);
+        if(d.Api!="04.04"||!d.FileExists||!Path.IsPathFullyQualified(d.LibraryPath)||d.Architecture!=arch)
+            throw new InvalidOperationException("J2534 04.04, absoluter DLL-Pfad und passende Prozessarchitektur erforderlich.");
+        if(messageSize!=4152)throw new InvalidOperationException("PASSTHRU_MSG Layout ungültig.");
+        return d;
+    }
+
+    internal static void RequireSupply(int status, uint mv)
+    {
+        Check(status,"READ_VBATT");
+        if(mv<11800||mv>15500)throw new InvalidOperationException($"Versorgung {mv/1000.0:0.00#} V außerhalb der konservativen OBDetektiv-Freigabe (11,8–15,5 V).");
     }
 
     private static void Check(int rc,string name){if(rc!=0)throw new IOException($"J2534 {name}: 0x{rc:X8}");}

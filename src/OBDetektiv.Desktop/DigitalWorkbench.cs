@@ -52,11 +52,22 @@ public sealed partial class MainViewModel
         RefreshDigital();
     }
     private static bool? DigitalBit(int index)=>index switch {1=>false,2=>true,_=>null};
-    private void AddDigital(string marker)
+    private void AddDigital(string marker) => AddDigital(marker, _digitalClock.ElapsedMilliseconds);
+
+    internal static bool DigitalLimitReached(long elapsed, int count) =>
+        elapsed > DigitalSignals.MaxMilliseconds || count >= DigitalSignals.MaxSamples;
+
+    internal void AddDigital(string marker, long elapsed)
     {
         if(!_digitalEditable)return;
-        long elapsed=_digitalClock.ElapsedMilliseconds;
-        if(elapsed>DigitalSignals.MaxMilliseconds||_digitalCapture.Samples.Count>=DigitalSignals.MaxSamples){_digitalEditable=false;_digitalClock.Stop();RefreshDigital();DigitalStatus="Aufzeichnungsgrenze erreicht; Prüfung beendet.";return;}
+        if(DigitalLimitReached(elapsed,_digitalCapture.Samples.Count))
+        {
+            _digitalEditable=false;
+            _digitalClock.Stop();
+            RefreshDigital();
+            DigitalStatus="Aufzeichnungsgrenze erreicht; Prüfung beendet.";
+            return;
+        }
         if(_digitalCapture.Samples.Count>0&&elapsed<=_digitalCapture.Samples[^1].Milliseconds){DigitalStatus="Zeitpunkt doppelt; Stichprobe nicht gespeichert.";return;}
         bool columnApplies=!DigitalSignals.Pedal(_digitalCapture.Step);
         var s=new DigitalSample((int)elapsed,columnApplies?DigitalBit(DigitalColumnIndex):null,DigitalBit(DigitalEngineIndex),marker,

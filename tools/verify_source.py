@@ -6,10 +6,18 @@ import re
 import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
+
+
+def is_source(path):
+    # A worktree may itself live under another checkout's artifacts directory.
+    return {'bin', 'obj', 'artifacts'}.isdisjoint(path.relative_to(root).parts)
+
+
 props = ET.parse(root / 'Directory.Build.props').getroot()
 version = props.findtext('.//Version')
 assert version and re.fullmatch(r'\d+\.\d+\.\d+', version), 'Invalid project version'
-xmls = sorted(p for p in root.rglob('*') if p.suffix in {'.axaml', '.csproj', '.slnx', '.props'} and not {'bin', 'obj', 'artifacts'}.intersection(p.parts))
+xmls = sorted(p for p in root.rglob('*') if p.suffix in {'.axaml', '.csproj', '.slnx', '.props'} and is_source(p))
+assert root / 'OBDetektiv.slnx' in xmls, 'Solution missing from source scan'
 refs = 0
 for p in xmls:
     tree = ET.parse(p)
@@ -36,7 +44,7 @@ for target in re.findall(r'CommandParameter="(\d+)"', window):
 # Deliberately lightweight; does not parse C# or replace Roslyn.
 declarations = {}
 for p in (root / 'src').rglob('*.cs'):
-    if {'bin', 'obj', 'artifacts'}.intersection(p.parts):
+    if not is_source(p):
         continue
     source = p.read_text(encoding='utf-8-sig')
     ns = re.search(r'^namespace ([\w.]+);', source, re.M)
@@ -49,6 +57,7 @@ for p in (root / 'src').rglob('*.cs'):
             previous, was_partial = declarations[key]
             assert partial and was_partial, f'Duplicate type {key}: {previous} and {p}'
         declarations[key] = (p, partial)
+assert declarations, 'No C# types found in source scan'
 examples = sorted((root / 'examples').glob('*.json'))
 for p in examples:
     json.loads(p.read_text(encoding='utf-8-sig'))

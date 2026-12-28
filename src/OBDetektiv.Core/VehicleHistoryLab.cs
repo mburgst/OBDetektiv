@@ -4,7 +4,7 @@ namespace OBDetektiv.Core;
 // marked as simulation; the series never enters the local history store.
 public static class VehicleHistoryLab
 {
-    private sealed record Scenario(string Id, string Description, FindingLevel Expected, string? Area);
+    internal sealed record Scenario(string Id, string Description, FindingLevel Expected, string? Area);
     private static readonly Scenario[] Cases = [
         new("stable", "Vier Lesungen ohne Auffälligkeit, Zähler laufen gleich", FindingLevel.Normal, null),
         new("cleared", "P0401 mit Leuchte, gelöscht, kommt beim nächsten Besuch wieder", FindingLevel.Abnormal, "Wiederkehrender Fehler"),
@@ -20,7 +20,13 @@ public static class VehicleHistoryLab
     public static IReadOnlyList<VehicleDataSnapshot> Series(string name)
     {
         var scenario = Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter Verlaufs-Test.");
-        var baseData = ElmDataLab.Run("diesel").Result.Data ?? throw new InvalidOperationException("Basisdaten fehlen.");
+        return BuildSeries(scenario, ElmDataLab.Run("diesel").Result.Data);
+    }
+
+    internal static IReadOnlyList<VehicleDataSnapshot> BuildSeries(Scenario scenario, VehicleDataSnapshot? baseData)
+    {
+        if (baseData == null) throw new InvalidOperationException("Basisdaten fehlen.");
+        if (baseData.Source != ElmVehicleData.SimulationSource) throw new InvalidOperationException("Nur simulierte Basisdaten verwenden.");
         var start = new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero);
         var list = new List<VehicleDataSnapshot>();
         for (int i = 0; i < 4; i++)
@@ -67,11 +73,15 @@ public static class VehicleHistoryLab
     {
         var scenario = Cases.Single(c => c.Id == name);
         var result = VehicleHistory.Analyze(Series(name));
+        return new(name, result, Matches(scenario, result));
+    }
+
+    internal static bool Matches(Scenario scenario, VehicleHistoryResult result)
+    {
         // The simulation notice is expected in every series; judge the remaining findings.
         var relevant = result.Findings.Where(f => f.Area != "Herkunft").ToArray();
         var worst = relevant.Any(f => f.Level == FindingLevel.Abnormal) ? FindingLevel.Abnormal : relevant.Any(f => f.Level == FindingLevel.Notice) ? FindingLevel.Notice : FindingLevel.Normal;
-        bool passed = worst == scenario.Expected && result.Rows.All(r => r.Simulated) &&
+        return worst == scenario.Expected && result.Rows.All(r => r.Simulated) &&
             (scenario.Area is null || relevant.Any(f => f.Area == scenario.Area && f.Level == scenario.Expected));
-        return new(name, result, passed);
     }
 }
