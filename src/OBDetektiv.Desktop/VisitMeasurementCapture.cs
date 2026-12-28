@@ -105,7 +105,7 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
 
     public async Task OpenRecordingAsync(Func<Task<string?>> pick)
     {
-        if (Busy || !Recording || !Entering) return;
+        if (Busy || !Plan.AcceptsRecording || !Entering) return;
         Busy = true;
         Message = "";
         Refresh();

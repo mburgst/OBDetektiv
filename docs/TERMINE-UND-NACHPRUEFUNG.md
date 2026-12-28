@@ -244,7 +244,19 @@ Die Zeitgrenzen sind Annahmen für die Planung. Die Wiederholbarkeit beschreibt,
 
 Wähle bei einer Gegenprobe zuerst **Gegenprobe öffnen**. **Messung vorbereiten** führt dich durch die Erfassung. Du kannst im Vergleich auch ältere Aufnahmen prüfen. Die Vorschau weist auf ungeeignete Messzeiten für eine aktuelle Kontrolle hin. Die App startet keine Abfrage. Beachte die Hinweise zur Quelle und frage nicht unterstützte Werte nicht erneut ab.
 
-Die Übernahme ergänzt den Entwurf. Das Ergebnis speicherst du selbst. Für die spätere Profilerkennung zählt eine als Messreihe gespeicherte Aufnahme. Eine Notiz oder ein manuelles Wertepaar aktualisiert den Beleg nicht.
+#### Zuverlässigkeit nach der Kontrolle
+
+1. Wähle **Messreihe prüfen …**. Bei einem Druckpaar sucht OBDetektiv in der Datei nach dem letzten gültigen Paar mit identischen Antwortzeiten und Stillstand. Nur passende, vollständige Aufnahmen aus demselben Messkontext können die Messquelle bestätigen.
+2. Prüfe in der Vorschau die Änderung, etwa **lückenhaft → einmal belegt**. Mit **Vorschlag und Notiz aktualisieren** übernimmst du die Kontrolle in deinen Entwurf. Wenn du die zugehörige Notiz vor dem Speichern entfernst, verwirfst du auch die geplante Profiländerung.
+3. Wähle und speichere dein Prüfergebnis. OBDetektiv speichert dabei den Beleg automatisch. Auch **Unklar** kann mit einer einwandfreien Aufnahme einhergehen. Ob eine Messquelle zuverlässig antwortet, sagt nichts darüber aus, welche Fehlerursache zutrifft.
+
+Die Kontrolle muss jünger als 90 Tage sein und nach dem letzten gültigen Beleg und der letzten Lücke liegen. Sie darf sich zeitlich mit keiner ausgewerteten Profilaufnahme überschneiden. Zeitlich unpassende Dateien, weitere Aussetzer der benötigten Kombination, abgebrochene Messungen und manuelle Werte bestätigen die Quelle nicht.
+
+Nach einer Lücke zählen für die erneute Einstufung nur zeitlich getrennte, gültige Aufnahmen seit der letzten Lücke. Eine aktuelle Kontrolle kann den Zustand **einmal belegt** wiederherstellen. Ab zwei solchen Aufnahmen gilt die Kombination als wiederholt belegt. Bei einem erneuten Aussetzer empfiehlt der Plan wieder eine Kontrolle. Unter **Im Profil erkannt** siehst du die Herkunft und den Messzeitpunkt. Für die konkrete Gegenprobe gelten die jeweils benötigten Kanäle.
+
+Der Beleg bleibt beim Ändern oder Zurücksetzen des Prüfergebnisses erhalten. Für kompatible Termine des Profils berücksichtigt die App zusätzlich die letzten 32 Kontrollen nach Messzeit. Die Kontrollmessung erzeugt keinen weiteren Termin und keinen zusätzlichen Treffer im Vergleich. Bewahre die Originaldatei separat auf.
+
+**Datenbank und Sicherung** · Die erste gespeicherte Kontrolle erweitert die lokale Datenbank auf Schema 7. Ältere Versionen mit Unterstützung bis Schema 6 können sie anschließend nicht mehr öffnen. Erstelle vorher eine private Sicherung, wenn du eine ältere Version weiter nutzen möchtest.
 
 **Wie viel Zeit hast du und welche Daten liegen vor?**
 

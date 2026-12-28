@@ -18,7 +18,7 @@ internal static class HistoryCommands
         "history visit-capture PROFILE|- VISIT_ID [--profile] NUMBER CAUSE_ID REVIEW_ID (--recording FILE | --manual FIRST SECOND CONTEXT)";
 
     private const string CheckSyntax =
-        "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER " + ResourceSyntax + " CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
+        "history visit-check PROFILE|- VISIT_ID [--profile] NUMBER " + ResourceSyntax + " [--control FILE] CAUSE_ID REVIEW_ID supports|contradicts|inconclusive|clear [NOTE]";
 
     private static object Capture(HistoryStore store, List<string> args)
     {
@@ -33,7 +33,7 @@ internal static class HistoryCommands
 
         var review = args[next + 3] switch
         {
-            "--recording" when args.Count == next + 5 && plan.Kind == ManeuverCaptureKind.Recording =>
+            "--recording" when args.Count == next + 5 && plan.AcceptsRecording =>
                 ManeuverCaptureReview.Inspect(report, number, Telemetry.Load(args[next + 4]), plan.CauseId),
             "--manual" when args.Count == next + 7 && plan.Kind != ManeuverCaptureKind.Recording =>
                 ManeuverCaptureReview.Manual(plan, args[next + 4], args[next + 5], args[next + 6]),
@@ -47,6 +47,12 @@ internal static class HistoryCommands
         bool profile = args.Count > 4 && args[4] == "--profile";
         int next = profile ? 5 : 4;
         var resources = ReadResources(args, next + 1);
+        string? control = null;
+        if (args.Count > next + 2 && args[next + 1] == "--control")
+        {
+            control = args[next + 2];
+            args.RemoveRange(next + 1, 2);
+        }
         if (args.Count < next + 4 || args.Count > next + 5) throw new ArgumentException(CheckSyntax);
         int number = int.Parse(args[next], CultureInfo.InvariantCulture);
         CheckOutcome? outcome = args[next + 3] switch
@@ -54,11 +60,12 @@ internal static class HistoryCommands
             "supports" => CheckOutcome.Supports,
             "contradicts" => CheckOutcome.Contradicts,
             "inconclusive" => CheckOutcome.Inconclusive,
-            "clear" when args.Count == next + 4 => null,
+            "clear" when args.Count == next + 4 && control == null => null,
             _ => throw new ArgumentException(CheckSyntax)
         };
         var report = store.SetManeuverCheck(Guid.Parse(args[3]), args[2] == "-" ? null : args[2], profile,
-            args[next + 2], number, args[next + 1], outcome, args.ElementAtOrDefault(next + 4) ?? "");
+            args[next + 2], number, args[next + 1], outcome, args.ElementAtOrDefault(next + 4) ?? "",
+            control: control == null ? null : Telemetry.Load(control));
         return RecurrenceReport(report, number, resources);
     }
 
@@ -142,7 +149,7 @@ internal static class HistoryCommands
         var finding = number is int index ? report.Findings[index - 1] : null;
         return new
         {
-            report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.DetectedSources, report.OutsideWindow,
+            report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.DetectedSources, report.Reassessment, report.OutsideWindow,
             report.UnreadableProfileVersions, report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
             count = report.Findings.Count, number,
             finding = finding == null ? null : finding with { Resources = resources.Apply(finding.Resources) },

@@ -22,13 +22,15 @@
           <Button Content="Zur Erfassung" Command="{Binding NavigateCommand}" CommandParameter="enter"/>
         </StackPanel>
         <StackPanel IsVisible="{Binding Entering}" Spacing="6">
-          <StackPanel IsVisible="{Binding Recording}" Spacing="5">
+          <StackPanel IsVisible="{Binding Plan.AcceptsRecording}" Spacing="5">
             <TextBlock Text="{Binding Source}" TextWrapping="Wrap"/>
             <TextBlock Text="Eine separat erfasste Messreihe unter „Live-Daten“ mit „JSON speichern“ sichern. Hier die Datei zur Prüfung auswählen."
                        TextWrapping="Wrap"/>
             <Button Content="Messreihe prüfen …" Click="PickRecording"/>
           </StackPanel>
           <StackPanel IsVisible="{Binding !Recording}" Spacing="5">
+            <TextBlock IsVisible="{Binding Plan.AcceptsRecording}" TextWrapping="Wrap"
+                       Text="Alternativ kannst du die Werte manuell angeben. Nur ein zeitgleiches Druckpaar aus einer Messreihe aktualisiert das Profil."/>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
               <TextBlock Text="{Binding FirstLabel}" TextWrapping="Wrap"/>
               <TextBlock Grid.Column="1" Text="{Binding SecondLabel}" TextWrapping="Wrap"/>

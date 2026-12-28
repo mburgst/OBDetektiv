@@ -235,6 +235,23 @@ foreach ($sample in 'current','capture') {
         throw 'Control review must distinguish historical evidence from a current recording.'
     }
 }
+# The read-only preview cannot change either the review ID or the evidence. Save both atomically.
+$saveControl = $cli + @('history','visit-check',$controlProfile,$controlVisit,$controlNumber,'--control')
+$choice = @('air-path',$controlReport.reviewId,'inconclusive','--db',$controlDb)
+Invoke-OfflineCheck 'control-reject-old' ($saveControl + @(Join-Path $visitRoot 'capture.json') + $choice) 1
+Invoke-OfflineCheck 'control-save' ($saveControl + @(Join-Path $visitRoot 'current.json') + $choice)
+$commitControl = Read-Utf8File (Join-Path $logDir 'control-save.stdout.txt') | ConvertFrom-Json
+if ($commitControl.reassessment.before -ne 'unknown' -or $commitControl.reassessment.after -ne 'single' -or
+    $commitControl.reviewId -eq $controlReport.reviewId) { throw 'Expected a separate channel reassessment.' }
+Invoke-OfflineCheck 'control-read' $controlList
+$reopenedControl = Read-Utf8File (Join-Path $logDir 'control-read.stdout.txt') | ConvertFrom-Json
+$airControl = $reopenedControl.finding.plan.counterchecks | Where-Object causeId -eq 'air-path'
+if (!$airControl.observation.fromControl -or $airControl.observation.reliability -ne 'single' -or
+    $airControl.observation.recordingsInWindow -ne 1 -or $null -ne $airControl.capture.control -or
+    $airControl.observation.capturedAt -ne $commitControl.reassessment.capturedAt -or
+    $reopenedControl.recordings.Count -ne 3 -or $reopenedControl.reviewId -ne $commitControl.reviewId) {
+    throw 'Reopened profile failed to retain the separate control or changed the comparison.'
+}
 # Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
 $taskDb = Join-Path $visitRoot 'capture.db'
 $taskId = Read-Utf8File (Join-Path $visitRoot 'capture.id')

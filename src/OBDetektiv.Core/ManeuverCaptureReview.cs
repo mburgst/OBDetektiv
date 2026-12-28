@@ -6,6 +6,9 @@ namespace OBDetektiv.Core;
 public sealed record ManeuverCaptureReview(bool Complete, string Summary, string? Note = null)
 {
     public ManeuverCheckSuggestion? Suggestion { get; init; }
+    public MeasurementReassessment? Reassessment { get; init; }
+    internal ControlEvidence? Evidence { get; init; }
+    internal TelemetryRecording? ControlRecording { get; init; }
     public string? FurtherCheck { get; init; }
 
     private static ManeuverCaptureReview Reviewed(ManeuverCapturePlan plan, string summary, string note,
@@ -51,7 +54,7 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
         var finding = report.Findings[number - 1];
         var check = finding.Plan;
-        if ((causeId == null ? check.Capture : check.CaptureFor(causeId)) is not { Kind: ManeuverCaptureKind.Recording } plan)
+        if ((causeId == null ? check.Capture : check.CaptureFor(causeId)) is not { AcceptsRecording: true } plan)
             throw new InvalidOperationException("Der aktuelle Prüfschritt erwartet keine Messreihe.");
 
         return InspectRecording(report, finding, recording, plan);
@@ -70,6 +73,8 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         var end = recording.Frames[^1].CapturedAt;
         if (report.Recordings.Any(r => start <= r.End && end >= r.Start))
             return new(false, "Der Zeitraum überschneidet sich mit einer bereits verwendeten Aufnahme.");
+
+        if (plan.PressureControl) return InspectPressure(finding, recording, plan);
 
         var sections = ManeuverDetector.Find(recording, out _);
         var target = finding.Reference;
@@ -93,12 +98,6 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
 
         string source = $"{VisitSnapshot.OriginText(report.Origin)} · {recording.Source}";
         var lines = new List<string> { source };
-        if (plan.Control != null && plan.Observation is { } observation)
-        {
-            var now = DateTimeOffset.UtcNow;
-            if (start <= observation.CapturedAt || end > now || (now - start).Days >= MeasurementObservation.WindowDays)
-                lines.Add("Diese Aufnahme belegt keine aktuelle Kontrolle. Wähle dafür eine neuere Messreihe mit gültiger Messzeit.");
-        }
         var notes = new List<string> { $"Gegenprobe · {source}" };
         var measurements = new List<ManeuverMeasurements>();
         foreach (var (label, section) in tasks)
@@ -140,8 +139,53 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         }
         string summary = string.Join("\n", lines);
         if (measurements.Count != tasks.Count) return new(false, summary);
-        return Reviewed(plan, summary, string.Join(" · ", notes),
+        var review = Reviewed(plan, summary, string.Join(" · ", notes),
             Evaluate(report, finding, plan.CauseId, measurements));
+        return review.WithControl(finding, plan, recording, measurements.Max(m => m.Section.LastFrame));
+    }
+
+    private static ManeuverCaptureReview InspectPressure(RecurringManeuverFinding finding,
+        TelemetryRecording recording, ManeuverCapturePlan plan)
+    {
+        for (int i = recording.Frames.Count - 1; i >= 0; i--)
+        {
+            var frame = recording.Frames[i];
+            if (ObservationCoverage.Value(frame, "speed") != 0 || ObservationCoverage.Value(frame, "rpm") != 0 ||
+                ObservationCoverage.TimedPressureOffset(frame) == null) continue;
+            var map = frame.Values.Single(m => m.Id == "map");
+            var baro = frame.Values.Single(m => m.Id == "baro");
+            string note = $"Druckpaar · {recording.Source} · {map.ReceivedUtc:yyyy-MM-dd HH:mm:ss.fff zzz} · " +
+                $"{plan.FirstLabel} {map.Value} kPa · {plan.SecondLabel} {baro.Value} kPa";
+            var suggestion = plan.PairCheck!.Evaluate(plan, map.Value!.Value, baro.Value!.Value);
+            return Reviewed(plan, note, note, suggestion with { Source = "recording-capture" })
+                .WithControl(finding, plan, recording, i + 1);
+        }
+        return new(false, "Kein gültiges Druckpaar bei 0 km/h und 0 1/min mit identischen dokumentierten Antwortzeiten.");
+    }
+
+    private ManeuverCaptureReview WithControl(RecurringManeuverFinding finding, ManeuverCapturePlan plan,
+        TelemetryRecording recording, int frame)
+    {
+        if (plan.Control == null || finding.Measurements == null) return this;
+        var frames = recording.Frames;
+        var evidence = new ControlEvidence(frames[0].CapturedAt, frames[^1].CapturedAt, frame,
+            frames[frame - 1].CapturedAt, plan.PressureControl ? ["map", "baro"] : plan.Channels.Select(c => c.Id).ToArray(),
+            plan.PressureControl);
+        if (ProfileMeasurements.HasGap(evidence, recording))
+            return this with { Summary = Summary + "\nWeitere Messrahmen zeigen Lücken. Die Messquelle wird nicht aufgewertet." };
+        var now = DateTimeOffset.UtcNow;
+        if (evidence.End > now || (now - evidence.Start).Days >= MeasurementObservation.WindowDays ||
+            finding.Measurements.Preview(plan, evidence) is not { } update)
+            return this with { Summary = Summary + "\nDiese Aufnahme belegt keine aktuelle Kontrolle. " +
+                "Wähle dafür eine neuere, zeitlich getrennte Messreihe mit gültiger Messzeit." };
+
+        return this with
+        {
+            Summary = $"{Summary}\n{update.Summary}\nBeim Speichern des Ergebnisses wird das Fahrzeugprofil aktualisiert.",
+            Reassessment = update,
+            Evidence = evidence,
+            ControlRecording = recording
+        };
     }
 
     private static ManeuverCheckSuggestion Evaluate(ManeuverRecurrence report, RecurringManeuverFinding finding,

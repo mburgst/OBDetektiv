@@ -5,6 +5,8 @@
 - **Warmlaufanalyse** · Liegt im abschließenden Fünf-Minuten-Fenster nur ein Messzeitpunkt vor, bleibt der Temperaturanstieg offen. Eine Messlücke kann damit kein vermeintliches Temperaturplateau begründen.
 - **Offline-Tests** · Neue Prüfungen decken unter anderem fehlende Signalphasen, Aussetzer beim Aufzeichnen, die Tagesgrenze der Demoaufnahme und Konflikte beim Speichern von Profileinstellungen ab. Die lokale Messung erfasst alle 13 Neustartphasen.
 
+- **Automatische Neubewertung** · Nach einer aktuellen Kontrollmessung zeigt der Prüfplan die bisherige und die erwartete Zuverlässigkeit. Beim Speichern des Ergebnisses übernimmt das Fahrzeugprofil die bestätigten Kanäle. Auch Druckpaare lassen sich direkt aus einer passenden Datei prüfen. Die erste gespeicherte Kontrolle erweitert die Datenbank auf Schema 7. Vor einem Wechsel zurück zu einer älteren Version ist eine Sicherung aus der Zeit vor dem Upgrade erforderlich.
+
 - **Kontrollmessung im Prüfplan** · Bei Lücken oder einem mindestens 90 Tage alten Beleg benennt der Prüfplan die betroffenen Messwerte und führt durch eine separate Kontrollmessung. Für ein Druckpaar weist er auf den Zeitbezug beider Werte hin. Das Prüfergebnis bleibt bis zur eigenen Entscheidung offen.
 
 - **Messmöglichkeiten im Fahrzeugprofil** · Der Prüfplan erkennt Basiswerte, Zusatzwerte und zeitgleiche Druckpaare aus passenden Messreihen. Bei gleichem Nutzen zählen Aktualität und Wiederholbarkeit der benötigten Kanäle. Kopien, überlappende Aufnahmen und wiederhergestellte Stände erhöhen die Anzahl nicht. Historische oder lückenhafte Belege geben keinen Vorrang. Desktop und CLI zeigen den Speicherstand und den Messrahmen. Manuelle Auswahl und Zeitbudget bleiben verbindlich.

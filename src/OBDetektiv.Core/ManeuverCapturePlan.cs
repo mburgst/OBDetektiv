@@ -10,6 +10,8 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
     internal static readonly IReadOnlyList<string> RecordingContext = ["speed", "rpm", "load", "coolant"];
     internal MeasurementObservation? Observation { get; init; }
     public MeasurementControl? Control { get; init; }
+    internal bool PressureControl => Control != null && Observation?.Source == CountercheckSource.Pressure;
+    public bool AcceptsRecording => Kind == ManeuverCaptureKind.Recording || PressureControl;
     internal string? FurtherCheck { get; init; }
     internal ManeuverPairCheck? PairCheck { get; init; }
     public bool Extended => Kind == ManeuverCaptureKind.Recording &&

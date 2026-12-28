@@ -1729,3 +1729,22 @@ Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und
 - `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
 
 **Offen** · Windows-Klicktest 12aa und 12ab von Hand sowie die Prüfung der Zeitfenster und der Messbedingungen an unabhängigen Fahrzeugaufnahmen. Nur lokale synthetische Daten, kein Treiber- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 28.12.2026 · Neubewertung nach Kontrollmessungen
+
+**Verhalten** · Die Vorschau zeigt die Zuverlässigkeit vor und nach einer geeigneten Kontrollmessung. Erst das Speichern des Prüfergebnisses übernimmt den Beleg in das Fahrzeugprofil. Die Messquelle wird unabhängig vom diagnostischen Ergebnis bewertet. Eine Notiz, eine abgebrochene Erfassung, ein manuell eingegebenes Wertepaar oder eine ungeeignete Datei kann keine Messmöglichkeit bestätigen. Für das Druckpaar akzeptiert die App eine Messreihe mit dokumentiert identischen Antwortzeiten bei Stillstand von Motor und Fahrzeug.
+
+**Wiederholbarkeit** · Eine erfolgreiche Kontrolle nach der jüngsten Lücke ermöglicht die erneute Einstufung anhand der seitdem getrennt erfassten gültigen Aufnahmen. Die Zahl der Aufnahmen im 90-Tage-Fenster bleibt separat sichtbar. Ein späterer Aussetzer hebt den Vorteil auf. Die Auswertung trennt Profile, Terminquelle, Fahrzeugangaben und Aufzeichnungsquelle. Eine erneut importierte Kontrolle bekommt keine zweite Stimme.
+
+**Speicherung** · Die erste gespeicherte Kontrolle erweitert die Datenbank in derselben SQLite-Transaktion wie das Ergebnis auf Schema 7. Frühere Programmstände bis Schema 6 können sie dann nicht mehr öffnen. Die gesonderte Tabelle enthält Kanalbelege mit Zeit- und Terminbezug. Die Messdatei bleibt außerhalb der Datenbank. Die letzten 32 Kontrollen des jeweiligen Kontexts ergänzen das Profil ohne Änderung des Vergleichs oder der Terminversionen. Zurücksetzen des manuellen Ergebnisses lässt die Evidenz bestehen. Die CLI unterstützt die Vorschau über `visit-capture` und die gemeinsame Speicherung über `visit-check --control`.
+
+### Prüfung unter Windows mit .NET SDK 10.0.116
+
+- `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` erfolgreich. Im ersten Zwischenstand fehlte die neu angelegte Testklasse im bereits laufenden Build. Ein Namenskonflikt im Test wurde durch eindeutige Enum-Bezeichner behoben. Der vollständige Build lief anschließend ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` erfolgreich mit 234 Prozessprüfungen einschließlich aller 13 Neustartphasen, 7.762 C#-Prüfungen und 2.585 UI-Prüfungen. Geprüft wurden auch die Ablehnung veralteter Kontrollen, die Speicherung per CLI und das erneute Öffnen in einem weiteren Prozess.
+- Separater Lauf von `ManeuverRecurrenceChecks.Run` mit Coverlet und 878 Prüfungen. Darunter die erneute Einstufung nach einem Aussetzer, Druckpaare mit fehlenden oder unterschiedlichen Zeiten, doppelte Aufnahmen, Profiltrennung und Sicherung mit Schema 7. Erreicht wurden in `ManeuverCaptureReview.cs` 138 von 138 Zeilen und 116 von 116 Zweigen, in `ProfileMeasurements.cs` 136 von 138 Zeilen und 145 von 170 Zweigen.
+- Zusätzliche lokale Tests auf synthetischen Kopien bestätigten die Ablehnung von sieben beschädigten Belegen, den Erhalt der Kontrolle beim Zurücksetzen einer Entscheidung und das gemeinsame Zurückrollen bei einem absichtlich ausgelösten SQLite-Schreibfehler. Zwei separat gerenderte Avalonia-Abläufe für eine lückenhafte Umgebungsdruckmessung und ein zeitgleiches Druckpaar bestätigten die Neubewertung auch nach Verschieben der Testdatei und erneutem Öffnen der Datenbank.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leeren Testprofilen. Drei reguläre Starts und Prozessenden. Bei zu Beginn gemeldeten 100 % CPU-Auslastung war die Navigation nach 10.206, 5.760 und 6.280 ms verfügbar. Das Fünf-Sekunden-Ziel wurde in allen drei Läufen verfehlt.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
+
+**Offen** · Windows-Klicktest 12ac und 12ad von Hand sowie die Prüfung des Verhaltens nach erneuten Ausfällen an unabhängigen Fahrzeugmessungen. Die Tests verwendeten ausschließlich synthetische Daten. Kein Zugriff auf Treiber oder Fahrzeug und keine Veröffentlichung.

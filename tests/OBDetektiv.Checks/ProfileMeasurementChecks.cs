@@ -84,6 +84,8 @@ internal static class ProfileMeasurementChecks
         check(Review().DetectedSources is [{ Source: CountercheckSource.Basic }],
             "Old profile hints expire outside the bounded history without losing the comparison's own frames");
         Pressure(first, check);
+        var controlDb = new HistoryStore(Path.Combine(Path.GetDirectoryName(copy)!, "controls.db"));
+        ControlProfileChecks.Verify(controlDb, [first, second, third], check);
     }
 
     private static TelemetryRecording AddBarometer(TelemetryRecording recording, double? pressure = 100)

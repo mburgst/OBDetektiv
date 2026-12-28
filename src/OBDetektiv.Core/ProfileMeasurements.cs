@@ -12,6 +12,9 @@ public sealed record MeasurementObservation(CountercheckSource Source, Guid Visi
     public int AgeDays { get; internal init; }
     internal IReadOnlyList<string> IncompleteChannels { get; init; } = [];
     public int RecordingsInWindow { get; internal init; }
+    public bool FromControl { get; internal init; }
+    public int? RecordingsSinceGap { get; internal init; }
+    internal DateTimeOffset? LastGap { get; init; }
     public MeasurementReliability Reliability { get; internal init; } = MeasurementReliability.Unknown;
     public MeasurementRecency Recency => AgeDays switch
     {
@@ -38,7 +41,7 @@ internal sealed class ProfileMeasurements
     private readonly record struct Channels(int Reported, int Valid);
     private readonly record struct Sample(int Frame, DateTimeOffset Time);
     private sealed record Series(Guid Visit, long Revision, DateTimeOffset Start, DateTimeOffset End,
-        Dictionary<Channels, Sample> Samples);
+        Dictionary<Channels, Sample> Samples, bool Control = false);
 
     private readonly List<Series> _series = [];
     private readonly DateTimeOffset _asOf;
@@ -86,15 +89,57 @@ internal sealed class ProfileMeasurements
             _series.Add(new(visit.Id, revision, frames[0].CapturedAt, frames[^1].CapturedAt, samples));
     }
 
+    internal void ObserveControl(Guid visit, long revision, ControlEvidence evidence)
+    {
+        if (visit == Guid.Empty || revision <= 0 || evidence.Frame is < 1 or > Telemetry.MaxFrames ||
+            evidence.Start == default || evidence.Start > evidence.CapturedAt || evidence.CapturedAt > evidence.End ||
+            evidence.Channels.Distinct().Count() != evidence.Channels.Length ||
+            !evidence.Channels.All(Bits.ContainsKey) || (evidence.Pressure
+                ? evidence.Channels is not ["map", "baro"]
+                : !ManeuverCapturePlan.RecordingContext.All(evidence.Channels.Contains)))
+            throw new InvalidDataException("Ungültiger Beleg für eine Kontrollmessung.");
+        if (evidence.End > _asOf) return;
+        int valid = evidence.Pressure ? TimedPair : Mask(evidence.Channels);
+        if ((valid & Extra) != 0) valid |= AnyExtra;
+        var samples = new Dictionary<Channels, Sample> { [new(valid, valid)] = new(evidence.Frame, evidence.CapturedAt) };
+        _series.Add(new(visit, revision, evidence.Start, evidence.End, samples, Control: true));
+        // The immediate result and the next database read must see the same bounded window.
+        var controls = _series.Where(s => s.Control);
+        if (controls.Count() > ManeuverRecurrence.WindowSize)
+            _series.Remove(controls.MinBy(s => s.End)!);
+    }
+
+    internal static bool HasGap(ControlEvidence evidence, TelemetryRecording recording)
+    {
+        int required = evidence.Pressure ? TimedPair : Mask(evidence.Channels);
+        return recording.Frames.Select(Read).Any(c =>
+            (c.Reported & required) == required && (c.Valid & required) != required);
+    }
+
+    internal MeasurementReassessment? Preview(ManeuverCapturePlan plan, ControlEvidence evidence)
+    {
+        var before = plan.Observation!;
+        if (evidence.Start <= before.CapturedAt || evidence.Start <= before.LastGap ||
+            _series.Any(s => evidence.Start <= s.End && evidence.End >= s.Start)) return null;
+
+        var updated = new ProfileMeasurements();
+        updated._series.AddRange(_series);
+        updated.ObserveControl(before.VisitId, before.Revision, evidence);
+        var after = updated.Find(plan);
+        if (after is not { FromControl: true } || after.CapturedAt != evidence.CapturedAt) return null;
+        return new(before.Source, before.Reliability, after.Reliability, evidence.CapturedAt,
+            after.RecordingsInWindow, evidence.Channels);
+    }
+
     private MeasurementObservation? Assess(CountercheckSource source, int required)
     {
         MeasurementObservation? latest = null;
-        DateTimeOffset? lastEnd = null;
-        int recordings = 0;
+        DateTimeOffset? lastGap = null;
+        var matches = new List<Series>();
         int gaps = 0;
-        // Earliest finishing interval first gives the maximum number of disjoint recordings.
-        // Copies, notes-only edits and restored versions cannot increase this count.
-        foreach (var series in _series.OrderBy(s => s.End))
+        var lastControl = _series.Where(s => s.Control && s.Samples.Keys.Any(c => (c.Valid & required) == required))
+            .Max(s => (DateTimeOffset?)s.Start);
+        foreach (var series in _series)
         {
             bool observed = false;
             foreach (var (channels, sample) in series.Samples)
@@ -103,24 +148,35 @@ internal sealed class ProfileMeasurements
                 int age = (_asOf - sample.Time).Days;
                 if ((channels.Valid & required) != required)
                 {
-                    if (age < MeasurementObservation.WindowDays) gaps |= required & ~channels.Valid;
+                    if (age < MeasurementObservation.WindowDays)
+                    {
+                        if (lastControl == null || sample.Time >= lastControl) gaps |= required & ~channels.Valid;
+                        if (lastGap == null || sample.Time > lastGap) lastGap = sample.Time;
+                    }
                     continue;
                 }
                 observed |= age < MeasurementObservation.WindowDays;
-                if (latest == null || sample.Time > latest.CapturedAt)
-                    latest = new(source, series.Visit, series.Revision, sample.Frame, sample.Time) { AgeDays = age };
+                if (latest == null || sample.Time > latest.CapturedAt || series.Control && sample.Time == latest.CapturedAt)
+                    latest = new(source, series.Visit, series.Revision, sample.Frame, sample.Time)
+                        { AgeDays = age, FromControl = series.Control };
             }
-            if (!observed || series.Start <= lastEnd) continue;
-            recordings++;
-            lastEnd = series.End;
+            if (observed) matches.Add(series);
         }
 
         if (latest == null) return null;
+        // Only a verified control later than the last gap starts a new clean run.
+        // Keep the full window count, but never use pre-gap recordings to establish repeatability.
+        matches.Sort((a, b) => a.End.CompareTo(b.End));
+        int recordings = CountDisjoint(matches);
+        int? recovered = lastControl > lastGap
+            ? CountDisjoint(matches.Where(s => s.Start > lastGap)) : null;
         return latest with
         {
+            LastGap = lastGap,
+            RecordingsSinceGap = recovered,
             IncompleteChannels = gaps == 0 ? [] : Bits.Where(p => (gaps & p.Value) != 0).Select(p => p.Key).ToArray(),
             RecordingsInWindow = recordings,
-            Reliability = recordings switch
+            Reliability = (recovered ?? recordings) switch
             {
                 0 => MeasurementReliability.Unknown,
                 _ when gaps != 0 => MeasurementReliability.Inconsistent,
@@ -128,6 +184,20 @@ internal sealed class ProfileMeasurements
                 _ => MeasurementReliability.Repeated
             }
         };
+    }
+
+    // Earliest finishing interval first. Copies, notes and restored versions add no votes.
+    private static int CountDisjoint(IEnumerable<Series> ordered)
+    {
+        int count = 0;
+        DateTimeOffset? lastEnd = null;
+        foreach (var series in ordered)
+        {
+            if (series.Start <= lastEnd) continue;
+            count++;
+            lastEnd = series.End;
+        }
+        return count;
     }
 
     internal IReadOnlyList<MeasurementObservation> Sources() =>

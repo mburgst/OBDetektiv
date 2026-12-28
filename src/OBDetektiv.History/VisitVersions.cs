@@ -33,7 +33,7 @@ public sealed partial class HistoryStore
     public IReadOnlyList<VisitChange> CompareVisitVersions(Guid id, string? profileId, long earlier, long later) =>
         InspectVisitVersions(id, profileId, earlier, later).Summary;
 
-    private ManeuverRecurrence AnalyzeManeuvers(Guid id, string? profileId, bool acrossProfile,
+    private (ManeuverRecurrence Report, VisitIndex Anchor) AnalyzeManeuvers(Guid id, string? profileId, bool acrossProfile,
         long? expectedRevision, CancellationToken cancellation, Action<VisitSnapshot> onRecording)
     {
         if (acrossProfile && profileId == null)
@@ -47,7 +47,7 @@ public sealed partial class HistoryStore
         int unreadable = 0;
         var report = ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
             Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation, onRecording, ProfileHistory());
-        return report with { UnreadableProfileVersions = unreadable };
+        return (report with { UnreadableProfileVersions = unreadable }, anchor.Index);
 
         IEnumerable<(long, VisitSnapshot)> ProfileHistory()
         {

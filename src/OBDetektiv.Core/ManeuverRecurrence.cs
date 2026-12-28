@@ -34,6 +34,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     public IReadOnlyList<MeasurementObservation>? DetectedSources { get; init; }
     public int UnreadableProfileVersions { get; init; }
     public string? ReviewId { get; init; }
+    public MeasurementReassessment? Reassessment { get; init; }
     public const int WindowSize = 32;
     public const string Limitation = "Auch die erste Messreihe kann abweichen. Wiederholungen sind keine " +
         "unabhängige Bestätigung einer Ursache und kein Nachweis eines Defekts oder einer Reparatur.";

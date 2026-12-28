@@ -144,10 +144,11 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     private void SubmitGuide(VisitCheckGuide guide)
     {
         if (IsGuided && guide == Guide && guide.CanSubmit && guide.Current is { } cause && guide.SelectedAnswer is { } answer)
-            _ = SaveCheckAsync(cause, answer.Outcome, guide.Note);
+            _ = SaveCheckAsync(cause, answer.Outcome, guide.Note, guide.ControlRecording);
     }
 
-    private async Task SaveCheckAsync(ManeuverHypothesis cause, CheckOutcome? outcome, string note)
+    private async Task SaveCheckAsync(ManeuverHypothesis cause, CheckOutcome? outcome, string note,
+        TelemetryRecording? control = null)
     {
         if (SavingCheck || Selected is not { } choice || _report?.ReviewId is not { } reviewId) return;
         try
@@ -158,7 +159,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             CheckMessage = "Prüfergebnis wird gespeichert …";
             await SettingsSaved;
             var report = await Task.Run(() => _history.SetManeuverCheck(
-                _current.Id, _current.ProfileId, profile, reviewId, choice.Number, cause.Id, outcome, note));
+                _current.Id, _current.ProfileId, profile, reviewId, choice.Number, cause.Id, outcome, note, control: control));
             if (_closed) return;
             Show(report, Describe(report), choice.Number);
             var saved = Causes.Single(c => c.Cause.Id == cause.Id);
@@ -167,6 +168,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             CheckMessage = IsGuided
                 ? $"{status} · {cause.Title} · {saved.Outcome}"
                 : $"{status} · vorher Rang {cause.Rank}, jetzt Rang {saved.Cause.Rank}.";
+            if (report.Reassessment is { } update) CheckMessage += $"\nProfil aktualisiert · {update.Summary}.";
         }
         catch (Exception ex) { CheckMessage = "Nicht gespeichert · " + ex.Message; }
         finally

@@ -335,14 +335,16 @@ internal static class MeasurementCaptureChecks
             var read = draft.OpenRecordingAsync(() => Task.FromResult<string?>(Path.Combine(root, "current.json")));
             VisitRestartSmoke.WaitUntil(() => read.IsCompleted, "control file review");
             read.GetAwaiter().GetResult();
-            check(draft.Reviewing && !Visible(label) && !draft.Preview.Contains("keine aktuelle Kontrolle"),
+            check(draft.Reviewing && !Visible(label) && draft.Preview.Contains("nur historisch → einmal belegt"),
                 "control-reviewed-by-existing-wizard");
             draft.NavigateCommand.Execute("append");
-            check(!Visible(label) && guide.Note.Contains("map=140kPa") && guide.SelectedAnswer == null &&
+            check(!Visible(label) && guide.Note.Contains("map=140kPa") && guide.ControlRecording != null &&
+                guide.SuggestionHint.Contains("im Profil gespeichert") && guide.SelectedAnswer == null &&
                 guide.Plan.Completed.Count == 0 && guide.Suggestion?.Source == "recording-capture",
                 "control-acceptance-keeps-decision-explicit");
             guide.Note = "";
-            check(Visible(label) && guide.Suggestion == finding.Plan.Suggestion, "control-removing-note-restores-prompt");
+            check(Visible(label) && guide.Suggestion == finding.Plan.Suggestion && guide.ControlRecording == null,
+                "control-removing-note-restores-prompt");
 
             var answered = finding.Hypotheses.Select(h => h.Id == "air-path"
                 ? h.WithResult(new(CheckOutcome.Inconclusive, "", DateTimeOffset.UnixEpoch)) : h).ToArray();
@@ -354,6 +356,33 @@ internal static class MeasurementCaptureChecks
             var opened = new VisitCheckGuide(updated, 1, _ => { }, (_, _) => { }, review.Countercheck);
             check(opened.CaptureControl == review.CountercheckControl && opened.Reviewing && opened.SelectedAnswer == null,
                 "control-follows-selected-countercheck");
+
+            var ids = File.ReadAllLines(Path.Combine(root, "control.ids"));
+            var store = new HistoryStore(Path.Combine(root, "control.db"));
+            var head = store.LoadVisit(Guid.Parse(ids[1]), ids[0]).Index;
+            var vm = new VisitRecurrencesViewModel(store, head);
+            VisitRestartSmoke.WaitUntil(() => vm.HasFindings, "control profile opened");
+            vm.Selected = vm.Choices.Single(c => c.Number == number);
+            vm.IsGuided = true;
+            view.DataContext = vm.Guide;
+            var active = vm.Guide!;
+            var capture = active.Capture!;
+            capture.NavigateCommand.Execute("begin");
+            capture.NavigateCommand.Execute("enter");
+            var preview = capture.OpenRecordingAsync(() => Task.FromResult<string?>(Path.Combine(root, "current.json")));
+            VisitRestartSmoke.WaitUntil(() => preview.IsCompleted, "control profile preview");
+            preview.GetAwaiter().GetResult();
+            capture.NavigateCommand.Execute("append");
+            check(store.ReviewVisitManeuvers(head.Id, head.ProfileId).DetectedSources!.All(s => !s.FromControl),
+                "control-append-without-outcome-is-still-a-draft");
+            active.SelectedAnswer = active.Answers.Single(a => a.Outcome == CheckOutcome.Inconclusive);
+            active.SubmitCommand.Execute(null);
+            VisitRestartSmoke.WaitUntil(() => !vm.SavingCheck, "control profile saved");
+            check(vm.CheckMessage.Contains("Profil aktualisiert") && vm.Guide!.ProfileDetails!.Contains("Kontrollmessung zu Stand 3") &&
+                vm.Guide.Plan.CaptureFor("air-path") is { Control: null } &&
+                vm.Guide.Plan.Completed.Single().Outcome == CheckOutcome.Inconclusive &&
+                store.LoadVisit(head.Id, ids[0]).Index == head, "control-submit-reassesses-source-independently-of-answer");
+            vm.Close();
         }
         finally { window.Close(); }
     }

@@ -110,7 +110,7 @@ For an assigned profile, `visit-recurrences` and `visit-check` include `detected
 Each observation includes the following planning information, computed once per comparison.
 
 - `ageDays` counts elapsed 24-hour periods from the latest matching frame. `recency` is `recent` below 30 days, `aging` from 30 to 89 days and `historical` from 90 days. Future and unknown timestamps are excluded.
-- `recordingsInWindow` counts the largest set of non-overlapping recordings with a matching frame less than 90 days old. Each recording contributes at most once. `reliability` is `repeated`, `single` or `unknown` for two or more, one or zero such recordings. It becomes `inconsistent` when the window includes both a match and an incomplete attempt for the required combination. Absent channels and missing external values are not attempts.
+- `recordingsInWindow` counts the largest set of non-overlapping recordings with a matching frame less than 90 days old. Each recording contributes at most once. `reliability` is `repeated`, `single` or `unknown` for two or more, one or zero such recordings. It becomes `inconsistent` when the window includes both a match and an incomplete attempt for the required combination, unless a subsequent control confirms recovery. Absent channels and missing external values are not attempts.
 - `preferred` indicates that the history can break a diagnostic tie. Manual exclusions and the time budget still apply. The counts concern repeatability of acquisition and say nothing about sensor calibration or the probability of a fault.
 
 ### Targeted control measurements
@@ -121,7 +121,21 @@ For an eligible step or countercheck, `finding.plan.capture.control` or `finding
 - `inconsistent` highlights individual channels that failed in the observation window. The full capture requirements still apply. Pressure checks target both `map` and `baro` with identical documented response times at zero vehicle and engine speed.
 - Unknown sources, isolated valid measurements without gaps in the window and deferred checks do not trigger a control. The original observation and diagnostic ranking remain available.
 
-A recording from before or at the last complete observation, a recording at least 90 days old or one ending in the future carries a caution in the review summary. It remains available for historical comparison. Only stored recordings contribute to future profile observations. Reviewing a file or entering a manual pair never updates the profile or submits a result.
+A recording from before or at the last complete observation, a recording at least 90 days old or one ending in the future carries a caution in the review summary. It remains available for historical comparison. Reviewing a file or entering a manual pair never updates the profile or submits a result.
+
+### Reassessing a source after a control (schema 7)
+
+For an active control with `capture.acceptsRecording`, use `visit-capture --recording` as described above. A pressure control accepts the most recent stationary pair with matching, documented response times. A valid manual pair can inform the diagnosis but cannot establish channel availability. Check `review.reassessment` for the expected source, before and after reliability, channel IDs, evidence time and recording count.
+
+```text
+history visit-check PROFILE VISIT_ID [--profile] NUMBER --control FILE CAUSE_ID REVIEW_ID supports|contradicts|inconclusive [NOTE]
+```
+
+Pass the reviewed file and the same comparison identifiers when recording the decision. The command revalidates the file against the current profile, budget, check and review token. It commits the result and the availability evidence together. A rejection leaves both unchanged. The response includes `reassessment` and the updated plan. A plain check, a note, a preview and `clear` cannot add evidence. Correcting a diagnostic result leaves recorded controls intact.
+
+Only complete, separate measurements less than 90 days old, newer than both the last success and the last gap, qualify. Additional gaps for the required combination in the same file prevent promotion. After a successful control, `recordingsSinceGap` counts disjoint measurements since the last gap for repeatability. One yields `single`, at least two yield `repeated`. A later failure restores `inconsistent`. The full `recordingsInWindow` count remains available. When `fromControl` is true, the visit and revision identify the parent, while frame and capture time refer to the control.
+
+The first accepted control upgrades the database to schema 7. Back up first if an older build must still open the database. The local unencrypted `measurement_controls` table stores a context identifier, parent visit and revision, recording interval, frame number and time, confirmed channel IDs and a pressure flag. It holds no file path or raw trace. The most recent 32 controls in the same profile, vehicle, origin and recording context inform the plan. They never add hits to the comparison. Deleting the parent visit removes its controls. Private backups include this table.
 
 ### Countercheck preferences per vehicle (schema 6)
 

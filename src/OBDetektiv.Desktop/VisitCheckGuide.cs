@@ -118,8 +118,11 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             MeasurementReliability.Inconsistent => "lückenhaft · kein Vorrang",
             _ => "nur historisch · kein Vorrang"
         };
+        if (observation.RecordingsSinceGap is int count)
+            reliability = $"{count} {(count == 1 ? "Aufnahme" : "getrennte Aufnahmen")} seit der letzten Lücke";
+        string origin = observation.FromControl ? "Kontrollmessung zu Stand" : "Stand";
         return $"{age} · {reliability}\n{observation.CapturedAt:dd.MM.yyyy HH:mm:ss zzz} · " +
-            $"Termin {observation.VisitId.ToString("N")[..8]} · Stand {observation.Revision} · Rahmen {observation.Frame}";
+            $"Termin {observation.VisitId.ToString("N")[..8]} · {origin} {observation.Revision} · Rahmen {observation.Frame}";
     }
 
     private static string DescribeHistory(MeasurementObservation? observation, CountercheckSource source) =>
@@ -214,13 +217,16 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         : _accepted != null ? $"Vorschlag aus der Gegenprobe · {SuggestedAnswer.Label}" : $"Vorschlag · {SuggestedAnswer.Label}";
     public string SuggestionReason => Suggestion?.Reason ?? "";
     public string SuggestionEvidence => Suggestion?.Evidence ?? "";
-    public string SuggestionHint => Suggestion?.Source == "manual-unverified"
+    public string SuggestionHint => Capture?.Reviewing != true && _accepted?.Reassessment is { } update
+        ? $"{update.Summary}. Wird mit dem Ergebnis im Profil gespeichert."
+        : Suggestion?.Source == "manual-unverified"
         ? "Manuell, ungeprüft. Zeitbezug und Messbedingungen selbst prüfen."
         : "Aus den Aufnahmen abgeleitet. Vor dem Speichern prüfen.";
     public ICommand UseSuggestionCommand { get; }
     public ICommand SubmitCommand { get; }
     public VisitMeasurementCapture? Capture { get; private set; }
     public bool HasCapture => Capture != null;
+    internal TelemetryRecording? ControlRecording => _accepted?.ControlRecording;
     public MeasurementControl? CaptureControl => _accepted == null && Capture?.Reviewing != true
         ? Capture?.Plan.Control : null;
 
