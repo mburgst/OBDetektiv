@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Start unter Windows x64** · Die Navigation und die Übersicht verwenden kompilierte Datenbindungen. Die Funktionssuche und der Wiederherstellungshinweis entstehen erst beim Einblenden. Die Simulation des virtuellen Fahrzeugs und die JSON-Vorlagen werden erst beim ersten Zugriff berechnet. Auch die Windows-x64-Pakete enthalten jetzt vorkompilierten Desktop-Code.
+
 - **Lokale Sicherungen** · Die schreibgeschützte Prüfung erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Ungültige Datentypen in Kontrollmessungen, auch bei Zeitangaben und Kontext, verhindern das Anlegen einer Sicherung.
 - **Standtest-Simulation** · Ein späterer erwarteter Stopp kann eine widersprüchliche erste Adapterprobe nicht mehr verdecken.
 - **Offline-Tests** · Neue Gegenproben für ELM, GRA, simulierte Treiberantworten, TP 2.0, Profilverläufe und verspätete Desktop-Ereignisse. Die [Auswertung der 1.000 Zweige](CODEX-STATUS.md) umfasst auch die CLI.

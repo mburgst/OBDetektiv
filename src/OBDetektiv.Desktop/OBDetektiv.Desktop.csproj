@@ -2,7 +2,16 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets/OBDetektiv.ico</ApplicationIcon>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun>
   </PropertyGroup>
+  <!-- The package audit compares third-party DLLs byte for byte with their NuGet archives. -->
+  <Target Name="PreserveNuGetAssemblies" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(PublishReadyToRun)' == 'true' and '$(PrecompileNuGetAssets)' != 'true'">
+    <ItemGroup>
+      <PublishReadyToRunExclude Include="%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)"
+                                Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != '' and '%(ResolvedFileToPublish.Extension)' == '.dll'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="OBDetektiv.UiSmoke" />
     <AvaloniaResource Include="Assets/OBDetektiv.ico" />
