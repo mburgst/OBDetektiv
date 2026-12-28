@@ -53,6 +53,39 @@ internal static class CountercheckProfileChecks
         var one = new CountercheckResources(null, CountercheckSource.Independent | CountercheckSource.Basic);
         fresh.SaveCountercheckResources(a, one, defaults);
         fresh.SaveCountercheckResources(b, blocked, defaults);
+        var previous = one;
+        for (int mask = 0; mask <= (int)CountercheckSource.All; mask++)
+        {
+            int? minutes = (mask % 3) switch { 0 => null, 1 => 1, _ => CountercheckResources.MaxMinutes };
+            var next = new CountercheckResources(minutes, (CountercheckSource)mask);
+            fresh.SaveCountercheckResources(a, next, previous);
+            var reopened = new HistoryStore(fresh.DatabasePath);
+            check(reopened.GetCountercheckResources(a) == next && reopened.GetCountercheckResources(b) == blocked,
+                $"Roundtrip source mask {mask} and time limit {minutes} without touching the other vehicle");
+            previous = next;
+        }
+        fresh.SaveCountercheckResources(a, one, previous);
+        // Only corrupt a private test copy. A damaged storage type must not fall back to defaults.
+        var broken = Path.Combine(Path.GetDirectoryName(backup)!, "settings-damaged.db");
+        HistoryBackup.Copy(fresh.DatabasePath, broken);
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = broken, Pooling = false }.ToString()))
+        {
+            db.Open();
+            foreach (var (badTime, badSources) in new (object, object)[] {
+                ("invalid", 1), (DBNull.Value, 1.5), (0, 1), (DBNull.Value, 64) })
+            {
+                using var change = db.CreateCommand();
+                change.CommandText = "PRAGMA ignore_check_constraints=ON; UPDATE countercheck_settings SET minutes=$m,sources=$s WHERE vehicle_id=$id";
+                change.Parameters.AddWithValue("$m", badTime);
+                change.Parameters.AddWithValue("$s", badSources);
+                change.Parameters.AddWithValue("$id", a);
+                check(change.ExecuteNonQuery() == 1, "Fixture changed exactly one synthetic profile");
+                var corrupt = new HistoryStore(broken);
+                Reject(() => corrupt.GetCountercheckResources(a), "Reject damaged budget or source mask");
+                check(corrupt.GetCountercheckResources(b) == blocked, "Intact neighbor remains readable");
+            }
+        }
         Reject(() => fresh.SaveCountercheckResources(a, blocked, defaults), "A stale editor cannot overwrite another window");
         check(fresh.GetCountercheckResources(a) == one && fresh.GetCountercheckResources(b) == blocked,
             "Same vehicle label and model do not share preferences");

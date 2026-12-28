@@ -8,6 +8,7 @@ internal static class OfflineImportBoundaryChecks
         OfflineSeriesChecks.Verify(check);
         OfflineBitmapChecks.Verify(check);
         OfflineReportChecks.Verify(root, check);
+        OfflineRevisionChecks.Verify(check);
         OfflineTransportChecks.Verify(root, check);
         ProbePeFixture.VerifyTables(Path.Combine(root, "export-metadata.bin"), check);
 

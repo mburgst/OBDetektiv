@@ -46,6 +46,21 @@ internal static class Gd101SandboxChecks
             copy[i]=copy[i] with {Rva=copy[i].Rva+1};
             Test((file with {CanExports=new("read",copy)}).SandboxObservation==null,"channel RVA "+i);
         }
+        Test(DriverInspection.Summary(match).Contains("separat bestätigen"),
+            "registered report still needs confirmation");
+        foreach (var conflict in new[] {
+            match with { DiscoveredArchitecture = "x64" }, match with { IsDll = false },
+            match with { MatchesExpectedSha256 = false }, match with { ProbeExports = null },
+            match with { ProbeExports = new("read", probe[..3]) }, match with { ProbeExports = new("invalid", probe) } })
+            Test(!conflict.ProbeCandidate, "a historical load does not resolve a conflicting registration");
+        foreach (var conflict in new[] {
+            file with { ProbeExports = null }, file with { ProbeExports = new("invalid", probe) },
+            file with { ProbeExports = new("read", probe[..3]) }, file with { CanExports = new("read", can[..5]) } })
+            Test(conflict.SandboxObservation == null && !conflict.ProbeCandidate &&
+                !DriverInspection.Summary(conflict).Contains("10 von 10"), "incomplete metadata cannot inherit a load observation");
+        var unknown = file with { CanExports = new("read", [..can[..5], can[5] with { State = "unknown" }]) };
+        Test(unknown.SandboxObservation == null && DriverInspection.Summary(unknown).Contains("nicht auswertbar"),
+            "unknown export state remains unresolved");
         var injected=ReportJson.Serialize(file).Replace(file.Sha256!,new string('F',64));
         var parsed=System.Text.Json.JsonSerializer.Deserialize<DriverInspectionResult>(injected,ReportJson.Options)!;
         Test(parsed.SandboxObservation==null && !parsed.ProbeCandidate,"ignore serialized claim after hash change");

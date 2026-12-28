@@ -108,6 +108,20 @@ def run(work):
     require(invoke("replay", name) == drive)
     for question in ("key-on", "boost"):
         require(invoke("quality", question, name)["source"] == "simulation")
+    # Invalid or duplicate settings must never replace a previously saved profile.
+    invoke(*telemetry, "countercheck-settings", refuse="ArgumentException")
+    settings = [*telemetry, "countercheck-settings", vehicle_id]
+    defaults = invoke(*settings)
+    saved = invoke(*settings, "--available", "basic,pressure", "--minutes", "1440")
+    require(saved["minutes"] == 1440 and invoke(*settings) == saved)
+    for invalid in (("--minutes", "unlimited", "--minutes", "1"), ("--minutes", "0"),
+                    ("--available", "all,basic"), ("--minutes", "1", "--reset"),
+                    ("--reset", "--available", "all"), ("--available", "none", "extra")):
+        invoke(*settings, *invalid, refuse="ArgumentException")
+    require(invoke(*settings) == saved)
+    single = invoke(*settings, "--minutes", "unlimited")
+    require(single.get("minutes") is None and single["available"] == saved["available"])
+    require(invoke(*settings, "--reset") == defaults and invoke(*settings) == defaults)
     invoke(*telemetry, "visit-check", refuse="ArgumentException")
     invoke(*telemetry, "visit-capture", vehicle_id, profile_id, "1", "reference", "review",
            "--manual", "100", "100", "test", refuse="InvalidDataException")
@@ -127,11 +141,14 @@ def run(work):
         ("--minutes",), ("--available",), ("--minutes", "1441"), ("--minutes", "+1"),
         ("--minutes", "1.5"), ("--minutes", "1", "--minutes", "2"),
         ("--available", "basic", "--available", "extended"),
-        ("--available", "all"), ("--available", "none,context"), ("--available", "basic,basic"),
+        ("--available", "all,context"), ("--available", "none,context"), ("--available", "basic,basic"),
         ("--available", "basic,"), ("--available", "Basic"), ("--available", "1"),
         ("--available", "64"), ("--available", "-1"), ("--available", "basic,64"),
     ):
         invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", *options, refuse="ArgumentException")
+    # A supported override reaches the deliberately missing visit instead of failing parsing.
+    for options in (("--available", "all"), ("--minutes", "unlimited")):
+        invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", *options, refuse="InvalidDataException")
     invoke(*manual, "1", "--available", "64", "reference", "review", "supports", refuse="ArgumentException")
     invoke(*recurrent, "-", refuse="ArgumentException")
     invoke(*recurrent, vehicle_id, profile_id, "--profile", "1", "extra", refuse="ArgumentException")
