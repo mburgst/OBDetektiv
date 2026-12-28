@@ -3,12 +3,16 @@
 [CmdletBinding(DefaultParameterSetName='Local')]
 param(
     [ValidateRange(1,20)][int]$Runs=5,
+    [switch]$UnderLoad,
     [Parameter(ParameterSetName='Local')][switch]$RegularBuild,
     [Parameter(Mandatory, ParameterSetName='Package')][string]$PreviewFolder
 )
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows UI Automation required.' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+if ($UnderLoad -and -not ('StartupLoad' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'StartupLoad.cs')
+}
 $root = Split-Path $PSScriptRoot
 $folder = Join-Path $root 'artifacts\desktop-local\win-x64'
 if ($PreviewFolder) {
@@ -25,12 +29,19 @@ $tabStrip = [System.Windows.Automation.PropertyCondition]::new(
 $previous = $env:OBDETEKTIV_DATA_ROOT
 $times = @()
 $windows = @()
+$cpu = @()
+$load = $null
 try {
     for ($i=1; $i -le $Runs; $i++) {
         $path = Join-Path ([IO.Path]::GetTempPath()) ('OBDetektiv-start-' + [guid]::NewGuid().ToString('N'))
         $test = New-Item -ItemType Directory -Path $path
         $env:OBDETEKTIV_DATA_ROOT = Join-Path $test.FullName 'private'
         $errors = Join-Path $test.FullName 'stderr.log'
+        if ($UnderLoad) {
+            $load = [StartupLoad]::new()
+            Start-Sleep -Seconds 2
+            $load.BeginSample()
+        }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $proc = Start-Process -FilePath $exe -WorkingDirectory $test.FullName -WindowStyle Hidden -PassThru -RedirectStandardError $errors
         try {
@@ -53,6 +64,13 @@ try {
                 Start-Sleep -Milliseconds 50
             } while ($true)
             $readyMs = $clock.ElapsedMilliseconds
+            if ($load) {
+                $busy = $load.EndSample()
+                $load.Dispose()
+                $load = $null
+                $cpu += $busy
+                Write-Verbose "Run $i system CPU $busy %"
+            }
             Write-Verbose "Run $i navigation $readyMs ms"
             do {
                 $proc.Refresh()
@@ -79,13 +97,24 @@ try {
         $test.Delete($true)
         $times += $readyMs
         $windows += $windowMs
-        [pscustomobject]@{ Run=$i; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
+        $sample = [pscustomobject]@{ Run=$i; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
             WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
+        if ($UnderLoad) { $sample | Add-Member NoteProperty CpuPercent $busy }
+        $sample
     }
-} finally { $env:OBDETEKTIV_DATA_ROOT = $previous }
+} finally {
+    if ($load) { $load.Dispose() }
+    $env:OBDETEKTIV_DATA_ROOT = $previous
+}
 $sorted = @($windows | Sort-Object)
 $median = ($sorted[[math]::Floor(($Runs-1)/2)] + $sorted[[math]::Floor($Runs/2)]) / 2
 Write-Output "Window median $median ms, maximum $($sorted[-1]) ms."
 $sorted = @($times | Sort-Object)
 $median = ($sorted[[math]::Floor(($Runs-1)/2)] + $sorted[[math]::Floor($Runs/2)]) / 2
 Write-Output "Navigation median $median ms, maximum $($sorted[-1]) ms. Measured from process launch, including UI Automation."
+if ($UnderLoad) {
+    $minimum = ($cpu | Measure-Object -Minimum).Minimum
+    Write-Output "Lowest average system CPU usage during a launch: $minimum %."
+    if ($minimum -lt 99.5) { throw 'Measured load below 100% at whole-percent precision.' }
+    if ($sorted[-1] -ge 5000) { throw 'Navigation took at least five seconds under load.' }
+}

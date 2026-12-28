@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -68,6 +70,43 @@ internal static partial class OfflineWorkflows
         }
         finally { host.PriorityClass = initial; }
         check(Priority() == original, "startup-test-restores-host-priority");
+    }
+
+    internal static void StartupInput(Action<bool, string> check)
+    {
+        using var host = Process.GetCurrentProcess();
+        var original = OperatingSystem.IsWindows() ? host.PriorityClass : (ProcessPriorityClass?)null;
+        foreach (var keyboard in new[] { true, false })
+        {
+            var button = new Button { Content = "Navigation", Width = 120, Height = 50 };
+            int clicks = 0;
+            button.Click += (_, _) => clicks++;
+            var window = new Window { Width = 120, Height = 50, Content = button };
+            try
+            {
+                window.Show();
+                button.Focus();
+                DesktopEntry.RunWithStartupPriority(() =>
+                {
+                    App.EndStartupOnInput(window);
+                    if (keyboard)
+                    {
+                        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                    }
+                    else
+                    {
+                        window.MouseDown(new(50, 25), MouseButton.Left);
+                        window.MouseUp(new(50, 25), MouseButton.Left);
+                    }
+                    Dispatcher.UIThread.RunJobs();
+                    host.Refresh();
+                    check(clicks == 1 && (original is null || host.PriorityClass == original),
+                        keyboard ? "startup-first-key" : "startup-first-click");
+                });
+            }
+            finally { window.Close(); }
+        }
     }
 
     internal static void MeasurementPicker(ManeuverRecurrence report, int number, string path,

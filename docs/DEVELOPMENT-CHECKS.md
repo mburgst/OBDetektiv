@@ -6,7 +6,7 @@ Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the fo
 
 After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
 
-Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal for initial layout and rendering. It restores Normal at the first application idle callback after loading, with a five-second timer as a fallback. It leaves other priority settings unchanged.
+Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal. The first pointer release or key press restores Normal after the target control receives the event. A five-second timer and the exit path also restore Normal. The app leaves other priority settings unchanged.
 
 For a source-aware launch, use `.\start.ps1`. It checks the source, project and central build files against the local build stamp. When the optimized build is absent or out of date, the launcher uses the original SDK command. Repeat preparation after an SDK update. To measure just the executable, without a new build or the launcher, run the following in PowerShell on an interactive Windows desktop.
 
@@ -14,6 +14,8 @@ For a source-aware launch, use `.\start.ps1`. It checks the source, project and 
 .\tools\measure-startup.ps1 -Runs 5
 .\tools\measure-startup.ps1 -RegularBuild -Runs 5
 ```
+
+To test the five-second target under CPU load, run `.\tools\measure-startup.ps1 -UnderLoad -Runs 10 -Verbose` on a Windows machine available for stress testing. This deliberately uses one normal-priority worker per logical processor. Workers start two seconds before each timed launch and stop at navigation readiness, with a 60-second limit per run. Windows processor times give the system-wide busy fraction over each launch. The test reports unrounded percentages and fails if any average rounds below 100% (less than 99.5%) or any navigation time reaches 5,000 ms. Record competing jobs as well. A fully busy CPU can have very different numbers of runnable threads waiting for time.
 
 For a trusted unpacked Windows preview, pass its directory with `-PreviewFolder`. The package workflow measures three direct launches after the launcher and simulation checks. It reports timings without enforcing a time limit of five seconds on shared runners. Compare the same type of build under similar system load. Check individual runs as well as the median and maximum.
 
