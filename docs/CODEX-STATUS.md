@@ -1695,3 +1695,20 @@ Die Einordnung beschreibt den geprüften Stand. Sie ist kein Beweis der Unerreic
 - Quell- und Dokumentationsprüfungen sowie die sieben Python-Tests bestanden. Messdateien, Testdatenbanken, Protokolle und der vollständige Prüfnachweis bleiben lokal.
 
 Die Ergebnisse gelten für synthetische Eingaben. Der manuelle Windows-Klicktest 12y, unabhängige Messreihen und reale Hardwareprüfungen bleiben offen. Kein Treiber- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
+
+### Gemeinsamer Stand nach Integration von `9711c20`
+
+Der geprüfte Produktstand `bc23dba` enthält auch die Priorisierung nach Aktualität und Wiederholbarkeit. Beim Zusammenführen blieben die neu datierten Messreihen und die getrennte Konfliktdatenbank erhalten. Die gemeinsame Kopie und das zusammengeführte Arbeitsverzeichnis stimmten bis auf die zusammengeführten Statusnotizen überein.
+
+Der Release-Build mit Warnungen als Fehlern und alle 227 Prozessprüfungen liefen erfolgreich. Die erneute Modulmessung mit `tools/check-coverage.ps1` umfasste 7.730 C#-Prüfungen, 2.574 Avalonia-Prüfungen und 13 Neustartphasen. Für die Gesamtsumme zählt der separat gemessene CLI-Lauf von `c07de6a`. Der CLI-Quelltext und die CLI-Prüfprogramme blieben gleich. Die beiden zusätzlichen Bedingungen zur Aktualität und Wiederholbarkeit in `validate-offline.ps1` wurden am gemeinsamen Stand geprüft.
+
+| Modul | Zeilen | Anteil | Zweige | Anteil | Offene Zweige |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 7.373 / 7.434 | 99,18 % | 4.889 / 5.039 | 97,02 % | 150 |
+| Core | 10.659 / 10.695 | 99,66 % | 14.347 / 14.663 | 97,84 % | 316 |
+| History | 679 / 679 | 100,00 % | 448 / 464 | 96,55 % | 16 |
+| J2534 | 1.615 / 1.770 | 91,24 % | 2.235 / 2.491 | 89,72 % | 256 |
+| CLI | 943 / 1.122 | 84,05 % | 1.870 / 2.132 | 87,71 % | 262 |
+| Gesamt | 21.269 / 21.700 | 98,01 % | 23.789 / 24.789 | 95,97 % | 1.000 |
+
+Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und 221 weiterhin offenen Zweigen. Die neue Messung enthält zusätzlich die später ergänzte Profillogik. Alle Ergebnisse sind lokal und ersetzen weder den manuellen Klicktest noch die Erprobung am Fahrzeug.
