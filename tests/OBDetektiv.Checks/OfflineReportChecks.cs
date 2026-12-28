@@ -52,7 +52,29 @@ internal static class OfflineReportChecks
         try { VisitReport.Save(path, input); check(false, "Wrong report suffix"); }
         catch (ArgumentException) { check(!File.Exists(path), "Reject non-HTML destination before writing"); }
 
+        var unread = new VehicleDataSnapshot("simulation", null, null,
+            [new("05", "coolant", "Temperatur <Test>", null, "°C", "no-response", null, null),
+             new("0C", "rpm", "Drehzahl", 750, "1/min", "ok", null, null)],
+            null, [], [], [], [], null, []);
+        var partial = input with { Data = unread, FaultHistory = FaultHistory.Analyze([one]), Service = [services[^1]] };
+        var incomplete = VisitReport.Render(partial);
+        check(incomplete.Contains("Temperatur &lt;Test&gt;</td><td>—</td>") && incomplete.Contains("750 1/min"),
+            "A missing reading stays distinct from a measured number with a unit in the same report");
+        check(!incomplete.Contains("<h2>Fehlercode-Verlauf") && !incomplete.Contains("<h2>Wartung"),
+            "One fault reading and an unknown service date do not establish trends or maintenance status");
+        check(VisitReport.AllCodes(null).Count == 0 &&
+            VisitReport.AllCodes([new("A", false, ["P0128"], ""), new("B", true, ["P0401", "P0401"], "")])
+                .SequenceEqual(["P0401"]), "Unread lists stay excluded when merging duplicate confirmed codes");
+        var saved = Path.Combine(root, "visit.HTML");
+        VisitReport.Save(saved, partial);
+        check(File.ReadAllText(saved) == incomplete, "Mixed-case HTML suffix preserves the complete report");
+
         var sample = Telemetry.MakeDemo(6, true);
+        check(VisitReport.DriveChart(sample with { Frames = [sample.Frames[0]] }) == "",
+            "A single sample cannot form a driving chart");
+        var sparse = sample with { Frames = sample.Frames.Select(f => f with
+            { Values = f.Values.Where(m => m.Id != "speed").ToArray() }).ToArray() };
+        check(VisitReport.DriveChart(sparse) == "", "Omitted speed cannot establish a driving interval");
         string Chart(double speed, double? coolant) => VisitReport.DriveChart(sample with {
             Frames = sample.Frames.Select(f => f with { Values = f.Values.Select(m => m.Id switch {
                 "speed" => m with { Value = speed }, "coolant" => m with { Value = coolant }, _ => m }).ToArray() }).ToArray() });

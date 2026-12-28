@@ -73,6 +73,28 @@ internal static class VisitPersistenceChecks
             loaded.Battery!.Value.Points.SequenceEqual(battery.Points) && loaded.Data!.Value.FreezeFrameDtc == data.FreezeFrameDtc,
             "Fault coverage, measurements, acquisition context and battery curve survive a reload");
         var bytes = VisitCodec.Encode(visit);
+        // Scenario codes need the bounded demo recording and the original source.
+        var maxCodes = Enumerable.Repeat("P0128", 32).ToArray();
+        check(VisitCodec.Decode(VisitCodec.Encode(visit with { ScenarioCodes = maxCodes })).ScenarioCodes?.Count == 32,
+            "The maximum scenario code count survives storage");
+        Reject(() => VisitCodec.Encode(visit with { ScenarioCodes = [.. maxCodes, "P0401"] }), "Excess scenario code");
+        Reject(() => VisitCodec.Encode(visit with { Recording = null }), "No scenario codes without the demo");
+        Reject(() => VisitCodec.Encode(visit with { Recording = new(run, Telemetry.MakeDemo(5)) }),
+            "An unrelated synthetic recording cannot carry ELM scenario codes");
+        Reject(() => VisitCodec.Encode(empty with { Origin = VisitOrigin.Experimental, Recording = new(run, recording) }),
+            "Experimental visits cannot claim a synthetic recording");
+        var firstSection = reading.Sections[0];
+        foreach (var section in new[] { firstSection with { Label = new string('A', 129) },
+            firstSection with { Note = new string('A', 1025) }, firstSection with { Codes = Enumerable.Repeat("P0128", 256).ToArray() },
+            firstSection with { Read = false, Codes = [] } })
+        {
+            var changed = reading with { Sections = [section, .. reading.Sections.Skip(1)] };
+            Reject(() => VisitCodec.Encode(visit with { Faults = new(run, changed) }),
+                "Truncated first list or excessive fault metadata cannot enter the storage format");
+        }
+        var noReadiness = data with { Readiness = null };
+        check(VisitCodec.Decode(VisitCodec.Encode(visit with { Data = new(run, noReadiness) })).Data!.Value.Readiness == null,
+            "Absent readiness stays unknown in a saved visit");
         var json = Encoding.UTF8.GetString(bytes);
         check(loaded.Recording!.Value.Frames.All(f => f.Values.All(x => x.Raw == null)) &&
             loaded.Data!.Value.Values.Concat(loaded.Data.Value.FreezeFrame).All(x => x.Raw == null) &&

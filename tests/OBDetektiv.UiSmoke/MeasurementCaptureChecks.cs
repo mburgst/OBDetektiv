@@ -213,6 +213,14 @@ internal static class MeasurementCaptureChecks
     {
         int attempts = 0;
         var persisted = new CountercheckResources();
+        int updates = 0;
+        var local = new VisitCountercheckSettings(_ => updates++, persisted);
+        local.Limit = new(3);
+        local.ResetCommand.Execute(null);
+        local.ResetCommand.Execute(null);
+        check(local.Scope.Contains("nur für diesen Vergleich") && updates == 2 &&
+            local.Resources == persisted && local.Completion.IsCompletedSuccessfully,
+            "without-a-profile-reset-is-local-and-idempotent");
         var editor = new VisitCountercheckSettings(_ => { }, persisted, (next, expected) =>
         {
             if (++attempts == 1) throw new IOException("Synthetic storage failure");
@@ -220,6 +228,8 @@ internal static class MeasurementCaptureChecks
             persisted = next;
         });
 
+        var notifications = new List<string?>();
+        editor.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
         editor.Limit = new(3);
         editor.Limit = new(10);
         editor.Sources[0].Available = false;
@@ -232,9 +242,16 @@ internal static class MeasurementCaptureChecks
         editor.ResetCommand.Execute(null);
         editor.Close();
         editor.Limit = new(15);
+        editor.RetryCommand.Execute(null);
+        editor.ResetCommand.Execute(null);
         VisitRestartSmoke.WaitUntil(() => editor.Completion.IsCompleted, "pending reset at close");
         check(persisted == new CountercheckResources() && editor.Resources == persisted && attempts == 3,
             "closing-flushes-reset-and-rejects-late-profile-edits");
+        check(notifications.Count(n => n == nameof(editor.Error)) == 2 &&
+            notifications.Count(n => n == nameof(editor.HasError)) == 2 &&
+            notifications.Count(n => n == nameof(editor.Limit)) == 1 &&
+            notifications.Count(n => n == nameof(editor.Sources)) == 1,
+            "bound-profile-surfaces-error-recovery-and-refreshes-both-reset-controls-once");
     }
 
     internal static void Verify(string root, Action<bool, string> check)

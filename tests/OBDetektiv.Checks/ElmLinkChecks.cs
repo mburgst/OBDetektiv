@@ -94,6 +94,28 @@ internal static class ElmLinkChecks
                 expected is >= 11.8m and <= 15.5m ? "within-development-limits" : "voltage-out-of-range"), "Voltage grammar " + value);
         }
         var utc = good.IdentityUtc!.Value;
+        var stored = System.Text.Json.Nodes.JsonNode.Parse(Json(good))!;
+        foreach (var time in new[] { "2026-01-02T03:04:05Z", "2026-01-02T03:04:05.1234567+00:00" })
+        {
+            stored["identityUtc"] = time;
+            stored["voltageUtc"] = time;
+            var parsed = ElmEvidence.Parse(Encoding.UTF8.GetBytes(stored.ToJsonString()));
+            check(parsed.VoltageUtc == DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture),
+                "Explicit UTC capture time survives the offline adapter archive");
+        }
+        foreach (var time in new[] { "2026-01-02T03:04:05", "2026-01-02T03:04:05+01:00", "2026-02-29T03:04:05Z" })
+        {
+            stored["identityUtc"] = time;
+            Reject<InvalidDataException>(() => ElmEvidence.Parse(Encoding.UTF8.GetBytes(stored.ToJsonString())),
+                "Missing zone, non-UTC offset or invalid calendar date cannot establish a capture time");
+        }
+        var invalidId = none with { State = "identity-invalid", Opened = true, Closed = true, IdentityHex = Hex("?>") };
+        var rejected = ElmEvidence.Parse(Encoding.UTF8.GetBytes(Json(invalidId)));
+        check(rejected.Stop && rejected.Identity == null && rejected.Voltage == null && rejected.Phases[1].ReceivedBytes == 2,
+            "An unusable identification reply preserves the byte count without inventing voltage");
+        var unexpected = invalidId with { State = "unexpected-input", InitialHex = Hex("extra>"), IdentityHex = "" };
+        check(ElmEvidence.Parse(Encoding.UTF8.GetBytes(Json(unexpected))).Phases[0] is
+            { Finding: "unklare Eingangsdaten", Attention: true }, "Unsolicited initial bytes require attention");
         check(ElmEvidence.Parse(Encoding.UTF8.GetBytes("\uFEFF" + Json(none))).State == "port-unavailable",
             "BOM accepted without inferring an open connection");
         Reject<InvalidDataException>(() => ElmEvidence.Parse("null"u8), "Null archive");
@@ -104,6 +126,7 @@ internal static class ElmLinkChecks
             string target = Path.Combine(archive.FullName,"evidence.json");
             var unavailable = none with { IdentityUtc=null, VoltageUtc=null };
             foreach (var invalid in new[] {
+                good with { State="identity-invalid" },
                 good with { IdentityUtc=DateTimeOffset.MinValue }, good with { VoltageUtc=DateTimeOffset.MinValue },
                 good with { IdentityUtc=utc.ToOffset(TimeSpan.FromHours(-1)) },
                 good with { VoltageUtc=utc.ToOffset(TimeSpan.FromHours(1)) },

@@ -113,7 +113,11 @@ internal static partial class OfflineWorkflows
         void Repeat(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(view.SavingCheck) && view.SavingCheck && ++submissions == 1)
+            {
+                view.IsGuided = true;
+                check(!view.IsGuided, "manual-save-cannot-switch-to-a-guided-session", view.CheckMessage);
                 view.RecordCheckCommand.Execute("contradicts");
+            }
         }
         view.PropertyChanged += Repeat;
         view.CheckNote = "  Vergleich Öl · Δ  ";
