@@ -24,10 +24,20 @@ public sealed class VisitReportViewModel
     public string PictureHeadline => Picture.Headline;
     // Only what needs attention; the unremarkable points are counted below instead of listed.
     private PictureRow[]? _items;
-    public IReadOnlyList<PictureRow> PictureItems => _items ??= Picture.Priorities.Take(12)
-        .Select(i => new PictureRow(i.Source + " · " + i.Topic, i.Text, i.NextStep is { Length: > 1 } n ? "Nächster Schritt: " + n : "",
-            Avalonia.Media.SolidColorBrush.Parse(i.Level switch { FindingLevel.Abnormal => "#D9534F", FindingLevel.Notice => "#E0A21A", _ => "#3BB273" }),
-            i.Level switch { FindingLevel.Abnormal => "auffällig", FindingLevel.Notice => "beobachten", _ => "unauffällig" })).ToArray();
+    public IReadOnlyList<PictureRow> PictureItems => _items ??= Picture.Priorities.Take(12).Select(PictureLine).ToArray();
+
+    internal static PictureRow PictureLine(PictureItem item)
+    {
+        var (color, label) = item.Level switch
+        {
+            FindingLevel.Abnormal => ("#D9534F", "auffällig"),
+            FindingLevel.Notice => ("#E0A21A", "beobachten"),
+            _ => ("#3BB273", "unauffällig")
+        };
+        return new(item.Source + " · " + item.Topic, item.Text,
+            item.NextStep is { Length: > 1 } next ? "Nächster Schritt: " + next : "",
+            Avalonia.Media.SolidColorBrush.Parse(color), label);
+    }
     public bool PictureHasItems => PictureItems.Count > 0;
     public string PictureEmptyText => PictureHasItems ? "" : Picture.Covered.Count > 0 ? "Nichts, das sofort Aufmerksamkeit braucht." : "Sobald du Fehlerspeicher, Fahrzeugdaten oder Live-Werte liest (oder ein Beispiel ohne Auto lädst), erscheint hier alles in einer Liste, das Dringendste zuerst.";
     public string PictureCoverage => (Picture.Covered.Count > 0 ? "Geprüft: " + string.Join(", ", Picture.Covered) + $". Unauffällig: {Picture.Items.Count(i => i.Level == FindingLevel.Normal)} Prüfpunkte." : "") +

@@ -1866,3 +1866,19 @@ Insgesamt lagen 53 von 60 Starts unter fünf Sekunden. Der Median betrug 3.322 m
 Eine getrennte Instrumentierung zeigte Unterschiede bereits vor dem Konstruktor des Hauptfensters und Wartezeiten der externen Abfrage nach dem ersten Layout. Die Messung schließt beides ein. Alternative Windows-Grafikpfade und ein gemeinsames ReadyToRun-Abbild mit eingebetteter Laufzeit zeigten keine zuverlässige Verbesserung. Beim Wechsel der Buildart übernahm das SDK einmal unpassende Zwischendateien und die EXE beendete sich vor dem ersten Fenster. Für die fünf Serien wurden die ReadyToRun-Zwischendateien vollständig neu erzeugt. Die Messinstrumentierung und die alternativen Buildarten waren nur lokale Versuche. Den Start mit großer Historie, die erste Nutzung umfangreicher Unterseiten und weitere Rechner separat prüfen.
 
 **Verifikation** · .NET SDK 10.0.116, `dotnet restore OBDetektiv.slnx`, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 235 Schritte einschließlich 13 Neustartphasen, 8.224 C#-Prüfungen und 2.642 UI-Prüfungen. Die zusätzlichen UI-Tests bestätigen, dass der erste Klick und die erste Tasteneingabe die Schaltfläche jeweils genau einmal auslösen und die Priorität wiederhergestellt ist. Keine Hardwarezugriffe.
+
+## 29.12.2026 · Offline-Prüfung der 503 offenen Zweige
+
+Ausgangspunkt ist die Windows-Messung zu `7fe7bc0` mit 24.562 von 25.065 Zweigen in fünf Modulen. Die Prüfung umfasst auch die Zweige ohne eigene LCOV-Zeile. Wo mehrere Bedingungen dasselbe Sprungziel haben, prüfen separate Fehleingaben die Reaktion. Zusammengeführte Bedingungen verändern die Gesamtzahl. Die Messregeln blieben unverändert.
+
+Unter Windows bestand `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror` ohne Warnungen. Der letzte lokale Einzeltest umfasste 8.298 C#-Prüfungen. Dazu kamen 179 CLI-Vertragsprüfungen, 2.744 Desktop-Prüfungen und 13 Neustartphasen. Die CLI lieferte den Status und bestand `elm-live-lab suite`. Sie verweigerte eine ungebundene Routenabfrage vor dem Gerätezugriff.
+
+Der [Windows-Lauf zu `550a355`](https://github.com/mburgst/OBDetektiv/actions/runs/52406173266/job/162106576230) maß 24.643 von 25.025 Zweigen (98,47 %). Davon entfielen 5.024 von 5.105 auf den Desktop. Die Zahl der offenen Zweige sank von 503 auf 382. Die Bibliotheken stimmen in beiden Messungen je Datei überein. Für zehn offene Zweige ohne einzelne LCOV-Zeile ergänzen die lokalen Coverlet-Daten die Zuordnung.
+
+Im Ubuntu-Lauf zu `550a355` konnte ein schneller Datenbankzugriff vor der Bearbeitung des Entwurfs enden. Der Test startet jetzt den Terminwechsel bei einer ausstehenden automatischen Sicherung und kontrolliert den zuletzt geschriebenen Text zusätzlich in SQLite. Beide lokalen Nachläufe bestanden mit je 2.746 Desktop-Prüfungen.
+
+`pwsh -NoProfile -File ./tools/check-coverage.ps1` maß in Core, Desktop, History und J2534 zusammen 22.589 von 22.919 Zweigen (98,56 %). Die zwölf zusätzlichen Negativbeispiele im C#-Einzeltest prüfen gemeinsam gezählte Fehlerziele. Für den Vergleich über alle fünf Module zählt die Windows-CI mit `-IncludeCli` auch die separaten CLI-Prozesse.
+
+Eine blockierte Sicherung hinterlässt keine temporäre Datei. Die Versionsprüfung hält den Taktgeber der Demo an, während die Aufzeichnung aktiv bleibt. So kann während des Lesens keine neue Probe die gewählte Version überholen. Beim Wiederöffnen dürfen neue Fahrzeugdaten den früheren Fehlerspeicher im Werkstattbericht nicht ergänzen.
+
+Sperrkonflikte und verwaiste Sperren wurden mit lokalen Testthreads geprüft, Gerätestatus und Registrierungen mit synthetischen Einträgen. Der installierte Treiber, die tatsächliche Freigabe nach Abbruch und der Q5 bleiben getrennte, freigabepflichtige Prüfungen. Bei weiteren Änderungen zuerst prüfen, welche bisher ausgeschlossenen Zustände neue Datenformate oder Laborfälle erreichbar machen.

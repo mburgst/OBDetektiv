@@ -170,7 +170,10 @@ internal static class CommandHelp
         ]),
     ];
 
-    public static void Show(string[] args)
+    public static void Show(string[] args) =>
+        Write(args, Console.IsOutputRedirected, Console.OpenStandardOutput, Console.Out);
+
+    internal static void Write(string[] args, bool redirected, Func<Stream> openPipe, TextWriter console)
     {
         if (args.Length > 2) throw new ArgumentException("help [COMMAND]");
         var command = args.ElementAtOrDefault(1);
@@ -178,10 +181,10 @@ internal static class CommandHelp
             command == null || line.Split(' ')[0] == command).ToArray())).Where(g => g.Lines.Length > 0).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Unbekannter Befehl für Hilfe.");
         // Pipes must not inherit the Windows console's legacy code page.
-        using var pipe = Console.IsOutputRedirected
-            ? new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false), leaveOpen: true)
+        using var pipe = redirected
+            ? new StreamWriter(openPipe(), new System.Text.UTF8Encoding(false), leaveOpen: true)
             : null;
-        var output = pipe ?? Console.Out;
+        var output = pipe ?? console;
         output.WriteLine($"OBDetektiv {AppVersion.Value} · JSON-Ausgabe, Fehler auf stderr · help [COMMAND]");
         foreach (var group in selected)
         {

@@ -10,6 +10,7 @@
 - **Standtest-Simulation** · Ein späterer erwarteter Stopp kann eine widersprüchliche erste Adapterprobe nicht mehr verdecken.
 - **Import und Desktop** · Elf Lesewege nutzen dieselbe begrenzte Momentaufnahme. Wächst oder schrumpft eine Datei beim Einlesen, bricht der Import ab. Der Desktop verwirft auch dann eine verspätete Antwort, wenn sich die Treiberregistrierung unter derselben Kennung geändert hat.
 - **Offline-Tests** · Die neue CLI-Suite prüft Bestätigungen, Bindungen, Messgrenzen, serielle Rahmen und die Verarbeitung von Antworten im Speicher. Die Windows-Prüfung zählt alle fünf Module zusammen. Die [Zweigprüfung](CODEX-STATUS.md) dokumentiert die Grenzen der Simulation.
+- **Offline-Sonderfälle** · Neue Prüfungen simulieren eine belegte oder verwaiste Adaptersperre, verschwindende Treibereinträge, unvollständige Gateway-Antworten und ungültige Messwertlisten. Ein Neustarttest stellt sicher, dass ein später erfasster Freeze Frame im Werkstattbericht nicht einem früher gelesenen Fehlerspeicher zugeordnet wird.
 - **Testprofile und Prozessfehler** · Die C#-Prüfungen verwenden einen eigenen temporären Datenordner. Die Tests prüfen die Zuordnung eines Timeouts zum Prozessjournal, fehlerhafte Statusprozesse mit gültiger Ausgabe und den Erhalt der beim Desktopstart vorgegebenen Prozesspriorität.
 
 - **Lokale Belegdateien** · OBDetektiv weist Windows-Freigabepfade und benannte Datenströme auch unter Linux zurück.

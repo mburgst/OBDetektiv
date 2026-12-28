@@ -94,6 +94,17 @@ internal static class WorkerProtocol
         return result.Output;
     }
 
+    internal static TimeSpan Timeout(string operation) =>
+        TimeSpan.FromSeconds(operation == "_elm-faults-worker" ? ElmFaults.WorkerSeconds : 25);
+
+    internal static string Output(WorkerResult result, string operation, string id, string[]? options, string? output)
+    {
+        string json = RequireSuccess(result);
+        if (operation != "_elm-faults-worker") return SnapshotOutput(json, output);
+        if (options is not [var binding, ..]) throw new InvalidDataException("ELM-Bindung fehlt.");
+        return ReportJson.Serialize(ElmFaults.ParseWorker(json, new(id, binding)));
+    }
+
     public static string SnapshotOutput(string json, string? output)
     {
         if (output is not null)

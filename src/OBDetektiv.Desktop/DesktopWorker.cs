@@ -6,6 +6,7 @@ namespace OBDetektiv.Desktop;
 // simulated responses to an executable between a status check and a request.
 internal interface IDesktopWorker
 {
+    (bool Supported, IReadOnlyList<Driver> Entries) DiscoverDrivers();
     Task<GatewayRehearsalReport> RehearseGatewayAsync(string path, string architecture, CancellationToken token);
     Task<WorkerStartup> InspectAsync(string path, string architecture, CancellationToken token, bool requireElm, bool requireEcuBinding);
     Task CheckAsync(string path, string architecture, CancellationToken token,
@@ -17,6 +18,9 @@ internal interface IDesktopWorker
 
 internal sealed class DesktopWorker : IDesktopWorker
 {
+    public (bool Supported, IReadOnlyList<Driver> Entries) DiscoverDrivers() =>
+        (OperatingSystem.IsWindows(), Drivers.Discover());
+
     public Task<GatewayRehearsalReport> RehearseGatewayAsync(string path, string architecture, CancellationToken token) =>
         GatewayRehearsal.RunAsync(path, architecture, "ok", token);
 

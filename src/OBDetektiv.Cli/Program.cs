@@ -45,16 +45,9 @@ int Run(string[] args)
         ConsoleCancelEventHandler handler=(_,e)=>{e.Cancel=true;cancellation.Cancel();};
         Console.CancelKeyPress+=handler;
         WorkerResult result;
-        bool elmFaults=operation=="_elm-faults-worker";
-        try{result=ProbeWorker.RunAsync(exe,workerArgs,TimeSpan.FromSeconds(elmFaults?ElmFaults.WorkerSeconds:25),cancellation.Token).GetAwaiter().GetResult();}
-        finally{Console.CancelKeyPress-=handler;}
-        var json = WorkerProtocol.RequireSuccess(result);
-        if (elmFaults)
-        {
-            Print(ElmFaults.ParseWorker(json, new(id, probeOptions![0])));
-            return;
-        }
-        Console.WriteLine(WorkerProtocol.SnapshotOutput(json, output));
+        try { result=ProbeWorker.RunAsync(exe,workerArgs,WorkerProtocol.Timeout(operation),cancellation.Token).GetAwaiter().GetResult(); }
+        finally { Console.CancelKeyPress-=handler; }
+        Console.WriteLine(WorkerProtocol.Output(result, operation, id, probeOptions, output));
     }
 
     switch(args[0]) {
@@ -161,7 +154,7 @@ int Run(string[] args)
             {
                 var runs=GraCycleLab.Cases.Select(c=>new {c.Id,passed=GraCycleLab.Passed(c.Id,GraCycleLab.Run(c.Id))}).ToArray();
                 Print(new {source="simulation",passed=runs.Count(r=>r.passed),total=runs.Length,runs});
-                if(runs.Any(r=>!r.passed))return 1;
+                return CliOutcome.Lab(runs.All(r => r.passed));
             }
             else throw new ArgumentException("gra-cycle list | suite | sample SCENARIO A|B | demo SCENARIO | compare A.json B.json | html A.json B.json NEW.html | pack CAPTURE CATALOG PROFILE ID working|failed|unknown VOLTS NEW_FILE");
             break;
@@ -176,7 +169,7 @@ int Run(string[] args)
             {
                 var runs=StandTestLab.Cases.Select(s=>StandTestLab.Run(s.Id)).ToArray();
                 Print(new {source="simulation",passed=runs.Count(s=>s.Passed),total=runs.Length,runs});
-                if(runs.Any(s=>!s.Passed))return 1;
+                return CliOutcome.Lab(runs.All(s => s.Passed));
             }
             else throw new ArgumentException("stand-lab list | run SCENARIO | suite");
             break;
@@ -193,7 +186,7 @@ int Run(string[] args)
             {
                 var runs = GraLab.Scenarios.Select(s => new { s.Id, passed = GraLab.Passed(s.Id, GraLab.Run(s.Id)) }).ToArray();
                 Print(new { source = "simulation", passed = runs.Count(r => r.passed), total = runs.Length, runs });
-                if (runs.Any(x => !x.passed)) return 1;
+                return CliOutcome.Lab(runs.All(x => x.passed));
             }
             else throw new ArgumentException("gra-lab list | run SCENARIO | capture SCENARIO | definitions | suite");
             break;
@@ -213,7 +206,7 @@ int Run(string[] args)
             {
                 var runs = ElmLab.Scenarios.Select(x => ElmLab.Run(x.Id)).ToArray();
                 Print(new { source = "simulation", passed = runs.Count(r => r.Passed), total = runs.Length, runs });
-                if (runs.Any(x => !x.Passed)) return 1;
+                return CliOutcome.Lab(runs.All(x => x.Passed));
             }
             else throw new ArgumentException("elm-lab list | run SCENARIO | capture SCENARIO | suite");
             break;
@@ -224,7 +217,7 @@ int Run(string[] args)
                 var trials=ElmFaultLab.Names.Select(ElmFaultLab.Run).ToArray();
                 Print(new {source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),
                     cases=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.Stage,t.Result.State})});
-                if(trials.Any(t=>!t.Passed))return 1;
+                return CliOutcome.Lab(trials.All(t => t.Passed));
             }
             else throw new ArgumentException("elm-fault-lab suite | run SCENARIO");
             break;
@@ -246,13 +239,13 @@ int Run(string[] args)
         case "battery-lab":
             if(args is [_,"list"])Print(ElmBatteryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
             else if(args is [_,"run",var batScenario]){var bt=ElmBatteryLab.Run(batScenario);Print(new{bt.Scenario,bt.Passed,bt.Result.State,bt.Result.Message,bt.Result.Findings,points=bt.Result.Points.Count});}
-            else if(args is [_,"suite"]){var bts=ElmBatteryLab.Scenarios.Select(s=>ElmBatteryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=bts.Length,passed=bts.Count(t=>t.Passed),trials=bts.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});if(bts.Any(t=>!t.Passed))return 1;}
+            else if(args is [_,"suite"]){var bts=ElmBatteryLab.Scenarios.Select(s=>ElmBatteryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=bts.Length,passed=bts.Count(t=>t.Passed),trials=bts.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});return CliOutcome.Lab(bts.All(t => t.Passed));}
             else throw new ArgumentException("battery-lab list | run SCENARIO | suite");
             break;
         case "elm-data-lab":
             if(args is [_,"list"])Print(ElmDataLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
             else if(args is [_,"run",var dataScenario])Print(ElmDataLab.Run(dataScenario));
-            else if(args is [_,"suite"]){var trials=ElmDataLab.Scenarios.Select(s=>ElmDataLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),trials=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});if(trials.Any(t=>!t.Passed))return 1;}
+            else if(args is [_,"suite"]){var trials=ElmDataLab.Scenarios.Select(s=>ElmDataLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),trials=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.State})});return CliOutcome.Lab(trials.All(t => t.Passed));}
             else if(args is [_,"review",var dataLab])Print(VehicleDataAnalysis.Analyze(ElmDataLab.Run(dataLab).Result.Data??throw new InvalidDataException("Keine Daten.")));
             else throw new ArgumentException("elm-data-lab list | run SCENARIO | review SCENARIO | suite");
             break;
@@ -280,7 +273,7 @@ int Run(string[] args)
         case "history-lab":
             if(args is [_,"list"])Print(VehicleHistoryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
             else if(args is [_,"run",var histScenario]){var ht=VehicleHistoryLab.Run(histScenario);Print(new{ht.Id,ht.Passed,summary=VehicleHistory.Summary(ht.Result),ht.Result.Findings,ht.Result.Trends});}
-            else if(args is [_,"suite"]){var hts=VehicleHistoryLab.Scenarios.Select(s=>VehicleHistoryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=hts.Length,passed=hts.Count(t=>t.Passed),trials=hts.Select(t=>new{t.Id,t.Passed,summary=VehicleHistory.Summary(t.Result).Text})});if(hts.Any(t=>!t.Passed))return 1;}
+            else if(args is [_,"suite"]){var hts=VehicleHistoryLab.Scenarios.Select(s=>VehicleHistoryLab.Run(s.Id)).ToArray();Print(new{source="simulation",total=hts.Length,passed=hts.Count(t=>t.Passed),trials=hts.Select(t=>new{t.Id,t.Passed,summary=VehicleHistory.Summary(t.Result).Text})});return CliOutcome.Lab(hts.All(t => t.Passed));}
             else throw new ArgumentException("history-lab list | run SZENARIO | suite");
             break;
         case "readiness-guide":
@@ -320,7 +313,7 @@ int Run(string[] args)
                 var trials=ElmLiveLab.Names.Select(ElmLiveLab.Run).ToArray();
                 Print(new{source="simulation",total=trials.Length,passed=trials.Count(t=>t.Passed),
                     cases=trials.Select(t=>new{t.Scenario,t.Passed,t.Result.State,t.Result.CompleteSamples})});
-                if(trials.Any(t=>!t.Passed))return 1;
+                return CliOutcome.Lab(trials.All(t => t.Passed));
             }
             else throw new ArgumentException("elm-live-lab list | run SCENARIO | suite");
             break;
@@ -373,17 +366,17 @@ int Run(string[] args)
             break;
         case "probe-lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",scenarios=VirtualProbeLab.Scenarios});
-            else if(args.Length==3&&args[1]=="run"){var run=VirtualProbeLab.Run(args[2]);Print(run);if(!run.MatchesExpectation)return 1;}
-            else if(args.Length==2&&args[1]=="suite"){var suite=VirtualProbeLab.Suite();Print(new{source="simulation",passed=suite.Count(x=>x.MatchesExpectation),total=suite.Count,runs=suite});if(suite.Any(x=>!x.MatchesExpectation))return 1;}
+            else if(args.Length==3&&args[1]=="run"){var run=VirtualProbeLab.Run(args[2]);Print(run);return CliOutcome.Lab(run.MatchesExpectation);}
+            else if(args.Length==2&&args[1]=="suite"){var suite=VirtualProbeLab.Suite();Print(new{source="simulation",passed=suite.Count(x=>x.MatchesExpectation),total=suite.Count,runs=suite});return CliOutcome.Lab(suite.All(x => x.MatchesExpectation));}
             else throw new ArgumentException("probe-lab list | probe-lab run SCENARIO | probe-lab suite");break;
         case "lifecycle-lab":
-            if(args.Length==2&&args[1]=="suite"){var lifecycle=VirtualLifecycleLab.Suite();Print(new{source="simulation",passed=lifecycle.Count(x=>x.MatchesExpectation),total=lifecycle.Count,runs=lifecycle});if(lifecycle.Any(x=>!x.MatchesExpectation))return 1;}
-            else if(args.Length==3&&args[1]=="run"){var lifecycle=VirtualLifecycleLab.Run(args[2]);Print(lifecycle);if(!lifecycle.MatchesExpectation)return 1;}
-            else throw new ArgumentException("lifecycle-lab suite | lifecycle-lab run SCENARIO");break;
+            if(args.Length==2&&args[1]=="suite"){var lifecycle=VirtualLifecycleLab.Suite();Print(new{source="simulation",passed=lifecycle.Count(x=>x.MatchesExpectation),total=lifecycle.Count,runs=lifecycle});return CliOutcome.Lab(lifecycle.All(x => x.MatchesExpectation));}
+            else if(args.Length==3&&args[1]=="run"){var lifecycle=VirtualLifecycleLab.Run(args[2]);Print(lifecycle);return CliOutcome.Lab(lifecycle.MatchesExpectation);}
+            else throw new ArgumentException("lifecycle-lab suite | lifecycle-lab run SCENARIO");
         case "adapter-lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",scenarios=VirtualAdapterLab.Scenarios});
-            else if(args.Length==3&&args[1]=="run"){var adapterRun=VirtualAdapterLab.Run(args[2]);Print(adapterRun);if(!adapterRun.MatchesExpectation)return 1;}
-            else if(args.Length==2&&args[1]=="suite"){var adapterSuite=VirtualAdapterLab.Suite();Print(new{source="simulation",passed=adapterSuite.Count(r=>r.MatchesExpectation),total=adapterSuite.Count,runs=adapterSuite});if(adapterSuite.Any(r=>!r.MatchesExpectation))return 1;}
+            else if(args.Length==3&&args[1]=="run"){var adapterRun=VirtualAdapterLab.Run(args[2]);Print(adapterRun);return CliOutcome.Lab(adapterRun.MatchesExpectation);}
+            else if(args.Length==2&&args[1]=="suite"){var adapterSuite=VirtualAdapterLab.Suite();Print(new{source="simulation",passed=adapterSuite.Count(r=>r.MatchesExpectation),total=adapterSuite.Count,runs=adapterSuite});return CliOutcome.Lab(adapterSuite.All(r => r.MatchesExpectation));}
             else throw new ArgumentException("adapter-lab list | adapter-lab run SCENARIO | adapter-lab suite");break;
         case "telemetry-lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",scenarios=VirtualTelemetryLab.Scenarios});
@@ -401,8 +394,8 @@ int Run(string[] args)
             }else throw new ArgumentException("vehicle-lab list | vehicle-lab run SCENARIO [CHECK ...] | vehicle-lab dossier SCENARIO [CHECK ...]");break;
         case "lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",operations=VirtualEcuLab.Operations,scenarios=VirtualEcuLab.Scenarios});
-            else if(args.Length==4&&args[1]=="run"){var run=VirtualEcuLab.Run(args[2],args[3]);Print(run);if(!run.MatchesExpectation)return 1;}
-            else if(args.Length==2&&args[1]=="suite"){var suite=VirtualEcuLab.Suite();Print(new{source="simulation",passed=suite.Count(r=>r.MatchesExpectation),total=suite.Count,runs=suite});if(suite.Any(r=>!r.MatchesExpectation))return 1;}
+            else if(args.Length==4&&args[1]=="run"){var run=VirtualEcuLab.Run(args[2],args[3]);Print(run);return CliOutcome.Lab(run.MatchesExpectation);}
+            else if(args.Length==2&&args[1]=="suite"){var suite=VirtualEcuLab.Suite();Print(new{source="simulation",passed=suite.Count(r=>r.MatchesExpectation),total=suite.Count,runs=suite});return CliOutcome.Lab(suite.All(r => r.MatchesExpectation));}
             else throw new ArgumentException("lab list | lab run OP SCENARIO | lab suite");break;
         case "workflow-review": if(args.Length!=3)throw new ArgumentException("workflow-review PACKAGE CASE");Print(DeclarativeWorkflow.Review(DeclarativeWorkflow.Load(args[1]),DiagnosticDossier.Load(args[2])));break;
         case "workflow-validate": if(args.Length!=2)throw new ArgumentException("workflow-validate PACKAGE");Print(DeclarativeWorkflow.Load(args[1]));break;
@@ -450,7 +443,7 @@ int Run(string[] args)
                     RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
                     args.Length==3 ? args[2] : "ok",cancelGateway.Token).GetAwaiter().GetResult();
                 Print(test);
-                return test.State is "simulated" or "supply-stop" or "read-timeout" or "unexpected-id" or "cleanup-unconfirmed" ? 0 : 1;
+                return CliOutcome.Gateway(test.State);
             }
             finally { Console.CancelKeyPress-=handler; }
         }
@@ -553,8 +546,11 @@ int Run(string[] args)
         case "dtc-info": if(args.Length!=2)throw new ArgumentException("dtc-info CODE");Print(DtcCatalog.Describe(args[1].Trim().ToUpperInvariant()));break;
         case "dtc-decode": if(args.Length!=2)throw new ArgumentException("dtc-decode HEX (ISO-TP Nutzdaten)");Print(ObdFaults.ParseHex(args[1]));break;
         case "workshop-html": if(args.Length!=3)throw new ArgumentException("workshop-html SIGNAL-CSV OUTPUT.html");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");var evidence=SignalMatrix.Analyze(File.ReadAllText(args[1]));WorkshopHtml.Save(args[2],"Tempomat · manuelle Auswertung",evidence.Source,ReportJson.Serialize(evidence));Print(new{source=evidence.Source,path=args[2]});break;
-        case "support-info": if(args.Length!=1)throw new ArgumentException("support-info");Print(new{schema="autodiag.support-info.v1",version=AppVersion.Value,platform=OperatingSystem.IsWindows()?"Windows":OperatingSystem.IsLinux()?"Linux":OperatingSystem.IsMacOS()?"macOS":"Other",architecture=RuntimeInformation.ProcessArchitecture.ToString(),nativeMessageSize=StandardObd.NativeMessageSize,operationalLogging=OperationalLog.Enabled,liveScope="experimental",privacy="review-before-sharing; no raw data or device identifiers"});break;
-        case "driver-check": if(args.Length!=2)throw new ArgumentException("driver-check DRIVER");Print(DriverInspection.Inspect(Drivers.Discover().SingleOrDefault(x=>x.Id==args[1])??throw new ArgumentException("Treiber nicht gefunden.")));break;
+        case "support-info": if(args.Length!=1)throw new ArgumentException("support-info");Print(new{schema="autodiag.support-info.v1",version=AppVersion.Value,platform=CliOutcome.Platform(RuntimeInformation.IsOSPlatform),architecture=RuntimeInformation.ProcessArchitecture.ToString(),nativeMessageSize=StandardObd.NativeMessageSize,operationalLogging=OperationalLog.Enabled,liveScope="experimental",privacy="review-before-sharing; no raw data or device identifiers"});break;
+        case "driver-check":
+            if(args.Length!=2) throw new ArgumentException("driver-check DRIVER");
+            Print(DriverInspection.Inspect(CliOutcome.Driver(Drivers.Discover(), args[1])));
+            break;
         case "driver-file-check":
             if(args.Length is not (2 or 4)||args.Length==4&&args[2]!="--sha256")throw new ArgumentException("driver-file-check FILE [--sha256 HASH]");
             var expected=args.ElementAtOrDefault(3);
@@ -616,4 +612,8 @@ try
     }
     return Run(args);
 }
-catch(Exception ex){Console.Error.WriteLine(ReportJson.Serialize(new {error=ex.Message,type=ex.GetType().Name,details=ex is AggregateException aggregate?aggregate.Flatten().InnerExceptions.Select(e=>e.Message).Take(8).ToArray():Array.Empty<string>()}));return 1;}
+catch (Exception ex)
+{
+    Console.Error.WriteLine(CliOutcome.Error(ex));
+    return 1;
+}

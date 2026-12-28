@@ -297,6 +297,10 @@ internal static class VisitRestartSmoke
             vm.ElmLiveSimulateCommand.Execute("drive-boost-ok");
             Check(!vm.VisitInput().FaultsMatchRecording && !vm.VisitInput().DataMatchRecording,
                 "new measurements do not absorb older evidence");
+            vm.ActiveVisit.Data = ElmDataLab.Run("mil-on").Result.Data;
+            Check(vm.ActiveVisit.Data?.FreezeFrameDtc != null && !vm.ActiveVisit.FaultsMatchData &&
+                vm.WorkshopText() is { Length: >0 } note && !note.Contains("Freeze Frame:"),
+                "workshop note never attributes a later freeze frame to the earlier fault reading");
         }
     }
 

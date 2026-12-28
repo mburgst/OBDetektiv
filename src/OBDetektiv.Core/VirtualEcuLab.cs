@@ -17,7 +17,6 @@ public static class VirtualEcuLab
     public static VirtualRun Run(string operation,string scenario)
     {
         var op=UdsRead.ParseOperation(operation);
-        var spec=Scenarios.SingleOrDefault(x=>x.Id==scenario)??throw new ArgumentException("Unbekanntes Laborszenario.");
         if(scenario=="empty-faults"&&op!=UdsReadOperation.FaultStatus)throw new ArgumentException("empty-faults nur für faults.");
         var good=UdsRead.Demo(op,"positive").Reply.Hex;
         var service=UdsRead.Request(op)[0];
@@ -31,6 +30,9 @@ public static class VirtualEcuLab
             "truncated"=>[new(20,UdsRead.Demo(op,"truncated").Reply.Hex)],"malformed-hex"=>[new(20,"ZZ")],"unrelated"=>[new(10,unrelated)],
             "wrong-then-right"=>[new(10,unrelated),new(30,good)],"empty-faults"=>[new(15,"59020F")],
             _=>throw new ArgumentException("Unbekanntes Laborszenario.")};
+        // The script rejects unknown names. Every accepted script must also
+        // have exactly one published expectation in the simulation catalogue.
+        var spec=Scenarios.Single(x=>x.Id==scenario);
         var result=OfflineUdsTrace.Evaluate(op,new ScriptedReadTransport(replies));
         var final=result.Final is {} f?f with {Source="simulation",Route="synthetic",CapturedAt=DateTimeOffset.UnixEpoch,
             Identity=f.Identity is {} i?i with{Source="simulation"}:null,Faults=f.Faults is {} d?d with{Source="simulation"}:null}:null;

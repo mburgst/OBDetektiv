@@ -56,7 +56,21 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
         ThemeCommand=new ActionCommand(_=>ThemeIndex=Application.Current?.ActualThemeVariant==ThemeVariant.Dark?1:0);
         ResetCommand=new ActionCommand(_=>Reset());NextCommand=new ActionCommand(_=>{if(Progress<CruiseSession.Steps.Count)_session.Capture(CruiseSession.Steps[Progress].Id);Update();});
         AllCommand=new ActionCommand(_=>{foreach(var step in CruiseSession.Steps)_session.Capture(step.Id);Update();});
-        DriversCommand=new ActionCommand(_=>{if(HardwareBusy)return;try{DriverList=Drivers.Discover();SelectedDriver=null;ConfirmHardware=false;DriverStatus=!OperatingSystem.IsWindows()?"Treibererkennung nur unter Windows.":$"{DriverList.Count} registrierte J2534-Einträge (nicht zwingend angeschlossen).";}catch(Exception ex){DriverList=[];SelectedDriver=null;DriverStatus=ex.Message;}});
+        DriversCommand = new ActionCommand(_ =>
+        {
+            if (HardwareBusy) return;
+            try
+            {
+                var scan = _worker.DiscoverDrivers();
+                DriverList = scan.Entries;
+                DriverStatus = scan.Supported
+                    ? $"{DriverList.Count} registrierte J2534-Einträge (nicht zwingend angeschlossen)."
+                    : "Treibererkennung nur unter Windows.";
+            }
+            catch (Exception ex) { DriverList = []; DriverStatus = ex.Message; }
+            SelectedDriver = null;
+            ConfirmHardware = false;
+        });
         SaveCommand=new ActionCommand(_=>{try{DiagnosticDossier.SaveNewText(DesktopFiles.PrepareExport(ReportPath), ReportJson.Serialize(_session.Report()));RefreshReport();ReportStatus="Demo-Bericht gespeichert: "+ReportPath;}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
         LoadCommand=new ActionCommand(_=>{try{ReportText=ReportJson.Serialize(ReportJson.Load(ReportPath));ReportStatus="Replay: importierter Demo-Bericht, aktuelle Sitzung unverändert.";}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
         RefreshReportCommand = new ActionCommand(_ => RefreshReport());
