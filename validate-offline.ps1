@@ -209,6 +209,19 @@ Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--a
 # Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
 $taskDb = Join-Path $visitRoot 'capture.db'
 $taskId = Read-Utf8File (Join-Path $visitRoot 'capture.id')
+$noSeriesId = Read-Utf8File (Join-Path $visitRoot 'no-series.id')
+Invoke-OfflineCheck 'visit-no-series' ($cli + @('history','compare-visit','-',$noSeriesId,'1','2','--maneuvers','--db',$taskDb)) 1
+$noSeries = Read-Utf8File (Join-Path $logDir 'visit-no-series.stderr.txt') | ConvertFrom-Json
+if ($noSeries.type -ne 'InvalidOperationException' -or $noSeries.error -notmatch 'Messreihe') {
+    throw 'A revision with only notes cannot establish a maneuver comparison.'
+}
+$simulatedHtml = Join-Path $logDir 'capture-report.html'
+Invoke-OfflineCheck 'visit-simulated-capture' ($cli + @('visit-report',$simulatedHtml,'--live',(Join-Path $visitRoot 'capture.json')))
+$simulatedReport = Read-Utf8File (Join-Path $logDir 'visit-simulated-capture.stdout.txt') | ConvertFrom-Json
+if (!$simulatedReport.simulated -or !$simulatedReport.live -or $simulatedReport.faults -or
+    (Read-Utf8File $simulatedHtml) -notmatch 'SIMULATION') {
+    throw 'The ELM example alone must mark both report outputs as simulated without a fault reading.'
+}
 $taskList = @('history','visit-recurrences','-',$taskId,'--db',$taskDb)
 Invoke-OfflineCheck 'capture-list' ($cli + $taskList)
 $tasks = Read-Utf8File (Join-Path $logDir 'capture-list.stdout.txt') | ConvertFrom-Json

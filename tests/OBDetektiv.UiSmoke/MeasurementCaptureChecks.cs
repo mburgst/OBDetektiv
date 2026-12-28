@@ -35,6 +35,13 @@ internal static class MeasurementCaptureChecks
         for (int i = 0; i < 3; i++)
             store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), Recording(i, false)) }, i);
         File.WriteAllText(Path.Combine(root, "capture.id"), visit.Id.ToString("N"));
+        // Keep the notes-only revision separate from the three observations used for recurrence.
+        var notesOnly = visit with { Id = Guid.NewGuid(), Notes = "Ohne Messreihe" };
+        store.SaveVisit(notesOnly, 0);
+        store.SaveVisit(notesOnly with { Recording = new(Guid.NewGuid(), Recording(0, false)) }, 1);
+        if (store.InspectVisitVersions(notesOnly.Id, null, 1, 2).Maneuvers != null)
+            throw new InvalidOperationException("The first revision cannot supply a maneuver comparison.");
+        File.WriteAllText(Path.Combine(root, "no-series.id"), notesOnly.Id.ToString("N"));
         Telemetry.SaveNew(Recording(4, true), Path.Combine(root, "capture.json"));
         Telemetry.SaveNew(Recording(5, false), Path.Combine(root, "partial.json"));
         var report = store.ReviewVisitManeuvers(visit.Id, null);
