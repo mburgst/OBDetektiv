@@ -1,17 +1,23 @@
 # Windows-only. Starts only the local desktop, using a fresh empty profile per run.
 #Requires -Version 5.1
-[CmdletBinding()]
-param([ValidateRange(1,20)][int]$Runs=5, [switch]$RegularBuild)
+[CmdletBinding(DefaultParameterSetName='Local')]
+param(
+    [ValidateRange(1,20)][int]$Runs=5,
+    [Parameter(ParameterSetName='Local')][switch]$RegularBuild,
+    [Parameter(Mandatory, ParameterSetName='Package')][string]$PreviewFolder
+)
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows UI Automation required.' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $root = Split-Path $PSScriptRoot
-$relative = 'artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe'
-if ($RegularBuild) {
+$folder = Join-Path $root 'artifacts\desktop-local\win-x64'
+if ($PreviewFolder) {
+    $folder = $PreviewFolder
+} elseif ($RegularBuild) {
     $tfm = ([xml](Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.TargetFramework
-    $relative = "src\OBDetektiv.Desktop\bin\Release\$tfm\OBDetektiv.Desktop.exe"
+    $folder = Join-Path $root "src\OBDetektiv.Desktop\bin\Release\$tfm"
 }
-$exe = (Resolve-Path -LiteralPath (Join-Path $root $relative)).Path
+$exe = (Resolve-Path -LiteralPath (Join-Path $folder 'OBDetektiv.Desktop.exe')).Path
 $tabs = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::TabItem)
 $tabStrip = [System.Windows.Automation.PropertyCondition]::new(

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Start unter Windows x64** · Die Navigation und die Übersicht verwenden kompilierte Datenbindungen. Die Funktionssuche und der Wiederherstellungshinweis entstehen erst beim Einblenden. Die Simulation des virtuellen Fahrzeugs und die JSON-Vorlagen werden erst beim ersten Zugriff berechnet. Auch die Windows-x64-Pakete enthalten jetzt vorkompilierten Desktop-Code.
+
 - **Lokale Sicherungen** · Die schreibgeschützte Prüfung erkennt verletzte Wertebereiche in den Schemata 1 bis 7. Ungültige Datentypen in Kontrollmessungen, auch bei Zeitangaben und Kontext, verhindern das Anlegen einer Sicherung.
 - **Standtest-Simulation** · Ein späterer erwarteter Stopp kann eine widersprüchliche erste Adapterprobe nicht mehr verdecken.
 - **Import und Desktop** · Elf Lesewege nutzen dieselbe begrenzte Momentaufnahme. Wächst oder schrumpft eine Datei beim Einlesen, bricht der Import ab. Der Desktop verwirft auch dann eine verspätete Antwort, wenn sich die Treiberregistrierung unter derselben Kennung geändert hat.

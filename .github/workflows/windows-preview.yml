@@ -99,6 +99,13 @@ jobs:
       - name: Summary
         run: |
           "**$(Split-Path $env:ZIP -Leaf)** passed all package checks.`n`nSHA-256 ``$env:SHA```n`nCommit $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+      - name: Measure navigation in the tested Windows package
+        run: |
+          $env:DOTNET_ROOT_X64 = "$env:INPUTS\runtime-x64"
+          $folder = Join-Path $env:RUNNER_TEMP 'preview'
+          $results = ./tools/measure-startup.ps1 -PreviewFolder $folder -Runs 3
+          $results | Out-Host
+          $results | Where-Object { $_ -is [string] } >> $env:GITHUB_STEP_SUMMARY
       - name: Create draft release
         if: github.event_name == 'workflow_dispatch' && inputs.create_draft
         env:

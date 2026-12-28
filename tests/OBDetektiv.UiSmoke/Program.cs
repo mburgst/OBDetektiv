@@ -59,6 +59,41 @@ try
     var early = new MainViewModel { ThemeIndex = 1 };
     early.ThemeCommand.Execute(null);
     Check(Application.Current == null && early.ThemeIndex == 0, "theme-fallback-before-app-start");
+    var initialChoices = early.VehicleLabChoices;
+    Check(initialChoices.Count > 0 && early.VehicleLabSelectedCheck == initialChoices[0] &&
+        ReferenceEquals(initialChoices, early.VehicleLabChoices), "vehicle-lab-first-use-selects-and-keeps-first-check");
+    early.ReferenceScanInput = "edited before the tab opened";
+    early.CandidateScanInput = "";
+    early.InventoryInput = "local input";
+    Check(early.ReferenceScanInput == "edited before the tab opened" && early.CandidateScanInput == "" &&
+        early.InventoryInput == "local input", "initial-templates-never-overwrite-existing-input");
+    early.InventoryInput = null!;
+    early.ReferenceScanInput = null!;
+    early.CandidateScanInput = null!;
+    Check(early.InventoryInput == "" && early.ReferenceScanInput == "" && early.CandidateScanInput == "",
+        "cleared-inputs-never-repopulate-from-templates");
+    var scenario = early.VehicleLabSelectedScenario;
+    early.VehicleLabReplaceConfirmed = true;
+    early.VehicleLabSelectedScenario = null;
+    early.VehicleLabRunCommand.Execute(null);
+    Check(early.VehicleLabChoices.Count == 0 && early.VehicleLabSelectedCheck == null &&
+        !early.VehicleLabReplaceConfirmed && early.VehicleLabSummary.Contains("Szenario auswählen"),
+        "missing-scenario-clears-selection-and-consent");
+    early.VehicleLabSelectedScenario = new("unknown-fixture", "unknown");
+    Check(early.VehicleLabChoices.Count == 0 && early.VehicleLabSummary.Contains("Keine gültige Simulation"),
+        "unknown-scenario-stays-empty");
+    early.VehicleLabSelectedScenario = scenario;
+    early.VehicleLabSelectedCheck = initialChoices[0] with { CheckId = "unknown-check" };
+    var unchanged = early.VehicleLabChoices;
+    early.VehicleLabRunCommand.Execute(null);
+    Check(ReferenceEquals(unchanged, early.VehicleLabChoices) && unchanged.Count > 0,
+        "stale-lab-selection-cannot-add-observation");
+    early.VehicleLabResetCommand.Execute(null);
+    Check(early.VehicleLabSelectedCheck == early.VehicleLabChoices[0], "reset-restores-lab-selection");
+    var initialReport = early.ReportText;
+    Check(ReferenceEquals(initialReport, early.ReportText), "initial-demo-report-is-stable");
+    early.NextCommand.Execute(null);
+    Check(early.ReportText != initialReport && early.Progress == 1, "demo-report-reflects-new-observations");
     OfflineWorkflows.StartupCleanup((ok, name) => Check(ok, name));
     OfflineWorkflows.LogUnavailable(dataRoot, (ok, name) => Check(ok, name));
     using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
@@ -82,7 +117,21 @@ try
 
         var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
         Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
-Check(pages.All(p => p.Section("JumpLive")==null && p.Child==null), "section-lookup-keeps-unbuilt-pages-lazy");
+        Check(pages.All(p => p.Section("JumpLive")==null && p.Child==null), "section-lookup-keeps-unbuilt-pages-lazy");
+        var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages).ToArray();
+        Check(panels.Length == 2 && panels.All(p => p.Child is null), "startup-skips-hidden-search-and-recovery");
+        vm.ToggleLauncherCommand.Execute(null); Pump();
+        var search = panels.Single(p => p.Child != null);
+        var input = search.GetLogicalDescendants().OfType<TextBox>().Single();
+        vm.NavigationQuery = "GD101"; Pump();
+        Check(input.IsEffectivelyVisible && input.Text == "GD101" && vm.NavigationChoices.Count > 0,
+            "first-search-opens-with-working-bindings");
+        vm.ToggleLauncherCommand.Execute(null); Pump();
+        vm.ToggleLauncherCommand.Execute(null); Pump();
+        Check(input.IsEffectivelyVisible && input.Text == "GD101" && panels.Count(p => p.Child != null) == 1,
+            "reopening-search-preserves-input-without-building-recovery");
+        vm.NavigationQuery = "";
+        vm.ToggleLauncherCommand.Execute(null); Pump();
         vm.ExpertMode = false; Pump();
         int simpleVisible = VisibleTabs(tabs);
         Check(simpleVisible == MainViewModel.PageCount - MainViewModel.ExpertPages.Count, "simple-view-tabs", simpleVisible.ToString());

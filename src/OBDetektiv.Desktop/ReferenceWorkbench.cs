@@ -5,8 +5,8 @@ namespace OBDetektiv.Desktop;
 public record ReferenceRowView(string Heading,string Details,string NextCheck);
 public sealed partial class MainViewModel
 {
-    private string _referenceScanInput=ReportJson.Serialize(ReferenceScans.Template("carport"));
-    private string _candidateScanInput=ReportJson.Serialize(ReferenceScans.Template("autodiag"));
+    private string? _referenceScanInput;
+    private string? _candidateScanInput;
     private string _referenceScanStatus="Noch kein Vergleich. Nur lokale, manuell zugeordnete Beobachtungen.";
     private IReadOnlyList<ReferenceRowView> _referenceRows=[];
     private ReferenceComparison? _referenceResult;
@@ -21,8 +21,26 @@ public sealed partial class MainViewModel
     public string ReferencePlanText {get=>_referencePlanText;private set{_referencePlanText=value;Notify();}}
     public ICommand ReferencePlanCommand {get;private set;}=null!;
     public ReferenceComparison? CurrentReferenceResult => _referenceResult;
-    public string ReferenceScanInput {get=>_referenceScanInput;set{if(_referenceScanInput==value)return;_referenceScanInput=value??"";Notify();InvalidateReference();}}
-    public string CandidateScanInput {get=>_candidateScanInput;set{if(_candidateScanInput==value)return;_candidateScanInput=value??"";Notify();InvalidateReference();}}
+    public string ReferenceScanInput
+    {
+        get => _referenceScanInput ??= ReportJson.Serialize(ReferenceScans.Template("carport"));
+        set => SetScanInput(ref _referenceScanInput, value, nameof(ReferenceScanInput));
+    }
+
+    public string CandidateScanInput
+    {
+        get => _candidateScanInput ??= ReportJson.Serialize(ReferenceScans.Template("autodiag"));
+        set => SetScanInput(ref _candidateScanInput, value, nameof(CandidateScanInput));
+    }
+
+    private void SetScanInput(ref string? input, string value, string name)
+    {
+        value ??= "";
+        if (input == value) return;
+        input = value;
+        Notify(name);
+        InvalidateReference();
+    }
     public string ReferenceScanStatus {get=>_referenceScanStatus;private set{_referenceScanStatus=value;Notify();}}
     public IReadOnlyList<ReferenceRowView> ReferenceRows {get=>_referenceRows;private set{_referenceRows=value;Notify();}}
     public ICommand ReferenceCompareCommand {get;private set;}=null!;

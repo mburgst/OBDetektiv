@@ -7,12 +7,27 @@ public sealed partial class MainViewModel
     private string _moduleSearch="";
     public string ModuleSearch { get=>_moduleSearch; set { if(_moduleSearch==value)return;_moduleSearch=value??"";Notify();Notify(nameof(InventoryRows));Notify(nameof(InventoryCountText)); } }
     private InventoryReview? _inventory;
-    private readonly IReadOnlyList<InventoryRow> _emptyInventory=ModuleInventory.Review(ModuleInventory.Empty()).Modules;
+    private IReadOnlyList<InventoryRow>? _emptyInventory;
+    private IReadOnlyList<InventoryRow> EmptyInventory => _emptyInventory ??= ModuleInventory.Review(ModuleInventory.Empty()).Modules;
     public string InventoryCountText => InventoryRows.Count==0?"Keine passenden Steuergeräte.":$"{InventoryRows.Count} / {VehicleCatalog.Q5.Count} Kandidaten";
-    public IReadOnlyList<InventoryRow> InventoryRows => (_inventory?.Modules??_emptyInventory)
+    public IReadOnlyList<InventoryRow> InventoryRows => (_inventory?.Modules ?? EmptyInventory)
         .Where(x=>string.IsNullOrWhiteSpace(ModuleSearch)||$"{x.Address} {x.Name} {x.Protocol} {x.PartNumber} {x.SoftwareVersion}".Contains(ModuleSearch.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
-    private string _inventoryInput=ReportJson.Serialize(ModuleInventory.Empty());
-    public string InventoryInput {get=>_inventoryInput;set {if(_inventoryInput==value)return;_inventoryInput=value??"";Notify();_inventory=null;InventoryStatus="Eingabe geändert; bitte neu prüfen.";Notify(nameof(InventoryRows));Notify(nameof(InventoryCountText));}}
+    private string? _inventoryInput;
+    public string InventoryInput
+    {
+        get => _inventoryInput ??= ReportJson.Serialize(ModuleInventory.Empty());
+        set
+        {
+            value ??= "";
+            if (_inventoryInput == value) return;
+            _inventoryInput = value;
+            _inventory = null;
+            Notify();
+            InventoryStatus = "Eingabe geändert; bitte neu prüfen.";
+            Notify(nameof(InventoryRows));
+            Notify(nameof(InventoryCountText));
+        }
+    }
     private string _inventoryStatus="Keine Beobachtung importiert. Nur Kandidatenliste.";
     public string InventoryStatus {get=>_inventoryStatus;private set{_inventoryStatus=value;Notify();}}
     public ICommand InventoryAnalyzeCommand {get;private set;}=null!;
