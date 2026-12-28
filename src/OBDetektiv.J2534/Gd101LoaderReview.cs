@@ -80,16 +80,23 @@ internal static class Gd101LoaderReview
         if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X86)
             throw new PlatformNotSupportedException("Die GD101-Ladeprüfung benötigt den Windows-x86-Worker.");
 
+        VerifyTargets(image, checkChannel,
+            name => NativeLibrary.TryGetExport(image, name, out var address) ? address : null,
+            address => HasInitializedTarget(image, address));
+    }
+
+    internal static void VerifyTargets(nint image, bool checkChannel, Func<string,nint?> resolve, Func<nint,bool> initialized)
+    {
         foreach (var (name, rva) in checkChannel ? Targets.Concat(ChannelTargets) : Targets)
         {
-            if (!NativeLibrary.TryGetExport(image, name, out var address) ||
-                address != image + rva || !HasInitializedTarget(image, address))
+            if (resolve(name) is not { } address ||
+                address != image + rva || !initialized(address))
                 throw new InvalidOperationException($"GD101 V2.3 · {name} weicht beim Laden vom Sandbox-Befund ab. Vorgang gestoppt.");
         }
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MemoryRegion32
+    internal struct MemoryRegion32
     {
         public nint BaseAddress, AllocationBase;
         public uint AllocationProtect, RegionSize, State, Protect, Type;
@@ -100,20 +107,27 @@ internal static class Gd101LoaderReview
 
     private static bool HasInitializedTarget(nint image, nint address)
     {
+        nuint size = (nuint)Marshal.SizeOf<MemoryRegion32>();
+        var bytes = VirtualQuery(address, out var region, size);
+        if (!CanSample(image, address, region, bytes)) return false;
+        var sample = new byte[SampleLength];
+        Marshal.Copy(address, sample, 0, sample.Length);
+        return Array.Exists(sample, value => value != 0);
+    }
+
+    private const int SampleLength = 6;
+
+    internal static bool CanSample(nint image, nint address, MemoryRegion32 region, nuint bytes)
+    {
         const uint memCommit = 0x1000, memImage = 0x1000000, pageGuard = 0x100;
         const uint executeRead = 0x20, executeReadWrite = 0x40, executeWriteCopy = 0x80;
-        const int sampleLength = 6;
-        nuint size = (nuint)Marshal.SizeOf<MemoryRegion32>();
-        if (VirtualQuery(address, out var region, size) != size ||
+        if (bytes != (nuint)Marshal.SizeOf<MemoryRegion32>() ||
             region.AllocationBase != image || region.State != memCommit || region.Type != memImage ||
             (region.Protect & pageGuard) != 0 ||
             (region.Protect & 0xFF) is not (executeRead or executeReadWrite or executeWriteCopy))
             return false;
 
         ulong offset = unchecked((uint)(address - region.BaseAddress));
-        if (offset + sampleLength > region.RegionSize) return false;
-        var sample = new byte[sampleLength];
-        Marshal.Copy(address, sample, 0, sample.Length);
-        return Array.Exists(sample, value => value != 0);
+        return offset + SampleLength <= region.RegionSize;
     }
 }

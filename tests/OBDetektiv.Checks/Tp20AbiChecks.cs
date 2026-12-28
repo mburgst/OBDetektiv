@@ -6,6 +6,7 @@ internal static class Tp20AbiChecks
     internal static void Run(Action<bool,string> check)
     {
         void Test(bool ok,string label) => check(ok,"TP20 ABI "+label);
+        Tp20CallbackChecks.Verify(check);
         var data=new byte[152];
         data[0]=0x5A; data[1]=0x9F; data[2]=0x91; data[^1]=0xFF;
         for(int i=0;i<37;i++)

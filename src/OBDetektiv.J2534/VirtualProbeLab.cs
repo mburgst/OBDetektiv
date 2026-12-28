@@ -10,7 +10,7 @@ public static class VirtualProbeLab
     private const string OpenOk="Open:Enter Open:Completed",VersionOk="Version:Enter Version:Completed",
         VoltageOk="Voltage:Enter Voltage:Completed",CloseOk="Close:Enter Close:Completed";
     private const string Complete=OpenOk+" "+VersionOk+" "+VoltageOk+" "+CloseOk;
-    private sealed record Fixture(ProbeLabScenario Scenario,string ExpectedTrace,double? ExpectedVolts=null,int ExpectedErrors=0,
+    internal sealed record Fixture(ProbeLabScenario Scenario,string ExpectedTrace,double? ExpectedVolts=null,int ExpectedErrors=0,
         string Api="04.04",uint? Millivolts=12600,int VoltageCode=0,int OpenCode=0,int VersionCode=0,int CloseCode=0,bool VoltageThrows=false);
 
     private static readonly Fixture[] Fixtures=[
@@ -37,7 +37,7 @@ public static class VirtualProbeLab
     public static ProbeLabRun Run(string id)=>Run(Fixtures.SingleOrDefault(x=>x.Scenario.Id==id)
         ??throw new ArgumentException("Unbekanntes Szenario für die simulierte Adapterprobe."));
 
-    private static ProbeLabRun Run(Fixture fixture)
+    internal static ProbeLabRun Run(Fixture fixture)
     {
         const uint handle=42;
         var phases=new List<ProbeLabPhase>();

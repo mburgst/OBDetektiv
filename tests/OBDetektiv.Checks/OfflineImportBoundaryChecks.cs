@@ -13,6 +13,11 @@ internal static class OfflineImportBoundaryChecks
         OfflineReportEdges.Verify(check);
         OfflineMotionEdges.Verify(check);
         OfflineOutputLimits.Verify(root, check);
+        OfflineDriverPolicyChecks.Verify(root, check);
+        GraLabRejectionChecks.Verify(check);
+        ElmLabRejectionChecks.Verify(check);
+        BackupConstraintChecks.Verify(root, check);
+        StandLabRejectionChecks.Verify(check);
         OfflineContractChecks.Verify(root, check);
         OfflineSeriesChecks.Verify(check);
         OfflineBitmapChecks.Verify(check);

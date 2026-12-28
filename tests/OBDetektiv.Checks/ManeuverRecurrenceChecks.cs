@@ -34,6 +34,12 @@ internal static class ManeuverRecurrenceChecks
 
         var first = Run(0, 180);
         var lower = Run(1, 140, 40);
+        var lateStart = ManeuverRecurrence.Analyze(visit with { ProfileId="A" }, false, 0,
+            [(1, first with { ProfileId="A" })]);
+        check(lateStart is { Recordings.Count:1, DetectedSources.Count:1 },
+            "A newer note without a recording retains the first compatible source");
+        VisitVersionChecks.LegacyProfile(Path.Combine(Path.GetDirectoryName(store.DatabasePath)!, "profile-v3.db"),
+            [first, lower, Run(2, 150, 42)], check);
         store.SaveVisit(first, 0);
         store.SaveVisit(lower, 1);
         store.SaveVisit(lower with { Notes = "Only notes" }, 2);

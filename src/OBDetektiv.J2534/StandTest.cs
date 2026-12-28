@@ -107,7 +107,11 @@ public static class StandTestLab
     public static string OpenTimeoutAdvice =>
         "Stopp beim Öffnen des GD101. Keine ECU-Abfrage. Andere Diagnosesoftware, USB-Zuordnung und Versorgung prüfen. Keine automatische Wiederholung.";
 
-    public static StandRehearsal Run(string id)
+    public static StandRehearsal Run(string id) =>
+        Rehearse(id, VirtualProbeLab.Run, VirtualAdapterLab.Run, GraLab.Run);
+
+    internal static StandRehearsal Rehearse(string id, Func<string, ProbeLabRun> probe,
+        Func<string, AdapterLabResult> adapter, Func<string, GraReview> identity)
     {
         if (!Cases.Any(x=>x.Id==id)) throw new ArgumentException("Unbekannte Standtest-Simulation.");
         var points = new List<SupplyPoint>();
@@ -115,24 +119,24 @@ public static class StandTestLab
         GraIdentity? engine=null;
         StandRehearsal Finish(string stage,string advice,bool passed) =>
             new("simulation",id,stage,SupplyHistory.Describe("simulation",points.ToArray()),route,engine,advice,passed);
-        var first = VirtualProbeLab.Run(id=="open-timeout" ? "open-timeout" : "nominal");
+        var first = probe(id=="open-timeout" ? "open-timeout" : "nominal");
         points.Add(new(null,(decimal?)first.SupplyVoltage,first.Outcome));
         if (first.Outcome!="within-development-limits")
             return Finish("open",OpenTimeoutAdvice,id=="open-timeout" && first.MatchesExpectation &&
                 first.Errors.Any(e=>e.Contains("0x00000009")) && first.Phases.All(p=>p.Stage=="Open"));
         if (id=="voltage-drop")
         {
-            var low=VirtualProbeLab.Run("voltage-low");
+            var low=probe("voltage-low");
             points.Add(new(null,(decimal?)low.SupplyVoltage,low.Outcome));
             return Finish("voltage","Stopp vor PID 00. Versorgung prüfen. Zwei Einzelwerte belegen keinen Batteriedefekt.",
-                low.MatchesExpectation && low.Outcome=="voltage-out-of-range" && low.SupplyVoltage==11.79);
+                first.MatchesExpectation && low.MatchesExpectation && low.Outcome=="voltage-out-of-range" && low.SupplyVoltage==11.79);
         }
-        var test=VirtualAdapterLab.Run(id=="route-silent" ? "silent" : "positive");
+        var test=adapter(id=="route-silent" ? "silent" : "positive");
         route=test.Outcome;
         if (route!="positive")
             return Finish("route","Stopp bei PID 00. Keine Motoridentifikation aus einer fehlenden Antwort ableiten.",
-                id=="route-silent" && test.MatchesExpectation && test.Writes==1 && route=="no-final-response");
-        var review=GraLab.Run(id=="part-pending" ? "pending" : "identity");
+                id=="route-silent" && first.MatchesExpectation && test.MatchesExpectation && test.Writes==1 && route=="no-final-response");
+        var review=identity(id=="part-pending" ? "pending" : "identity");
         engine=review.Identities.Single(m=>m.Module=="01");
         return Finish("identity",engine.Candidate==null
             ? "PID 00 positiv. Teilenummer noch offen. Keine Signalzuordnung möglich."

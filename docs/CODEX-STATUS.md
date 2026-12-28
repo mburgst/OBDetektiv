@@ -1754,3 +1754,34 @@ Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und
 Im ersten GitHub-Lauf von PR #3 (52370918573) akzeptierte die Ubuntu-Prüfung einen UNC-Pfad als lokalen Dateinamen. `OfflineEvidenceFiles` prüft Freigabepfade jetzt auch vor der Normalisierung und weist die Schreibweise benannter Datenströme auf allen Plattformen zurück. Die Tests für beide Schreibweisen der Freigabe und für lokale Dateien benötigen keinen Netzwerkzugriff.
 
 Unter Windows bestand `dotnet build tests/OBDetektiv.Checks/OBDetektiv.Checks.csproj -c Release --no-restore -warnaserror` ohne Warnungen. `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` bestand alle 7.764 Prüfungen. Die erneute Prüfung unter Ubuntu erfolgt in PR #3.
+
+## 28.12.2026 · Einzelprüfung von 1.000 offenen Verzweigungen
+
+**Stand** · Ausgangspunkt `1e96f4c` mit 23.789 von 24.789 Zweigen (95,97 %) und 21.269 von 21.700 Zeilen (98,01 %). Die Folgemessung zum lokalen Code in `fcf983d` enthält auch die Kontrollmessungen aus `8db98e1` und `293378e` sowie die lokale Pfadkorrektur `2376bae`. Alle fünf Produktmodule einschließlich des separaten CLI-Prozesses bleiben in der Auswertung.
+
+| Modul | Zweige vorher | Getroffen / gesamt | Zweige jetzt | Offen | Zeilen jetzt |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core | 97,84 % | 14.591 / 14.829 | 98,40 % | 238 | 99,77 % |
+| Desktop | 97,02 % | 4.987 / 5.111 | 97,57 % | 124 | 99,24 % |
+| History | 96,55 % | 509 / 520 | 97,88 % | 11 | 100,00 % |
+| J2534 | 89,72 % | 2.406 / 2.499 | 96,28 % | 93 | 93,47 % |
+| CLI | 87,71 % | 1.878 / 2.140 | 87,76 % | 262 | 84,12 % |
+| Gesamt | 95,97 % | 24.371 / 25.099 | 97,10 % | 728 | 98,28 % |
+
+**Abgleich** · Von den 1.000 ursprünglich offenen Zweigen sind 274 jetzt getroffen. Bei 3 ersetzten Vergleichen fehlt ein eigenständiges Gegenstück im neuen IL. Sie zählen nicht als Treffer. 723 Ausgangszweige und 5 weitere Zweige bleiben offen. Die fünf neu offenen Pfade betreffen die Plattformauswahl für Dateipfade, drei zusätzliche Nullprüfungen im Messprofil und die Zuordnung einer Messübersicht zum Fahrzeugprofil. Die Anzahl sämtlicher Zweige stieg um 310. Insgesamt wurden 21.648 von 22.027 Zeilen getroffen.
+
+- Jede ursprüngliche Position wurde anhand von Datei, Zeile und Pfad abgeglichen. Der Coverlet-Bericht enthält zusätzlich Methode, Sprungziel, Offset und Ordinalzahl. Die CLI wird über LCOV-Block und Pfad zugeordnet. Bei verlagerten Bedingungen wurde der neue Code berücksichtigt. Die Quote verwendet die Summe der Treffer und Zweige. Die Rohberichte sowie die Einzelaufstellung mit Begründungen in HTML und CSV bleiben lokal.
+- Offen aus der ursprünglichen Liste sind 125 interne Worker-Pfade, 168 Geräte- und Treiberpfade, 33 System- oder Plattformbedingungen, 29 zeit- und fehlerabhängige Abläufe, 278 durch Vorbedingungen begrenzte Fälle, 55 Abweichungen von festen Laborszenarien, 15 Compilerpfade und 20 generierte Zweige. Die Einordnung gilt für die aktuell verfügbaren Testeingaben und Schnittstellen. Sie ist kein Beweis der Unerreichbarkeit.
+- Die Zählung folgt Coverlet. Bei zusammenlaufenden Fehlerausgängen der SQLite-Prüfung und der Pufferfreigabe belegt ein gezählter Treffer nicht jede denkbare Fehlerursache. Es wurden weder Speicherknappheit noch ein fehlerhafter SQLite-Reader erzwungen. Keine zusätzlichen Ausschlüsse und keine gelockerten Prüfungen.
+
+**Befunde und Regressionen**
+
+- Die lokale SQLite-Version meldete bei einer schreibgeschützten Prüfung trotz eines unzulässigen Modelljahres `ok`. Die Verifikation prüft die Wertebereiche der Schemata 1 bis 7 innerhalb derselben Lesetransaktion. Eine gespeicherte Kontrollrevision von 1,5 wurde vom Verlauf abgelehnt und von der bisherigen Sicherungsprüfung akzeptiert. Verifikation und Kopie prüfen nun auch die vom Kontrollleser benötigten Datentypen. Tests mit absichtlich beschädigten Kopien prüfen die Ablehnung, die unveränderte Quelle und das Ausbleiben einer Zieldatei. Bei Schemamigrationen die Wertprüfungen in `HistoryBackup` mit den SQL-Regeln abgleichen.
+- In der Standtest-Simulation konnte ein erwarteter späterer Spannungsabfall oder eine ausbleibende Antwort eine widersprüchliche erste Adapterprobe verdecken. Beide Bewertungen berücksichtigen jetzt die erste Probe. Weitere Gegenproben betreffen ELM-Antworten, GRA-Phasen, die virtuelle Gerätelebensdauer und die simulierte TP-2.0-Schnittstelle mit eigenen Puffern.
+- Avalonia prüft unter anderem die Erfassungsgrenzen, Abbrüche, neue Entwürfe während einer Speicherung und Konflikte beim Schließen der Versionsansicht. Die Pfadprüfung unter Windows umfasst auch beide Mischformen der einleitenden Schrägstriche, ohne eine Freigabe zu öffnen. Die regulären Ausdrücke laufen auch in einem Testprozess mit zehn Sekunden Zeitlimit. Profilprüfungen umfassen 32 Kontrollmessungen, verspätete Einträge, Zeitüberschneidungen und die Zählung nach einer Messlücke.
+
+**Lokale Ausführung unter Windows**
+
+- .NET SDK 10.0.116, Wiederherstellung aus dem lokalen Paketbestand. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. `pwsh -NoProfile -File tools/check-coverage.ps1` mit 8.107 bestandenen C#-Prüfungen, 2.613 bestandenen Headless-Prüfungen und 13 bestandenen Neustart- und Wiederanlaufszenarien. Die ersten Parallelmessungen verwendeten getrennte Release-Ordner. Ein zusätzlicher Lauf brach bei der erwarteten Ablehnung eines simulierten ELM-Status durch einen reinen J2534-Testprozess ab. Die Ursache war nicht eindeutig feststellbar. Dieser Teillauf wurde verworfen. Die Schlussmessung der vier Module mit dem unveränderten Projektskript erfolgte nach Abschluss des CLI-Laufs.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 574 Prozessprüfungen, 70 synthetischen Beispielen und 234 erfolgreichen Schritten von `validate-offline.ps1 -NoBuild`. Das CLI-Modul wurde getrennt gemessen. Der Lauf begann vor den letzten Anpassungen an der Sicherungsprüfung und der Pfadprüfung. Der CLI-Quelltext blieb gleich. Auf dem abschließend gebauten Stand bestanden alle 133 Simulationen in 9 öffentlichen CLI-Laborsuiten. Die öffentliche CLI sicherte und verifizierte eine gültige temporäre Datenbank. Bei einer Revision von 1,5, einer Rahmennummer von 2,5 und einer als Binärdaten abgelegten Kanalliste lehnten beide Befehle die Datei ab. Der SHA-256-Wert der jeweiligen Quelle blieb unverändert und die Zieldatei fehlte.
+- `tools/verify_source.py`, `tools/check_docs.py`, sieben Python-Tests und `git diff --check` bestanden. Reine Offline-Prüfung ohne Gerätezugriff, direkten Worker-Aufruf oder Veröffentlichung. Windows-Klicktests und unabhängige Messungen an GD101 und Q5 bleiben eigene Prüfschritte.

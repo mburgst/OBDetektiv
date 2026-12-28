@@ -89,6 +89,13 @@ internal static class OfflineModuleEdges
         // Validate names only, without opening files or accessing shares.
         Invalid(() => OfflineEvidenceFiles.JsonPath(@"\\localhost\fixture\review.json"), "Refuse a share path");
         Invalid(() => OfflineEvidenceFiles.JsonPath("//localhost/fixture/review.json"), "Refuse a share before path normalization");
+        if (OperatingSystem.IsWindows())
+        {
+            Invalid(() => OfflineEvidenceFiles.JsonPath(@"\/localhost/fixture/review.json"),
+                "Refuse a share with a mixed Windows prefix after normalization");
+            Invalid(() => OfflineEvidenceFiles.JsonPath(@"/\localhost/fixture/review.json"),
+                "Refuse a share with a mixed forward prefix after normalization");
+        }
         Invalid(() => OfflineEvidenceFiles.JsonPath(Path.Combine(root, "data:review.json")), "Refuse a named data stream");
         var local = Path.Combine(root, "review.JSON");
         check(OfflineEvidenceFiles.JsonPath(local) == Path.GetFullPath(local), "Accept a local evidence file with its native root");
