@@ -38,6 +38,19 @@ internal static class OfflineTransportChecks
                 "Invalid reply supplies no PID bitmap");
         }
 
+        // Invalid timeouts must fail before enumerating arguments or starting a process.
+        foreach (var timeout in new[] { TimeSpan.Zero, TimeSpan.FromMinutes(2).Add(TimeSpan.FromTicks(1)) })
+        {
+            try
+            {
+                ProbeWorker.RunAsync("", [], timeout, new CancellationToken(true)).GetAwaiter().GetResult();
+                check(false, "Worker accepted an invalid timeout");
+            }
+            catch (ArgumentOutOfRangeException e) when (e.ParamName == "timeout")
+            {
+                check(true, "Worker rejects timeout outside (0, 120s]");
+            }
+        }
         var dir = Path.Combine(root, "bad-journal");
         var key = Guid.NewGuid().ToString("N");
         Reject(() => WorkerStageJournal.Append(dir, "bad", WorkerStage.Open, StageState.Enter), "Malformed journal ID");
@@ -48,8 +61,11 @@ internal static class OfflineTransportChecks
         JournalObservation enter = new(t, "Process", "Enter"), open = new(t, "Open", "Enter"),
             end = new(t, "Process", "Completed"), close = new(t, "Close", "Enter");
         foreach (var events in new JournalObservation[][] {
-            [], [open], [end], [enter, open with { Utc = t.AddSeconds(-1) }],
-            [enter, enter], [enter, end, end], [enter, open, end],
+            [], [null!], [open], [end], [enter, open with { Utc = t.AddSeconds(-1) }],
+            [enter, enter], [enter, end, end], [enter, open, end], [enter, end],
+            [enter, open, open with { State = "Completed" }, end],
+            [enter, open, open with { State = "Completed" }, new(t, "Version", "Enter"),
+                new(t, "Version", "Completed"), close, close with { State = "Failed" }, end],
             [enter, open, open with { State = "Completed" }, new(t, "Version", "Enter"),
                 new(t, "Version", "Failed"), close, close with { State = "Completed" }, end] })
         {

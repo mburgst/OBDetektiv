@@ -4,6 +4,15 @@ internal static class OfflineImportBoundaryChecks
 {
     internal static void Verify(string root, Action<bool, string> check)
     {
+        OfflineSequenceChecks.Verify(check);
+        OfflineArchiveChecks.Verify(root, check);
+        OfflineMeasurementEdges.Verify(root, check);
+        OfflineModuleEdges.Verify(root, check);
+        OfflineRecordingEdges.Verify(root, check);
+        OfflineSignalEdges.Verify(check);
+        OfflineReportEdges.Verify(check);
+        OfflineMotionEdges.Verify(check);
+        OfflineOutputLimits.Verify(root, check);
         OfflineContractChecks.Verify(root, check);
         OfflineSeriesChecks.Verify(check);
         OfflineBitmapChecks.Verify(check);

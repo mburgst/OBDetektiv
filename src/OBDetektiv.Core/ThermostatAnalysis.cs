@@ -181,7 +181,10 @@ public static class ThermostatAnalysis
         if (span < MinWarmupMinutes)
             return new(area, FindingLevel.NotAssessable, obs, $"Für eine Aussage braucht es mindestens {MinWarmupMinutes:0} min Leerlauf ab Kaltstart.",
                 "Thermostat-Test einstellen (180 Messungen alle 10 s, 30 min) und erneut messen.");
-        double rate = Rate(running, 5);
+        if (Rate(running, 5) is not double rate)
+            return new(area, FindingLevel.NotAssessable, obs,
+                "In den letzten 5 Minuten fehlen zwei unterschiedliche Messzeitpunkte bei laufendem Motor. Der Temperaturanstieg ist nicht bestimmbar.",
+                "Eine Aufzeichnung mit mehreren Messzeitpunkten im letzten Abschnitt auswerten.");
         string rateText = $" Anstieg in den letzten 5 min: {N(rate, "0.00")} °C/min.";
         if (rate < PlateauRatePerMin && max < 75)
             return new(area, FindingLevel.Abnormal, obs + rateText,
@@ -201,12 +204,12 @@ public static class ThermostatAnalysis
     }
 
     // Rise over the trailing window in °C per minute, from the last point and the first point inside the window.
-    private static double Rate(Point[] running, double windowMinutes)
+    private static double? Rate(Point[] running, double windowMinutes)
     {
         var end = running[^1];
         var start = running.First(p => p.T >= end.T - windowMinutes);
         double dt = end.T - start.T;
-        return dt > 0 ? (end.C - start.C) / dt : 0;
+        return dt > 0 ? (end.C - start.C) / dt : null;
     }
 
     public const double MinStableMinutes = 3;
