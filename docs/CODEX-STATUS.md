@@ -1836,3 +1836,11 @@ Nach Übernahme der beiden Startzeit-Commits bestanden der Release-Build mit War
 | Vier Module | 22.523 / 22.935 | 98,20 % | 412 |
 
 Die vier lokal gemessenen Module hatten zuvor 466 offene Zweige. Die Zahl der offenen Desktop-Zweige sank von 124 auf 104. Die Gesamtquote mit der separat instrumentierten CLI steht in der Windows-Zusammenfassung des [Build-Workflows](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml). Die Berichte `coverage.info` und `cli.info` desselben Laufs sind die Grundlage dafür. Die Prüfung umfasst keine reale Fahrzeugdiagnose.
+
+### Nachprüfung der Prozess- und Profilgrenzen
+
+Der [erste gemeinsame Windows-Lauf in PR #6](https://github.com/mburgst/OBDetektiv/actions/runs/52394174906) traf 24.554 von 25.065 Zweigen, darunter 2.032 von 2.130 in der CLI. Die Prozesspriorität des UI-Testprogramms unterschied sich vom lokalen Lauf. Daher prüft die Windows-Suite zusätzlich die vom Aufrufer vorgegebene Priorität und stellt die Ausgangseinstellung im Testprozess wieder her. Auf Systemen mit eingeschränkten Rechten kann der Wechsel entfallen.
+
+Der lokale Nachtest bestand mit 8.224 C#-Prüfungen und 2.640 UI-Prüfungen. Der C#-Lauf verwendet ein temporäres Profil. Die Anwendung wertet die Pfadvorgabe für Anzeige und erste Initialisierung gemeinsam aus. Eine gültige Vorgabe umgeht die Abfrage des Benutzerprofils. Ein eigener Test stellt sicher, dass eine explizite Abschaltung der Protokollierung Vorrang vor der früheren Umgebungsvariable hat.
+
+Die simulierten Kindprozesse prüfen den automatischen Journaleintrag, die Journal-ID beim Timeout und einen fehlerhaften Exitcode trotz gültiger Statusausgabe. Dafür laufen ausschließlich die Testprogramme. Für den abschließenden Stand gelten die Zähler des Windows-Laufs zum jeweiligen Commit. Die tatsächliche Freigabe des Adapters nach einem Abbruch bleibt eine Hardwareprüfung.

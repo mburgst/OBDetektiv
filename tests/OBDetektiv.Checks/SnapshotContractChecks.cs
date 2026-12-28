@@ -91,21 +91,37 @@ internal static class SnapshotContractChecks
     private static void CheckProcessOptions(Action<bool, string> check)
     {
         const string log = "OBDETEKTIV_OPERATION_LOG";
+        const string legacyLog = "AUTODIAG_OPERATION_LOG";
         var root = Environment.GetEnvironmentVariable(AppPaths.DataRootVariable);
         var run = Environment.GetEnvironmentVariable(WorkerStageJournal.RunVariable);
         var enabled = Environment.GetEnvironmentVariable(log);
+        var legacyEnabled = Environment.GetEnvironmentVariable(legacyLog);
+        var profile = Directory.CreateTempSubdirectory("OBDetektiv-profile-");
         try
         {
             Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, null);
             check(!AppPaths.IsOverridden, "no data directory override");
+            string expected = Path.Combine(profile.FullName, AppPaths.FolderName);
+            check(AppPaths.ResolveRoot(() => profile.FullName) == expected, "default root uses the supplied profile");
+            Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, string.Empty);
+            check(!AppPaths.IsOverridden && AppPaths.ResolveRoot(() => profile.FullName) == expected,
+                "empty override falls back to the profile");
             Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, "relative");
             check(!AppPaths.IsOverridden, "reject relative data directory override");
+            check(AppPaths.ResolveRoot(() => profile.FullName) == expected, "relative override cannot redirect migration");
             Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, Path.GetTempPath());
             check(AppPaths.IsOverridden, "accept absolute data directory override");
+            check(AppPaths.ResolveRoot(() => throw new Exception("Unexpected profile lookup")) == Path.GetTempPath(),
+                "absolute override bypasses profile lookup and migration");
+
+            Environment.SetEnvironmentVariable(legacyLog, "1");
+            Environment.SetEnvironmentVariable(log, null);
+            check(OperationalLog.Enabled, "legacy logging opt-in applies when the current variable is absent");
 
             string id = Guid.NewGuid().ToString("N");
             Environment.SetEnvironmentVariable(WorkerStageJournal.RunVariable, id.ToUpperInvariant());
             Environment.SetEnvironmentVariable(log, "0");
+            check(!OperationalLog.Enabled, "explicit opt-out takes precedence over legacy logging");
             WorkerStageJournal.Record(WorkerStage.Open, StageState.Enter);
             check(WorkerStageJournal.CurrentRun == id, "normalize journal ID with logging off");
             Environment.SetEnvironmentVariable(WorkerStageJournal.RunVariable, "invalid");
@@ -116,8 +132,10 @@ internal static class SnapshotContractChecks
         finally
         {
             Environment.SetEnvironmentVariable(log, enabled);
+            Environment.SetEnvironmentVariable(legacyLog, legacyEnabled);
             Environment.SetEnvironmentVariable(WorkerStageJournal.RunVariable, run);
             Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, root);
+            profile.Delete();
         }
     }
 }

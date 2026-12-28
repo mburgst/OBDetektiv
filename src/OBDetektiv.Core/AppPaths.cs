@@ -16,12 +16,17 @@ public static class AppPaths
     // or change the real data of the user. Only an absolute path is accepted; no migration runs.
     public const string DataRootVariable = "OBDETEKTIV_DATA_ROOT";
 
-    private static readonly Lazy<string> MigratedRoot = new(() =>
-        Environment.GetEnvironmentVariable(DataRootVariable) is { Length: > 0 } overridden && Path.IsPathFullyQualified(overridden)
-            ? overridden
-            : PrepareRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+    private static string? OverrideRoot =>
+        Environment.GetEnvironmentVariable(DataRootVariable) is { Length: > 0 } path && Path.IsPathFullyQualified(path)
+            ? path : null;
 
-    public static bool IsOverridden => Environment.GetEnvironmentVariable(DataRootVariable) is { Length: > 0 } value && Path.IsPathFullyQualified(value);
+    public static bool IsOverridden => OverrideRoot is not null;
+
+    // Do not even resolve the user's profile when an isolated root was supplied.
+    internal static string ResolveRoot(Func<string> getLocalAppData) => OverrideRoot ?? PrepareRoot(getLocalAppData());
+
+    private static readonly Lazy<string> MigratedRoot = new(() =>
+        ResolveRoot(() => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
 
     // %LocalAppData%\OBDetektiv, with the one-time migration applied.
     public static string Root => MigratedRoot.Value;

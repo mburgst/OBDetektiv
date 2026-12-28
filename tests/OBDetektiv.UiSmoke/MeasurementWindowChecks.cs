@@ -32,11 +32,42 @@ internal static partial class OfflineWorkflows
         }
         DesktopEntry.RunWithStartupPriority(() =>
         {
+            if (original is not (null or ProcessPriorityClass.Normal))
+                check(Priority() == original, "startup-respects-caller-priority");
             DesktopEntry.EndStartup();
             check(Priority() == original, "startup-first-layout-restores-priority");
             DesktopEntry.EndStartup();
         });
         check(Priority() == original, "startup-repeat-cleanup-is-idempotent");
+
+        // CI and local shells can start the test host with different priorities.
+        // Exercise both the default and caller-selected case in this process only.
+        if (!OperatingSystem.IsWindows() || original is not { } initial ||
+            initial is ProcessPriorityClass.RealTime or ProcessPriorityClass.High) return;
+        using var host = Process.GetCurrentProcess();
+        var alternate = initial == ProcessPriorityClass.Normal
+            ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Normal;
+        try
+        {
+            host.PriorityClass = alternate;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            Console.WriteLine("SKIP: Test host does not allow an alternate startup priority.");
+            return;
+        }
+        try
+        {
+            DesktopEntry.RunWithStartupPriority(() =>
+            {
+                if (alternate != ProcessPriorityClass.Normal)
+                    check(Priority() == alternate, "startup-respects-caller-priority");
+                DesktopEntry.EndStartup();
+                check(Priority() == alternate, "startup-restores-alternate-priority");
+            });
+        }
+        finally { host.PriorityClass = initial; }
+        check(Priority() == original, "startup-test-restores-host-priority");
     }
 
     internal static void MeasurementPicker(ManeuverRecurrence report, int number, string path,
