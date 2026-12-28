@@ -22,13 +22,25 @@ public static class VirtualTelemetryLab
             double coolant=id switch{"coolant-flat"=>20,"coolant-low"=>20+50*(1-Math.Exp(-t/150)),_=>20+70*(1-Math.Exp(-t/150))};
             double voltage=14.1+0.08*Math.Sin(i/5.0);
             if(id=="voltage-dips"&&i%40 is >=15 and <=20)voltage-=2.2;
-            var values=ObdMode01.Pids.Select(p=>new Measurement(p.Key,p.Label,p.Unit,Math.Round(p.Key switch{
-                "rpm"=>rpm,"load"=>load,"coolant"=>coolant,"voltage"=>voltage,"speed"=>70+10*Math.Sin(i/12.0),"maf"=>18+load/2,"map"=>100+load,"iat"=>20+t/120,_=>throw new InvalidOperationException("Unbekannte Laborgröße.")},3),"synthetic")).ToArray();
+            var sample = new Sample(i,rpm,load,coolant,voltage);
+            var values=ObdMode01.Pids.Select(p=>new Measurement(p.Key,p.Label,p.Unit,
+                Math.Round(sample.Value(p.Key),3),"synthetic")).ToArray();
             frames.Add(new(start.AddSeconds(t),values));
         }
         var rec=new TelemetryRecording("autodiag.telemetry.v1","simulation",Demo.Vehicle,frames.ToArray());
         Telemetry.Validate(rec);return rec;
     }
+    internal readonly record struct Sample(int Index, double Rpm, double Load, double Coolant, double Voltage)
+    {
+        internal double Value(string key) => key switch
+        {
+            "rpm" => Rpm, "load" => Load, "coolant" => Coolant, "voltage" => Voltage,
+            "speed" => 70 + 10 * Math.Sin(Index / 12.0), "maf" => 18 + Load / 2,
+            "map" => 100 + Load, "iat" => 20 + Index * 5.0 / 120,
+            _ => throw new InvalidOperationException("Unbekannte Laborgröße.")
+        };
+    }
+
     public static DossierInput Dossier(string id)
     {
         var scenario=Scenarios.SingleOrDefault(x=>x.Id==id)??throw new InvalidDataException("Unbekanntes virtuelles Messszenario.");

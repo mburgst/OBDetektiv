@@ -19,10 +19,8 @@ public static class StandardObd
     {
         if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("Windows erforderlich.");
         var d = SelectDriver(Drivers.Discover(), binding, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(), NativeMessageSize);
-        using var mutex=new Mutex(false,OBDetektiv.Core.AppPaths.AdapterMutex);bool held=false;
-        try{
-            try{held=mutex.WaitOne(0);}catch(AbandonedMutexException){held=true;throw new InvalidOperationException("Vorheriger Worker abgebrochen. Adapter manuell prüfen und neu verbinden.");}
-            if(!held)throw new InvalidOperationException("Anderer OBDetektiv-Hardwarezugriff läuft.");
+        return AdapterAccess.Run("Anderer OBDetektiv-Hardwarezugriff läuft.", () =>
+        {
             using var checkedFile=File.OpenRead(d.LibraryPath);
             var inspection=DriverInspection.InspectOpened(d,checkedFile);
             binding.RequireInspection(d,inspection);
@@ -56,7 +54,7 @@ public static class StandardObd
                         return ReadSession(Exchange,faultsOnly,uds,routeOnly);
                     }));
             }finally{NativeLibrary.Free(lib);}
-        }finally{if(held)mutex.ReleaseMutex();}
+        });
     }
     // The test assembly supplies only a scripted exchange. The real channel is local to Read
     // and cannot be reached through this callback or via an imported recording.

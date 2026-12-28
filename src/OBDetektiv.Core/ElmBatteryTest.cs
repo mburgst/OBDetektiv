@@ -200,9 +200,12 @@ public static class ElmBatteryLab
         var c = Cases.SingleOrDefault(x => x.Id == name) ?? throw new ArgumentException("Unbekannter Batterietest.");
         var link = new Link(c.Id);
         var result = ElmBatteryTest.ReviewSimulation(ElmBatteryTest.Run(link, "DEMO", 30, true));
-        bool passed = link.Closed == 1 && result.State == c.Expected && link.Commands.All(x => x is "ATI" or "ATRV");
+        bool passed = Matches(link.Closed, result.State, c.Expected, link.Commands);
         return (name, result, passed);
     }
+
+    internal static bool Matches(int closes, string state, string expected, IEnumerable<string> commands) =>
+        closes == 1 && state == expected && commands.All(x => x is "ATI" or "ATRV");
 
     private sealed class Link(string id) : IElmLink
     {

@@ -134,7 +134,7 @@ public static class ElmLive
             simulation || outcome != "received" ? null : DateTimeOffset.UtcNow);
     }
 
-    private sealed record Decoded(string State, string Message, byte[]? Payload = null, decimal? Voltage = null);
+    internal sealed record Decoded(string State, string Message, byte[]? Payload = null, decimal? Voltage = null);
 
     // Shared line handling: ASCII only, exactly one final prompt, optional echo.
     private static Decoded Lines(ElmExchange item, out string[] lines)
@@ -175,7 +175,7 @@ public static class ElmLive
             ? new("ok", "") : new("setup", "Adaptereinstellung nicht eindeutig bestätigt.");
     }
 
-    private static Decoded DecodePid(ElmExchange item, string command) =>
+    internal static Decoded DecodePid(ElmExchange item, string command) =>
         command.Length == 4 && command.StartsWith("01", StringComparison.Ordinal)
             ? DecodePid(item, Convert.FromHexString(command[2..])[0])
             : throw new InvalidDataException("Unerwarteter Befehl.");
@@ -206,7 +206,7 @@ public static class ElmLive
     private static byte[]? Payload(ElmExchange item) =>
         item.Command == "0100" ? DecodePid(item, 0x00).Payload : DecodePid(item, item.Command).Payload;
 
-    private static List<ObdMode01.Pid> SupportedPids(byte[] page0, byte[]?[] pages, bool extended)
+    internal static List<ObdMode01.Pid> SupportedPids(byte[] page0, byte[]?[] pages, bool extended)
     {
         byte[]? page20 = pages.FirstOrDefault(p => p is [_, 0x20, ..]);
         byte[]? page40 = pages.FirstOrDefault(p => p is [_, 0x40, ..]);
@@ -239,8 +239,7 @@ public static class ElmLive
                 ? new(trace, "close-failed", "Anschlussfreigabe ungeklärt. Adapter manuell prüfen.", volts, supported ?? [], unsupported ?? [], null)
                 : new(trace, state, message, volts, supported ?? [], unsupported ?? [], recording);
 
-        bool proceed = a.State == "within-development-limits" && a.Opened;
-        if (!proceed)
+        if (a.State != "within-development-limits" || !a.Opened)
         {
             if (trace.Setup.Length + trace.Bitmaps.Length + trace.Samples.Length != 0) throw new InvalidDataException("Antworten nach Adapterstopp.");
             return Stop(a.State, a.Advice, null);
@@ -248,14 +247,13 @@ public static class ElmLive
         decimal? volts = null;
         for (int i = 0; i < trace.Setup.Length; i++)
         {
-            if (!proceed) throw new InvalidDataException("Antworten nach Stopp.");
             Time(trace.Setup[i]);
             var d = DecodeSetup(SetupSteps[i], trace.Setup[i]);
             if (SetupSteps[i] == ElmFaultStep.Supply) volts = d.Voltage;
-            if (d.State != "ok") { proceed = false; if (i != trace.Setup.Length - 1) throw new InvalidDataException("Antworten nach Stopp."); }
-            if (!proceed)
+            if (d.State != "ok")
             {
-                if (trace.Bitmaps.Length + trace.Samples.Length != 0) throw new InvalidDataException("Antworten nach Stopp.");
+                if (i != trace.Setup.Length - 1 || trace.Bitmaps.Length + trace.Samples.Length != 0)
+                    throw new InvalidDataException("Antworten nach Stopp.");
                 return Stop(d.State, $"Stopp bei {trace.Setup[i].Command} · {d.Message}", volts);
             }
         }

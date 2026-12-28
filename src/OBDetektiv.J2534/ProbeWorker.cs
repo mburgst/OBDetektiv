@@ -30,6 +30,11 @@ public static class ProbeWorker
     internal static bool UsesEntryAssembly(string path, string? current) =>
         path == current && Path.GetFileNameWithoutExtension(path).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
 
+    internal static string[] HostArguments(string path, string? current, params string[] args) =>
+        UsesEntryAssembly(path, current)
+            ? [System.Reflection.Assembly.GetEntryAssembly()!.Location, .. args]
+            : args;
+
     // Continue draining over-limit output so the child cannot deadlock on a full pipe.
     private static async Task<(string Text,bool Excess)> DrainAsync(StreamReader reader,int limit,CancellationToken cancel)
     {

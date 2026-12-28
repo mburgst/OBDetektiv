@@ -29,6 +29,17 @@ internal static class ElmLiveChecks
 
         var warm=Fixture("warm-idle");
         var result=Review(warm);
+        var item = warm.Samples[0][0];
+        Reject(() => ElmLive.DecodePid(item,"01"), "Reject truncated PID command");
+        Reject(() => ElmLive.DecodePid(item,"020C"), "Reject non-Mode-01 command");
+        Reject(() => ElmLive.DecodePid(item with { Command = "0100" }, "010C"), "Reject mismatched PID response");
+        byte[] firstPage = [0x41,0,0xFF,0xFF,0xFF,0xFF];
+        var firstOnly = ElmLive.SupportedPids(firstPage, [], true);
+        check(firstOnly.Count > 0 && firstOnly.All(p => p.Id < 0x20) &&
+              ElmLive.SupportedPids(firstPage,[null,[],[0x41]],true).SequenceEqual(firstOnly),
+              "Missing and truncated bitmap pages cannot enable additional PIDs");
+        Reject(() => ElmLive.SupportedPids(firstPage,[[0x41,0x20]],true),
+            "A declared but incomplete bitmap is rejected");
         var last=result.Recording!.Frames[^1];
         check(result.State=="ok" && result.Recording.Source==ElmLive.Source && result.Recording.Frames.Count==5 &&
             last.CapturedAt==warm.Samples[^1][^1].ReceivedUtc && result.SecondVoltage==12.48m,

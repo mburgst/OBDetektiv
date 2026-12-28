@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Diagnostics;
-using System.Reflection;
 using OBDetektiv.Core;
 namespace OBDetektiv.J2534;
 
@@ -80,8 +79,7 @@ public static class WorkerCompatibility
         try
         {
             // A framework-dependent CLI may be running under dotnet. Only its own entry assembly is allowed.
-            string[] args = ProbeWorker.UsesEntryAssembly(path, Environment.ProcessPath)
-                ? [Assembly.GetEntryAssembly()!.Location, "status"] : ["status"];
+            var args = ProbeWorker.HostArguments(path, Environment.ProcessPath, "status");
             var result=await ProbeWorker.RunAsync(path,args,TimeSpan.FromSeconds(StatusTimeoutSeconds),cancel);
             cancel.ThrowIfCancellationRequested();
             if(result.ExitCode!=0)return Report("exit-error",$"Statusprozess mit Exitcode {result.ExitCode}. Paket und Laufzeit prüfen.");

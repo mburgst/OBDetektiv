@@ -24,9 +24,10 @@ public sealed partial class MainViewModel
     public string LogSupply {get=>_logSupply;set{LogInput(ref _logSupply,value);Notify(nameof(CanCopySeries));}}
     public bool HasLogSnapshot=>_logSnapshot!=null;
     public bool CanCopySeries=>!HardwareBusy && HasSupply && !HasLogSnapshot && string.IsNullOrWhiteSpace(LogSupply);
-    public string LogSnapshotSummary=>_logSnapshot is not {} s?"":$"Momentaufnahme · {s.Label} · {s.Summary}\n"+
-        $"Letzte Probe · {s.Points[^1].Utc?.ToString("O")??"Zeit unbekannt"} · {s.NextCheck}"+
-        (_seriesChanged?"\nDie Messreihe wurde danach geändert oder geleert. Diese Kopie bleibt unverändert.":"");
+    public string LogSnapshotSummary => _logSnapshot is not { } s ? "" : SnapshotSummary(s, _seriesChanged);
+    internal static string SnapshotSummary(SupplyReplay s, bool seriesChanged) =>
+        $"Momentaufnahme · {s.Label} · {s.Summary}\nLetzte Probe · {s.Points[^1].Utc?.ToString("O") ?? "Zeit unbekannt"} · {s.NextCheck}" +
+        (seriesChanged ? "\nDie Messreihe wurde danach geändert oder geleert. Diese Kopie bleibt unverändert." : "");
     public ICommand CopySeriesCommand {get;private set;}=null!;
     public ICommand RemoveSeriesCommand {get;private set;}=null!;
     public string LogSignals {get=>_logSignals;set=>LogInput(ref _logSignals,value);}

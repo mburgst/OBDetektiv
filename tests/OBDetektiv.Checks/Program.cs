@@ -26,6 +26,7 @@ void Assert(bool condition,string message){if(!condition)throw new Exception(mes
 using var checkProfile = new CheckProfile();
 SnapshotContractChecks.Run(Assert);
 if (args is ["--snapshot-contracts"]) return; // Isolated subset, no child processes.
+AdapterAccessChecks.Run(Assert);
 GatewayContractChecks.Run(Assert);
 OfflineStorageChecks.Run(Assert);
 SnapshotReplyChecks.Run(Assert);
@@ -933,6 +934,35 @@ Console.WriteLine("CSV wizard and investigation graph checks added.");
 
 // Closed virtual vehicle: exercise the actual dossier and qualitative hypothesis engine.
 var initialVehicleLab=VirtualVehicleLab.Run("healthy",[]);
+var reviewedLabCase = initialVehicleLab.Dossier;
+foreach (var step in initialVehicleLab.Review.Steps)
+    reviewedLabCase = DiagnosticDossier.Annotate(reviewedLabCase, initialVehicleLab.Review.EvidenceRevision,
+        step.Id, "deferred", "Synthetic review");
+var reviewedLab = initialVehicleLab with { Dossier = reviewedLabCase, Review = DiagnosticDossier.Review(reviewedLabCase) };
+Assert(initialVehicleLab.Review.NextUnreviewed != null && reviewedLab.Review.NextUnreviewed == null &&
+    VirtualVehicleLab.Summary(reviewedLab).Contains("Kein offener Vorschlag"), "No invented action after reviewing every lab step");
+
+Assert(!ElmBatteryLab.Matches(0,"ok","ok",["ATI"]) && !ElmBatteryLab.Matches(2,"ok","ok",["ATI"]),
+    "Battery simulation requires exactly one close");
+Assert(!ElmBatteryLab.Matches(1,"timeout","ok",["ATRV"]) && !ElmBatteryLab.Matches(1,"ok","ok",["ATI","unexpected"]),
+    "Battery simulation rejects a different outcome or command");
+foreach (var scenario in VirtualEcuLab.Scenarios)
+    RejectWith<ArgumentException>(() => VirtualEcuLab.Run("faults",scenario.Id.ToUpperInvariant()),
+        "Virtual ECU rejects wrong scenario casing: " + scenario.Id);
+// Several switch arms can share one exception target in an instrumented build.
+// Check missing names and near misses directly, independently of the hit count.
+foreach (string? unknown in new string?[] { null, "", "quiet", "no-replies", "pending-limit ", "wrong-then-late" })
+    RejectWith<ArgumentException>(() => VirtualEcuLab.Run("faults",unknown!),
+        "Virtual ECU rejects absent or unlisted scenario: " + (unknown ?? "<null>"));
+var labSample = new VirtualTelemetryLab.Sample(24,1600,40,80,14);
+Assert(labSample.Value("iat") == 21 && labSample.Value("maf") == 38 && labSample.Value("map") == 140,
+    "Synthetic values retain the five-second period and load scaling");
+foreach (var pid in ObdMode01.Pids)
+    RejectWith<InvalidOperationException>(() => labSample.Value(pid.Key.ToUpperInvariant()),
+        "Unknown metric never gets a synthetic value: " + pid.Key);
+foreach (string? unknown in new string?[] { null, "", "ect", "vss", "lambda", "volts" })
+    RejectWith<InvalidOperationException>(() => labSample.Value(unknown!),
+        "Unlisted metric cannot substitute for a known signal: " + (unknown ?? "<null>"));
 Assert(initialVehicleLab.CompatibleModels.Count==7&&initialVehicleLab.Observations.Count==0&&initialVehicleLab.Review.Primary.Evidence.Where(e=>e.Id!="clutch.01").All(e=>e.State==EvidenceState.Missing),"Vehicle lab initial state contains no hidden observations");
 var labTransfer=VirtualVehicleLab.Run("resume-transfer",["resume"]);
 Assert(labTransfer.CompatibleModels.Order().SequenceEqual(new[]{"combined","resume-transfer"})&&labTransfer.Hypotheses.Hypotheses.Any(h=>h.Id=="transfer-resume"&&h.Status=="supported-for-review"),"Lab RESUME transfer leaves combined model open");
@@ -1261,6 +1291,8 @@ var testExe20=Environment.ProcessPath??throw new InvalidOperationException("Test
 var statusTest=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireEcuBinding:true).GetAwaiter().GetResult();
 Assert(statusTest is {Compatible:true,Mode:"J2534",Source:"offline-worker-status",ElapsedMs:>=0,TimeoutSeconds:10},
     "Fresh status-only test child is compatible without adapter access");
+WorkerCompatibility.CheckAsync(testExe20,"x86",requireEcuBinding:true).GetAwaiter().GetResult();
+Assert(true,"Successful status-only child passes the compatibility gate");
 var elmMismatch=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireElm:true).GetAwaiter().GetResult();
 Assert(elmMismatch is {Compatible:false,State:"incompatible",Mode:"ELM327"},"ELM handshake rejected by J2534-only fixture");
 var originalStatusFailure=Environment.GetEnvironmentVariable(statusFailureVariable);
@@ -1349,6 +1381,20 @@ try{
     Assert(DiagnosticDossier.Load(pathA21).Signals==empty21.Signals&&DiagnosticDossier.Load(pathB21).Signals==captured21.Signals,"Invalid commit leaves both checkpoints intact");
     Assert(store21.Save(captured21)==pathA21&&Directory.GetFiles(store21.DirectoryPath).Length==2,"Recovery bounded to two committed files per session");
     Assert(new DossierRecovery(recoveryDir21.FullName).DirectoryPath!=store21.DirectoryPath,"Independent recovery session directory");
+    var interrupted = new DossierRecovery(recoveryDir21.FullName);
+    // A directory in the first slot makes the final rename fail after writing.
+    var blocked = Directory.CreateDirectory(Path.Combine(interrupted.DirectoryPath, "checkpoint-0.autodiag-case.json"));
+    try
+    {
+        interrupted.Save(empty21);
+        throw new Exception("Directory overwritten by recovery");
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        Assert(!Directory.EnumerateFiles(interrupted.DirectoryPath).Any(), "Failed commit removes temporary recovery data");
+    }
+    blocked.Delete();
+    Assert(interrupted.Save(captured21) == blocked.FullName, "Failed commit retains the next recovery slot");
 }finally{recoveryDir21.Delete(true);}
 var journalDir21=Directory.CreateTempSubdirectory("autodiag-review-");
 try{

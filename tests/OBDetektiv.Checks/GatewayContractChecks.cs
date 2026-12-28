@@ -17,7 +17,53 @@ internal static class GatewayContractChecks
         var receipt = GatewayRehearsal.Simulate(id, "ok");
         var arch = receipt.Architecture.ToLowerInvariant();
         string json = ReportJson.Serialize(receipt);
-        check(GatewayRehearsal.Review(json, id, arch, "ok").Complete, "Valid gateway transcript");
+        var report = GatewayRehearsal.Review(json, id, arch, "ok");
+        check(report.Complete, "Valid gateway transcript");
+        var identity = report.Identity!;
+        var dialogue = identity.Dialogue!;
+        foreach (var incomplete in new[]
+        {
+            identity with { Dialogue = null },
+            identity with { Dialogue = dialogue with { Disconnected = false } },
+            identity with { Service = "unknown" },
+            identity with { PartCandidate = null },
+            identity with { VersionCandidate = null }
+        })
+            Reject(() => GatewayRehearsal.RequireIdentity(incomplete), "Incomplete identity cannot establish a gateway result");
+
+        void ExpectStop(Action validate, string reason)
+        {
+            try { validate(); }
+            catch (Exception ex) when ((ex is IOException or InvalidOperationException) && ex.Message == reason)
+            {
+                check(true, "Simulation stops on " + reason);
+                return;
+            }
+            throw new Exception("Missing stop: " + reason);
+        }
+
+        ExpectStop(() => Tp20CanSession.RequireLayout(4151,24), "abi-layout");
+        ExpectStop(() => Tp20CanSession.RequireLayout(4152,25), "abi-layout");
+        check(Tp20CanSession.RequireChannel(dialogue) == (dialogue.TesterRx,dialogue.TesterTx),
+            "Simulation keeps distinct send and receive identifiers");
+        ExpectStop(() => Tp20CanSession.RequireChannel(dialogue with { TesterRx = null }), "setup-incomplete");
+        ExpectStop(() => Tp20CanSession.RequireChannel(dialogue with { TesterTx = null }), "setup-incomplete");
+        byte[] timing = [0xA1,4,0x8A,0xFF,0x41,0xFF];
+        ExpectStop(() => Tp20CanSession.RequireTiming(null), "timing-profile");
+        ExpectStop(() => Tp20CanSession.RequireTiming(timing[..^1]), "timing-profile");
+        ExpectStop(() => Tp20CanSession.RequireTiming([.. timing,0]), "timing-profile");
+        for (int i=0; i<timing.Length; ++i)
+        {
+            var changed = timing.ToArray();
+            changed[i] ^= 1;
+            ExpectStop(() => Tp20CanSession.RequireTiming(changed), "timing-profile");
+        }
+        check(ProbeWorker.HostArguments("other/dotnet","dotnet","status").SequenceEqual(["status"]) &&
+              ProbeWorker.HostArguments("test.exe","test.exe","status").SequenceEqual(["status"]),
+            "Only the running managed host receives an assembly argument");
+        var hosted = ProbeWorker.HostArguments("dotnet","dotnet","status");
+        check(hosted is [var assembly, "status"] && assembly == System.Reflection.Assembly.GetEntryAssembly()!.Location,
+            "Managed status uses exactly this test entry assembly");
         foreach (var item in new[] {
             receipt with { Schema="v0" }, receipt with { Source="verified" }, receipt with { Address="03" },
             receipt with { Run=Guid.Empty }, receipt with { Scenario="drop" }, receipt with { Architecture="other" },

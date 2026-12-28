@@ -59,14 +59,14 @@ public sealed partial class MainViewModel
     public bool CanReadElmLive => CanConfirmElmLive && ElmLiveConsent;
     public string ElmLiveStatus { get => _elmLiveStatus; private set { _elmLiveStatus = value; Notify(); } }
     public string ElmLiveSupport => _elmLiveResult is { } r && (r.Supported.Length + r.Unsupported.Length) > 0
-        ? $"Unterstützt: {Names(r.Supported)}" + (r.Unsupported.Length > 0 ? $"\nNicht unterstützt: {Names(r.Unsupported)}" : "")
+        ? $"Unterstützt: {LiveNames(r.Supported)}" + (r.Unsupported.Length > 0 ? $"\nNicht unterstützt: {LiveNames(r.Unsupported)}" : "")
         : "";
 
     public ICommand ElmLiveDiscoverCommand { get; private set; } = null!;
     public ICommand ElmLiveCommand { get; private set; } = null!;
     public ICommand ElmLiveSimulateCommand { get; private set; } = null!;
 
-    private static string Names(string[] keys) =>
+    internal static string LiveNames(string[] keys) =>
         string.Join(", ", keys.Select(k => ObdMode01.Find(k)?.Label ?? k));
 
     private void InitializeElmLive()

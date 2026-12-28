@@ -12,6 +12,13 @@ internal static partial class OfflineWorkflows
     // The marker file in the disposable UI root only exercises the desktop existence check.
     private sealed class ScriptedWorker : IDesktopWorker
     {
+        public Func<(bool, IReadOnlyList<Driver>)> Discovery = () => throw new InvalidOperationException("Unexpected discovery");
+        public int Scans;
+        public (bool Supported, IReadOnlyList<Driver> Entries) DiscoverDrivers()
+        {
+            Scans++;
+            return Discovery();
+        }
         public WorkerResult Next = new(0, "[]", "");
         public Exception? Error;
         public bool Compatible = true;
@@ -172,7 +179,10 @@ internal static partial class OfflineWorkflows
                 "startup-failure-lock-"+fatal,vm.StartupText);
         }
         Reset(false);
+        client.OnInspect = () => vm.DriversCommand.Execute(null);
         Run(vm.TestStartupCommand);
+        client.OnInspect = null;
+        check(client.Scans == 0, "busy-status-suppresses-discovery", vm.DriverStatus);
         check(!vm.HardwareLocked && !vm.HardwareBusy && client.Calls==0 && vm.StartupText.Contains("synthetic"),
             "compatible-status-without-operation",vm.StartupText);
         vm.OpenAdapter();
@@ -255,6 +265,16 @@ internal static partial class OfflineWorkflows
                 vm.ElmAccent == Avalonia.Media.Brushes.Orange && !vm.CanReadElm && !vm.ElmConsent &&
                 vm.ElmStatus==adapter.Advice, "adapter-stopped-"+scenario,vm.ElmStatus);
         }
+        Reset(true);
+        Ports();
+        vm.ElmFaultMode=true;
+        vm.ElmFaultConsent=true;
+        var unavailable = new ElmReading(ElmReading.Live, port.Port, "port-unavailable", null, null, null, null,
+            false, false, "", "", "");
+        Send(vm.ElmFaultCommand,Reply(new ElmFaultTrace(unavailable, [])),"_elm-faults-worker","faults");
+        check(!vm.HardwareLocked && vm.ElmFaultSnapshot?.Report == null &&
+            vm.RealFaultText.Contains("Keine Aussage"), "unopened-port-no-false-closure-warning", vm.RealFaultText);
+
         foreach (var faultId in new[] { "multi","empty","no-route","drop","identity","close" })
         {
             Reset(true);
@@ -591,6 +611,20 @@ internal static partial class OfflineWorkflows
         check(client.Calls==0 && vm.ElmStatus.Contains("fehlt"),"missing-executable",vm.ElmStatus);
         // Keep the entire J2534 flow on the same in-memory client. No library exists at this path.
         var driver = new Driver("synthetic-id","Synthetic","Fixture","x64","04.04",Path.Combine(root,"nonexistent.dll"),true,"x64");
+        Reset(false);
+        client.Discovery = () => (true, [driver]);
+        Run(vm.DriversCommand);
+        check(vm.DriverList is [var item] && item == driver && vm.DriverStatus.Contains("1 registrierte") &&
+            vm.SelectedDriver == null && !vm.CanConfirmProbe, "registration-is-not-consent", vm.DriverStatus);
+        vm.SelectedDriver = driver;
+        client.Discovery = () => throw new IOException("synthetic scan failed");
+        Run(vm.DriversCommand);
+        check(vm.DriverList.Count == 0 && vm.SelectedDriver == null && !vm.ConfirmHardware &&
+            vm.DriverStatus == "synthetic scan failed", "failed-rescan-clears-selection", vm.DriverStatus);
+        client.Discovery = () => (false, []);
+        Run(vm.DriversCommand);
+        check(client.Scans == 3 && vm.DriverStatus.Contains("nur unter Windows") && client.Calls == 0,
+            "unsupported-discovery-no-probe", vm.DriverStatus);
         GatewayResponses(driver, folder.FullName, check);
         string hash = new string('B',64);
         var inspection = new DriverInspectionResult("offline-driver-inspection",driver.Id,"04.04","x64","x64",true,hash,true,true,"fixture")
@@ -616,11 +650,13 @@ internal static partial class OfflineWorkflows
             Reset(false);
             vm.SelectedDriver=driver;
             check(vm.StandHint.Contains("statisch prüfen"),"hint-before-static-inspection",vm.StandHint);
+            check(vm.ProbePreparationStatus.Contains("statisch prüfen"),"before-inspection-hint",vm.ProbePreparationStatus);
             vm.OpenAdapter();
             check(vm.SelectedDriver == driver && !vm.ElmMode && vm.StartupArchitecture == driver.Architecture, "adapter-shortcut-keeps-selection", "");
             Send(vm.DriverCheckCommand,Reply(inspection),"driver-check","bound");
             check(vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"preparation-needs-explicit-consent",vm.PreflightText);
             check(vm.StandHint.Contains("Adapterprobe"), "prepared-probe-prompt",vm.StandHint);
+            check(vm.ProbePreparationStatus.Contains("vorgemerkt"),"bound-inspection-hint",vm.ProbePreparationStatus);
             vm.ConfirmHardware=true;
         }
         void Probe()
@@ -680,6 +716,7 @@ internal static partial class OfflineWorkflows
         check(vm.CurrentSupply?.FirstStop == 1 && vm.StandHint.Contains("Stopp bei Probe 1") &&
             vm.StandHint.Contains("zurücksetzen") && !vm.CanConfirmStationary && !vm.CanQueryRoute,
             "stopped-probe-explains-lock-and-reset", vm.StandHint);
+        check(vm.ProbePreparationStatus.Contains("Stopp"), "supply-stop-blocks-preparation", vm.ProbePreparationStatus);
         Run(vm.ClearSupplyCommand);
         check(!vm.HasSupply && !vm.StandHint.Contains("Stopp bei Probe") && !vm.CanQueryRoute,
             "clear-supply-removes-warning-without-consent", vm.StandHint);

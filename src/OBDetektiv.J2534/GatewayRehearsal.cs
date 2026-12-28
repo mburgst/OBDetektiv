@@ -1,6 +1,5 @@
 using OBDetektiv.Core;
 using System.Diagnostics;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -68,10 +67,7 @@ public static class GatewayRehearsal
             if (!status.Compatible) return Stop("status-"+status.State,status.Detail);
             cancel.ThrowIfCancellationRequested();
             var run=Guid.NewGuid();
-            var args=new List<string>();
-            if (ProbeWorker.UsesEntryAssembly(path, Environment.ProcessPath))
-                args.Add(Assembly.GetEntryAssembly()!.Location);
-            args.AddRange(["_gateway-lab",run.ToString("N"),scenario]);
+            var args = ProbeWorker.HostArguments(path, Environment.ProcessPath, "_gateway-lab", run.ToString("N"), scenario);
             var worker=await simulate(args);
             cancel.ThrowIfCancellationRequested();
             if (worker.ExitCode!=0 || !string.IsNullOrWhiteSpace(worker.Error))
@@ -156,9 +152,7 @@ public static class GatewayRehearsal
         if (scenario=="ok")
         {
             observation=Tp20Observation.Inspect(sample with {Frames=r.Frames,Closed=r.Closed,Voltage=r.SupplyMv[1]/1000m});
-            if (observation.Dialogue?.Complete!=true || observation.Service!="1A 9B" ||
-                observation.PartCandidate==null || observation.VersionCandidate==null)
-                throw new InvalidDataException("Identitätsdialog unvollständig.");
+            RequireIdentity(observation);
         }
         var (state,detail)=scenario switch {
             "ok"=>("simulated","Genau eine Identitätsanfrage 1A 9B. Kanal und Testgerät geschlossen."),
@@ -168,5 +162,13 @@ public static class GatewayRehearsal
             _=>("cleanup-unconfirmed","Lesefehler und Fehler beim Schließen. Abschluss ungeklärt.")
         };
         return new(scenario,architecture,state,detail,r.SupplyMv,count,r.Closed,r.Errors,observation,0);
+    }
+
+    // A matching transcript alone is not a successful identity observation.
+    internal static void RequireIdentity(Tp20Observation observation)
+    {
+        if (observation.Dialogue?.Complete != true || observation.Service != "1A 9B" ||
+            observation.PartCandidate == null || observation.VersionCandidate == null)
+            throw new InvalidDataException("Identitätsdialog unvollständig.");
     }
 }

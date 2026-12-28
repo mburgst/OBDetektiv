@@ -32,6 +32,8 @@ internal static class Suite
         Contracts();
         Supervisor();
         Serial();
+        Discovery();
+        Outcomes();
     }
 
     private static void Contracts()
@@ -226,6 +228,100 @@ internal static class Suite
         link.Stuck = true;
         Reject<IOException>(link.Close, "unconfirmed port closure");
         Check(link.CloseCalls == 2, "one close attempt per request");
+    }
+
+    private sealed class Handle : IDisposable
+    {
+        public int Closed { get; private set; }
+        public void Dispose() => Closed++;
+    }
+
+    private static void Discovery()
+    {
+        var seen = new List<string>();
+        string[] Keys() => ["gone","lost","disabled","broken","empty","wrong","other","duplicate","first","second","ok"];
+        uint? Locate(string instance)
+        {
+            Check(instance.StartsWith(ElmPort.Gd101UsbKey + "\\", StringComparison.Ordinal), "bounded device instance");
+            return instance.Split('\\')[^1] switch { "gone" => null, "lost" => 1, "disabled" => 2, "broken" => 3, _ => 4 };
+        }
+        static (uint, uint)? Status(uint node) => node switch
+        {
+            1 => null, 2 => (0,0), 3 => (8,1), _ => (8,0)
+        };
+        (object?,object?) Read(string key)
+        {
+            seen.Add(key);
+            return key switch
+            {
+                "empty" => (null,null), "wrong" => (4,"usbser"), "other" => ("COM4","foreign"),
+                "duplicate" => ("COM8","usbser"), "ok" => ("COM7","usbser"), _ => ("COM5","usbser")
+            };
+        }
+        static string[] Mapped(string port) => port == "COM8"
+            ? [@"\Device\USBSER1", @"\Device\USBSER2"] : [@"\Device\USBSER3"];
+        Check(ElmDiscovery.Select(null, Mapped, Locate, Status, Read).Length == 0, "absent USB tree");
+        Check(ElmDiscovery.Select(() => throw new Exception("Must not enumerate"), null, Locate, Status, Read).Length == 0,
+            "absent map stops before enumeration");
+        var ports = ElmDiscovery.Select(Keys, Mapped, Locate, Status, Read);
+        Check(seen.SequenceEqual(Keys().Skip(4)), "read only started nodes with confirmed status");
+        Check(ports is [{ Port: "COM7" }] && ports[0] == ElmPort.FromWindows(ElmPort.Gd101UsbKey + @"\ok",
+            "usbser","COM7", Mapped("COM7")), "unique service, mapping and port required");
+
+        var names = new List<string>();
+        ElmDiscovery.CheckConflicts(n => { names.Add(n); return []; });
+        Check(names.SequenceEqual(["J1979Tester","CarPort"]), "both conflicting programs checked");
+        foreach (var name in names)
+        {
+            var a = new Handle();
+            var b = new Handle();
+            var conflict = Reject<InvalidOperationException>(() =>
+                ElmDiscovery.CheckConflicts(n => n == name ? [a,b] : []), "conflict " + name);
+            Check(a.Closed == 1 && b.Closed == 1 && conflict.Message.Contains(name,StringComparison.Ordinal),
+                "release every process handle before reporting conflict");
+        }
+    }
+
+    private static void Outcomes()
+    {
+        Check(CliOutcome.Lab(true) == 0 && CliOutcome.Lab(false) == 1, "lab mismatch fails the command");
+        foreach (var state in new[] { "simulated","supply-stop","read-timeout","unexpected-id","cleanup-unconfirmed" })
+            Check(CliOutcome.Gateway(state) == 0, "expected simulation outcome " + state);
+        Check(CliOutcome.Gateway("status-error") == 1 && CliOutcome.Gateway("worker-error") == 1,
+            "an unexpected gateway outcome fails the command");
+        foreach (var (platform, label) in new[] { (System.Runtime.InteropServices.OSPlatform.Windows,"Windows"),
+            (System.Runtime.InteropServices.OSPlatform.Linux,"Linux"), (System.Runtime.InteropServices.OSPlatform.OSX,"macOS"),
+            (System.Runtime.InteropServices.OSPlatform.FreeBSD,"Other") })
+            Check(CliOutcome.Platform(p => p == platform) == label, "support metadata " + label);
+        var driver = new Driver("id","test","","fixture","04.04","",false,"unknown");
+        Check(CliOutcome.Driver([driver],"id") == driver, "driver selection by exact key");
+        Reject<ArgumentException>(() => CliOutcome.Driver([driver],"ID"), "unknown registration");
+        Reject<InvalidOperationException>(() => CliOutcome.Driver([driver,driver],"id"), "ambiguous registration");
+
+        using var plain = System.Text.Json.JsonDocument.Parse(CliOutcome.Error(new IOException("fixture")));
+        Check(plain.RootElement.GetProperty("details").GetArrayLength() == 0, "single failure has no nested details");
+        var nested = new AggregateException(new AggregateException(Enumerable.Range(0,10).Select(n => new IOException("e"+n))));
+        using var details = System.Text.Json.JsonDocument.Parse(CliOutcome.Error(nested));
+        var entries = details.RootElement.GetProperty("details");
+        Check(entries.GetArrayLength() == 8 && entries[0].GetString() == "e0" && entries[7].GetString() == "e7",
+            "nested process failures are flattened and capped");
+        using var console = new StringWriter();
+        using var pipe = new MemoryStream();
+        CommandHelp.Write(["help"],false,() => throw new Exception("Unexpected pipe"),console);
+        CommandHelp.Write(["help"],true,() => pipe,TextWriter.Null);
+        Check(pipe.CanWrite && pipe.ToArray().SequenceEqual(System.Text.Encoding.UTF8.GetBytes(console.ToString())) &&
+            console.ToString().Contains("Steuergeräte",StringComparison.Ordinal), "console help equals BOM-free UTF-8 output");
+
+        const string faults = "_elm-faults-worker";
+        Check(WorkerProtocol.Timeout(faults).TotalSeconds == ElmFaults.WorkerSeconds &&
+            WorkerProtocol.Timeout("_elm-worker").TotalSeconds == 25, "operation-specific worker deadlines");
+        Check(WorkerProtocol.Output(new(0," ok ",""),"_elm-worker",Port.Port,null,null) == "ok", "ordinary response");
+        var stopped = new ElmReading(ElmReading.Live,Port.Port,"port-unavailable",null,null,null,null,false,false,"","","");
+        var response = new WorkerResult(0,ReportJson.Serialize(new ElmFaultTrace(stopped,[])),"");
+        Reject<InvalidDataException>(() => WorkerProtocol.Output(response,faults,Port.Port,[],null), "missing response binding");
+        Reject<InvalidDataException>(() => WorkerProtocol.Output(response,faults,"COM9",[Hash],null), "wrong response port");
+        Check(WorkerProtocol.Output(response,faults,Port.Port,[Hash],null).Contains("port-unavailable",StringComparison.Ordinal),
+            "unavailable adapter does not become an empty error memory");
     }
 
     private sealed class FakeLink : ElmSerialLink

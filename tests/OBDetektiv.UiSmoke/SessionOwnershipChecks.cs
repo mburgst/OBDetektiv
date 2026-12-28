@@ -454,18 +454,22 @@ internal static partial class OfflineWorkflows
         vm.ReferenceConditionsText = null!;
         vm.ReferenceReasonText = null!;
         check(vm.ReferenceConditionsText == "" && vm.ReferenceReasonText == "", "cleared-reference-fields", "");
-        vm.DemoInterval = vm.DemoIntervals.Max();
         vm.LiveStartCommand.Execute(null);
         try
         {
-            Run(vm.SaveVisitCommand);
-            WaitUntil(() => !vm.VisitStorageBusy, "save pending capture");
+            // Freeze the sampling timer without ending the recording. A real tick during
+            // a slow SQLite read would invalidate the version list before the restore.
+            Dispatch(async () => await vm.FlushVisitsForCloseAsync());
+            var firstRevision = vm.ActiveVisit.Persisted?.Revision;
+            check(firstRevision != null && !vm.ActiveVisit.IsDirty, "pending-capture-saved", vm.VisitStorageMessage);
             vm.VisitNotes = "second";
             Run(vm.SaveVisitCommand);
             WaitUntil(() => !vm.VisitStorageBusy, "save pending capture");
             Run(vm.ShowVisitVersionsCommand);
             WaitUntil(() => !vm.VisitStorageBusy && vm.VersionHistory?.CanRestore == true, "versions during demo");
             var revision = vm.ActiveVisit.Persisted?.Revision;
+            check(vm.VersionHistory?.CanRestore == true && revision > firstRevision,
+                "pending-capture-has-earlier-version", vm.VisitStorageMessage);
             Run(vm.RestoreVisitVersionCommand);
             WaitUntil(() => !vm.VisitStorageBusy, "refused restore while recording");
             check(vm.VisitStorageMessage.Contains("Demo-Aufzeichnung anhalten") &&

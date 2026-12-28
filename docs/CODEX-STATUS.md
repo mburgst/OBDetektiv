@@ -1844,3 +1844,15 @@ Der [erste gemeinsame Windows-Lauf in PR #6](https://github.com/mburgst/OBDetekt
 Der lokale Nachtest bestand mit 8.224 C#-Prüfungen und 2.640 UI-Prüfungen. Der C#-Lauf verwendet ein temporäres Profil. Die Anwendung wertet die Pfadvorgabe für Anzeige und erste Initialisierung gemeinsam aus. Eine gültige Vorgabe umgeht die Abfrage des Benutzerprofils. Ein eigener Test stellt sicher, dass eine explizite Abschaltung der Protokollierung Vorrang vor der früheren Umgebungsvariable hat.
 
 Die simulierten Kindprozesse prüfen den automatischen Journaleintrag, die Journal-ID beim Timeout und einen fehlerhaften Exitcode trotz gültiger Statusausgabe. Dafür laufen ausschließlich die Testprogramme. Für den abschließenden Stand gelten die Zähler des Windows-Laufs zum jeweiligen Commit. Die tatsächliche Freigabe des Adapters nach einem Abbruch bleibt eine Hardwareprüfung.
+
+## 29.12.2026 · Offline-Prüfung der 503 offenen Zweige
+
+Ausgangspunkt ist die Windows-Messung zu `7fe7bc0` mit 24.562 von 25.065 Zweigen in fünf Modulen. Die Prüfung umfasst auch die Zweige ohne eigene LCOV-Zeile. Wo mehrere Bedingungen dasselbe Sprungziel haben, prüfen separate Fehleingaben die Reaktion. Zusammengeführte Bedingungen verändern die Gesamtzahl. Die Messregeln blieben unverändert.
+
+Unter Windows bestand `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror` ohne Warnungen. Der letzte lokale Einzeltest umfasste 8.298 C#-Prüfungen. Dazu kamen 179 CLI-Vertragsprüfungen, 2.744 Desktop-Prüfungen und 13 Neustartphasen. Die CLI lieferte den Status und bestand `elm-live-lab suite`. Sie verweigerte eine ungebundene Routenabfrage vor dem Gerätezugriff.
+
+`pwsh -NoProfile -File ./tools/check-coverage.ps1` maß in Core, Desktop, History und J2534 zusammen 22.589 von 22.919 Zweigen (98,56 %). Die zwölf zusätzlichen Negativbeispiele im C#-Einzeltest prüfen gemeinsam gezählte Fehlerziele. Für den Vergleich über alle fünf Module zählt die Windows-CI mit `-IncludeCli` auch die separaten CLI-Prozesse.
+
+Eine blockierte Sicherung hinterlässt keine temporäre Datei. Die Versionsprüfung hält den Taktgeber der Demo an, während die Aufzeichnung aktiv bleibt. So kann während des Lesens keine neue Probe die gewählte Version überholen. Beim Wiederöffnen dürfen neue Fahrzeugdaten den früheren Fehlerspeicher im Werkstattbericht nicht ergänzen.
+
+Sperrkonflikte und verwaiste Sperren wurden mit lokalen Testthreads geprüft, Gerätestatus und Registrierungen mit synthetischen Einträgen. Der installierte Treiber, die tatsächliche Freigabe nach Abbruch und der Q5 bleiben getrennte, freigabepflichtige Prüfungen. Bei weiteren Änderungen zuerst prüfen, welche bisher ausgeschlossenen Zustände neue Datenformate oder Laborfälle erreichbar machen.

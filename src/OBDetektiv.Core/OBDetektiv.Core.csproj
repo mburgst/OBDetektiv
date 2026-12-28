@@ -4,5 +4,6 @@
     <InternalsVisibleTo Include="OBDetektiv.Checks" />
     <InternalsVisibleTo Include="OBDetektiv.History" />
     <InternalsVisibleTo Include="OBDetektiv.J2534" />
+    <InternalsVisibleTo Include="OBDetektiv.Cli" />
   </ItemGroup>
 </Project>

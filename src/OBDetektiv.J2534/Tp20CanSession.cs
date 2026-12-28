@@ -97,8 +97,7 @@ internal sealed class Tp20CanSession(Tp20Functions api, Func<int> elapsedUs)
 
     internal Tp20Capture Rehearse(string address)
     {
-        if (Marshal.SizeOf<Msg>()!=4152 || Marshal.OffsetOf<Msg>(nameof(Msg.Data))!=24)
-            throw new InvalidOperationException("abi-layout");
+        RequireLayout(Marshal.SizeOf<Msg>(), Marshal.OffsetOf<Msg>(nameof(Msg.Data)));
         template=Gd101Tp20Lab.Sample(address);
         int dest=template.Destination!.Value;
         // Only a built-in synthetic route can reach this point.
@@ -118,12 +117,29 @@ internal sealed class Tp20CanSession(Tp20Functions api, Func<int> elapsedUs)
                             Receive(answer);
                             return Prefix();
                         });
-                        if (setup.TesterRx is not int rx || setup.TesterTx is not int tx)
-                            throw new IOException("setup-incomplete");
+                        var (rx, tx) = RequireChannel(setup);
                         return Filtered(rx,"switch",()=>Exchange(rx,tx));
                     });
             });
         return Capture();
+    }
+
+    internal static void RequireLayout(int size, nint offset)
+    {
+        if (size != 4152 || offset != 24) throw new InvalidOperationException("abi-layout");
+    }
+
+    internal static (int Rx, int Tx) RequireChannel(Tp20Report setup)
+    {
+        if (setup.TesterRx is not int rx || setup.TesterTx is not int tx)
+            throw new IOException("setup-incomplete");
+        return (rx, tx);
+    }
+
+    internal static void RequireTiming(byte[]? parameters)
+    {
+        // Only this timing profile belongs to the built-in simulation.
+        if (parameters is not [0xA1,4,0x8A,0xFF,0x41,0xFF]) throw new IOException("timing-profile");
     }
 
     private bool Exchange(int rx,int tx)
@@ -131,8 +147,7 @@ internal sealed class Tp20CanSession(Tp20Functions api, Func<int> elapsedUs)
         Send(tx,0xA0,4,0x8A,0xFF,0x0A,0xFF);
         var parameters=Receive(rx);
         Prefix();
-        // One timing profile for this simulation. Other ECU timings need qualification.
-        if (parameters is not [0xA1,4,0x8A,0xFF,0x41,0xFF]) throw new IOException("timing-profile");
+        RequireTiming(parameters);
         Voltage();
         Send(tx,0x10,0,2,0x1A,0x9B);
         Receive(rx);

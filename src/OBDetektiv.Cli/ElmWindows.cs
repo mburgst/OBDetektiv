@@ -22,23 +22,23 @@ internal static class ElmWindows
     {
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + UsbKey);
         using var map = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
-        if (root == null || map == null) return [];
-        var candidates = new List<ElmPort>();
-        foreach (var key in root.GetSubKeyNames())
+        return ElmDiscovery.Select(root is null ? null : root.GetSubKeyNames, map is null ? null : Mapped, Locate, Status, Read);
+
+        static uint? Locate(string instance) =>
+            CM_Locate_DevNodeW(out uint node, instance, 0) == 0 ? node : null;
+        static (uint, uint)? Status(uint node) =>
+            CM_Get_DevNode_Status(out uint flags, out uint problem, node, 0) == 0 ? (flags, problem) : null;
+
+        (object? Port, object? Service) Read(string key)
         {
-            string instance = UsbKey + "\\" + key;
-            if (CM_Locate_DevNodeW(out uint node, instance, 0) != 0 ||
-                CM_Get_DevNode_Status(out uint status, out uint problem, node, 0) != 0 ||
-                !ElmSelection.Started(status, problem)) continue;
-            using var device = root.OpenSubKey(key);
+            using var device = root!.OpenSubKey(key);
             using var parameters = device?.OpenSubKey("Device Parameters");
-            if (parameters?.GetValue("PortName") is not string port) continue;
-            var mapped = map.GetValueNames().Where(n => string.Equals(map.GetValue(n) as string, port,
-                StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (ElmPort.FromWindows(instance, device?.GetValue("Service") as string, port, mapped) is { } found)
-                candidates.Add(found);
+            var port = parameters?.GetValue("PortName");
+            return (port, port is string ? device!.GetValue("Service") : null);
         }
-        return ElmSelection.Unique(candidates);
+
+        string[] Mapped(string port) => map!.GetValueNames()
+            .Where(n => string.Equals(map.GetValue(n) as string, port, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
 
     public static ElmReading Probe(ElmPort selected)=>WithPort(selected,link=>Elm327.Probe(link,selected));
@@ -49,28 +49,13 @@ internal static class ElmWindows
 
     private static T WithPort<T>(ElmPort selected,Func<SerialLink,T> read)
     {
-        using var mutex = new Mutex(false, AppPaths.AdapterMutex);
-        bool held = false;
-        try
+        return AdapterAccess.Run("Eine andere Adapterprüfung läuft bereits.", () =>
         {
-            try { held = mutex.WaitOne(0); }
-            catch (AbandonedMutexException)
-            {
-                held = true;
-                throw new InvalidOperationException("Vorheriger Adapterzugriff abgebrochen. Verbindung manuell prüfen.");
-            }
-            if (!held) throw new InvalidOperationException("Eine andere Adapterprüfung läuft bereits.");
-            foreach (var name in new[] { "J1979Tester", "CarPort" })
-            {
-                var apps = Process.GetProcessesByName(name);
-                foreach (var app in apps) app.Dispose();
-                ElmSelection.CheckConflict(name, apps.Length);
-            }
+            ElmDiscovery.CheckConflicts(Process.GetProcessesByName);
             ElmPort.RequireSelected(Discover(), selected);
             using var link = new SerialLink(selected.Port);
             return read(link);
-        }
-        finally { if (held) mutex.ReleaseMutex(); }
+        }, "Vorheriger Adapterzugriff abgebrochen. Verbindung manuell prüfen.");
     }
 
     private sealed class SerialLink(string port) : ElmSerialLink, IDisposable

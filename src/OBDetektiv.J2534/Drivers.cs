@@ -37,13 +37,23 @@ public static class Drivers
     {
         using var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
         using var key=root.OpenSubKey("SOFTWARE\\PassThruSupport."+api);
-        if(key is null) yield break;
-        foreach(var name in key.GetSubKeyNames())
+        return ReadEntries(key?.GetSubKeyNames(), name =>
         {
-            using var item=key.OpenSubKey(name);
-            if(item is null) continue;
-            yield return Registration(view, api, name, keyName => item.GetValue(keyName));
-        }
+            using var item = key!.OpenSubKey(name);
+            return item is null ? null : Registration(view, api, name, keyName => item.GetValue(keyName));
+        });
+    }
+
+    // Materialize while the parent is open. An individual registration may
+    // have disappeared between listing its name and opening the child.
+    internal static IReadOnlyList<Driver> ReadEntries(string[]? names,
+        Func<string, Driver?> read)
+    {
+        var entries = new List<Driver>();
+        if (names is null) return entries;
+        foreach (var name in names)
+            if (read(name) is { } driver) entries.Add(driver);
+        return entries;
     }
 
     internal static Driver Registration(RegistryView view, string api, string name, Func<string,object?> read)
@@ -78,11 +88,8 @@ public static class Drivers
         if(!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("J2534-Probe benötigt Windows.");
         var driver = SelectProbeDriver(Discover(), id, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
         // Serialize access even across separately started local processes.
-        using var mutex=new Mutex(false,OBDetektiv.Core.AppPaths.AdapterMutex);
-        bool held=false;
-        try {
-            try {held=mutex.WaitOne(0);} catch(AbandonedMutexException) {held=true;throw new InvalidOperationException("Vorheriger Worker abgebrochen. Adapter manuell prüfen und neu verbinden.");}
-            if(!held) throw new InvalidOperationException("Eine andere OBDetektiv-Probe läuft bereits.");
+        return OBDetektiv.Core.AdapterAccess.Run("Eine andere OBDetektiv-Probe läuft bereits.", () =>
+        {
             // Hold the checked file open for reading across the subsequent native load.
             using var checkedFile=File.OpenRead(driver.LibraryPath);
             var inspection=DriverInspection.InspectOpened(driver,checkedFile);
@@ -100,7 +107,7 @@ public static class Drivers
                         return device=>{int status=ioctl(device,0x03,IntPtr.Zero,out var millivolts);return (status,millivolts);};
                     },WorkerStageJournal.Record) with{DriverSha256=binding.Sha256};
             } finally {NativeLibrary.Free(lib);}
-        } finally {if(held) mutex.ReleaseMutex();}
+        });
     }
     internal static Driver SelectProbeDriver(IEnumerable<Driver> registrations, string id, string arch)
     {
