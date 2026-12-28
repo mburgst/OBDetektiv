@@ -71,12 +71,18 @@ internal static partial class OfflineWorkflows
             .CreateDelegate<Action>(vm);
         tick();
         check(!vm.HasLiveTiles && vm.MetricSummary=="Keine Messwerte", "tick-empty",vm.FrameCount);
+        var initial = Telemetry.MakeDemo(1);
+        vm.ActiveVisit.Recording = initial;
+        tick();
+        check(vm.CurrentRecording == initial, "queued-tick-without-schedule-is-inert", vm.FrameCount);
         int period = vm.DemoIntervals.Min();
         vm.DemoInterval = period;
         vm.LiveStartCommand.Execute(null);
         try
         {
             var first = vm.VisibleFrames.Single().CapturedAt;
+            tick();
+            check(vm.VisibleFrames.Count == 1, "early-tick-cannot-duplicate-initial-frame", vm.FrameCount);
             Thread.Sleep(period * 2 + 20);
             tick();
             check(vm.VisibleFrames.Count == 2 && vm.VisibleFrames[1].CapturedAt > first &&
@@ -84,6 +90,18 @@ internal static partial class OfflineWorkflows
                 "tick-late-single-sample",vm.SamplingInfo);
         }
         finally { vm.LiveStopCommand.Execute(null); }
+        foreach (var replacement in new[] { Telemetry.MakeDemo(Telemetry.MaxFrames), ElmLiveLab.Run("warm-idle").Result.Recording! })
+        {
+            vm.LiveStartCommand.Execute(null);
+            try
+            {
+                vm.ActiveVisit.Recording = replacement;
+                tick();
+                check(vm.CurrentRecording == replacement && vm.TelemetryStatus.Contains("Limit erreicht"),
+                    "timer-never-appends-to-full-or-foreign-source", vm.TelemetryStatus);
+            }
+            finally { vm.LiveStopCommand.Execute(null); }
+        }
         var demo = Telemetry.MakeDemo(3);
         var t = demo.Frames[0].CapturedAt;
         Telemetry.SaveNew(demo with { Frames = demo.Frames.Select((f,i)=>f with

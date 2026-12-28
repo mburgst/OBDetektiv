@@ -11,6 +11,15 @@ internal static class ProbePeFixture
     // Vary only the synthetic table. No image is loaded and no exported function is invoked.
     internal static void VerifyTables(string path, Action<bool, string> check)
     {
+        byte[] coff = new byte[64];
+        BinaryPrimitives.WriteUInt16LittleEndian(coff, 0x014c);
+        File.WriteAllBytes(path, coff);
+        var obj = OBDetektiv.J2534.DriverInspection.InspectFile(path);
+        using (var reader = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(coff)))
+            check(!obj.IsDll && !obj.ProbeCandidate && reader.PEHeaders.PEHeader == null &&
+                OBDetektiv.J2534.ProbeExports.Inspect(reader).Entries.All(e => e.State == "missing"),
+                "COFF without an optional header cannot provide DLL exports");
+
         foreach (string architecture in new[] { "x86", "x64", "arm64" })
         {
             int directory = OptionalHeader + (architecture == "x86" ? 96 : 112);
@@ -23,6 +32,16 @@ internal static class ProbePeFixture
                 File.WriteAllBytes(path, image);
                 return OBDetektiv.J2534.DriverInspection.InspectFile(path);
             }
+
+            var forwarded = Inspect((FirstTarget + 4, 0x1140), (ForwarderText, 0x00422e41)); // A.B
+            check(forwarded.ProbeExports!.Entries.Single(e => e.Name == "PassThruIoctl").State == "forwarded",
+                $"{architecture} forwarder has both library and target");
+            var outside = Inspect((directory + 4, 0x240), (FirstTarget + 4, 0x1200));
+        check(outside.ProbeExports!.Entries.Single(e => e.Name == "PassThruIoctl").State == "invalid-target",
+            $"{architecture} forwarder in an enlarged directory beyond the section has no readable target");
+        var incomplete = Inspect((FirstTarget + 4, 0x1140), (ForwarderText, 0x2e41)); // A.
+            check(incomplete.ProbeExports!.Entries.Single(e => e.Name == "PassThruIoctl").State == "invalid-target",
+                $"{architecture} forwarder needs a target after the separator");
 
             // The same export names in an executable cannot qualify it as a driver.
             var application = (byte[])original.Clone();

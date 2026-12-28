@@ -52,6 +52,16 @@ internal static class OfflineStandMatrix
         Invalid(()=>StandSessions.Parse(new byte[StandSessions.MaxBytes+1]),"Oversized cycle");
         Invalid(()=>StandSessions.Parse("null"u8),"No session envelope");
 
+        var original = StandSessions.Example("A");
+        var cycle = original.Gra!;
+        var undated = cycle with { Capture = cycle.Capture with { CapturedUtc = null },
+            Context = cycle.Context with { SupplyVolts = null } };
+        var observation = StandSessions.Review(original with { Gra = undated }, StandSessions.Example("B"));
+        check(observation.A.Summary.Contains("Zeit unbekannt") && observation.Html().Contains("Zeit unbekannt") &&
+            OfflineTestSheet.Cruise(observation.Signals!).Contains("unbekannt"),
+            "Missing GRA time and voltage remain unknown across stationary reports");
+        Invalid(() => GraCycles.Review(cycle with { Context = cycle.Context with { CycleId = null! } }),
+            "The cycle needs an identifier");
         byte[] Archive(string source,string state,decimal? volts,string? utc=null) =>
             JsonSerializer.SerializeToUtf8Bytes(new {schema="autodiag.supply-review.v1",source,points=new[]{new {utc,volts,state}},min=volts,max=volts,summary=""});
         foreach(var source in new[]{"simulation","hardware-probe",ElmReading.Live})
@@ -80,6 +90,8 @@ internal static class OfflineStandMatrix
         Invalid(()=>SupplyReplay.Parse(Archive("simulation","voltage-unavailable",null,"2026-01-01T00:00:00Z")),"No time without observation");
         Invalid(()=>SupplyReplay.Parse(Archive(ElmReading.Live,"api-mismatch",null)),"Mismatch of API state and source");
         Invalid(()=>SupplyReplay.Parse(Archive("hardware-probe","probe-failed",null)),"No simulated error on hardware");
+        Invalid(() => SupplyReplay.Parse("""{"schema":"autodiag.supply-review.v1","source":"simulation","points":[null],"min":null,"max":null,"summary":""}"""u8.ToArray()),
+            "Null supply point is not missing voltage");
         Invalid(()=>SupplyReplay.Parse(new byte[SupplyReplay.MaxBytes+1]),"Oversized series");
         var missing=SupplyReplay.Parse(Archive("simulation","probe-failed",null));
         check(missing.Schema=="autodiag.supply-replay.v1" && missing.FirstStop==1 &&

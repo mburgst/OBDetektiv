@@ -18,6 +18,11 @@ try {
                 dotnet $app --visit-roundtrip $stage $visits
                 if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
             }
+            $settings = Join-Path $folder.FullName 'settings'
+            foreach ($stage in 'settings','settings-restart') {
+                dotnet $app --visit-roundtrip $stage $settings
+                if ($LASTEXITCODE) { throw "Settings fixture failed at $stage" }
+            }
         } finally {
             $folder.Delete($true)
         }

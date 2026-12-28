@@ -6,6 +6,8 @@ internal static class Gd101SandboxChecks
     internal static void Run(DriverInspectionResult legacy,Action<bool,string> check)
     {
         void Test(bool ok,string message)=>check(ok,"Sandbox evidence "+message);
+        var verified = legacy with { MatchesExpectedSha256 = true };
+        Test(verified.SandboxObservation == null && verified.ProbeCandidate, "a matched probe does not establish channel evidence");
         Test(legacy.SandboxObservation==null,"legacy four-target report is insufficient");
         ProbeExport[] probe=[
             new("PassThruOpen",true,"virtual-executable-target"){Rva=0x26010},
@@ -22,6 +24,12 @@ internal static class Gd101SandboxChecks
         var match=legacy with {ProbeExports=new("read",probe),CanExports=new("read",can)};
         var file=match with {Source="offline-driver-file",RegisteredLibraryPath=null,DriverId="",
             LoaderEvidence=null,MatchesProcess=false,Candidate=false,Api="unregistered"};
+        var confirmed = match with { MatchesExpectedSha256 = true };
+        Test(confirmed.ProbeCandidate && confirmed.SandboxObservation != null, "matching expected hash retains full evidence");
+        var forwarded = match with { LoaderEvidence = null, ProbeExports = new("read",
+            probe.Select(e => e with { State = e.Required ? "named" : "forwarded" }).ToArray()) };
+        Test(forwarded.ProbeCandidate && DriverInspection.Summary(forwarded).Contains("weitergeleitet, Ziel offen"),
+            "an optional forwarder has no confirmed target");
         Test(match.ProbeCandidate && match.SandboxObservation is {Loaded:true,Unloaded:true,ResolvedTargets:10,
             J2534CallsByInspector:0,AbiVerified:false,LiveAllowed:false,SampleBytes:6},"ten targets with no calls");
         Test(file.SandboxObservation==match.SandboxObservation && !file.ProbeCandidate &&
