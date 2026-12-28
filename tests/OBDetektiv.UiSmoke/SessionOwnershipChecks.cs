@@ -269,8 +269,22 @@ internal static partial class OfflineWorkflows
         var view = new VisitRecurrencesViewModel(store, index);
         check(view.Available && view.CanUseProfile && !view.HasFindings && view.Status.Contains("drei Speicherstände"),
             "short-visit-can-compare-profile", view.Status);
+        // Close synchronously on the loading notification, before the background read can complete.
+        var closing = new VisitRecurrencesViewModel(store, index);
+        bool closedWhileLoading = false;
+        closing.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(closing.Status) && closing.Status.Contains("werden geprüft"))
+            {
+                closedWhileLoading = true;
+                closing.Close();
+            }
+        };
+        closing.AcrossProfile = true;
         view.AcrossProfile = true;
         WaitUntil(() => view.Status.Contains("Erforderlich"), "profile needs more recordings");
+        check(closedWhileLoading && closing.Status.Contains("werden geprüft") && !closing.HasFindings,
+            "closing-a-comparison-cancels-the-pending-read", closing.Status);
         check(view.Status.Contains("Messreihen 1") && view.Selected == null, "one-recording-no-pattern", view.Status);
         view.AcrossProfile = false;
 

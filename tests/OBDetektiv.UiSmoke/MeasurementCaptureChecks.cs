@@ -211,6 +211,14 @@ internal static class MeasurementCaptureChecks
 
     private static void ProfilePreferences(Action<bool, string> check)
     {
+        // A save may fail before the controls are bound. The error must survive until an explicit retry.
+        var detached = new VisitCountercheckSettings(_ => { }, new(), (_, _) => throw new IOException("Detached"));
+        detached.Limit = new(5);
+        VisitRestartSmoke.WaitUntil(() => detached.Completion.IsCompleted, "unbound preference write");
+        check(detached.HasError && detached.Error.Contains("Detached") && detached.Limit.Minutes == 5 &&
+            detached.Scope.Contains("für dieses Fahrzeugprofil"), "profile-error-persists-without-bound-controls");
+        detached.Close();
+
         int attempts = 0;
         var persisted = new CountercheckResources();
         int updates = 0;
