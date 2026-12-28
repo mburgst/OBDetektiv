@@ -1748,3 +1748,9 @@ Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und
 - `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
 
 **Offen** · Windows-Klicktest 12ac und 12ad von Hand sowie die Prüfung des Verhaltens nach erneuten Ausfällen an unabhängigen Fahrzeugmessungen. Die Tests verwendeten ausschließlich synthetische Daten. Kein Zugriff auf Treiber oder Fahrzeug und keine Veröffentlichung.
+
+## 28.12.2026 · Plattformübergreifende Pfadprüfung
+
+Im ersten GitHub-Lauf von PR #3 (52370918573) akzeptierte die Ubuntu-Prüfung einen UNC-Pfad als lokalen Dateinamen. `OfflineEvidenceFiles` prüft Freigabepfade jetzt auch vor der Normalisierung und weist die Schreibweise benannter Datenströme auf allen Plattformen zurück. Die Tests für beide Schreibweisen der Freigabe und für lokale Dateien benötigen keinen Netzwerkzugriff.
+
+Unter Windows bestand `dotnet build tests/OBDetektiv.Checks/OBDetektiv.Checks.csproj -c Release --no-restore -warnaserror` ohne Warnungen. `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` bestand alle 7.764 Prüfungen. Die erneute Prüfung unter Ubuntu erfolgt in PR #3.

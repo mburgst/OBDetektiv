@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Lokale Belegdateien** · OBDetektiv weist Windows-Freigabepfade und benannte Datenströme auch unter Linux zurück.
+
 - **Warmlaufanalyse** · Liegt im abschließenden Fünf-Minuten-Fenster nur ein Messzeitpunkt vor, bleibt der Temperaturanstieg offen. Eine Messlücke kann damit kein vermeintliches Temperaturplateau begründen.
 - **Offline-Tests** · Neue Prüfungen decken unter anderem fehlende Signalphasen, Aussetzer beim Aufzeichnen, die Tagesgrenze der Demoaufnahme und Konflikte beim Speichern von Profileinstellungen ab. Die lokale Messung erfasst alle 13 Neustartphasen.
 

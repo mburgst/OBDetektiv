@@ -88,6 +88,9 @@ internal static class OfflineModuleEdges
         catch (ArgumentException) { check(!File.Exists(zip), "Reject a misleading archive extension"); }
         // Validate names only, without opening files or accessing shares.
         Invalid(() => OfflineEvidenceFiles.JsonPath(@"\\localhost\fixture\review.json"), "Refuse a share path");
+        Invalid(() => OfflineEvidenceFiles.JsonPath("//localhost/fixture/review.json"), "Refuse a share before path normalization");
         Invalid(() => OfflineEvidenceFiles.JsonPath(Path.Combine(root, "data:review.json")), "Refuse a named data stream");
+        var local = Path.Combine(root, "review.JSON");
+        check(OfflineEvidenceFiles.JsonPath(local) == Path.GetFullPath(local), "Accept a local evidence file with its native root");
     }
 }
