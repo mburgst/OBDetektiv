@@ -43,7 +43,7 @@ internal static class CountercheckPriorityChecks
         check(tied.Plan.Counterchecks.Count == 2 && tied.Plan.Counterchecks.All(c => c.Priority == 1) &&
             tied.Plan.RecommendedCountercheckId == reversed.Plan.RecommendedCountercheckId,
             "Equal diagnostic benefit shares priority and keeps a deterministic recommendation");
-        var history = new ProfileMeasurements();
+        var history = new ProfileMeasurements(DateTimeOffset.UnixEpoch);
         var series = Telemetry.MakeDemo(1) with { Source = ElmLive.SimulationSource };
         var readings = ObdMode01.Live(true).Select(p => new Measurement(p.Key, p.Label, p.Unit, 1, "ok")).ToArray();
         series = series with { Frames = [new(DateTimeOffset.UnixEpoch, readings)] };
@@ -89,8 +89,10 @@ internal static class CountercheckPriorityChecks
             "A short budget never falls back to a source that is not available");
 
         var equal = complete.Hypotheses.Single(h => h.Id == "conditions");
-        var peers = Decide(complete with { Hypotheses = [equal, equal with { Id = "measurement" }] },
-            ("conditions", Inconclusive), ("measurement", Inconclusive)).Plan;
+        var alternatives = Decide(complete with { Hypotheses = [equal, equal with { Id = "measurement" }] },
+            ("conditions", Inconclusive), ("measurement", Inconclusive));
+        MeasurementRankingChecks.Verify(alternatives, check);
+        var peers = alternatives.Plan;
         check(peers.Counterchecks[0].Benefit.Impact == peers.Counterchecks[1].Benefit.Impact &&
             peers.RecommendedCountercheckId == "measurement" && peers.Counterchecks[1].Priority == 2,
             "The quicker check wins when evidence, conflict and diagnostic impact are equal");

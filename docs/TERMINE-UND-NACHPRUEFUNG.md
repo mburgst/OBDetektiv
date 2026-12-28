@@ -223,6 +223,17 @@ Für den konkreten Prüfschritt müssen alle geforderten Kanäle gemeinsam vorge
 
 Die Erkennung nutzt die Messreihen des Vergleichs und berücksichtigt außerdem die letzten 32 Speicherstände des Profils mit gleicher Terminquelle und Fahrzeugangabe. Auch die Quelle und die Fahrzeugangabe der Messreihe müssen übereinstimmen. Simulation, Import und experimentelle Messung bleiben getrennt. Zusätzliche Speicherstände liefern nur Hinweise auf Messmöglichkeiten. Sie ändern weder die Zahl der Auffälligkeiten noch deine Prüfergebnisse. Bei jedem Öffnen wird neu ausgewertet. Ohne Fahrzeugprofil entfällt die Erkennung.
 
+**Wie aktuell und zuverlässig ist die Messmöglichkeit?**
+
+Maßgeblich ist die Aufnahmezeit des letzten passenden Messrahmens. Das Datum einer Notiz oder einer Wiederherstellung spielt keine Rolle. Beim Öffnen des Vergleichs ermittelt OBDetektiv das Alter in vollen Tagen. Zeiten in der Zukunft und unbekannte Zeitpunkte geben keinen Vorrang.
+
+- **Unter 30 Tagen** hat eine passende Messmöglichkeit bei gleichem diagnostischem Nutzen Vorrang vor einem Beleg, der 30 bis 89 Tage alt ist.
+- **Innerhalb derselben Altersgruppe** haben mindestens zwei zeitlich getrennte Aufnahmen Vorrang vor einer einzelnen. OBDetektiv zählt nur passende Messreihen aus den letzten 90 Tagen. Überlappungen, Kopien und viele Messrahmen derselben Reihe erhöhen die Anzahl nicht.
+- **Lückenhaft** bedeutet, dass es in diesen 90 Tagen neben passenden Werten auch Lücken bei den benötigten Kanälen gab. Das gilt etwa bei einer ungültigen Antwort, einer ausbleibenden Antwort oder einem Druckpaar ohne bestätigte gleiche Antwortzeit. Ein gar nicht angeforderter Kanal zählt nicht als Lücke.
+- **Ab 90 Tagen** bleibt der letzte Beleg als historischer Hinweis sichtbar. Historische und lückenhafte Belege geben keinen Vorrang. Die Gegenprobe bleibt wählbar.
+
+Die Zeitgrenzen sind Annahmen für die Planung. Die Wiederholbarkeit beschreibt, wie regelmäßig die benötigten Kanäle gemeinsam erfasst wurden. Sie belegt weder die Genauigkeit eines Sensors noch die heutige Verfügbarkeit.
+
 **Wie viel Zeit hast du und welche Daten liegen vor?**
 
 Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Vor der ersten Änderung sind alle Quellen zugelassen und es gibt kein Zeitlimit. Eine ausgewählte Quelle bestätigt noch keine geeigneten Messwerte.
@@ -249,7 +260,7 @@ Beispiel für einen Vergleich mit zwei offenen Gegenproben. Bei 15 Minuten kann 
 
 1. Eine Gegenprobe kommt für die Empfehlung infrage, wenn eine Erfassung vorgesehen ist, die Messquelle zugelassen ist und die Prüfzeit ins Budget passt. Zuerst kommen Vergleiche mit geeigneter Messgrundlage. Danach folgen manuell zu beurteilende Angaben, Vergleiche mit bekannter Messlücke und zuletzt Aufgaben ohne verfügbare Erfassung. Wenn etwa die Referenz keine passende niedrigere Laststufe enthält, kann eine neue Fahrt allein diese Lücke nicht schließen.
 2. Innerhalb dieser Gruppen haben Widersprüche zur Messauswertung Vorrang. Für jede Gegenprobe berechnet OBDetektiv die Rangfolge zweimal. Einmal würde die neue Antwort die Ursache stützen, einmal würde sie dagegen sprechen. Alle anderen Antworten bleiben gleich.
-3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen bevorzugt der Prüfplan eine Gegenprobe, deren benötigte Messwerte im Profil schon gemeinsam erfasst wurden. Danach entscheiden die kürzere Prüfzeit und der Anlass. Abgewählte Quellen und das Zeitlimit gelten auch für erkannte Messmöglichkeiten.
+3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen berücksichtigt der Prüfplan Aktualität und Wiederholbarkeit der benötigten Messwerte. Danach entscheiden die kürzere Prüfzeit und der Anlass. Abgewählte Quellen und das Zeitlimit gelten auch für erkannte Messmöglichkeiten.
 
 **Priorität 1** bezeichnet den Vorrang der Gegenprobe. Der **Rang** einer Ursache beschreibt dagegen die aktuelle Beleglage. Aus diesen Angaben lässt sich keine Fehlerwahrscheinlichkeit ableiten. Bei geteilter Priorität wählt die App die erste Ursachenkennung in stabiler Sortierung als Einstieg. Auch die übrigen Gegenproben bleiben verfügbar. Diese Vorschau verändert weder Ergebnisse noch Fortschritt.
 

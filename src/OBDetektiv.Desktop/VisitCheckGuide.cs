@@ -104,9 +104,24 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string? CaptureHistory { get; }
     public bool HasCaptureHistory => CaptureHistory != null;
 
-    private static string Location(MeasurementObservation observation) =>
-        $"{observation.CapturedAt:dd.MM.yyyy HH:mm:ss zzz} · Termin {observation.VisitId.ToString("N")[..8]} · " +
-        $"Stand {observation.Revision} · Rahmen {observation.Frame}";
+    private static string Location(MeasurementObservation observation)
+    {
+        string age = observation.AgeDays switch
+        {
+            0 => "unter einem Tag alt",
+            1 => "1 Tag alt",
+            _ => $"{observation.AgeDays} Tage alt"
+        };
+        string reliability = observation.Reliability switch
+        {
+            MeasurementReliability.Repeated => $"{observation.RecordingsInWindow} getrennte Aufnahmen",
+            MeasurementReliability.Single => "eine Aufnahme",
+            MeasurementReliability.Inconsistent => "lückenhaft · kein Vorrang",
+            _ => "nur historisch · kein Vorrang"
+        };
+        return $"{age} · {reliability}\n{observation.CapturedAt:dd.MM.yyyy HH:mm:ss zzz} · " +
+            $"Termin {observation.VisitId.ToString("N")[..8]} · Stand {observation.Revision} · Rahmen {observation.Frame}";
+    }
 
     private static string DescribeHistory(MeasurementObservation? observation, CountercheckSource source) =>
         observation != null ? $"Benötigte Messwerte gemeinsam aufgezeichnet · {Location(observation)}" : source switch

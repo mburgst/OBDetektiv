@@ -1632,6 +1632,28 @@ Im integrierten Stand bleiben 1.317 Zweige offen. Die Einordnung nennt 544 weite
 
 Den manuellen Windows-Klicktest 12y durchführen und mit unabhängigen Messreihen prüfen, wie oft sich die zuvor beobachteten Kanalkombinationen erneut erfassen lassen. Nur lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder Treiber. Keine Veröffentlichung.
 
+## 28.12.2026 · Aktualität und Zuverlässigkeit der Messmöglichkeiten
+
+### Geführter Prüfplan
+
+- Bei gleicher Vergleichsgrundlage, gleichem Konfliktstatus und gleichem diagnostischem Nutzen zählen zuerst das Alter und dann die Wiederholbarkeit der benötigten Kanäle. Anschließend entscheiden Prüfzeit und Anlass. Ausgeschlossene Quellen und das Zeitbudget bleiben verbindlich.
+- Maßgeblich ist die tatsächliche Aufnahmezeit des neuesten passenden Rahmens. Das Alter wird für jeden Vergleich zu einem gemeinsamen Zeitpunkt berechnet. Unter 30 Tagen erhalten geeignete Messungen Vorrang vor 30 bis 89 Tage alten Messungen. Innerhalb beider Gruppen zählen wiederholte Aufnahmen stärker als Einzelbelege. Lückenhafte Belege oder Belege ab 90 Tagen bleiben sichtbar und geben keinen Vorrang. Unbekannte und zukünftige Zeitpunkte werden ausgelassen.
+- Für jede angefragte Kombination zählt die größte Anzahl zeitlich getrennter Messreihen mit einem passenden Rahmen in den letzten 90 Tagen. Kopien, überlappende Reihen und reine Notizänderungen erhöhen die Zahl nicht. Sind angeforderte Werte in diesem Zeitraum teils verwendbar und teils unvollständig, entfällt der Vorrang. Nicht angeforderte Kanäle und fehlende externe Einträge zählen nicht als Fehlversuche.
+- In der Desktopansicht sind Alter und Wiederholbarkeit unter **Im Profil erkannt**, am Prüfschritt und an der Gegenprobe sichtbar. Die CLI liefert `ageDays`, `recency`, `recordingsInWindow`, `reliability` und `preferred`. Die gemeinsame Auswertung in Core erfordert weder eine Datenbankmigration noch neue Abhängigkeiten. Sie verändert keine gespeicherten Befunde, Messwerte oder Vergleichskennungen.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 227 Prozessprüfungen einschließlich der erwarteten Ablehnungen. Enthalten sind 7.454 C#-Prüfungen, 2.495 UI-Prüfungen und 13 Neustartphasen.
+- In einer temporären, mit `dotnet tool run coverlet` instrumentierten Kopie erreichten 846 Prüfungen aus `ManeuverRecurrenceChecks` alle 88 ausführbaren Zeilen und alle 80 Verzweigungen in `ProfileMeasurements.cs`. Die Abdeckung bezieht sich ausschließlich auf diese Datei.
+- Sieben temporäre CLI-Fälle mit identischem diagnostischem Nutzen ergaben bei 3, 29, 30 und 89 Tagen den Vorrang für `conditions`. Bei 90 und 120 Tagen sowie einer zusätzlichen ausgebliebenen Antwort im aktuellen Zeitraum fiel der Vorteil weg. Im Gleichstand war `boost-control` die erste stabile Ursachenkennung. Die Vergleichskennung blieb bei der ergänzenden Messreihe unverändert.
+- Zwei weitere Avalonia-Prozesse prüften Anzeige und Neustart. Im gerenderten Beispiel mit drei getrennten Aufnahmen war der Beleg vier Tage alt. Änderungen an Zeitbudget und Messquellen wirkten sofort. `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` erfolgreich. Die Navigation war nach 3.431, 2.119 und 2.139 ms bereit. Alle drei Starts endeten regulär.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich. 103 Dokumente, 458 lokale Links, vier Beispiele und die Angaben zur Preview 7 wurden geprüft.
+
+### Offen
+
+Die zeitlichen Grenzen sind Annahmen für die Planung. Den manuellen Windows-Klicktest 12z durchführen und anhand unabhängiger Messreihen prüfen, wie gut frühere Aufnahmen die spätere Verfügbarkeit vorhersagen. Die Einstufung beschreibt die Wiederholbarkeit der Erfassung. Sie belegt keine Sensorgenauigkeit. Ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder Treiber. Keine Veröffentlichung.
+
 ## 28. Dezember 2026 – Nachprüfung der 544 Offline-Kandidaten
 
 Ausgangspunkt ist die Auswertung von `f062cc9`. Die 544 Kandidaten stehen für einzelne Zweige an 410 Quellstellen. Mehrere Zweige können sich einen Testfall teilen. Der direkte Vergleich mit `2adb6b8` ergab 316 Treffer aus dieser Liste sowie zwei weitere Treffer bei der Speicherwarnung für Termine. Die übrigen damals gemessenen Zweige blieben abgedeckt. Im Anschluss wurde die lokale Profilerweiterung `141ffe4` integriert und erneut gemessen.

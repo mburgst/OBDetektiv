@@ -21,9 +21,15 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
         _ => Evidence.Comparable
     };
 
+    // Historical or intermittent evidence gives no advantage over an unknown source.
+    private (MeasurementRecency, MeasurementReliability) Availability =>
+        Observation is { Preferred: true } match
+            ? (match.Recency, match.Reliability)
+            : (MeasurementRecency.Historical, MeasurementReliability.Unknown);
+
     private (bool Deferred, Evidence Basis, bool NoConflict, CountercheckImpact Impact,
-        bool Unobserved, int? Minutes, CountercheckTrigger Trigger) Order =>
-        (DeferredReason != null, Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Observation == null, Effort.Minutes, Trigger);
+        (MeasurementRecency, MeasurementReliability) Availability, int? Minutes, CountercheckTrigger Trigger) Order =>
+        (DeferredReason != null, Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Availability, Effort.Minutes, Trigger);
 
     internal static IReadOnlyList<ManeuverCountercheck> For(RecurringManeuverFinding finding)
     {

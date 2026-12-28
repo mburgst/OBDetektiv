@@ -104,6 +104,7 @@ internal static class VisitRestartSmoke
         Dispatcher.UIThread.RunJobs();
         Check(guide.HasProfile && guide.ProfileSummary!.Contains("2 von 3") &&
             guide.ProfileDetails!.Contains("SIMULATION") && guide.ProfileDetails.Contains("Stand 3 · Rahmen 12") &&
+            guide.ProfileDetails.Contains("3 getrennte Aufnahmen") && guide.ProfileDetails.Contains("Tage alt") &&
             detected.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == guide.ProfileDetails) &&
             guide.Plan.Counterchecks.Single(c => c.CauseId == "air-path").Observation?.Source == CountercheckSource.Extended,
             "the profile shows actual historical sources and provenance independently of manual settings");
@@ -140,8 +141,12 @@ internal static class VisitRestartSmoke
         profile = store.AddVehicle("Demo", "Test", "Unknown", 2010, "Unknown");
         var visit = new VisitSnapshot(Guid.NewGuid(), profile.Id, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
             "Demo", "", "", "", "", null, "", null, null, null, null);
+        var start = DateTimeOffset.UtcNow.AddDays(-5);
         for (int i = 0; i < 3; i++)
-            store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), MeasurementCaptureChecks.Recording(i, true)) }, i);
+        {
+            var recording = MeasurementCaptureChecks.Recording(i, true, start);
+            store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), recording) }, i);
+        }
         return visit;
     }
 

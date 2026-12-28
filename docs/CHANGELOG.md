@@ -5,7 +5,7 @@
 - **Warmlaufanalyse** · Liegt im abschließenden Fünf-Minuten-Fenster nur ein Messzeitpunkt vor, bleibt der Temperaturanstieg offen. Eine Messlücke kann damit kein vermeintliches Temperaturplateau begründen.
 - **Offline-Tests** · Neue Prüfungen decken unter anderem fehlende Signalphasen, Aussetzer beim Aufzeichnen, die Tagesgrenze der Demoaufnahme und Konflikte beim Speichern von Profileinstellungen ab. Die lokale Messung erfasst alle 13 Neustartphasen.
 
-- **Messmöglichkeiten im Fahrzeugprofil** · Der Prüfplan erkennt Basiswerte, Zusatzwerte und zeitgleiche Druckpaare aus passenden Messreihen. Bei gleichem Nutzen haben Gegenproben mit bereits gemeinsam gemessenen Kanälen Vorrang. Desktop und CLI zeigen den Speicherstand und den Messrahmen. Manuelle Auswahl und Zeitbudget bleiben verbindlich.
+- **Messmöglichkeiten im Fahrzeugprofil** · Der Prüfplan erkennt Basiswerte, Zusatzwerte und zeitgleiche Druckpaare aus passenden Messreihen. Bei gleichem Nutzen zählen Aktualität und Wiederholbarkeit der benötigten Kanäle. Kopien, überlappende Aufnahmen und wiederhergestellte Stände erhöhen die Anzahl nicht. Historische oder lückenhafte Belege geben keinen Vorrang. Desktop und CLI zeigen den Speicherstand und den Messrahmen. Manuelle Auswahl und Zeitbudget bleiben verbindlich.
 
 - **Offline-Prüfungen** · Zusätzliche Tests prüfen unter anderem Zeitschranken beim Adapteraufbau, unvollständige Bordprüfungen, widersprüchliche Signalphasen, fehlende Verlaufsdaten und die Zuordnung von Messreihen im Desktop. Die Profiltests lesen alle 64 Kombinationen der Messquellen erneut ein und prüfen, dass unzulässige Eingaben die gespeicherten Werte unverändert lassen.
 

@@ -5,7 +5,7 @@ using OBDetektiv.History;
 internal static class MeasurementCaptureChecks
 {
     // Use a separate visit and database. The GUI and CLI inspect the same synthetic evidence.
-    internal static TelemetryRecording Recording(int row, bool lowerLoad)
+    internal static TelemetryRecording Recording(int row, bool lowerLoad, DateTimeOffset? start = null)
     {
         var frames = new List<TelemetryFrame>();
         for (int section = 0; section < (lowerLoad ? 2 : 1); section++)
@@ -21,7 +21,7 @@ internal static class MeasurementCaptureChecks
             {
                 var values = ObdMode01.Live(true).Where(p => readings.ContainsKey(p.Key))
                     .Select(p => new Measurement(p.Key, p.Label, p.Unit, readings[p.Key], "ok")).ToArray();
-                frames.Add(new(DateTimeOffset.UnixEpoch.AddMinutes(row).AddSeconds(section * 15 + i), values));
+                frames.Add(new((start ?? DateTimeOffset.UnixEpoch).AddMinutes(row).AddSeconds(section * 15 + i), values));
             }
         }
         return Telemetry.MakeDemo(1) with { Source = ElmLive.SimulationSource, Frames = frames };
