@@ -26,6 +26,16 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         Settings = settings ?? new(ApplyResources, _finding.Resources);
         Plan = PlanFor(Settings.Resources);
         _review = review;
+        if (report.DetectedSources is { } sources)
+        {
+            ProfileSummary = $"Im Profil erkannt · {sources.Count} von 3 prüfbaren Messquellen";
+            var examples = sources.Select(m => $"{CountercheckEffort.Describe(m.Source)} · {Location(m)}");
+            ProfileDetails = string.Join("\n", examples.Prepend($"{VisitSnapshot.OriginText(report.Origin)} · {report.Source}"));
+            if (report.UnreadableProfileVersions > 0)
+                ProfileDetails += $"\nÜbersprungene unlesbare Speicherstände · {report.UnreadableProfileVersions}";
+            if (review == null && Plan.Capture != null)
+                CaptureHistory = DescribeHistory(Plan.CaptureObservation, CountercheckEffort.Estimate(Plan.Capture).Source);
+        }
         if ((review == null ? Plan.Capture : review.Capture) is { } plan)
         {
             Capture = new(plan, report, number, ApplyObservation);
@@ -88,6 +98,25 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         ? "Keine passende Gegenprobe für diese Auswahl"
         : BrowsingAlternatives ? "Weitere Gegenprobe" : "Als nächste Gegenprobe empfohlen";
 
+    public string? ProfileSummary { get; }
+    public string? ProfileDetails { get; }
+    public bool HasProfile => ProfileSummary != null;
+    public string? CaptureHistory { get; }
+    public bool HasCaptureHistory => CaptureHistory != null;
+
+    private static string Location(MeasurementObservation observation) =>
+        $"{observation.CapturedAt:dd.MM.yyyy HH:mm:ss zzz} · Termin {observation.VisitId.ToString("N")[..8]} · " +
+        $"Stand {observation.Revision} · Rahmen {observation.Frame}";
+
+    private static string DescribeHistory(MeasurementObservation? observation, CountercheckSource source) =>
+        observation != null ? $"Benötigte Messwerte gemeinsam aufgezeichnet · {Location(observation)}" : source switch
+        {
+            CountercheckSource.Basic or CountercheckSource.Extended or CountercheckSource.Pressure =>
+                "Diese Kombination ist in den ausgewerteten Messreihen noch offen.",
+            CountercheckSource.None => "",
+            _ => "Diese Messmöglichkeit lässt sich nur manuell bestätigen."
+        };
+
     public string Effort
     {
         get
@@ -97,7 +126,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             var effort = check.Effort;
             string time = effort.Minutes is int minutes ? $"Ca. {minutes} Min. · " : "";
             string reason = check.DeferredReason == null ? "" : $" · {check.DeferredReason}";
-            return $"{time}{effort.Requirement}{reason}";
+            string history = HasProfile ? DescribeHistory(check.Observation, effort.Source) : "";
+            string label = $"{time}{effort.Requirement}{reason}";
+            return history.Length == 0 ? label : $"{label}\n{history}";
         }
     }
     public string CountercheckPosition

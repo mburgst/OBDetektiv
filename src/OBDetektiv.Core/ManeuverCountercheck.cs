@@ -7,6 +7,7 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
     string Reason, string Step, string Interpretation, ManeuverCapturePlan? Capture, CountercheckBenefit Benefit,
     CountercheckEffort Effort, string? DeferredReason)
 {
+    public MeasurementObservation? Observation { get; private init; }
     public int? Priority { get; private init; }
 
     // A structured comparison requires usable historical evidence. Within each tier, resolve
@@ -20,8 +21,9 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
         _ => Evidence.Comparable
     };
 
-    private (bool Deferred, Evidence Basis, bool NoConflict, CountercheckImpact Impact, int? Minutes, CountercheckTrigger Trigger) Order =>
-        (DeferredReason != null, Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Effort.Minutes, Trigger);
+    private (bool Deferred, Evidence Basis, bool NoConflict, CountercheckImpact Impact,
+        bool Unobserved, int? Minutes, CountercheckTrigger Trigger) Order =>
+        (DeferredReason != null, Basis, Trigger != CountercheckTrigger.Conflict, Benefit.Impact, Observation == null, Effort.Minutes, Trigger);
 
     internal static IReadOnlyList<ManeuverCountercheck> For(RecurringManeuverFinding finding)
     {
@@ -39,9 +41,9 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
             var effort = CountercheckEffort.Estimate(capture);
             checks.Add(new(cause.Id, trigger.Value, cause.Title, reason, StepFor(cause.Id, finding.Label),
                 cause.Interpretation, capture, CountercheckBenefit.Assess(finding, cause, capture),
-                effort, finding.Resources.Defer(effort)));
+                effort, finding.Resources.Defer(effort)) { Observation = finding.Measurements?.Find(capture) });
         }
-        // Equal benefit shares a priority. The stable cause ID selects one reproducible starting point.
+        // Tied checks share a priority. The stable cause ID selects one reproducible starting point.
         return checks.GroupBy(c => c.Order).OrderBy(g => g.Key)
             .SelectMany((group, i) => group.OrderBy(c => c.CauseId, StringComparer.Ordinal)
                 .Select(c => c with { Priority = group.Key.Deferred ? null : i + 1 })).ToArray();

@@ -3,6 +3,13 @@
              xmlns:local="using:OBDetektiv.Desktop"
              x:Class="OBDetektiv.Desktop.VisitCheckGuideView" x:DataType="local:VisitCheckGuide" x:CompileBindings="True">
   <StackPanel Spacing="10">
+    <Expander Header="{Binding ProfileSummary}" IsVisible="{Binding HasProfile}" HorizontalAlignment="Stretch">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding ProfileDetails}" TextWrapping="Wrap"/>
+        <TextBlock Text="Bei gleichem diagnostischem Nutzen haben bereits gemeinsam erfasste Messwerte Vorrang. Deine Auswahl und dein Zeitlimit gelten weiterhin. Die heutige Verfügbarkeit bleibt offen."
+                   Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Expander>
     <Border IsVisible="{Binding HasCounterchecks}" Padding="12" Background="#20E9A43A" CornerRadius="6">
       <StackPanel Spacing="6">
         <Expander Header="{Binding SettingsSummary}" HorizontalAlignment="Stretch">
@@ -14,7 +21,7 @@
             </WrapPanel>
             <TextBlock Text="Geschätzte Prüfzeit mit vorhandenen Daten. Fahrt und Wartezeit kommen gegebenenfalls hinzu."
                        TextWrapping="Wrap" Classes="muted"/>
-            <TextBlock Text="Welche Messquellen kannst du nutzen?" FontWeight="SemiBold"/>
+            <TextBlock Text="Welche Messquellen darf der Prüfplan berücksichtigen?" FontWeight="SemiBold"/>
             <ItemsControl ItemsSource="{Binding Settings.Sources}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -104,6 +111,7 @@
         <TextBlock Text="Weitere Gegenprobe" FontWeight="SemiBold"/>
         <TextBlock Text="{Binding FurtherCheck}" TextWrapping="Wrap"/>
       </StackPanel>
+      <TextBlock Text="{Binding CaptureHistory}" IsVisible="{Binding HasCaptureHistory}" Classes="muted" TextWrapping="Wrap"/>
       <ContentControl Content="{Binding Capture}" IsVisible="{Binding HasCapture}" HorizontalContentAlignment="Stretch">
         <ContentControl.ContentTemplate>
           <DataTemplate><local:VisitMeasurementCaptureView/></DataTemplate>

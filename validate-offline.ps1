@@ -99,6 +99,12 @@ $assigned += @([string]$map.number)
 Invoke-OfflineCheck 'settings-detail' $assigned
 $seen = Read-Utf8File (Join-Path $logDir 'settings-detail.stdout.txt') | ConvertFrom-Json
 if ($seen.finding.plan.recommendedCountercheckId -ne 'measurement') { throw 'CLI detail did not apply the vehicle settings.' }
+$air = $seen.finding.plan.counterchecks | Where-Object causeId -eq 'air-path'
+if (($seen.detectedSources.source -join ',') -ne 'basic,extended' -or
+    $air.observation.source -ne 'extended' -or $air.observation.revision -ne 3 -or $air.observation.frame -ne 12 -or
+    $null -ne $air.priority -or $seen.unreadableProfileVersions -ne 0) {
+    throw 'Observed channels must be traceable and cannot override manual exclusions.'
+}
 Invoke-OfflineCheck 'settings-override' ($assigned + @('--minutes','unlimited'))
 $once = Read-Utf8File (Join-Path $logDir 'settings-override.stdout.txt') | ConvertFrom-Json
 if ($once.finding.resources.available -ne 'pressure' -or $null -ne $once.finding.resources.minutes) {

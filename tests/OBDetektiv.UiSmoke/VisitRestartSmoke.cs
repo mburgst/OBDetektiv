@@ -103,6 +103,14 @@ internal static class VisitRestartSmoke
         review.IsGuided = true;
         Dispatcher.UIThread.RunJobs();
         var guide = review.Guide!;
+        var detected = summary.GetVisualDescendants().OfType<Expander>().Single(e => Equals(e.Header, guide.ProfileSummary));
+        detected.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Check(guide.HasProfile && guide.ProfileSummary!.Contains("2 von 3") &&
+            guide.ProfileDetails!.Contains("SIMULATION") && guide.ProfileDetails.Contains("Stand 3 · Rahmen 12") &&
+            detected.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == guide.ProfileDetails) &&
+            guide.Plan.Counterchecks.Single(c => c.CauseId == "air-path").Observation?.Source == CountercheckSource.Extended,
+            "the profile shows actual historical sources and provenance independently of manual settings");
         var panel = summary.GetVisualDescendants().OfType<Expander>().Single(e => Equals(e.Header, guide.SettingsSummary));
         panel.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
@@ -121,7 +129,7 @@ internal static class VisitRestartSmoke
 
         guide.Settings.ResetCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        Check(guide.Plan.RecommendedCountercheckId == "air-path", "reset immediately restores the unrestricted recommendation");
+        Check(guide.Plan.RecommendedCountercheckId == "air-path" && guide.Effort.Contains("gemeinsam aufgezeichnet"), "reset immediately restores the unrestricted recommendation");
         sources = panel.GetVisualDescendants().OfType<CheckBox>().ToArray();
         time.SelectedItem = guide.Settings.Limits.Single(l => l.Minutes == 5);
         foreach (var box in sources)

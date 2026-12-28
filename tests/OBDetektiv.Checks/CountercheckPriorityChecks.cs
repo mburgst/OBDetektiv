@@ -43,6 +43,21 @@ internal static class CountercheckPriorityChecks
         check(tied.Plan.Counterchecks.Count == 2 && tied.Plan.Counterchecks.All(c => c.Priority == 1) &&
             tied.Plan.RecommendedCountercheckId == reversed.Plan.RecommendedCountercheckId,
             "Equal diagnostic benefit shares priority and keeps a deterministic recommendation");
+        var history = new ProfileMeasurements();
+        var series = Telemetry.MakeDemo(1) with { Source = ElmLive.SimulationSource };
+        var readings = ObdMode01.Live(true).Select(p => new Measurement(p.Key, p.Label, p.Unit, 1, "ok")).ToArray();
+        series = series with { Frames = [new(DateTimeOffset.UnixEpoch, readings)] };
+        history.Observe(1, new(Guid.NewGuid(), Guid.NewGuid().ToString("N"), DateTimeOffset.UnixEpoch, VisitOrigin.Example,
+            "Demo", "", "", "", "", null, "", new(Guid.NewGuid(), series), null, null, null));
+        var observed = tied with { Measurements = history };
+        check(observed.Plan.Counterchecks[0] is { CauseId: "conditions", Observation.Source: CountercheckSource.Extended } &&
+            observed.Plan.Counterchecks[1] is { CauseId: "boost-control", Observation: null, Priority: 2 } &&
+            observed.Plan.Completed.SequenceEqual(tied.Plan.Completed),
+            "Previously observed channels break a diagnostic tie without classifying a target pair or changing decisions");
+        var manualOnly = observed with { Resources = new(null, CountercheckSource.Target) };
+        check(manualOnly.Plan.RecommendedCountercheckId == "boost-control" &&
+            manualOnly.Plan.Counterchecks[1] is { Priority: null, Observation: not null },
+            "Manual exclusions always override historical availability and unknown capabilities remain selectable");
         var manual = Decide(rail, ("conditions", Inconclusive), ("rail-control", Inconclusive)).Plan;
         check(manual.RecommendedCountercheckId == "rail-control" &&
             manual.Counterchecks.Single(c => c.CauseId == "conditions").Benefit.Limitation?.Contains("manuell") == true,

@@ -43,9 +43,30 @@ public sealed partial class HistoryStore
         var others = indices.Where(v => v.Id != id || !acrossProfile && v.Revision < anchor.Index.Revision)
             .OrderByDescending(v => v.SavedUtc).ThenByDescending(v => v.Revision).ThenBy(v => v.Id).ToArray();
         var selected = others.Take(ManeuverRecurrence.WindowSize - 1).Append(anchor.Index)
-            .OrderBy(v => v.SavedUtc).ThenBy(v => v.Revision).ThenBy(v => v.Id);
-        return ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
-            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation, onRecording);
+            .OrderBy(v => v.SavedUtc).ThenBy(v => v.Revision).ThenBy(v => v.Id).ToArray();
+        int unreadable = 0;
+        var report = ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
+            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation, onRecording, ProfileHistory());
+        return report with { UnreadableProfileVersions = unreadable };
+
+        IEnumerable<(long, VisitSnapshot)> ProfileHistory()
+        {
+            var used = selected.Select(v => (v.Id, v.Revision)).ToHashSet();
+            foreach (var index in ProfileWindow(anchor.Index))
+            {
+                if (used.Contains((index.Id, index.Revision))) continue;
+                cancellation.ThrowIfCancellationRequested();
+                StoredVisit stored;
+                try { stored = LoadVisit(index.Id, profileId, index.Revision); }
+                catch (InvalidDataException)
+                {
+                    // Optional history must not prevent reviewing an intact visit.
+                    unreadable++;
+                    continue;
+                }
+                yield return (index.Revision, stored.Snapshot);
+            }
+        }
 
         IEnumerable<(long, VisitSnapshot)> Read()
         {
@@ -56,6 +77,25 @@ public sealed partial class HistoryStore
                 yield return (index.Revision, stored.Snapshot);
             }
         }
+    }
+
+    private IReadOnlyList<VisitIndex> ProfileWindow(VisitIndex anchor)
+    {
+        using var connection = Open(create: false);
+        int schema = HistorySchema.Version(connection);
+        string archive = schema < HistorySchema.WithVisitVersions ? "" : $"""
+            UNION ALL
+            SELECT {ArchivedColumns} FROM visit_versions a JOIN visits v ON v.id=a.id
+            WHERE v.vehicle_id=$profile AND a.origin=$origin AND a.vehicle_label=$vehicle AND a.revision < v.revision
+            """;
+        using var query = Command(connection, $"""
+            SELECT {CurrentColumns(schema)} FROM visits
+            WHERE vehicle_id=$profile AND origin=$origin AND vehicle_label=$vehicle
+            {archive}
+            ORDER BY saved_utc DESC, revision DESC, id LIMIT $limit
+            """, ("$profile", anchor.ProfileId), ("$origin", anchor.Origin.ToString()),
+            ("$vehicle", anchor.Vehicle), ("$limit", ManeuverRecurrence.WindowSize));
+        return ReadIndices(query);
     }
 
     public VisitComparison InspectVisitVersions(Guid id, string? profileId, long earlier, long later,

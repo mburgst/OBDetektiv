@@ -19,6 +19,16 @@ public sealed record ObservationCoverage(string Source, string Question, int Eli
         return map?.Value != null && baro?.Value != null && map.ReceivedUtc == baro.ReceivedUtc;
     }
 
+    internal static double? TimedPressureOffset(TelemetryFrame frame)
+    {
+        var map = frame.Values.FirstOrDefault(m => m.Id == "map");
+        if (map?.ReceivedUtc == null || !PressurePair(frame) ||
+            map.Value is not double pressure || !ManeuverDiagnostics.InRange("map", pressure) ||
+            Value(frame, "baro") is not double baro || !ManeuverDiagnostics.InRange("baro", baro))
+            return null;
+        return pressure - baro;
+    }
+
     public static ObservationCoverage Pressure(TelemetryRecording recording, bool driving)
     {
         Telemetry.Validate(recording);

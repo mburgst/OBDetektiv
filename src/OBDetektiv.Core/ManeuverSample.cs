@@ -37,14 +37,9 @@ internal sealed record ManeuverSample(string Source, ManeuverMatch Match, IEnume
         double min = double.PositiveInfinity, max = double.NegativeInfinity;
         for (int i = section.FirstFrame - 1; i < section.LastFrame; i++)
         {
-            var frame = recording.Frames[i];
-            var map = frame.Values.FirstOrDefault(m => m.Id == "map");
-            if (map?.ReceivedUtc == null || !ObservationCoverage.PressurePair(frame) ||
-                map.Value is not double pressure || !ManeuverDiagnostics.InRange("map", pressure) ||
-                ObservationCoverage.Value(frame, "baro") is not double baro || !ManeuverDiagnostics.InRange("baro", baro))
-                return null;
-            min = Math.Min(min, pressure - baro);
-            max = Math.Max(max, pressure - baro);
+            if (ObservationCoverage.TimedPressureOffset(recording.Frames[i]) is not double offset) return null;
+            min = Math.Min(min, offset);
+            max = Math.Max(max, offset);
         }
         return new(min, max);
     }

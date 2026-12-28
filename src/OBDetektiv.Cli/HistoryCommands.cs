@@ -142,8 +142,8 @@ internal static class HistoryCommands
         var finding = number is int index ? report.Findings[index - 1] : null;
         return new
         {
-            report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
-            report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
+            report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.DetectedSources, report.OutsideWindow,
+            report.UnreadableProfileVersions, report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
             count = report.Findings.Count, number,
             finding = finding == null ? null : finding with { Resources = resources.Apply(finding.Resources) },
             findings = number != null ? null : report.Findings.Select((f, i) => new

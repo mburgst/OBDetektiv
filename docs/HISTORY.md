@@ -99,6 +99,14 @@ For a guided workflow, read the first entry in `remaining`. Look up its `causeId
 
 For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. Triggers are `conflict`, `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
 
+### Previously observed measurement sources
+
+For an assigned profile, `visit-recurrences` and `visit-check` include `detectedSources` with the latest matching frame for each observed category. Each entry identifies the source, visit ID, revision, frame number and original capture time. The report's `origin` and `source` apply to all entries. An unassigned comparison has no profile history.
+
+- `basic` requires speed, RPM, load and coolant temperature in one frame. `extended` additionally requires at least one valid extra channel. `pressure` requires zero speed and RPM plus MAP and barometric pressure with identical known response times.
+- `finding.plan.captureObservation` and each countercheck's `observation` require the specific channel combination in one frame. A missing observation leaves availability unknown. Target values, independent readings and context require manual confirmation.
+- The comparison window is supplemented by the latest 32 saved versions for the same profile, origin and vehicle label, including archived versions. The recording source and vehicle must match. Stopped recordings and invalid values cannot establish availability. `unreadableProfileVersions` counts optional versions that failed validation. These additional versions do not change the comparison, its token or stored preferences.
+
 ### Countercheck preferences per vehicle (schema 6)
 
 ```text
@@ -118,7 +126,7 @@ The first non-default preference write migrates the database to schema 6 in the 
 
 Each item reports `effort.source`, `effort.requirement` and `effort.minutes`. An unavailable capture has no time estimate. Items outside the selected constraints or without a capture have a null `priority` and a `deferredReason`. They follow eligible checks and remain accessible by ID. `finding.plan.recommendedCountercheckId` is null when no check qualifies. Otherwise it holds the first eligible cause ID. `priority` starts at 1. Equal priorities share the same diagnostic benefit and use the ordinal cause ID as a stable tie-break. `benefit` contains `impact`, `rankIfSupported`, `rankIfContradicted`, a German `explanation` and a nullable `limitation`. The two ranks project replacement of the existing decision for just that cause. Neither projection changes stored evidence.
 
-Comparable measurements precede manual context, insufficient comparison data and unavailable capture. Within each group, conflicts take precedence. Impact then distinguishes a change of leader (`lead`), a change in a tie for first place (`leadingTie`), movement among other ranks (`lowerRanks`) and an unchanged rank (`sameRank`). For the same impact, shorter checks take precedence. The trigger order breaks remaining ties. The priority is an ordering for the follow-ups and does not change `remaining` or the regular recommendation.
+Comparable measurements precede manual context, insufficient comparison data and unavailable capture. Within each group, conflicts take precedence. Impact then distinguishes a change of leader (`lead`), a change in a tie for first place (`leadingTie`), movement among other ranks (`lowerRanks`) and an unchanged rank (`sameRank`). For the same impact, a matching historical observation takes precedence, followed by the shorter working time. The trigger order breaks remaining ties. The priority is an ordering for the follow-ups and does not change `remaining` or the regular recommendation.
 
 Use the countercheck's `causeId` and the latest `reviewId` with the same `visit-capture` syntax. Only the current request and captures listed for completed causes can be reviewed. An inconclusive review may include `review.furtherCheck` with the next comparison to make. The current regular step may also supply `finding.plan.furtherCheck` when measurements remain ambiguous. Display these hints without parsing notes or updating stored results.
 

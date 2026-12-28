@@ -209,6 +209,20 @@ Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetekt
 - **Uneinheitliche Messreihen** · Bei einer Richtungsumkehr oder uneinheitlicher Bestätigung prüfst du die betroffenen Verläufe getrennt. Eine einzelne weitere Aufnahme kann einen Widerspruch offenlassen.
 - **Mehrere Erklärungen** · Werden mehrere Ursachen gestützt, hilft ein getrennter Vergleich. Die Ursachen können gleichzeitig zutreffen. Wenn alle Ergebnisse dagegen sprechen, prüfe die Referenz mit einer weiteren unabhängigen Aufnahme.
 
+**Welche Messmöglichkeiten hat OBDetektiv erkannt?**
+
+Öffne **Im Profil erkannt**. Zu jeder erkannten Quelle siehst du ein Beispiel mit Aufnahmezeit, Termin, Speicherstand und Messrahmen. Eine Quelle kann früher verfügbar gewesen sein und heute fehlen. Ein leeres Ergebnis lässt die Verfügbarkeit offen.
+
+| Quelle | Was in einem Messrahmen vorliegen muss |
+|---|---|
+| Basiswerte | Geschwindigkeit, Drehzahl, Last und Kühlmitteltemperatur |
+| Zusatzwerte | Alle vier Basiswerte und mindestens ein Zusatzwert wie der Umgebungsdruck |
+| Druckpaar bei Motorstillstand | Drehzahl und Geschwindigkeit null sowie Saugrohr- und Umgebungsdruck mit derselben dokumentierten Antwortzeit |
+
+Für den konkreten Prüfschritt müssen alle geforderten Kanäle gemeinsam vorgelegen haben. Ein früher gemessener Raildruck belegt beispielsweise keine AGR-Rückmeldung. Eine abgebrochene Reihe zählt nicht. Fehlende oder außerhalb des Messbereichs liegende Werte liefern keinen Beleg. Für dokumentierte Sollwerte, unabhängige Messungen und Angaben zu den Messbedingungen bleibt deine Einschätzung maßgeblich.
+
+Die Erkennung nutzt die Messreihen des Vergleichs und berücksichtigt außerdem die letzten 32 Speicherstände des Profils mit gleicher Terminquelle und Fahrzeugangabe. Auch die Quelle und die Fahrzeugangabe der Messreihe müssen übereinstimmen. Simulation, Import und experimentelle Messung bleiben getrennt. Zusätzliche Speicherstände liefern nur Hinweise auf Messmöglichkeiten. Sie ändern weder die Zahl der Auffälligkeiten noch deine Prüfergebnisse. Bei jedem Öffnen wird neu ausgewertet. Ohne Fahrzeugprofil entfällt die Erkennung.
+
 **Wie viel Zeit hast du und welche Daten liegen vor?**
 
 Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Vor der ersten Änderung sind alle Quellen zugelassen und es gibt kein Zeitlimit. Eine ausgewählte Quelle bestätigt noch keine geeigneten Messwerte.
@@ -235,7 +249,7 @@ Beispiel für einen Vergleich mit zwei offenen Gegenproben. Bei 15 Minuten kann 
 
 1. Eine Gegenprobe kommt für die Empfehlung infrage, wenn eine Erfassung vorgesehen ist, die Messquelle zugelassen ist und die Prüfzeit ins Budget passt. Zuerst kommen Vergleiche mit geeigneter Messgrundlage. Danach folgen manuell zu beurteilende Angaben, Vergleiche mit bekannter Messlücke und zuletzt Aufgaben ohne verfügbare Erfassung. Wenn etwa die Referenz keine passende niedrigere Laststufe enthält, kann eine neue Fahrt allein diese Lücke nicht schließen.
 2. Innerhalb dieser Gruppen haben Widersprüche zur Messauswertung Vorrang. Für jede Gegenprobe berechnet OBDetektiv die Rangfolge zweimal. Einmal würde die neue Antwort die Ursache stützen, einmal würde sie dagegen sprechen. Alle anderen Antworten bleiben gleich.
-3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen kommt die kürzere Gegenprobe zuerst. Bei gleicher Dauer entscheidet der Anlass.
+3. Am meisten trennt eine Gegenprobe, die je nach Antwort eine andere Ursache an die Spitze bringt. Danach folgen eine Änderung beim geteilten ersten Rang, eine Änderung auf hinteren Rängen und schließlich eine Prüfung, bei der der eigene Rang gleich bliebe. Bei gleichem Nutzen bevorzugt der Prüfplan eine Gegenprobe, deren benötigte Messwerte im Profil schon gemeinsam erfasst wurden. Danach entscheiden die kürzere Prüfzeit und der Anlass. Abgewählte Quellen und das Zeitlimit gelten auch für erkannte Messmöglichkeiten.
 
 **Priorität 1** bezeichnet den Vorrang der Gegenprobe. Der **Rang** einer Ursache beschreibt dagegen die aktuelle Beleglage. Aus diesen Angaben lässt sich keine Fehlerwahrscheinlichkeit ableiten. Bei geteilter Priorität wählt die App die erste Ursachenkennung in stabiler Sortierung als Einstieg. Auch die übrigen Gegenproben bleiben verfügbar. Diese Vorschau verändert weder Ergebnisse noch Fortschritt.
 

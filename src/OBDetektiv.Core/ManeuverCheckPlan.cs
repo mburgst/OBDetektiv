@@ -6,6 +6,7 @@ public sealed record ManeuverCheckPlan(
     IReadOnlyList<ManeuverPlanStep> Completed, IReadOnlyList<ManeuverPlanStep> Remaining)
 {
     public ManeuverCheckSuggestion? Suggestion { get; init; }
+    public MeasurementObservation? CaptureObservation { get; init; }
     public ManeuverCapturePlan? Capture { get; init; }
     public IReadOnlyList<ManeuverCountercheck> Counterchecks { get; init; } = [];
     public string? RecommendedCountercheckId => Counterchecks.FirstOrDefault(c => c.Priority == 1)?.CauseId;
@@ -32,6 +33,7 @@ public sealed record ManeuverCheckPlan(
         {
             Suggestion = evaluation.Suggestion,
             Capture = evaluation.Capture,
+            CaptureObservation = finding.Measurements?.Find(evaluation.Capture),
             Counterchecks = ManeuverCountercheck.For(finding),
             FurtherCheck = next != null && evaluation.Suggestion?.Outcome == CheckOutcome.Inconclusive &&
                 (evaluation.Capture == null || finding.Conflicting)

@@ -7,6 +7,7 @@ public sealed record ManeuverCaptureChannel(string Id, string Label, string Unit
 public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kind, string Title, string Instructions,
     IReadOnlyList<ManeuverCaptureChannel> Channels, string FirstLabel = "", string SecondLabel = "", string Unit = "")
 {
+    internal static readonly IReadOnlyList<string> RecordingContext = ["speed", "rpm", "load", "coolant"];
     internal string? FurtherCheck { get; init; }
     internal ManeuverPairCheck? PairCheck { get; init; }
     public bool Extended => Kind == ManeuverCaptureKind.Recording &&
@@ -27,8 +28,7 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
         bool gap = missing.Count > 0 || missingSection;
         ManeuverCapturePlan Recording(string title, string instructions, params string[] ids)
         {
-            string[] context = ["speed", "rpm", "load", "coolant"];
-            var channels = ids.Concat(missing).Concat(context).Distinct().Select(id =>
+            var channels = ids.Concat(missing).Concat(RecordingContext).Distinct().Select(id =>
             {
                 var pid = ObdMode01.Find(id)!;
                 return new ManeuverCaptureChannel(id, id == "baro" ? "Umgebungsdruck" : pid.Label, pid.Unit, missing.Contains(id));

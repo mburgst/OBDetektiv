@@ -20,6 +20,7 @@ public sealed record RecurringManeuverFinding(ManeuverSection Reference, string 
     public CountercheckResources Resources { get; init; } = new();
     public ManeuverCheckPlan Plan => ManeuverCheckPlan.For(this);
     internal IReadOnlyList<ManeuverMeasurements> ReferenceSections { get; init; } = [];
+    internal ProfileMeasurements? Measurements { get; init; }
     internal bool Conflicting => Opposite > 0 || Notices > 0 || BelowThreshold >= Hits.Count;
     public int Assessed => Hits.Count + Opposite + BelowThreshold + Notices;
 }
@@ -30,6 +31,8 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
 {
     internal IReadOnlyList<ManeuverMeasurements> Baseline { get; init; } = [];
     internal string? RecordedVehicle { get; init; }
+    public IReadOnlyList<MeasurementObservation>? DetectedSources { get; init; }
+    public int UnreadableProfileVersions { get; init; }
     public string? ReviewId { get; init; }
     public const int WindowSize = 32;
     public const string Limitation = "Auch die erste Messreihe kann abweichen. Wiederholungen sind keine " +
@@ -39,7 +42,8 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
     // candidate in memory. A visit acquisition can span several distinct recordings.
     public static ManeuverRecurrence Analyze(VisitSnapshot anchor, bool acrossProfile, int outsideWindow,
         IEnumerable<(long Revision, VisitSnapshot Visit)> versions, CancellationToken cancellation = default,
-        Action<VisitSnapshot>? onRecording = null)
+        Action<VisitSnapshot>? onRecording = null,
+        IEnumerable<(long Revision, VisitSnapshot Visit)>? profileHistory = null)
     {
         if (acrossProfile && anchor.ProfileId == null)
             throw new InvalidOperationException("Für den Vergleich mehrerer Termine ist ein Fahrzeugprofil erforderlich.");
@@ -48,6 +52,11 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
         var tracks = new Dictionary<(int FirstFrame, string Id), Track>();
         var source = anchor.Recording?.Value.Source;
         var vehicle = anchor.Recording?.Value.Vehicle;
+        var measurements = anchor.ProfileId == null ? null : new ProfileMeasurements();
+        bool Compatible(VisitSnapshot visit, TelemetryRecording recording) =>
+            visit.ProfileId == anchor.ProfileId && visit.Origin == anchor.Origin && visit.Vehicle == anchor.Vehicle &&
+            (source == null || recording.Source == source && recording.Vehicle == vehicle);
+
         TelemetryRecording? reference = null;
         IReadOnlyList<ManeuverMeasurements> referenceSections = [];
         int withoutData = 0, incompatible = 0, overlapping = 0;
@@ -61,12 +70,12 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
                 withoutData++;
                 continue;
             }
-            if (visit.Origin != anchor.Origin || visit.Vehicle != anchor.Vehicle ||
-                (source != null && (recording.Source != source || recording.Vehicle != vehicle)))
+            if (!Compatible(visit, recording))
             {
                 incompatible++;
                 continue;
             }
+            if (source != null) measurements?.Observe(revision, visit);
             var start = recording.Frames[0].CapturedAt;
             var end = recording.Frames[^1].CapturedAt;
             if (recordings.Any(r => start <= r.End && end >= r.Start))
@@ -87,6 +96,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
             {
                 reference = recording;
                 referenceSections = sections.Select(s => ManeuverMeasurements.Read(recording, s)).ToArray();
+                if (source == null) measurements?.Observe(revision, visit);
                 source = recording.Source;
                 vehicle = recording.Vehicle;
                 continue;
@@ -114,9 +124,18 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
         var findings = tracks.Values.SelectMany(t => t.Findings(recordings.Count - 1))
             .OrderByDescending(f => f.Hits.Count).ThenBy(f => f.Opposite).ThenBy(f => f.Reference.FirstFrame)
             .ThenBy(f => f.MetricId, StringComparer.Ordinal)
-            .Select(f => f with { ReferenceSections = referenceSections }).ToArray();
+            .Select(f => f with { ReferenceSections = referenceSections, Measurements = measurements }).ToArray();
+
+        // Other visits may establish channel availability, but never participate in this diagnosis.
+        if (measurements != null && findings.Length > 0 && profileHistory != null)
+            foreach (var (revision, visit) in profileHistory)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (visit.Recording is { Value: var recording } && Compatible(visit, recording))
+                    measurements.Observe(revision, visit);
+            }
         return new(acrossProfile, anchor.Origin, source, recordings, outsideWindow, withoutData, incompatible, overlapping, findings)
-            { RecordedVehicle = vehicle, Baseline = referenceSections };
+            { RecordedVehicle = vehicle, Baseline = referenceSections, DetectedSources = measurements?.Sources() };
     }
 
     // The one-to-one matcher contributes at most one observation per recording and reference section.
