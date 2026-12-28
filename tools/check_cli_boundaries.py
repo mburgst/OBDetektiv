@@ -108,6 +108,9 @@ def run(work):
     require(invoke("replay", name) == drive)
     for question in ("key-on", "boost"):
         require(invoke("quality", question, name)["source"] == "simulation")
+    invoke(*telemetry, "visit-check", refuse="ArgumentException")
+    invoke(*telemetry, "visit-capture", vehicle_id, profile_id, "1", "reference", "review",
+           "--manual", "100", "100", "test", refuse="InvalidDataException")
     # Manual findings are selected by number and cause in one specific review.
     manual = [*telemetry, "visit-check", vehicle_id, profile_id]
     invoke(*manual, "1", "reference", "review", refuse="ArgumentException")
@@ -154,6 +157,19 @@ def run(work):
     invoke("help", "history", "unexpected", refuse=True)
 
     # Invalid selections only. None of these argument lists can reach device discovery.
+    invoke("elm-ports", "extra", refuse="ArgumentException")
+    invoke("engine-uds", "invalid", "invalid", "no", "--confirm-engine-route", refuse="ArgumentException")
+    # The synthetic port and all-zero placeholder are format fixtures only. Each
+    # list fails plan validation in the parent, before any worker is constructed.
+    fake = ("COM999", "0" * 64)
+    for seconds in ("invalid", "14", "61"):
+        invoke("elm-battery", *fake, seconds, "--confirm-stationary", "--confirm-start-test",
+               refuse="ArgumentException")
+    for samples, interval, options in (("x", "1", []), ("1", "x", []), ("301", "1", []),
+                                       ("1", "1", ["--extended"]), ("1", "11", ["--out", "never.json"])):
+        invoke("elm-live", *fake, samples, interval, "--confirm-stationary-stable", "--confirm-mode01",
+               *options, refuse="ArgumentException")
+    require(not (work / "never.json").exists())
     for command, flags in (
         ("elm-probe", ["--confirm-stationary"]),
         ("elm-battery", ["invalid", "--confirm-stationary", "no"]),
@@ -277,6 +293,12 @@ def run(work):
         invoke("live-review", "drive.json", *options, refuse=True)
     require(invoke("telemetry-review", "drive.json")["durationSeconds"] == 59)
     require(invoke("telemetry-compare", "drive.json", "rpm", "speed", "--window", "5")["durationSeconds"] == 5)
+    require(invoke("telemetry-compare", "drive.json", "rpm", "speed")["durationSeconds"] == 59)
+    require(invoke("plan", "cruise") in invoke("plan"))
+    timings = invoke("bench")["measurements"]
+    require(len(timings) == 3 and all(t["iterations"] == 5 for t in timings))
+    require(invoke("agent", "cruise", "examples/agent-resume-transfer.csv") ==
+            invoke("agent", "cruise", "examples/agent-resume-transfer.csv", "unknown"))
     require(invoke("thermostat-compare", "drive.json", "drive.json")["change"] == "notComparable")
     invoke("repair-compare", "examples/q5-offline-package.json", "drive.json", "drive.json", refuse=True)
     require(invoke("telemetry-lab", "dossier", "warmup")["source"] == "simulation")
