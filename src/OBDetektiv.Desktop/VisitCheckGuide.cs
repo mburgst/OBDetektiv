@@ -23,7 +23,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         VisitCountercheckSettings? settings = null)
     {
         _finding = report.Findings[number - 1];
-        Settings = settings ?? new(ApplyResources);
+        Settings = settings ?? new(ApplyResources, _finding.Resources);
         Plan = PlanFor(Settings.Resources);
         _review = review;
         if ((review == null ? Plan.Capture : review.Capture) is { } plan)

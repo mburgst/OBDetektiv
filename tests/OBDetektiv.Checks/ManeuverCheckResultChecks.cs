@@ -199,5 +199,6 @@ internal static class ManeuverCheckResultChecks
             store.ReviewVisitManeuvers(profileVisit.Id, profileVisit.ProfileId, true).ReviewId == updated.ReviewId &&
             store.ReviewVisitManeuvers(id, null).ReviewId == newReport.ReviewId,
             "Profile-wide checks are scoped to that vehicle and comparison mode");
+        CountercheckProfileChecks.Verify(store, profileVisit, id, check);
     }
 }

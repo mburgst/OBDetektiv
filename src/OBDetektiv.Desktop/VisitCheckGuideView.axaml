@@ -25,10 +25,14 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="Deine Auswahl gilt für diesen Vergleich. Die App prüft die Messwerte erst bei der Erfassung."
-                       Classes="muted" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Settings.Scope}" Classes="muted" TextWrapping="Wrap"/>
+            <Button Content="Standardwerte wiederherstellen" Command="{Binding Settings.ResetCommand}"/>
           </StackPanel>
         </Expander>
+        <StackPanel IsVisible="{Binding Settings.HasError}" Spacing="6">
+          <TextBlock Text="{Binding Settings.Error}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <Button Content="Speichern erneut versuchen" Command="{Binding Settings.RetryCommand}"/>
+        </StackPanel>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
           <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Grid.Column="1" Text="{Binding CountercheckPosition}" Classes="muted"/>

@@ -1550,3 +1550,26 @@ Vergleich mit der vorigen Gesamtmessung zu `9eac615`. Die Zahl offener Zweige sa
 ### Offen
 
 Die verbleibenden Zweige enthalten unter anderem defensive Zustandsprüfungen, generierten Code und native Treiberpfade. Ihre Offline-Erreichbarkeit ist nicht abschließend klassifiziert. Als Nächstes prüfen, welche Fehler bei der Fenstererstellung und welche weiteren Zustandswechsel im Desktop reproduzierbar sind. Die simulierten Prüfungen ersetzen weder den manuellen Klicktest 12w noch die Abnahme am GD101 und Q5. Alle Änderungen und Berichte blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung der Preview.
+
+## 28.12.2026 · Zeit und Messquellen je Fahrzeugprofil speichern
+
+### Prüfplan
+
+- Änderungen unter **Zeit und Messquellen** werden für die Profil-ID des geöffneten Termins automatisch gespeichert. Die Hintergrundspeicherung fasst schnelle Änderungen zusammen. Beim Schließen der Anwendung oder erneuten Öffnen des Vergleichs wartet die Oberfläche auf laufende Schreibvorgänge. Speicherfehler bleiben sichtbar und lassen sich erneut prüfen. Ein älterer Stand aus einem zweiten Fenster darf eine inzwischen geänderte Auswahl nicht überschreiben.
+- Bei jedem Vergleich eines Termins und beim Vergleich mehrerer Termine desselben Profils liest der Diagnoseplan die Profilwerte zusammen mit den manuellen Ergebnissen. Die Einstellungen beeinflussen die Reihenfolge der Gegenproben. Sie ändern weder die Messdaten noch die Identität des Vergleichs oder die Terminrevision. Ohne Profil gilt die Auswahl nur für den geöffneten Vergleich.
+- Die erste gespeicherte Abweichung von den Standardwerten führt im selben Schreibvorgang die SQLite-Migration auf Schema 6 aus. Lesen und Standardwerte erfordern kein Upgrade. Die neue Tabelle `countercheck_settings` gehört zum Fahrzeugprofil und ist in privaten Datenbanksicherungen enthalten. Beim Zurücksetzen entfällt nur die Einstellung für dieses Profil. Ältere Programme bis Schema 5 können das neue Format nicht öffnen.
+- Die CLI zeigt und ändert die Einstellungen mit `history countercheck-settings PROFILE`. Bei `visit-recurrences` und `visit-check` bleiben die gleichnamigen Optionen auf die jeweilige Antwort begrenzt. Ausgelassene Angaben erben die Profilwerte. Eine über die CLI gespeicherte eigene Minutenangabe erscheint auch in der Desktop-Auswahl.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 222 Prozessprüfungen einschließlich der erwarteten Ablehnungen. Die Suite umfasste 6.853 C#-Prüfungen, 2.468 UI-Prüfungen und 13 Neustartphasen.
+- Zwei separate Avalonia-Prozesse änderten die Auswahl, schlossen das Fenster unmittelbar danach und prüften beim nächsten Start die gespeicherte Fünf-Minuten-Grenze, das Druckpaar als einzige Messquelle und die Empfehlung. Ein zusätzlicher gerenderter Desktop-Test prüfte den Konflikt mit einer externen Änderung, die Übernahme eines Sieben-Minuten-Limits nach erneutem Öffnen sowie das Zurücksetzen und sofortige Wiederöffnen.
+- Zusätzliche CLI-Prozesse auf einer temporären Kopie prüften zwei gleich benannte Profile, 14 ungültige Eingaben, einmalige Optionen, unveränderte Terminrevisionen und den Inhalt einer geprüften Sicherung. Ungültige Zeit- und Quellenwerte wurden auch direkt durch die SQL-Regeln abgewiesen.
+- In einer temporären, mit `dotnet tool run coverlet` instrumentierten Kopie durchliefen neun Zeitvorgaben und alle 64 Kombinationen der sechs Quellen 576 Speicher- und Lesevorgänge. Getestet wurden zwei Termine eines Profils, ein gleich benanntes zweites Profil, ein Termin ohne Profil, unveränderte Vergleichskennungen und Revisionen, konkurrierende und beschädigte Einstellungen sowie die Migration ab Schema 1. In `CountercheckSettingsHistory.cs` wurden dabei 44 von 44 Zeilen und 26 von 26 Zweigen ausgeführt. Diese Zahlen gelten nur für diese Datei.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte den lokalen ReadyToRun-Desktop. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` lief während und nach der Offline-Suite. Alle sechs Starts erreichten die Navigation und endeten regulär. Die CPU-Auslastung lag vor beiden Serien bei 100 %. Während der Suite lagen Median und Maximum für das Fenster bei 3.818 und 7.505 ms und für die Navigation bei 4.537 und 8.659 ms. Danach lagen sie für das Fenster bei 4.166 und 4.400 ms und für die Navigation bei 4.811 und 7.045 ms. Bei zwei der sechs Starts überschritt die Navigation das Fünf-Sekunden-Ziel.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich. Geprüft wurden 103 Dokumente, 458 lokale Links, vier Beispiele und die Angaben zur Preview 7.
+
+### Offen
+
+Die Startzeiten bei geringerer Systemlast erneut messen, den manuellen Windows-Klicktest 12x durchführen und die angenommenen Prüfzeiten mit unabhängig beobachteten Abläufen vergleichen. Ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.

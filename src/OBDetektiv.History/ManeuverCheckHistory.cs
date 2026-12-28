@@ -44,6 +44,7 @@ public sealed partial class HistoryStore
         // Acquire the write lock only after analysis. Reject a concurrent commit during the read.
         using var transaction = connection.BeginTransaction(deferred: edit == null);
         version.Verify(transaction);
+        var resources = ReadResources(transaction, profileId);
         var results = ReadChecks(transaction, reference, basis);
         string Token() => Digest(new { basis, results = results.Select(p => new { p.Key, p.Value }) });
         string token = Token();
@@ -66,9 +67,10 @@ public sealed partial class HistoryStore
         return report with
         {
             ReviewId = token,
-            Findings = results.Count == 0 ? report.Findings : report.Findings.Select(f => f with
+            Findings = report.Findings.Select(f => f with
             {
-                Hypotheses = ManeuverHypothesis.RankBySupport(f.Hypotheses.Select(h =>
+                Resources = resources,
+                Hypotheses = results.Count == 0 ? f.Hypotheses : ManeuverHypothesis.RankBySupport(f.Hypotheses.Select(h =>
                     h.WithResult(results.GetValueOrDefault(KeyFor(f, h.Id)))))
             }).ToArray()
         };

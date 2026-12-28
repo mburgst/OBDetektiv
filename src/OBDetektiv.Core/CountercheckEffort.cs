@@ -7,9 +7,17 @@ public enum CountercheckSource
     All = Basic | Extended | Pressure | Target | Independent | Context
 }
 
-// Session preferences only. An allowed source does not establish that the data exists or is valid.
+// An allowed source does not establish that the data exists or is valid.
 public sealed record CountercheckResources(int? Minutes = null, CountercheckSource Available = CountercheckSource.All)
 {
+    public const int MaxMinutes = 1440;
+
+    public void Validate()
+    {
+        if (Minutes is < 1 or > MaxMinutes || (Available & ~CountercheckSource.All) != 0)
+            throw new InvalidDataException("Ungültiges Zeitbudget oder unbekannte Messquellen.");
+    }
+
     internal string? Defer(CountercheckEffort effort)
     {
         if (effort.Source == CountercheckSource.None) return "Keine passende Erfassung verfügbar.";

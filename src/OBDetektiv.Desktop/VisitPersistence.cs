@@ -11,6 +11,8 @@ public sealed partial class MainViewModel
     private VisitVersionsViewModel? _versionHistory;
     private bool _restoringVisitVersion;
     private Task _visitOperation = Task.CompletedTask;
+    private Task _closingSettings = Task.CompletedTask;
+    private Task SettingsSaved => VersionHistory?.Recurrences.SettingsSaved ?? _closingSettings;
     private VisitIndex? _selectedSavedVisit;
     private bool _visitStorageBusy;
     private string _visitStorageMessage = "";
@@ -26,12 +28,22 @@ public sealed partial class MainViewModel
         private set
         {
             if (_versionHistory == value) return;
-            _versionHistory?.Recurrences.Cancel();
+            if (_versionHistory?.Recurrences is { } review)
+            {
+                review.Close();
+                _closingSettings = FinishSettingsAsync(review);
+            }
             _versionHistory = value;
             Notify();
             Notify(nameof(ShowingVisitVersions));
         }
     }
+    private async Task FinishSettingsAsync(VisitRecurrencesViewModel review)
+    {
+        await review.SettingsSaved;
+        if (review.SettingsError.Length > 0) VisitStorageMessage = review.SettingsError;
+    }
+
     public bool ShowingVisitVersions => VersionHistory != null;
     public bool RestoringVisitVersion
     {
@@ -63,7 +75,7 @@ public sealed partial class MainViewModel
     }
     public string VisitSaveWarning => _visits.Unsaved.FirstOrDefault(v => v.SaveError != null) is { } failed
         ? $"Termin {failed.Id.ToString("N")[..8]} konnte nicht gespeichert werden. {failed.SaveError}"
-        : "";
+        : VersionHistory?.Recurrences.SettingsError ?? "";
 
     public bool CanOpenSavedVisit => !VisitStorageBusy && SelectedSavedVisit != null;
     public string VisitStorageMessage
@@ -135,12 +147,14 @@ public sealed partial class MainViewModel
         foreach (var visit in _visits.Unsaved) _visitSaves.Request(visit);
     }
 
-    internal bool HasPendingVisitChanges => VisitStorageBusy || !_visitSaves.Completion.IsCompleted || _visits.Unsaved.Any();
+    internal bool HasPendingVisitChanges => VisitStorageBusy || !_visitSaves.Completion.IsCompleted || _visits.Unsaved.Any() ||
+        !SettingsSaved.IsCompleted || VersionHistory?.Recurrences.SettingsError.Length > 0;
 
     internal async Task FlushVisitsForCloseAsync()
     {
         _timer.Stop();
         await _visitOperation;
+        await SettingsSaved;
         ScheduleUnsavedVisits();
         await _visitSaves.Completion;
     }
@@ -194,6 +208,7 @@ public sealed partial class MainViewModel
     {
         VersionHistory = null;
         var current = ActiveVisit;
+        await _closingSettings;
         await _visitSaves.Completion;
         if (current != ActiveVisit || current.Persisted is not { } index || current.IsDirty || current.SaveError != null)
             throw new InvalidOperationException("Bitte zuerst den geöffneten Termin speichern.");

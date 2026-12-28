@@ -4,6 +4,8 @@
 
 - **Kurzbericht und Werkstatttext** · Ist die Zwischenablage nicht verfügbar, ersetzt ein Hinweis die frühere Erfolgsmeldung. Bei einem Schreibfehler zeigt der Desktop den Grund für den betroffenen Text an.
 
+- **Prüfplan je Fahrzeugprofil** · Zeitbudget und Messquellen bleiben über Termine und Neustarts hinweg erhalten. Die erste gespeicherte Abweichung von den Standardwerten erweitert die lokale Historie auf Schema 6. Vor dem Wechsel kann eine private Sicherung für ältere Programmstände sinnvoll sein. Die CLI unterstützt `history countercheck-settings` zum Anzeigen, Ändern und Zurücksetzen.
+
 - **Gegenproben in der CLI** · `--available` weist auch unbekannte numerische Werte in Quellenlisten zurück. Eine ungültige Auswahl lässt gespeicherte Prüfergebnisse unverändert.
 
 - **Batterietest** · Bei einer unterbrochenen Verbindung bleibt der Abbruch auch ohne Antwortbytes erkennbar. Frühere Messwerte bleiben erhalten. Eine leere Messreihe nach erfolgreicher Adapterprüfung oder ein unbekannter Antwortstatus kann keinen erfolgreichen Test mehr vortäuschen.

@@ -99,10 +99,22 @@ For a guided workflow, read the first entry in `remaining`. Look up its `causeId
 
 For a numbered finding, `finding.plan.counterchecks` lists optional follow-ups for completed causes, including after `currentStep` becomes null. Each entry supplies `causeId`, `trigger`, `title`, `reason`, `step`, `interpretation` and an optional `capture`. Triggers are `conflict`, `mixedEvidence`, `inconclusive`, `alternatives` and `unexplained`. Several supported causes may coexist. An opposite decision for a different cause alone does not establish a conflict.
 
-For a numbered `visit-recurrences` or `visit-check`, place `--minutes N` and/or `--available SOURCES` immediately after the finding number. They apply to the returned plan only. Omit both to allow all sources without a time limit. For example, `history visit-recurrences PROFILE VISIT_ID 1 --minutes 10 --available basic,extended,pressure` considers three types of evidence. Pass the options again after each decision. They do not change the review token, store preferences or open an adapter.
+### Countercheck preferences per vehicle (schema 6)
 
-- `N` is an integer from 1 to 1440, inclusive, per countercheck. Working times are planning estimates for checking existing data. Additional driving, acquisition and waiting times are excluded.
-- `SOURCES` accepts `none` or a comma-separated selection of `basic` (standard recording channels), `extended` (additional channels), `pressure` (synchronous engine-off pressure pair), `target` (target and actual values), `independent` (independent measurements) and `context` (operating conditions). Select both recording types if both are available.
+```text
+history countercheck-settings PROFILE
+history countercheck-settings PROFILE [--minutes N] [--available SOURCES]
+history countercheck-settings PROFILE --reset
+```
+
+Use the ID returned by `history vehicles`. The first form reads the current settings. The second saves only the options supplied. For example, `history countercheck-settings PROFILE --minutes 5 --available pressure,independent` saves a five-minute budget and two measurement sources. The third restores all sources and removes the time limit. A missing or unassigned profile cannot store preferences.
+
+The desktop saves changes automatically for the selected visit's profile. Subsequent visits and profile-wide comparisons use them. Unassigned visits start with unrestricted defaults on every new comparison. On a numbered `visit-recurrences` or `visit-check`, place `--minutes N` and/or `--available SOURCES` immediately after the finding number to override the corresponding settings for that response only. Omitted options inherit the profile values. The effective selection appears in `finding.resources`. Preferences do not alter the review token, measurements, recorded decisions or visit revisions.
+
+The first non-default preference write migrates the database to schema 6 in the same transaction. The new `countercheck_settings` table has one row per configured profile. A reset removes that row. Deleting a vehicle removes its settings. Private backups include these preferences. Reading them leaves older schemas unchanged. Applications supporting only schemas 1 to 5 cannot open schema 6. Keep a private backup before upgrading.
+
+- `N` is `unlimited` or an integer from 1 to 1440, inclusive, per countercheck. Working times are planning estimates for checking existing data. Additional driving, acquisition and waiting times are excluded.
+- `SOURCES` accepts `all`, `none` or a comma-separated selection of `basic` (standard recording channels), `extended` (additional channels), `pressure` (synchronous engine-off pressure pair), `target` (target and actual values), `independent` (independent measurements) and `context` (operating conditions). Select both recording types if both are available.
 
 Each item reports `effort.source`, `effort.requirement` and `effort.minutes`. An unavailable capture has no time estimate. Items outside the selected constraints or without a capture have a null `priority` and a `deferredReason`. They follow eligible checks and remain accessible by ID. `finding.plan.recommendedCountercheckId` is null when no check qualifies. Otherwise it holds the first eligible cause ID. `priority` starts at 1. Equal priorities share the same diagnostic benefit and use the ordinal cause ID as a stable tie-break. `benefit` contains `impact`, `rankIfSupported`, `rankIfContradicted`, a German `explanation` and a nullable `limitation`. The two ranks project replacement of the existing decision for just that cause. Neither projection changes stored evidence.
 
@@ -124,7 +136,7 @@ The latest result replaces the previous entry for that cause. `supports` raises 
 
 Checks are scoped to the comparison mode, ordered recording content and acquisition identities, vehicle and visit identities, reference frame, channel, direction and cause. Changes to ordinary notes alone preserve a check when the recordings and their order remain unchanged. Other evidence sets do not inherit results. A matching earlier comparison can use its own checks again. Results are private local observations, separate from the visit snapshots. They do not create revisions or start hardware operations.
 
-The first successful check write migrates the database to schema 5 in the same transaction. Reading comparisons leaves older databases untouched. Schema 5 adds `maneuver_checks` linked to the reference visit. Deleting that visit also removes its checks. Older applications supporting only schemas 1 to 4 cannot open the upgraded file. Keep a private backup before upgrading. The database and its backups include the unencrypted results and notes.
+The first successful check write upgrades databases below schema 5 in the same transaction. Reading comparisons leaves older databases untouched. Schema 5 adds `maneuver_checks` linked to the reference visit. Deleting that visit also removes its checks. Older applications supporting only schemas 1 to 4 cannot open the upgraded file. Keep a private backup before upgrading. The database and its backups include the unencrypted results and notes.
 
 ### Restoring a saved version
 

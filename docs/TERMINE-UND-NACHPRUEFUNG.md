@@ -151,7 +151,7 @@ Pro Ursache und Vergleich gilt die letzte Eingabe. Zum Korrigieren die Notiz än
 
 **Gültigkeit** · Prüfergebnisse gehören zur ausgewerteten Folge der Aufnahmen, zum Vergleichsmodus, zum Referenzabschnitt, zur Messgröße, zur Richtung und zur gewählten Ursache. Reine Terminnotizen ändern das Ergebnis bei unveränderter Messgrundlage nicht. Ändert sich die verwendete Aufnahmereihenfolge oder kommt eine andere Messreihe hinzu, fließen die alten Ergebnisse nicht in die neue Bewertung ein. Der Profilvergleich und der Vergleich eines einzelnen Termins bleiben getrennt. Bei einem Konflikt mit einer anderen Eingabe die Versionshistorie erneut öffnen und das gespeicherte Ergebnis prüfen.
 
-**Lokale Speicherung** · Der erste gespeicherte Prüfbefund erweitert die private SQLite-Datenbank auf Schema 5. Ältere Programmstände mit Unterstützung bis Schema 4 können sie danach nicht mehr öffnen. Bei Bedarf vorher eine lokale Sicherung anlegen. Notizen und Ergebnisse liegen unverschlüsselt in der Datenbank und in ihren Sicherungen. Die Eingabe ändert keine Messwerte und erzeugt keinen neuen Terminstand.
+**Lokale Speicherung** · Der erste gespeicherte Prüfbefund erfordert mindestens Schema 5 der privaten SQLite-Datenbank. Ältere Programmstände mit Unterstützung bis Schema 4 können sie danach nicht mehr öffnen. Bei Bedarf vorher eine lokale Sicherung anlegen. Notizen und Ergebnisse liegen unverschlüsselt in der Datenbank und in ihren Sicherungen. Die Eingabe ändert keine Messwerte und erzeugt keinen neuen Terminstand.
 
 #### Geführter Prüfplan
 
@@ -211,7 +211,14 @@ Ein gespeichertes **Unklar** zählt weiterhin als bearbeiteter Schritt. OBDetekt
 
 **Wie viel Zeit hast du und welche Daten liegen vor?**
 
-Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Beim Öffnen des Vergleichs sind alle Quellen zugelassen und es gibt kein Zeitlimit. Damit ist noch keine davon als vorhanden oder geeignet bestätigt. Die Auswahl bleibt beim Blättern, Prüfen und Speichern in diesem Vergleich erhalten. Beim erneuten Öffnen gelten wieder die Standardwerte.
+Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Vor der ersten Änderung sind alle Quellen zugelassen und es gibt kein Zeitlimit. Eine ausgewählte Quelle bestätigt noch keine geeigneten Messwerte.
+
+- **Mit Fahrzeugprofil** speichert OBDetektiv jede Änderung automatisch im Hintergrund. Beim nächsten Öffnen eines beliebigen Termins desselben Profils gelten wieder deine Einstellungen. Das gilt auch nach einem Neustart und beim Vergleich mehrerer Termine. Maßgeblich ist die Profil-ID. Zwei gleich benannte Profile bleiben getrennt.
+- **Ohne Fahrzeugprofil** gilt die Auswahl nur für den geöffneten Vergleich. Beim nächsten Öffnen gelten die Standardwerte.
+- **Standardwerte wiederherstellen** hebt das Zeitlimit auf und lässt alle Quellen wieder zu. Bei einem zugeordneten Termin gilt das für das ganze Profil. Die Prüfergebnisse, Notizen und Speicherstände des Termins bleiben erhalten.
+- **Bei einem Speicherfehler** bleibt die aktuelle Auswahl im geöffneten Prüfplan sichtbar. Mit **Speichern erneut versuchen** kannst du den Vorgang wiederholen. Hat ein anderes Fenster das Profil zwischenzeitlich geändert, öffne den Vergleich erneut und prüfe die dort gespeicherten Werte.
+
+**Kompatibilität** · Die erste gespeicherte Abweichung von den Standardwerten erweitert die lokale SQLite-Datenbank auf Schema 6. Ältere Programmstände mit Unterstützung bis Schema 5 können sie anschließend auch nach einem Zurücksetzen der Auswahl nicht mehr öffnen. Erstelle vorher eine private Sicherung, wenn du die ältere Fassung weiter nutzen möchtest.
 
 | Vorhandene Daten | Geschätzte Prüfzeit |
 |---|---:|

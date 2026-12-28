@@ -79,6 +79,41 @@ $visitRoot = Join-Path $logDir 'private-visit-restart'
 foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
     Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
 }
+# Change profile preferences in the GUI, close immediately, then reopen in a separate process.
+$settingsRoot = Join-Path $logDir 'private-settings'
+foreach ($stage in 'settings','settings-restart') {
+    Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$settingsRoot)
+}
+$settingsDb = Join-Path $settingsRoot 'history.db'
+Invoke-OfflineCheck 'settings-profiles' ($cli + @('history','vehicles','--db',$settingsDb))
+$owner = (Read-Utf8File (Join-Path $logDir 'settings-profiles.stdout.txt') | ConvertFrom-Json)[0].id
+$settingsVisit = Read-Utf8File (Join-Path $settingsRoot 'visit-smoke.id')
+$prefs = $cli + @('history','countercheck-settings',$owner,'--db',$settingsDb)
+$assigned = $cli + @('history','visit-recurrences',$owner,$settingsVisit,'--db',$settingsDb)
+Invoke-OfflineCheck 'settings-read' $prefs
+$stored = Read-Utf8File (Join-Path $logDir 'settings-read.stdout.txt') | ConvertFrom-Json
+if ($stored.minutes -ne 5 -or $stored.available -ne 'pressure') { throw 'Expected GUI settings for the assigned vehicle.' }
+Invoke-OfflineCheck 'settings-overview' $assigned
+$map = (Read-Utf8File (Join-Path $logDir 'settings-overview.stdout.txt') | ConvertFrom-Json).findings | Where-Object metricId -eq 'map'
+$assigned += @([string]$map.number)
+Invoke-OfflineCheck 'settings-detail' $assigned
+$seen = Read-Utf8File (Join-Path $logDir 'settings-detail.stdout.txt') | ConvertFrom-Json
+if ($seen.finding.plan.recommendedCountercheckId -ne 'measurement') { throw 'CLI detail did not apply the vehicle settings.' }
+Invoke-OfflineCheck 'settings-override' ($assigned + @('--minutes','unlimited'))
+$once = Read-Utf8File (Join-Path $logDir 'settings-override.stdout.txt') | ConvertFrom-Json
+if ($once.finding.resources.available -ne 'pressure' -or $null -ne $once.finding.resources.minutes) {
+    throw 'Overriding one option must inherit the other.'
+}
+Invoke-OfflineCheck 'settings-reject-source' ($prefs + @('--available','basic,none')) 1
+Invoke-OfflineCheck 'settings-reject-mixed' ($prefs + @('--reset','--minutes','1')) 1
+Invoke-OfflineCheck 'settings-update' ($prefs + @('--available','all'))
+$updatedPrefs = Read-Utf8File (Join-Path $logDir 'settings-update.stdout.txt') | ConvertFrom-Json
+if ($updatedPrefs.minutes -ne 5 -or $updatedPrefs.available -ne 'all') { throw 'One-off overrides must not change profile settings.' }
+Invoke-OfflineCheck 'settings-reset' ($prefs + @('--reset'))
+Invoke-OfflineCheck 'settings-reset-detail' $assigned
+$clean = Read-Utf8File (Join-Path $logDir 'settings-reset-detail.stdout.txt') | ConvertFrom-Json
+if ($clean.reviewId -ne $seen.reviewId -or $null -ne $clean.finding.resources.minutes -or
+    $clean.finding.plan.recommendedCountercheckId -ne 'air-path') { throw 'Profile reset must preserve decisions.' }
 $visitDb = Join-Path $visitRoot 'history.db'
 Invoke-OfflineCheck 'visit-profiles' ($cli + @('history','vehicles','--db',$visitDb))
 $visitProfile = (Read-Utf8File (Join-Path $logDir 'visit-profiles.stdout.txt') | ConvertFrom-Json)[0].id

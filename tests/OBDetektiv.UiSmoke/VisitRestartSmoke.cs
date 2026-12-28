@@ -17,13 +17,13 @@ internal static class VisitRestartSmoke
     {
         string root = Path.GetFullPath(folder);
         string marker = Path.Combine(root, "visit-smoke.id");
-        if (stage == "create")
+        if (stage is "create" or "settings")
         {
             if (Directory.Exists(root)) throw new IOException("Fresh test directory required.");
             Directory.CreateDirectory(root);
         }
         else if (stage is not ("resume" or "verify" or "interrupt" or "recover" or
-            "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip" or "versions" or "version-restart") || !File.Exists(marker))
+            "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip" or "versions" or "version-restart" or "settings-restart") || !File.Exists(marker))
             throw new InvalidDataException("Missing offline visit fixture.");
 
         Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, root);
@@ -50,6 +50,7 @@ internal static class VisitRestartSmoke
             switch (stage)
             {
                 case "create": Create(vm, marker); break;
+                case "settings" or "settings-restart": ProfileSettings(window, vm, marker, stage == "settings-restart"); break;
                 case "versions": Versions(window, vm); break;
                 case "version-restart":
                     VerifyVersions(vm);
@@ -70,6 +71,63 @@ internal static class VisitRestartSmoke
             Console.WriteLine("PASS visit restart " + stage);
             return 0;
         }, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    private static void ProfileSettings(MainWindow window, MainViewModel vm, string marker, bool restart)
+    {
+        var store = new HistoryStore(HistoryStore.DefaultPath);
+        if (!restart)
+        {
+            var profile = store.AddVehicle("Demo", "Test", "Unknown", 2010, "Unknown");
+            var visit = new VisitSnapshot(Guid.NewGuid(), profile.Id, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
+                "Demo", "", "", "", "", null, "", null, null, null, null);
+            for (int i = 0; i < 3; i++)
+                store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), MeasurementCaptureChecks.Recording(i, true)) }, i);
+            var report = store.ReviewVisitManeuvers(visit.Id, profile.Id);
+            int number = report.Findings.Select(f => f.MetricId).ToList().IndexOf("map") + 1;
+            foreach (var cause in new[] { "air-path", "measurement" })
+                report = store.SetManeuverCheck(visit.Id, profile.Id, false, report.ReviewId!, number, cause, CheckOutcome.Inconclusive);
+            store.SaveCountercheckResources(profile.Id, new(12), new());
+            File.WriteAllText(marker, visit.Id.ToString());
+            vm.HistoryRefreshCommand.Execute(null);
+        }
+        vm.HistoryVehicle = vm.HistoryVehicles.Single();
+        vm.SelectedSavedVisit = vm.SavedVisits.Single();
+        Execute(vm, vm.OpenSavedVisitCommand);
+        Execute(vm, vm.ShowVisitVersionsCommand);
+        var review = vm.VersionHistory!.Recurrences;
+        WaitUntil(() => review.HasFindings, "profile recurrence loaded");
+        review.Selected = review.Choices.Single(c => c.Finding.MetricId == "map");
+        var summary = window.GetVisualDescendants().OfType<Expander>().Single(e => e.DataContext == review);
+        summary.IsExpanded = true;
+        review.IsGuided = true;
+        Dispatcher.UIThread.RunJobs();
+        var guide = review.Guide!;
+        var panel = summary.GetVisualDescendants().OfType<Expander>().Single(e => Equals(e.Header, guide.SettingsSummary));
+        panel.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        var time = panel.GetVisualDescendants().OfType<ComboBox>().Single();
+        var sources = panel.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        Check(sources.Length == 6 && time.SelectedItem is VisitCountercheckSettings.TimeLimit limit &&
+            limit.Minutes == (restart ? 5 : 12) && vm.ActiveVisit.Persisted?.Revision == 3 && !vm.HasPendingVisitChanges,
+            "custom or saved budget loads without writing to the visit");
+        if (restart)
+        {
+            Check(sources.All(b => b.IsChecked == (b.DataContext is CountercheckSourceChoice { Source: CountercheckSource.Pressure })) &&
+                guide.Plan.RecommendedCountercheckId == "measurement" && guide.Countercheck?.Priority == 1,
+                "the saved subset and recommendation are active on first display after restart");
+            return;
+        }
+
+        guide.Settings.ResetCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check(guide.Plan.RecommendedCountercheckId == "air-path", "reset immediately restores the unrestricted recommendation");
+        sources = panel.GetVisualDescendants().OfType<CheckBox>().ToArray();
+        time.SelectedItem = guide.Settings.Limits.Single(l => l.Minutes == 5);
+        foreach (var box in sources)
+            box.IsChecked = box.DataContext is CountercheckSourceChoice { Source: CountercheckSource.Pressure };
+        Check(vm.HasPendingVisitChanges && guide.Plan.RecommendedCountercheckId == "measurement",
+            "the new preferences update the recommendation before the immediate window close");
     }
 
     private static void Create(MainViewModel vm, string marker)

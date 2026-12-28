@@ -39,7 +39,8 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
 {
     private readonly HistoryStore _history;
     private readonly VisitIndex _current;
-    private readonly VisitCountercheckSettings _settings;
+    private VisitCountercheckSettings? _settings;
+    private bool _closed;
     private CancellationTokenSource? _pending;
     private ManeuverRecurrence? _report;
     private bool _acrossProfile;
@@ -50,7 +51,6 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     {
         _history = history;
         _current = current;
-        _settings = new(resources => Guide?.ApplyResources(resources));
         RecordCheckCommand = new ActionCommand(RecordCheck);
         SelectRecommendationCommand = new ActionCommand(_ => SelectedCause = Causes.FirstOrDefault(c => c.IsRecommended));
         if (Available) _ = RefreshAsync();
@@ -156,8 +156,10 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
             SavingCheck = true;
             Notify(nameof(SavingCheck));
             CheckMessage = "Prüfergebnis wird gespeichert …";
+            await SettingsSaved;
             var report = await Task.Run(() => _history.SetManeuverCheck(
                 _current.Id, _current.ProfileId, profile, reviewId, choice.Number, cause.Id, outcome, note));
+            if (_closed) return;
             Show(report, Describe(report), choice.Number);
             var saved = Causes.Single(c => c.Cause.Id == cause.Id);
             SelectedCause = saved;
@@ -198,11 +200,19 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         }
     }
 
-    internal void Cancel() => _pending?.Cancel();
+    internal Task SettingsSaved => _settings?.Completion ?? Task.CompletedTask;
+    internal string SettingsError => _settings?.Error ?? "";
+
+    internal void Close()
+    {
+        _closed = true;
+        _pending?.Cancel();
+        _settings?.Close();
+    }
 
     private async Task RefreshAsync()
     {
-        Cancel();
+        _pending?.Cancel();
         bool profile = AcrossProfile;
         if (!profile && _current.Revision < 3)
         {
@@ -214,6 +224,7 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         Show(null, "Gespeicherte Messreihen werden geprüft …");
         try
         {
+            await SettingsSaved;
             var report = await Task.Run(() => _history.ReviewVisitManeuvers(
                 _current.Id, _current.ProfileId, profile, _current.Revision, request.Token), request.Token);
             if (!request.IsCancellationRequested) Show(report, Describe(report));
@@ -232,6 +243,13 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
     private void Show(ManeuverRecurrence? report, string status, int number = 1)
     {
         _report = report;
+        if (report?.Findings.FirstOrDefault() is { } first &&
+            (_settings == null || CanUseProfile && !_settings.HasError && _settings.Resources != first.Resources))
+        {
+            _settings?.Close();
+            _settings = new(resources => Guide?.ApplyResources(resources), first.Resources,
+                _current.ProfileId is { } id ? (next, expected) => _history.SaveCountercheckResources(id, next, expected) : null);
+        }
         Status = status;
         Choices = report?.Findings.Select((f, i) => new RecurrenceChoice(
             $"{f.Label} {(f.Higher ? "höher" : "niedriger")} · {f.Hits.Count} von {f.Assessed} · " +

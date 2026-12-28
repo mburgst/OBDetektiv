@@ -9,7 +9,8 @@ internal static class HistoryCommands
     private const string ManeuverSyntax =
         "history compare-visit PROFILE|- VISIT_ID EARLIER LATER --maneuvers [NUMBER]";
     private const string ResourceSyntax =
-        "[--minutes 1..1440] [--available basic,extended,pressure,target,independent,context|none]";
+        "[--minutes 1..1440|unlimited] [--available basic,extended,pressure,target,independent,context|none|all]";
+    private const string SettingsSyntax = "history countercheck-settings PROFILE " + ResourceSyntax + " | --reset";
     private const string RecurrenceSyntax =
         "history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER " + ResourceSyntax + "]";
 
@@ -72,10 +73,30 @@ internal static class HistoryCommands
         return RecurrenceReport(report, number, resources);
     }
 
-    // Options follow NUMBER so a free-form decision note can never be parsed as a preference.
-    private static CountercheckResources ReadResources(List<string> args, int index)
+    private static CountercheckResources ProfileSettings(HistoryStore store, List<string> args)
+    {
+        if (args.Count < 3) throw new ArgumentException(SettingsSyntax);
+        var current = store.GetCountercheckResources(args[2]);
+        if (args.Count == 3) return current;
+
+        bool reset = args.Count == 4 && args[3] == "--reset";
+        var updated = reset ? new CountercheckResources() : ReadResources(args, 3).Apply(current);
+        if (!reset && args.Count != 3) throw new ArgumentException(SettingsSyntax);
+        store.SaveCountercheckResources(args[2], updated, current);
+        return updated;
+    }
+
+    private readonly record struct ResourceOverrides(int? Minutes, bool Unlimited, CountercheckSource? Available)
+    {
+        public CountercheckResources Apply(CountercheckResources profile) =>
+            new(Unlimited ? null : Minutes ?? profile.Minutes, Available ?? profile.Available);
+    }
+
+    // Visit options follow NUMBER so a free-form decision note cannot be parsed as a preference.
+    private static ResourceOverrides ReadResources(List<string> args, int index)
     {
         int? minutes = null;
+        bool unlimited = false;
         CountercheckSource? available = null;
         while (index < args.Count && args[index] is "--minutes" or "--available")
         {
@@ -83,9 +104,11 @@ internal static class HistoryCommands
             string value = args[index + 1];
             if (args[index] == "--minutes")
             {
-                if (minutes != null || !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int limit)
-                    || limit is < 1 or > 1440) throw new ArgumentException(ResourceSyntax);
-                minutes = limit;
+                if (minutes != null || unlimited) throw new ArgumentException(ResourceSyntax);
+                if (value == "unlimited") unlimited = true;
+                else if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int limit)
+                    && limit is >= 1 and <= CountercheckResources.MaxMinutes) minutes = limit;
+                else throw new ArgumentException(ResourceSyntax);
             }
             else
             {
@@ -94,13 +117,14 @@ internal static class HistoryCommands
             }
             args.RemoveRange(index, 2);
         }
-        return new(minutes, available ?? CountercheckSource.All);
+        return new(minutes, unlimited, available);
     }
 
     private static CountercheckSource ParseSources(string value)
     {
         var sources = CountercheckSource.None;
         if (value == "none") return sources;
+        if (value == "all") return CountercheckSource.All;
         foreach (var name in value.Split(','))
         {
             // TryParse also accepts arbitrary numeric bit masks, including negative values.
@@ -112,15 +136,16 @@ internal static class HistoryCommands
         return sources;
     }
 
-    private static object RecurrenceReport(ManeuverRecurrence report, int? number, CountercheckResources resources)
+    private static object RecurrenceReport(ManeuverRecurrence report, int? number, ResourceOverrides resources)
     {
         if (number < 1 || number > report.Findings.Count) throw new ArgumentOutOfRangeException(nameof(number));
+        var finding = number is int index ? report.Findings[index - 1] : null;
         return new
         {
             report.ReviewId, report.AcrossProfile, report.Origin, report.Source, report.Recordings, report.OutsideWindow,
             report.WithoutData, report.Incompatible, report.Overlapping, ManeuverRecurrence.Limitation,
             count = report.Findings.Count, number,
-            finding = number is int index ? report.Findings[index - 1] with { Resources = resources } : null,
+            finding = finding == null ? null : finding with { Resources = resources.Apply(finding.Resources) },
             findings = number != null ? null : report.Findings.Select((f, i) => new
             {
                 number = i + 1, f.MetricId, f.Label, f.Unit, f.Higher, f.Reference.FirstFrame, f.Reference.LastFrame,
@@ -215,7 +240,7 @@ internal static class HistoryCommands
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
                     ManeuverSyntax,
-                    RecurrenceSyntax, CaptureSyntax, CheckSyntax,
+                    RecurrenceSyntax, CaptureSyntax, CheckSyntax, SettingsSyntax,
                     "history visit-summary PROFILE|- VISIT_ID [REVISION]",
                     "history restore-visit PROFILE|- VISIT_ID REVISION CURRENT_REVISION --confirm",
                     "history delete-visit PROFILE|- VISIT_ID REVISION --confirm",
@@ -255,6 +280,7 @@ internal static class HistoryCommands
                 return store.VisitVersions(Guid.Parse(a[3]), a[2] == "-" ? null : a[2])
                     .Select(v => new { v.Id, v.ProfileId, v.Revision, v.SavedUtc, v.Origin, v.RestoredFrom });
             case "compare-visit": return CompareVisit(store, a);
+            case "countercheck-settings": return ProfileSettings(store, a);
             case "visit-recurrences": return Recurrences(store, a);
             case "visit-capture": return Capture(store, a);
             case "visit-check": return RecordCheck(store, a);

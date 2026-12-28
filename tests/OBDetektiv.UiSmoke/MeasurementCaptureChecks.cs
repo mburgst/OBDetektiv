@@ -5,7 +5,7 @@ using OBDetektiv.History;
 internal static class MeasurementCaptureChecks
 {
     // Use a separate visit and database. The GUI and CLI inspect the same synthetic evidence.
-    private static TelemetryRecording Recording(int row, bool lowerLoad)
+    internal static TelemetryRecording Recording(int row, bool lowerLoad)
     {
         var frames = new List<TelemetryFrame>();
         for (int section = 0; section < (lowerLoad ? 2 : 1); section++)
@@ -209,8 +209,37 @@ internal static class MeasurementCaptureChecks
             "unavailable-capture-never-displays-a-zero-minute-estimate");
     }
 
+    private static void ProfilePreferences(Action<bool, string> check)
+    {
+        int attempts = 0;
+        var persisted = new CountercheckResources();
+        var editor = new VisitCountercheckSettings(_ => { }, persisted, (next, expected) =>
+        {
+            if (++attempts == 1) throw new IOException("Synthetic storage failure");
+            if (persisted != expected) throw new InvalidOperationException("Stale settings");
+            persisted = next;
+        });
+
+        editor.Limit = new(3);
+        editor.Limit = new(10);
+        editor.Sources[0].Available = false;
+        VisitRestartSmoke.WaitUntil(() => editor.Completion.IsCompleted, "failed preference write");
+        check(editor.HasError && editor.Error.Contains("Synthetic storage failure") && persisted == new CountercheckResources() &&
+            editor.Resources.Minutes == 10 && attempts == 1, "failed-profile-write-retains-latest-selection");
+        editor.RetryCommand.Execute(null);
+        VisitRestartSmoke.WaitUntil(() => editor.Completion.IsCompleted, "preference retry");
+        check(!editor.HasError && persisted == editor.Resources && attempts == 2, "profile-retry-commits-only-the-latest-selection");
+        editor.ResetCommand.Execute(null);
+        editor.Close();
+        editor.Limit = new(15);
+        VisitRestartSmoke.WaitUntil(() => editor.Completion.IsCompleted, "pending reset at close");
+        check(persisted == new CountercheckResources() && editor.Resources == persisted && attempts == 3,
+            "closing-flushes-reset-and-rejects-late-profile-edits");
+    }
+
     internal static void Verify(string root, Action<bool, string> check)
     {
+        ProfilePreferences(check);
         var report = Create(root);
         int Number(string id) => report.Findings.Select(f => f.MetricId).ToList().IndexOf(id) + 1;
         CountercheckNavigation(report, Number("rail"), check);
