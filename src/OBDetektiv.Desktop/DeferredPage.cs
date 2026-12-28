@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 namespace OBDetektiv.Desktop;
 
@@ -18,6 +19,18 @@ public sealed class DeferredPage : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (IsVisible) EnsureContent();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && this.IsAttachedToVisualTree())
+            EnsureContent();
+    }
+
+    private void EnsureContent()
+    {
         Child ??= PageTemplate.Build(DataContext)
             ?? throw new InvalidOperationException("Tab template produced no view.");
     }

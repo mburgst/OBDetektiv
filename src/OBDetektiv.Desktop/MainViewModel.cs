@@ -36,7 +36,12 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
     private IReadOnlyList<Driver> _driverList=[];public IReadOnlyList<Driver> DriverList{get=>_driverList;private set{_driverList=value;Notify();}}
     private string _driverStatus="Noch nicht gesucht.";public string DriverStatus{get=>_driverStatus;private set{_driverStatus=value;Notify();}}
     private string _reportPath=DesktopFiles.DefaultPath("OBDetektiv-demo.json");public string ReportPath{get=>_reportPath;set{_reportPath=value;Notify();}}
-    private string _reportText="";public string ReportText{get=>_reportText;private set{_reportText=value;Notify();}}
+    private string? _reportText;
+    public string ReportText
+    {
+        get => _reportText ??= ReportJson.Serialize(_session.Report());
+        private set { _reportText = value; Notify(); }
+    }
     private string _reportStatus="Aktuelle Simulation";public string ReportStatus{get=>_reportStatus;private set{_reportStatus=value;Notify();}}
     public string Footer=>"Tempomat: Simulation · Hardware und Aufzeichnungen getrennt";
     public ICommand NavigateCommand{get;} public ICommand ThemeCommand{get;} public ICommand ResetCommand{get;} public ICommand NextCommand{get;} public ICommand AllCommand{get;} public ICommand DriversCommand{get;} public ICommand SaveCommand{get;} public ICommand LoadCommand{get;} public ICommand RefreshReportCommand{get;}
@@ -54,7 +59,29 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
         DriversCommand=new ActionCommand(_=>{if(HardwareBusy)return;try{DriverList=Drivers.Discover();SelectedDriver=null;ConfirmHardware=false;DriverStatus=!OperatingSystem.IsWindows()?"Treibererkennung nur unter Windows.":$"{DriverList.Count} registrierte J2534-Einträge (nicht zwingend angeschlossen).";}catch(Exception ex){DriverList=[];SelectedDriver=null;DriverStatus=ex.Message;}});
         SaveCommand=new ActionCommand(_=>{try{DiagnosticDossier.SaveNewText(DesktopFiles.PrepareExport(ReportPath), ReportJson.Serialize(_session.Report()));RefreshReport();ReportStatus="Demo-Bericht gespeichert: "+ReportPath;}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
         LoadCommand=new ActionCommand(_=>{try{ReportText=ReportJson.Serialize(ReportJson.Load(ReportPath));ReportStatus="Replay: importierter Demo-Bericht, aktuelle Sitzung unverändert.";}catch(Exception ex){ReportStatus="Fehler: "+ex.Message;}});
-        RefreshReportCommand=new ActionCommand(_=>RefreshReport());RefreshReport();InitializeWorkbench();InitializeDiagnostics();InitializeHardwareDiagnostics();InitializeUds();InitializeComparison();InitializeOfflineTools();InitializeHistory();InitializeAdaptive();InitializeLegacy();InitializeRouteTrace();InitializeInventory();InitializeDigital();InitializePreferences();InitializeMeasurementWorkspace();InitializeInstruments();InitializeFaultCase();InitializeDossier();InitializeVirtualLab();InitializeNavigation();InitializeCorrelation();InitializeTelemetryLab();InitializeRecorder();
+        RefreshReportCommand = new ActionCommand(_ => RefreshReport());
+        InitializeWorkbench();
+        InitializeDiagnostics();
+        InitializeHardwareDiagnostics();
+        InitializeUds();
+        InitializeComparison();
+        InitializeOfflineTools();
+        InitializeHistory();
+        InitializeAdaptive();
+        InitializeLegacy();
+        InitializeRouteTrace();
+        InitializeInventory();
+        InitializeDigital();
+        InitializePreferences();
+        InitializeMeasurementWorkspace();
+        InitializeInstruments();
+        InitializeFaultCase();
+        InitializeDossier();
+        InitializeVirtualLab();
+        InitializeNavigation();
+        InitializeCorrelation();
+        InitializeTelemetryLab();
+        InitializeRecorder();
         if (File.Exists(_history.DatabasePath)) HistoryRefreshCommand.Execute(null);
     }
     private void Reset(){_session=new((Scenario)ScenarioIndex);Update();}
