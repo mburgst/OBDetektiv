@@ -13,7 +13,7 @@ internal static partial class OfflineWorkflows
             Archive, Measurements, Diagnosis, Identity, Modules, StationaryLog, AdapterRecordings, Presets, Events, ManualSignals, ReferenceFiles,
             Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations,
             SimulationSelections, InventoryAndGra, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview, MonitorProfiles,
-            SessionOwnership, CompletedDossier, RecoveryReadFailure, PendingCapture, IncompleteEvidence
+            SessionOwnership, CompletedDossier, RecoveryReadFailure, PendingCapture, IncompleteEvidence, OfflinePresentationEdges, OfflineVisitEdges
         })
         {
             var directory = Directory.CreateDirectory(Path.Combine(root, test.Method.Name)).FullName;
@@ -70,6 +70,9 @@ internal static partial class OfflineWorkflows
         Run(vm.HistoryImportCommand);
         Success("history-private-reimport");
         vm.HistoryAfter = cruise;
+        Run(vm.FaultCaseHistoryCommand);
+        check(!vm.FaultCaseReady && vm.FaultCaseStatus.StartsWith("Historienübernahme fehlgeschlagen") &&
+            !vm.FaultCaseStatus.Contains("Spätere Fehlersitzung auswählen"), "cruise-history-is-no-fault-case", vm.FaultCaseStatus);
         Run(vm.HistoryCompareCommand);
         Refused("history-identical-time-refused");
         vm.HistoryKind = HistoryStore.ReferenceKind;

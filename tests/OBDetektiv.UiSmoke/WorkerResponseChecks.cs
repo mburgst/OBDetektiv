@@ -276,6 +276,8 @@ internal static partial class OfflineWorkflows
             var t = ElmFaultLab.Run(faultId).Result.Trace;
             var wire = t with { Adapter=Adapter(t.Adapter),Exchanges=t.Exchanges.Select(Stamp).ToArray() };
             Send(vm.ElmFaultCommand,Reply(wire),"_elm-faults-worker","faults");
+            check(vm.ElmNeedsReset == (vm.ElmFaultSnapshot?.Report == null && !vm.HasSupply && !vm.HardwareLocked),
+                "fault-reset-requires-stop-without-supply-" + faultId, vm.ElmStatus);
             check(!vm.ElmFaultConsent && !vm.CanReadElmFaults && (vm.HardwareLocked == (faultId=="close")) &&
                 (faultId switch {
                     "multi" => vm.ElmFaultSnapshot?.Report?.Codes.Count==4,
@@ -504,6 +506,8 @@ internal static partial class OfflineWorkflows
             vm.BatteryConsent=vm.VehicleDataConsent=vm.ElmLiveConsent=vm.ElmFaultConsent=true;
             var action=kind switch { "battery"=>vm.BatteryCommand,"data"=>vm.VehicleDataCommand,"live"=>vm.ElmLiveCommand,_=>vm.ElmFaultCommand };
             Send(action,new(1,"","synthetic failure"),"_elm-"+kind+"-worker",kind is "battery" or "data" ? "data" : kind);
+            if (kind == "faults")
+                check(!vm.HasSupply && !vm.ElmNeedsReset, "unconfirmed-release-cannot-offer-reset", vm.ElmStatus);
             check(vm.HardwareLocked && !vm.CanFindElm && !vm.CanRunBattery && !vm.CanReadElmLive &&
                 !vm.CanReadVehicleData && !vm.CanReadElmFaults,"failed-response-freezes-"+kind,vm.HardwareOperationInfo);
         }
@@ -525,10 +529,14 @@ internal static partial class OfflineWorkflows
         busyWindow.Show();
         try
         {
+            var previousVisit = vm.ActiveVisit;
+            Run(vm.NewVisitCommand);
             var current=vm.ActiveVisit;
             client.OnRun=()=>
             {
                 client.OnRun=null;
+                vm.SelectedVisit = previousVisit;
+                check(previousVisit != current && vm.ActiveVisit == current, "busy-visit-selection-ignored", vm.VisitHeading);
                 vm.OpenAdapter();
                 check(vm.HardwareBusy && vm.CanCancelHardware, "shortcut-cannot-restart-active-worker", "");
                 check(vm.HardwareBusy && vm.StandHint.Contains("läuft"),"pending-explains-lock",vm.StandHint);
@@ -538,6 +546,9 @@ internal static partial class OfflineWorkflows
                 vm.ElmFaultsSimulateCommand.Execute(null);
                 check(vm.ElmExample==original && vm.SelectedElmPort is null && vm.ElmFaultSnapshot==null,
                     "busy-blocks-adapter-demo",vm.ElmStatus);
+                var route = vm.RouteTraceText;
+                vm.LoadRouteTraceCommand.Execute(null);
+                check(vm.RouteTraceText == route, "busy-blocks-offline-route-import", vm.RouteTraceText);
                 vm.ElmArchiveStatus="pending";
                 vm.ReviewElmCommand.Execute(null);
                 check(vm.ElmArchiveStatus=="pending","busy-does-not-replace-archive-review",vm.ElmArchiveStatus);
@@ -606,7 +617,7 @@ internal static partial class OfflineWorkflows
             vm.SelectedDriver=driver;
             check(vm.StandHint.Contains("statisch prüfen"),"hint-before-static-inspection",vm.StandHint);
             vm.OpenAdapter();
-            check(vm.SelectedDriver == driver && !vm.ElmMode, "adapter-shortcut-keeps-selection", "");
+            check(vm.SelectedDriver == driver && !vm.ElmMode && vm.StartupArchitecture == driver.Architecture, "adapter-shortcut-keeps-selection", "");
             Send(vm.DriverCheckCommand,Reply(inspection),"driver-check","bound");
             check(vm.CanConfirmProbe && !vm.CanStartProbe && !vm.CanConfirmStationary,"preparation-needs-explicit-consent",vm.PreflightText);
             check(vm.StandHint.Contains("Adapterprobe"), "prepared-probe-prompt",vm.StandHint);
@@ -742,6 +753,16 @@ internal static partial class OfflineWorkflows
             Send(vm.ReadDtcCommand,invalid,"_fault-worker","bound");
             check(!vm.CanConfirmStationary && vm.RealFaultText.Contains("keine Aussage"),"inconsistent-fault-is-not-negative",vm.RealFaultText);
         }
+        // The reply belongs to a different source. A completed example remains in its own visit.
+        Route();
+        Run(vm.LiveStartCommand);
+        Run(vm.LiveStopCommand);
+        var example = vm.ActiveVisit;
+        Send(vm.SnapshotCommand, Reply(snapshot), "_obd-worker", "bound");
+        check(example != vm.ActiveVisit && example.Origin == VisitOrigin.Example &&
+            example.Recording?.Source == "simulation" && vm.ActiveVisit.Origin == VisitOrigin.Experimental &&
+            vm.CurrentRecording?.Source == snapshot.Source && !vm.HardwareBusy,
+            "incoming-snapshot-preserves-separate-example-visit", vm.EcuStatus);
         foreach (var valid in new[] { response,empty })
         {
             Snapshot();

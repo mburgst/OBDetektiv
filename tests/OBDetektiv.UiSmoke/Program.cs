@@ -33,6 +33,10 @@ void Check(bool ok, string name, string detail = "")
 var sink = new BindingErrorSink();
 try
 {
+    // Headless startup can construct the model before Avalonia has a theme provider.
+    var early = new MainViewModel { ThemeIndex = 1 };
+    early.ThemeCommand.Execute(null);
+    Check(Application.Current == null && early.ThemeIndex == 0, "theme-fallback-before-app-start");
     OfflineWorkflows.StartupCleanup((ok, name) => Check(ok, name));
     OfflineWorkflows.LogUnavailable(dataRoot, (ok, name) => Check(ok, name));
     using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
@@ -185,6 +189,9 @@ try
         Check(vm.NextReview is { Alternatives.Count: 0 } && vm.NextReview.Summary.Contains("während"), "overview-set-gap");
         vm.VisitNotes = "Nur ohne Profil";
         var unassigned = vm.ActiveVisit;
+        vm.DossierLoadVehicleProfilesCommand.Execute(null);
+        Check(vm.HistoryVehicles.Count == 0 && vm.DossierStatus.Contains("noch kein Profil"),
+            "empty-dossier-profile-picker", vm.DossierStatus);
         vm.VehicleLabel = "Profil A";
         vm.HistoryAddVehicleCommand.Execute(null); Pump();
         var profileA = vm.HistoryVehicle;

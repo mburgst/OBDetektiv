@@ -116,6 +116,7 @@ internal static class VisitRestartSmoke
             Check(sources.All(b => b.IsChecked == (b.DataContext is CountercheckSourceChoice { Source: CountercheckSource.Pressure })) &&
                 guide.Plan.RecommendedCountercheckId == "measurement" && guide.Countercheck?.Priority == 1,
                 "the saved subset and recommendation are active on first display after restart");
+            CheckResourceConflicts(review, store, vm.HistoryVehicle!.Id, guide.Settings);
             return;
         }
 
@@ -128,6 +129,36 @@ internal static class VisitRestartSmoke
             box.IsChecked = box.DataContext is CountercheckSourceChoice { Source: CountercheckSource.Pressure };
         Check(vm.HasPendingVisitChanges && guide.Plan.RecommendedCountercheckId == "measurement",
             "the new preferences update the recommendation before the immediate window close");
+    }
+
+    private static void CheckResourceConflicts(VisitRecurrencesViewModel review, HistoryStore store,
+        string profile, VisitCountercheckSettings original)
+    {
+        // Another window changed the budget. Reload the current visit without waiting for the
+        // intermediate profile query, which must not overwrite the latest view.
+        store.SaveCountercheckResources(profile, new(12), original.Resources);
+        review.AcrossProfile = true;
+        review.AcrossProfile = false;
+        WaitUntil(() => review.HasFindings, "refresh after budget change");
+        var settings = review.Guide!.Settings;
+        Check(settings != original && settings.Resources == new CountercheckResources(12),
+            "reload replaces clean settings with the latest profile budget");
+
+        // A conflicting edit while the guide is loading must remain visible after refresh.
+        store.SaveCountercheckResources(profile, new(5), settings.Resources);
+        review.AcrossProfile = true;
+        settings.ResetCommand.Execute(null);
+        WaitUntil(() => review.SettingsSaved.IsCompleted, "conflicting settings saved or rejected");
+        Check(settings.HasError, "concurrent update rejected");
+        review.AcrossProfile = false;
+        WaitUntil(() => review.HasFindings, "reload after settings conflict");
+        Check(review.Guide!.Settings == settings && review.SettingsError.Length > 0,
+            "refresh retains the pending edit and its error");
+        store.SaveCountercheckResources(profile, new(12), new(5));
+        settings.RetryCommand.Execute(null);
+        WaitUntil(() => review.SettingsSaved.IsCompleted, "retry after restoring expected settings");
+        Check(!settings.HasError && settings.Resources == new CountercheckResources(),
+            "a resolved conflict saves the pending reset");
     }
 
     private static void Create(MainViewModel vm, string marker)
@@ -188,6 +219,12 @@ internal static class VisitRestartSmoke
         Check(vm.ActiveVisit.FaultsMatchRecording && vm.ActiveVisit.DataMatchRecording, "original acquisition retained");
         if (!verify)
         {
+            // Resume a session with a local edit before it has entered the save queue.
+            vm.ActiveVisit.Notes = "Unqueued note";
+            vm.ActiveVisit.MarkEdited();
+            Execute(vm, vm.OpenSavedVisitCommand);
+            Check(vm.ActiveVisit.IsDirty && vm.VisitNotes == "Unqueued note" &&
+                vm.VisitStorageMessage.StartsWith("Bereits geöffnet"), "reopening the current dirty visit preserves edits");
             vm.VisitNotes = "Fortgesetzt";
             Check(vm.ActiveVisit.IsDirty, "edits detected");
             vm.ActiveVisit = draft;
@@ -768,6 +805,14 @@ internal static class VisitRestartSmoke
         }
         else
         {
+            // Simulate an out-of-date profile picker without changing the saved vehicle or its visit.
+            var cached = (IList<VehicleProfile>)vm.HistoryVehicles;
+            cached.Remove(profile);
+            vm.RestoreVisitCommand.Execute(null);
+            WaitUntil(() => !vm.VisitStorageBusy, "stale recovery profile");
+            Check(vm.VisitRecoveryError.Contains("Fahrzeugprofil fehlt") && vm.HistoryVehicle == null &&
+                vm.ActiveVisit.Persisted == null && vm.ShowVisitRecovery, "missing profile cannot attach a visit");
+            vm.HistoryRefreshCommand.Execute(null);
             Execute(vm, vm.RestoreVisitCommand);
             Check(vm.Page == 5 && !vm.ShowVisitRecovery && vm.SelectedSavedVisit?.Id == id, "restore opens reports with matching selection");
         }
@@ -780,6 +825,7 @@ internal static class VisitRestartSmoke
 
     private static void Recover(MainWindow window, MainViewModel vm)
     {
+        vm.HistoryVehicle = vm.HistoryVehicles.Single();
         Execute(vm, vm.RestoreVisitCommand);
         Check(!vm.ShowVisitRecovery && vm.HistoryVehicle == null && vm.Page == 5, "unassigned visit restored on confirmation");
         Check(vm.VisitNotes == "Vor Prozessabbruch" && vm.Report.HasFaultResult && !vm.ElmFaultConsent,

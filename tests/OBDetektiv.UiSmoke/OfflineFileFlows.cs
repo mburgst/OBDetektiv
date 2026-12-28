@@ -368,6 +368,26 @@ internal static partial class OfflineWorkflows
         Click("OpenCsvWizard");
         Click("OpenCsvWizard",Path.Combine(dir,"absent.csv"));
         check(vm.MeasurementStatus.Contains("CSV-Import fehlgeschlagen"),"missing-csv",vm.MeasurementStatus);
+        var visitForComparison = vm.ActiveVisit;
+        var originalRecording = visitForComparison.Recording;
+        var oldReferenceStatus = vm.ReferenceStatus;
+        try
+        {
+            visitForComparison.Recording = null;
+            int noFile = SmokeApp.Picker.Requests;
+            Click("CompareThermostat");
+            check(!vm.ThermostatCompareVisible && SmokeApp.Picker.Requests == noFile,
+                "no-comparison-picker-without-current-data", vm.ThermostatCompareHeadline);
+            visitForComparison.Recording = Telemetry.MakeDemo(1) with { Source = "obd-mode01-experimental" };
+            Click("CompareReferenceDrive");
+            check(SmokeApp.Picker.Requests == noFile && vm.ReferenceStatus.Contains("Fahrzeugprofil"),
+                "no-profile-no-reference-picker", vm.ReferenceStatus);
+        }
+        finally
+        {
+            visitForComparison.Recording = originalRecording;
+            vm.ReferenceStatus = oldReferenceStatus;
+        }
         Click("CompareThermostat");
         Click("CompareThermostat",bad);
         check(!vm.ThermostatCompareVisible && vm.ThermostatCompareHeadline.Contains("nicht möglich"),
@@ -697,6 +717,17 @@ internal static partial class OfflineWorkflows
         }
         finally { unmatched.Close(null); }
 
+        var narrow = new CsvImportDialog("seconds;Engine RPM;Other\n0.0;760;1\n1.0;800;2");
+        _ = narrow.ShowDialog<TelemetryRecording?>(owner);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var labels = narrow.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").ToArray();
+            check(labels.Any(t => t.Contains("Nicht zugeordnet: Other") && !t.Contains("Other …")),
+                "csv-single-unmatched-column-needs-no-ellipsis", string.Join(" ", labels.Take(5)));
+        }
+        finally { narrow.Close(null); }
+
         // Keep the preview bounded and tell the user which unit was inferred.
         var unknown = Enumerable.Range(1, 13).Select(i => "extra" + i).ToArray();
         var wide = new CsvImportDialog("seconds;Engine RPM;" + string.Join(';', unknown) +
@@ -768,7 +799,16 @@ internal static partial class OfflineWorkflows
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
             Press("Vollständig prüfen");
             var mappingPath = Path.Combine(dir, "after-close.json");
-            SmokeApp.Picker.BeforeSave = () => closing.Close(null);
+            SmokeApp.Picker.BeforeSave = () =>
+            {
+                // A late selection event must not re-enable validation while the picker is open.
+                var separator = closing.GetLogicalDescendants().OfType<ComboBox>()
+                    .Single(c => c.SelectedItem is "Punkt (.)" or "Komma (,)" && c.ItemCount == 2);
+                separator.SelectedIndex = 1 - separator.SelectedIndex;
+                check(!controls.Single(b => b.Content as string == "Vollständig prüfen").IsEnabled,
+                    "csv-pending-picker-blocks-revalidation", "");
+                closing.Close(null);
+            };
             SmokeApp.Picker.Select(mappingPath);
             Press("Zuordnung speichern");
             SmokeApp.Picker.Select();

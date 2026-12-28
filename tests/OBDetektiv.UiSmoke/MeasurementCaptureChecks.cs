@@ -68,6 +68,8 @@ internal static class MeasurementCaptureChecks
         void NoSave(VisitCheckGuide _) => throw new Exception("Navigation cannot submit a decision");
         var guide = new VisitCheckGuide(finished, 1, NoSave, Navigate);
         var first = guide.Countercheck;
+        guide.CountercheckCommand.Execute(null);
+        check(guide.Countercheck == first, "empty-countercheck-command-does-not-navigate");
         check(guide.HasOtherCounterchecks && guide.CanOpenCountercheck && !guide.HasStep &&
             first != null, "counterchecks-after-finishing-all-causes");
         for (int i = 0; i < guide.Plan.Counterchecks.Count; i++)
