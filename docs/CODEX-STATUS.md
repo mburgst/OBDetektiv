@@ -1631,3 +1631,45 @@ Im integrierten Stand bleiben 1.317 Zweige offen. Die Einordnung nennt 544 weite
 ### Offen
 
 Den manuellen Windows-Klicktest 12y durchführen und mit unabhängigen Messreihen prüfen, wie oft sich die zuvor beobachteten Kanalkombinationen erneut erfassen lassen. Nur lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder Treiber. Keine Veröffentlichung.
+
+## 28. Dezember 2026 – Nachprüfung der 544 Offline-Kandidaten
+
+Ausgangspunkt ist die Auswertung von `f062cc9`. Die 544 Kandidaten stehen für einzelne Zweige an 410 Quellstellen. Mehrere Zweige können sich einen Testfall teilen. Der direkte Vergleich mit `2adb6b8` ergab 316 Treffer aus dieser Liste sowie zwei weitere Treffer bei der Speicherwarnung für Termine. Die übrigen damals gemessenen Zweige blieben abgedeckt. Im Anschluss wurde die lokale Profilerweiterung `141ffe4` integriert und erneut gemessen.
+
+Im Stand `c07de6a` sind 323 der 544 Kandidaten abgedeckt. Davon entfallen 207 auf Core, 73 auf Desktop, 40 auf J2534 und drei auf History. Neun mit den Profilfunktionen verschobene Prüfpunkte wurden nach ihrer Bedingung zugeordnet und bleiben offen. Die ursprüngliche Zeile und der IL-Pfad allein reichen dort nicht als Vergleich.
+
+| Einordnung der übrigen 221 Kandidaten | Anzahl | Beispiel |
+| --- | ---: | --- |
+| Vorbedingung oder Datenvertrag | 194 | Ein zweiter Vergleich mit einem bereits ausgeschlossenen Wert oder eine zuvor geprüfte Liste |
+| Fester Laborablauf | 12 | Ein eingebautes Beispiel prüft sein eigenes Sollresultat |
+| Vom Compiler erzeugter Pfad | 11 | Ein neu angelegtes Objekt prüft einen noch nicht belegten Rückruf |
+| Zeit oder Plattform | 3 | Erwarteter Windows-Ordner, konkrete Treiberdatei oder gestarteter Worker |
+| Feste Eingabegrenze | 1 | Eine vollständige Identifikation benötigt bereits alle 15 zulässigen Einträge |
+
+Die Einordnung beschreibt den geprüften Stand. Sie ist kein Beweis der Unerreichbarkeit. Alle Pfade zählen weiterhin zur Messung. Die Zuordnung je Zweig mit IL-Ausschnitt, Testgruppe und verbleibendem Grund liegt ausschließlich lokal vor.
+
+### Korrekturen und Prüfungen
+
+- Bei fehlendem Zeitabstand im abschließenden Fünf-Minuten-Fenster war der Temperaturanstieg als null ausgewiesen. Der Regressionstest schlug vor der Korrektur fehl. Eine einzelne Messzeit oder zwei gleiche Zeitstempel ergeben nun keine Steigung. Ein früherer Punkt genau am Fensterrand gilt weiterhin.
+- Bei der Demoaufnahme trennt das Modell die Zeitmessung von der Verarbeitung. Der Test prüft 86.400.000 und 86.400.001 Millisekunden. Bei einem Tag entsteht höchstens ein neuer Messrahmen. Darüber stoppt die Aufnahme.
+- Die Messung schließt jetzt beide Neustartphasen der Profileinstellungen ein. Der erste integrierte Lauf scheiterte beim CLI-Lesen der gespeicherten Auswahl. Der neue Konflikttest hatte den für die Folgeprüfung vorgesehenen Wert überschrieben. Er verwendet nun eine eigene synthetische Datenbank. Die CLI prüft weiterhin die ursprüngliche Auswahl mit fünf Minuten und der Druckmessung.
+- Die weiteren Tests prüfen unter anderem fehlende und widersprüchliche Beobachtungen, Lücken an beiden Seiten eines Auslösers, Größenlimits, die Wiederherstellung lokaler Entwürfe sowie simulierte Abbrüche und Protokollantworten.
+
+### Messung unter Windows mit .NET SDK 10.0.116
+
+| Modul | Zeilen | Anteil | Zweige | Anteil | Offene Zweige |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 7.364 / 7.421 | 99,23 % | 4.885 / 5.031 | 97,10 % | 146 |
+| Core | 10.603 / 10.639 | 99,66 % | 14.307 / 14.623 | 97,84 % | 316 |
+| History | 679 / 679 | 100,00 % | 448 / 464 | 96,55 % | 16 |
+| J2534 | 1.615 / 1.770 | 91,24 % | 2.235 / 2.491 | 89,72 % | 256 |
+| CLI | 943 / 1.122 | 84,05 % | 1.870 / 2.132 | 87,71 % | 262 |
+| Gesamt | 21.204 / 21.631 | 98,03 % | 23.745 / 24.741 | 95,97 % | 996 |
+
+- Lokaler Paketcache für Restore und Coverlet 10.1.1. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnung und ohne Fehler.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 7.716 C#-Prüfungen, 2.574 Avalonia-Prüfungen und 13 Neustartphasen. Die vier Module zusammen erreichen 96,75 % der Zweige.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` in einem getrennten lokalen Arbeitsverzeichnis mit demselben Inhalt wie `c07de6a`. Die 574 Prozessprüfungen, 70 Beispiele und alle 227 Prüfungen von `validate-offline.ps1 -NoBuild` einschließlich erwarteter Ablehnungen bestanden. Für die Gesamtquote werden die LCOV-Zähler der fünf Module addiert.
+- Gegenüber dem Ausgangsstand mit 23.316 von 24.633 Zweigen (94,65 %) hat die integrierte Messung 108 Zweige mehr. Die Erkennung historischer Messkanäle und die Korrektur der Steigungsberechnung haben den Nenner geändert. Keine zusätzlichen Ausschlüsse.
+- Quell- und Dokumentationsprüfungen sowie die sieben Python-Tests bestanden. Messdateien, Testdatenbanken, Protokolle und der vollständige Prüfnachweis bleiben lokal.
+
+Die Ergebnisse gelten für synthetische Eingaben. Der manuelle Windows-Klicktest 12y, unabhängige Messreihen und reale Hardwareprüfungen bleiben offen. Kein Treiber- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
