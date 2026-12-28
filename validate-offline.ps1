@@ -1,4 +1,5 @@
 # No adapter/driver operations. Run before the first hardware test.
+param([switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Install the .NET 10 SDK first.' }
@@ -62,14 +63,423 @@ function Invoke-OfflineCheck([string]$Name,[string[]]$Arguments,[int]$ExpectedEx
     Write-Host "$Name OK"
 }
 Invoke-OfflineCheck 'sdk' @('--info')
-Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
-Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+if (!$NoBuild) {
+    Invoke-OfflineCheck 'restore' @('restore','OBDetektiv.slnx')
+    Invoke-OfflineCheck 'build' @('build','OBDetektiv.slnx','-c','Release','--no-restore')
+}
 Invoke-OfflineCheck 'checks' @('run','--project','tests/OBDetektiv.Checks','-c','Release','--no-build')
 Invoke-OfflineCheck 'ui-smoke' @('run','--project','tests/OBDetektiv.UiSmoke','-c','Release','--no-build')
 # Run the freshly built CLI in a separate process per check, without re-evaluating MSBuild each time.
 $tfm = ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.TargetFramework
 $cli = @(Join-Path $PSScriptRoot "src/OBDetektiv.Cli/bin/Release/$tfm/OBDetektiv.Cli.dll")
 if (-not (Test-Path -LiteralPath $cli[0] -PathType Leaf)) { throw 'Release CLI missing after solution build.' }
+# Public offline commands only. Keep the fixtures inside the private validation directory.
+$smokeDll = Join-Path $PSScriptRoot "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
+$visitRoot = Join-Path $logDir 'private-visit-restart'
+foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
+    Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
+}
+# Change profile preferences in the GUI, close immediately, then reopen in a separate process.
+$settingsRoot = Join-Path $logDir 'private-settings'
+foreach ($stage in 'settings','settings-restart') {
+    Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$settingsRoot)
+}
+$settingsDb = Join-Path $settingsRoot 'history.db'
+Invoke-OfflineCheck 'settings-profiles' ($cli + @('history','vehicles','--db',$settingsDb))
+$owner = (Read-Utf8File (Join-Path $logDir 'settings-profiles.stdout.txt') | ConvertFrom-Json)[0].id
+$settingsVisit = Read-Utf8File (Join-Path $settingsRoot 'visit-smoke.id')
+$prefs = $cli + @('history','countercheck-settings',$owner,'--db',$settingsDb)
+$assigned = $cli + @('history','visit-recurrences',$owner,$settingsVisit,'--db',$settingsDb)
+Invoke-OfflineCheck 'settings-read' $prefs
+$stored = Read-Utf8File (Join-Path $logDir 'settings-read.stdout.txt') | ConvertFrom-Json
+if ($stored.minutes -ne 5 -or $stored.available -ne 'pressure') { throw 'Expected GUI settings for the assigned vehicle.' }
+Invoke-OfflineCheck 'settings-overview' $assigned
+$map = (Read-Utf8File (Join-Path $logDir 'settings-overview.stdout.txt') | ConvertFrom-Json).findings | Where-Object metricId -eq 'map'
+$assigned += @([string]$map.number)
+Invoke-OfflineCheck 'settings-detail' $assigned
+$seen = Read-Utf8File (Join-Path $logDir 'settings-detail.stdout.txt') | ConvertFrom-Json
+if ($seen.finding.plan.recommendedCountercheckId -ne 'measurement') { throw 'CLI detail did not apply the vehicle settings.' }
+$air = $seen.finding.plan.counterchecks | Where-Object causeId -eq 'air-path'
+if (($seen.detectedSources.source -join ',') -ne 'basic,extended' -or
+    $air.observation.source -ne 'extended' -or $air.observation.revision -ne 3 -or $air.observation.frame -ne 12 -or
+    $air.observation.recency -ne 'recent' -or $air.observation.reliability -ne 'repeated' -or
+    $air.observation.recordingsInWindow -ne 3 -or !$air.observation.preferred -or
+    $null -ne $air.priority -or $seen.unreadableProfileVersions -ne 0) {
+    throw 'Observed channels must be traceable and cannot override manual exclusions.'
+}
+Invoke-OfflineCheck 'settings-override' ($assigned + @('--minutes','unlimited'))
+$once = Read-Utf8File (Join-Path $logDir 'settings-override.stdout.txt') | ConvertFrom-Json
+if ($once.finding.resources.available -ne 'pressure' -or $null -ne $once.finding.resources.minutes) {
+    throw 'Overriding one option must inherit the other.'
+}
+Invoke-OfflineCheck 'settings-reject-source' ($prefs + @('--available','basic,none')) 1
+Invoke-OfflineCheck 'settings-reject-mixed' ($prefs + @('--reset','--minutes','1')) 1
+Invoke-OfflineCheck 'settings-update' ($prefs + @('--available','all'))
+$updatedPrefs = Read-Utf8File (Join-Path $logDir 'settings-update.stdout.txt') | ConvertFrom-Json
+if ($updatedPrefs.minutes -ne 5 -or $updatedPrefs.available -ne 'all') { throw 'One-off overrides must not change profile settings.' }
+Invoke-OfflineCheck 'settings-reset' ($prefs + @('--reset'))
+Invoke-OfflineCheck 'settings-reset-detail' $assigned
+$clean = Read-Utf8File (Join-Path $logDir 'settings-reset-detail.stdout.txt') | ConvertFrom-Json
+if ($clean.reviewId -ne $seen.reviewId -or $null -ne $clean.finding.resources.minutes -or
+    $clean.finding.plan.recommendedCountercheckId -ne 'air-path') { throw 'Profile reset must preserve decisions.' }
+$visitDb = Join-Path $visitRoot 'history.db'
+Invoke-OfflineCheck 'visit-profiles' ($cli + @('history','vehicles','--db',$visitDb))
+$visitProfile = (Read-Utf8File (Join-Path $logDir 'visit-profiles.stdout.txt') | ConvertFrom-Json)[0].id
+Invoke-OfflineCheck 'visit-list' ($cli + @('history','visits',$visitProfile,'--db',$visitDb))
+$visits = Read-Utf8File (Join-Path $logDir 'visit-list.stdout.txt') | ConvertFrom-Json
+$visitId = Read-Utf8File (Join-Path $visitRoot 'visit-smoke.id')
+$updated = @($visits | Where-Object { $_.id -eq $visitId -and $_.revision -eq 3 })
+$drafts = @($visits | Where-Object { $_.id -ne $visitId -and $_.revision -eq 1 })
+if ($visits.Count -ne 2 -or $updated.Count -ne 1 -or $drafts.Count -ne 1) { throw 'Expected one updated visit and one autosaved draft.' }
+Invoke-OfflineCheck 'visit-summary' ($cli + @('history','visit-summary',$visitProfile,$visitId,'--db',$visitDb))
+$visitSummary = Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt') | ConvertFrom-Json
+if ($visitSummary.id -ne $visitId -or !$visitSummary.hasNotes -or $visitSummary.frames -lt 1 -or
+    $visitSummary.battery -lt 1 -or $visitSummary.origin -ne 'example' -or $visitSummary.notes) {
+    throw 'Unexpected saved visit summary.'
+}
+Invoke-OfflineCheck 'visit-draft-summary' ($cli + @('history','visit-summary',$visitProfile,$drafts[0].id,'--db',$visitDb))
+$draftSummary = Read-Utf8File (Join-Path $logDir 'visit-draft-summary.stdout.txt') | ConvertFrom-Json
+if ($draftSummary.origin -ne 'empty' -or !$draftSummary.hasNotes -or $null -ne $draftSummary.frames -or
+    $null -ne $draftSummary.battery -or $null -ne $draftSummary.vehicleData -or $null -ne $draftSummary.faults) {
+    throw 'A notes-only draft must not turn missing observations into zero or a fault result.'
+}
+Invoke-OfflineCheck 'visit-wrong-profile' ($cli + @('history','visit-summary','-',$visitId,'--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-delete-refused' ($cli + @('history','delete-visit',$visitProfile,$visitId,'3','--db',$visitDb)) 1
+
+Invoke-OfflineCheck 'visit-versions' ($cli + @('history','visit-versions',$visitProfile,$visitId,'--db',$visitDb))
+$versions = Read-Utf8File (Join-Path $logDir 'visit-versions.stdout.txt') | ConvertFrom-Json
+if (($versions.revision -join ',') -ne '3,2,1' -or $versions[0].notes) { throw 'Unexpected visit version index.' }
+Invoke-OfflineCheck 'visit-first' ($cli + @('history','visit-summary',$visitProfile,$visitId,'1','--db',$visitDb))
+$first = Read-Utf8File (Join-Path $logDir 'visit-first.stdout.txt') | ConvertFrom-Json
+if ($first.revision -ne 1 -or !$first.hasNotes -or $first.notes -or $first.frames -lt 1) { throw 'Unexpected visit version summary.' }
+$restoreVisit = @('history','restore-visit',$visitProfile,$visitId,'1','3','--db',$visitDb)
+Invoke-OfflineCheck 'visit-restore-unconfirmed' ($cli + $restoreVisit) 1
+Invoke-OfflineCheck 'visit-restore-version' ($cli + $restoreVisit + @('--confirm'))
+$restoredVisit = Read-Utf8File (Join-Path $logDir 'visit-restore-version.stdout.txt') | ConvertFrom-Json
+if ($restoredVisit.id -ne $visitId -or $restoredVisit.revision -ne 4 -or $restoredVisit.restoredFrom -ne 1) {
+    throw 'Restore must append a new revision of the same visit.'
+}
+$compareVisit = @('history','compare-visit',$visitProfile,$visitId,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-compare' ($cli + $compareVisit + @('1','2'))
+$comparison = Read-Utf8File (Join-Path $logDir 'visit-compare.stdout.txt') | ConvertFrom-Json
+if (($comparison.changedFields -join ',') -ne 'Notizen' -or $comparison.details) { throw 'Expected only a change to the notes.' }
+Invoke-OfflineCheck 'visit-compare-details' ($cli + $compareVisit + @('1','2','--details'))
+$details = Read-Utf8File (Join-Path $logDir 'visit-compare-details.stdout.txt') | ConvertFrom-Json
+if ($details.details[0].before -ne 'Erste Notiz' -or $details.details[0].after -ne 'Fortgesetzt') { throw 'Wrong note comparison.' }
+Invoke-OfflineCheck 'visit-compare-restored' ($cli + $compareVisit + @('1','4'))
+$equalVersions = Read-Utf8File (Join-Path $logDir 'visit-compare-restored.stdout.txt') | ConvertFrom-Json
+if ($equalVersions.changedFields.Count -ne 0) { throw 'Expected identical restored content.' }
+Invoke-OfflineCheck 'visit-compare-invalid' ($cli + $compareVisit + @('2','2')) 1
+Invoke-OfflineCheck 'visit-series' ($cli + $compareVisit + @('1','3','--series','1'))
+$series = (Read-Utf8File (Join-Path $logDir 'visit-series.stdout.txt') | ConvertFrom-Json).series
+if ($series.number -ne 1 -or $series.total -lt 1 -or $series.rows.Count -gt 20 -or
+    $series.rows[0].field -notlike 'Messrahmen *' -or $series.rows[0].before -eq $series.rows[0].after) {
+    throw 'Expected a bounded page of changed measurements.'
+}
+Invoke-OfflineCheck 'visit-series-empty' ($cli + $compareVisit + @('1','2','--series','1'))
+$unchanged = (Read-Utf8File (Join-Path $logDir 'visit-series-empty.stdout.txt') | ConvertFrom-Json).series
+if ($unchanged.total -ne 0 -or $unchanged.rows.Count -ne 0) { throw 'Notes must not affect measurement details.' }
+Invoke-OfflineCheck 'visit-series-range' ($cli + $compareVisit + @('1','2','--series','2')) 1
+Invoke-OfflineCheck 'visit-series-invalid' ($cli + $compareVisit + @('1','3','--series','0')) 1
+foreach ($basis in 'elapsed','utc','position') {
+    Invoke-OfflineCheck "visit-align-$basis" ($cli + $compareVisit + @('1','3','--align',$basis,'--series','1'))
+    $aligned = Read-Utf8File (Join-Path $logDir "visit-align-$basis.stdout.txt") | ConvertFrom-Json
+    $frames = $aligned.alignments[0]
+    if ($frames.basis -ne $basis -or $frames.matched -ne 10 -or $frames.onlyBefore -ne 0 -or
+        $frames.onlyAfter -ne 0 -or $aligned.series.total -ne $series.total) { throw "Unexpected alignment for $basis." }
+}
+Invoke-OfflineCheck 'visit-align-invalid' ($cli + $compareVisit + @('1','3','--align','unknown')) 1
+Invoke-OfflineCheck 'visit-pairs' ($cli + $compareVisit + @('1','3','--series','1','--paired'))
+if ((Read-Utf8File (Join-Path $logDir 'visit-pairs.stdout.txt') | ConvertFrom-Json).series.total -ne 20) {
+    throw 'Expected all 20 matched changes.'
+}
+Invoke-OfflineCheck 'visit-pairs-invalid' ($cli + $compareVisit + @('1','3','--align','position','--series','1','--paired')) 1
+Invoke-OfflineCheck 'visit-maneuvers' ($cli + $compareVisit + @('1','3','--maneuvers'))
+$maneuvers = Read-Utf8File (Join-Path $logDir 'visit-maneuvers.stdout.txt') | ConvertFrom-Json
+if (!$maneuvers.compatible -or $maneuvers.matched -ne 1 -or $maneuvers.sections[0].before.motion -ne 'steady' -or
+    $maneuvers.sections[0].after.loadBand -ne 'highLoad') { throw 'Expected a matched high-load steady section.' }
+if ($maneuvers.abnormalPairs -ne 1 -or $maneuvers.sections[0].abnormalCount -lt 2) {
+    throw 'Expected a flagged pair with pressure and airflow differences.'
+}
+Invoke-OfflineCheck 'visit-maneuver-detail' ($cli + $compareVisit + @('1','3','--maneuvers','1'))
+$section = (Read-Utf8File (Join-Path $logDir 'visit-maneuver-detail.stdout.txt') | ConvertFrom-Json).section
+$pressure = @($section.metrics | Where-Object { $_.id -eq 'map' })
+if ($pressure.Count -ne 1 -or $pressure[0].difference -ne 120 -or $pressure[0].unit -ne 'kPa') {
+    throw 'Expected the signed change of the observed absolute intake pressure.'
+}
+if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.threshold -ne 20 -or
+    $pressure[0].assessment.medianDifference -ne 120 -or !$pressure[0].assessment.nextCheck) {
+    throw 'Expected the pressure finding, comparison threshold, median difference and next check.'
+}
+Invoke-OfflineCheck 'visit-maneuver-zero' ($cli + $compareVisit + @('1','3','--maneuvers','0')) 1
+Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
+Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
+# The complete historical comparison can request an optional control without changing the decision.
+$controlDb = Join-Path $visitRoot 'control.db'
+$controlProfile, $controlVisit, $controlNumber = Get-Content -LiteralPath (Join-Path $visitRoot 'control.ids')
+$controlList = $cli + @('history','visit-recurrences',$controlProfile,$controlVisit,$controlNumber,'--db',$controlDb)
+Invoke-OfflineCheck 'control-plan' $controlList
+$controlReport = Read-Utf8File (Join-Path $logDir 'control-plan.stdout.txt') | ConvertFrom-Json
+$plan = $controlReport.finding.plan
+if ($plan.capture.control.trigger -ne 'historical' -or 'baro' -notin $plan.capture.control.channelIds -or
+    $plan.suggestion.outcome -ne 'supports' -or $plan.completed.Count -ne 0) { throw 'Missing historical control task.' }
+Invoke-OfflineCheck 'control-limited' ($controlList + @('--minutes','5'))
+$limited = Read-Utf8File (Join-Path $logDir 'control-limited.stdout.txt') | ConvertFrom-Json
+if ($null -ne $limited.finding.plan.capture -or $limited.reviewId -ne $controlReport.reviewId) { throw 'Control ignored time limit.' }
+$controlTask = $cli + @('history','visit-capture',$controlProfile,$controlVisit,$controlNumber,'air-path',$controlReport.reviewId,'--db',$controlDb,'--recording')
+foreach ($sample in 'current','capture') {
+    Invoke-OfflineCheck "control-$sample" ($controlTask + @(Join-Path $visitRoot "$sample.json"))
+    $reply = Read-Utf8File (Join-Path $logDir "control-$sample.stdout.txt") | ConvertFrom-Json
+    if (!$reply.review.complete -or $reply.control.trigger -ne 'historical' -or
+        ($reply.review.summary -match 'keine aktuelle Kontrolle') -ne ($sample -eq 'capture')) {
+        throw 'Control review must distinguish historical evidence from a current recording.'
+    }
+}
+# The read-only preview cannot change either the review ID or the evidence. Save both atomically.
+$saveControl = $cli + @('history','visit-check',$controlProfile,$controlVisit,$controlNumber,'--control')
+$choice = @('air-path',$controlReport.reviewId,'inconclusive','--db',$controlDb)
+Invoke-OfflineCheck 'control-reject-old' ($saveControl + @(Join-Path $visitRoot 'capture.json') + $choice) 1
+Invoke-OfflineCheck 'control-save' ($saveControl + @(Join-Path $visitRoot 'current.json') + $choice)
+$commitControl = Read-Utf8File (Join-Path $logDir 'control-save.stdout.txt') | ConvertFrom-Json
+if ($commitControl.reassessment.before -ne 'unknown' -or $commitControl.reassessment.after -ne 'single' -or
+    $commitControl.reviewId -eq $controlReport.reviewId) { throw 'Expected a separate channel reassessment.' }
+Invoke-OfflineCheck 'control-read' $controlList
+$reopenedControl = Read-Utf8File (Join-Path $logDir 'control-read.stdout.txt') | ConvertFrom-Json
+$airControl = $reopenedControl.finding.plan.counterchecks | Where-Object causeId -eq 'air-path'
+if (!$airControl.observation.fromControl -or $airControl.observation.reliability -ne 'single' -or
+    $airControl.observation.recordingsInWindow -ne 1 -or $null -ne $airControl.capture.control -or
+    $airControl.observation.capturedAt -ne $commitControl.reassessment.capturedAt -or
+    $reopenedControl.recordings.Count -ne 3 -or $reopenedControl.reviewId -ne $commitControl.reviewId) {
+    throw 'Reopened profile failed to retain the separate control or changed the comparison.'
+}
+# Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
+$taskDb = Join-Path $visitRoot 'capture.db'
+$taskId = Read-Utf8File (Join-Path $visitRoot 'capture.id')
+$noSeriesId = Read-Utf8File (Join-Path $visitRoot 'no-series.id')
+Invoke-OfflineCheck 'visit-no-series' ($cli + @('history','compare-visit','-',$noSeriesId,'1','2','--maneuvers','--db',$taskDb)) 1
+$noSeries = Read-Utf8File (Join-Path $logDir 'visit-no-series.stderr.txt') | ConvertFrom-Json
+if ($noSeries.type -ne 'InvalidOperationException' -or $noSeries.error -notmatch 'Messreihe') {
+    throw 'A revision with only notes cannot establish a maneuver comparison.'
+}
+$simulatedHtml = Join-Path $logDir 'capture-report.html'
+Invoke-OfflineCheck 'visit-simulated-capture' ($cli + @('visit-report',$simulatedHtml,'--live',(Join-Path $visitRoot 'capture.json')))
+$simulatedReport = Read-Utf8File (Join-Path $logDir 'visit-simulated-capture.stdout.txt') | ConvertFrom-Json
+if (!$simulatedReport.simulated -or !$simulatedReport.live -or $simulatedReport.faults -or
+    (Read-Utf8File $simulatedHtml) -notmatch 'SIMULATION') {
+    throw 'The ELM example alone must mark both report outputs as simulated without a fault reading.'
+}
+$taskList = @('history','visit-recurrences','-',$taskId,'--db',$taskDb)
+Invoke-OfflineCheck 'capture-list' ($cli + $taskList)
+$tasks = Read-Utf8File (Join-Path $logDir 'capture-list.stdout.txt') | ConvertFrom-Json
+$mapTask = $tasks.findings | Where-Object metricId -eq 'map'
+$railTask = $tasks.findings | Where-Object metricId -eq 'rail'
+if ($mapTask.recommendation.causeId -ne 'air-path' -or $railTask.recommendation.causeId -ne 'rail-control') {
+    throw 'Missing recording or independent pressure check.'
+}
+$task = @('history','visit-capture','-',$taskId,'--db',$taskDb)
+$airTask = $task + @([string]$mapTask.number,'air-path',$tasks.reviewId)
+$pairTask = $task + @([string]$railTask.number,'rail-control',$tasks.reviewId)
+$recordingFile = Join-Path $visitRoot 'capture.json'
+Invoke-OfflineCheck 'capture-recording' ($cli + $airTask + @('--recording',$recordingFile))
+$seen = Read-Utf8File (Join-Path $logDir 'capture-recording.stdout.txt') | ConvertFrom-Json
+if (!$seen.review.complete -or $seen.review.note -notmatch 'map=140kPa' -or $seen.reviewId -ne $tasks.reviewId) {
+    throw 'Expected a separate review with the matching pressure.'
+}
+Invoke-OfflineCheck 'capture-gap' ($cli + $airTask + @('--recording',(Join-Path $visitRoot 'partial.json')))
+$gap = Read-Utf8File (Join-Path $logDir 'capture-gap.stdout.txt') | ConvertFrom-Json
+if ($gap.review.complete -or $gap.review.note -or $gap.review.summary -notmatch 'Geringere Last') {
+    throw 'A missing lower-load section cannot provide a note.'
+}
+Invoke-OfflineCheck 'capture-manual' ($cli + $pairTask + @('--manual','600,5','590.2','Prüfstand'))
+$pair = Read-Utf8File (Join-Path $logDir 'capture-manual.stdout.txt') | ConvertFrom-Json
+if (!$pair.review.complete -or $pair.review.note -notmatch 'bar' -or $pair.review.note -notmatch 'Prüfstand') {
+    throw 'Pressure pair without units or provenance.'
+}
+Invoke-OfflineCheck 'capture-incomplete' ($cli + $pairTask + @('--manual','600','NaN','Test'))
+$invalid = Read-Utf8File (Join-Path $logDir 'capture-incomplete.stdout.txt') | ConvertFrom-Json
+if ($invalid.review.complete -or $invalid.review.note -or !$invalid.review.summary) { throw 'Invalid pair produced a note.' }
+Invoke-OfflineCheck 'capture-missing' ($cli + $task) 1
+Invoke-OfflineCheck 'capture-profile-missing' ($cli + $task + @('--profile','1','cause','token','--recording')) 1
+Invoke-OfflineCheck 'capture-wrong-mode' ($cli + $pairTask + @('--recording',$recordingFile)) 1
+Invoke-OfflineCheck 'capture-value-for-file' ($cli + $airTask + @('--manual','10','12','Test')) 1
+Invoke-OfflineCheck 'capture-no-source' ($cli + $pairTask + @('--manual','10','12')) 1
+Invoke-OfflineCheck 'capture-file-extra' ($cli + $airTask + @('--recording',$recordingFile,'extra')) 1
+Invoke-OfflineCheck 'capture-unknown' ($cli + $pairTask + @('--other','Test')) 1
+foreach ($index in '0','99',[string]$mapTask.number) {
+    Invoke-OfflineCheck "capture-wrong-$index" ($cli + $task + @($index,'missing',$tasks.reviewId,'--recording',$recordingFile)) 1
+}
+Invoke-OfflineCheck 'capture-reopen' ($cli + $taskList)
+$afterCapture = Read-Utf8File (Join-Path $logDir 'capture-reopen.stdout.txt') | ConvertFrom-Json
+if ($afterCapture.reviewId -ne $tasks.reviewId -or ($afterCapture.findings | Where-Object recordedChecks -ne 0)) {
+    throw 'Reviewing evidence changed a stored outcome.'
+}
+
+$seriesId = Read-Utf8File (Join-Path $visitRoot 'recurrence.id')
+$recurrences = @('history','visit-recurrences','-',$seriesId,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-recurrences' ($cli + $recurrences)
+$review = Read-Utf8File (Join-Path $logDir 'visit-recurrences.stdout.txt') | ConvertFrom-Json
+$pressureFinding = @($review.findings | Where-Object metricId -eq 'map')
+if ($review.count -ne 2 -or $review.recordings.Count -ne 4 -or $pressureFinding.Count -ne 1 -or
+    $pressureFinding[0].hits -ne 2 -or $pressureFinding[0].belowThreshold -ne 1) { throw 'Expected two recurring changes.' }
+Invoke-OfflineCheck 'visit-recurrence-detail' ($cli + $recurrences + @([string]$pressureFinding[0].number))
+$detail = (Read-Utf8File (Join-Path $logDir 'visit-recurrence-detail.stdout.txt') | ConvertFrom-Json).finding
+if ($detail.hits[1].difference -ne 120 -or !$detail.possibleCause -or !$detail.nextCheck) { throw 'Missing evidence or next check.' }
+$firstCause = $detail.hypotheses[0]
+if ($detail.hypotheses.Count -lt 3 -or $firstCause.rank -ne 1 -or !$firstCause.reason -or !$firstCause.interpretation -or
+    $firstCause.nextCheck -ne $detail.nextCheck -or $pressureFinding[0].leadingCauses[0].id -ne $firstCause.id -or
+    $firstCause.title -ne $detail.possibleCause) { throw 'Inconsistent ranked causes in CLI overview and detail.' }
+if ($detail.recommendation.causeId -ne $firstCause.id -or $detail.recommendation.step -ne $firstCause.nextCheck -or
+    $pressureFinding[0].recommendation.causeId -ne $firstCause.id) { throw 'Unexpected initial recommendation.' }
+if ($detail.plan.currentStep -ne 1 -or $detail.plan.completed.Count -ne 0 -or
+    $detail.plan.remaining[0].causeId -ne $firstCause.id -or $detail.plan.total -ne $pressureFinding[0].totalChecks) {
+    throw 'The initial plan must start with the recommendation.'
+}
+$assessment = $detail.plan.suggestion
+if ($assessment.causeId -ne $firstCause.id -or $assessment.source -ne 'recording-comparison' -or
+    $assessment.outcome -notin @('supports','contradicts','inconclusive') -or !$assessment.reason -or
+    $assessment.evidence -notmatch 'kPa' -or $firstCause.result) { throw 'Expected an unsaved measurement suggestion.' }
+Invoke-OfflineCheck 'visit-recurrence-profile' ($cli + $recurrences + @('--profile')) 1
+Invoke-OfflineCheck 'visit-recurrence-zero' ($cli + $recurrences + @('0')) 1
+Invoke-OfflineCheck 'visit-recurrence-range' ($cli + $recurrences + @('3')) 1
+$record = @('history','visit-check','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-check-record' ($cli + $record + @($review.reviewId,'contradicts','Test im Stand'))
+$recorded = Read-Utf8File (Join-Path $logDir 'visit-check-record.stdout.txt') | ConvertFrom-Json
+$tested = $recorded.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($tested.rank -le 1 -or $tested.result.note -ne 'Test im Stand' -or $tested.result.source -ne 'manual-unverified' -or
+    $tested.measurementSupport -ne $firstCause.support -or $tested.support -ne 'weakened') { throw 'Check did not change rank.' }
+$suggestion = $recorded.finding.recommendation
+$target = @($recorded.finding.hypotheses | Where-Object id -eq $suggestion.causeId)
+if ($target.Count -ne 1 -or $target[0].result -or !$suggestion.reason -or $suggestion.step -ne $target[0].nextCheck -or
+    $recorded.finding.nextCheck -ne $suggestion.step) { throw 'Expected a separate untested check.' }
+$plan = $recorded.finding.plan
+if ($plan.currentStep -ne 2 -or $plan.completed.Count -ne 1 -or $plan.completed[0].outcome -ne 'contradicts' -or
+    $plan.completed[0].causeId -ne $firstCause.id -or $plan.remaining[0].causeId -ne $suggestion.causeId -or
+    $plan.suggestion.causeId -ne $suggestion.causeId -or $plan.remaining.Count -ne ($plan.total - 1)) { throw 'Saved check did not advance the plan.' }
+$capture = @('history','visit-capture','-',$seriesId,[string]$pressureFinding[0].number,$firstCause.id,'--db',$visitDb)
+Invoke-OfflineCheck 'visit-capture-stale' ($cli + $capture + @($review.reviewId,'--manual','12','12','Test')) 1
+Invoke-OfflineCheck 'visit-check-stale' ($cli + $record + @($review.reviewId,'supports')) 1
+Invoke-OfflineCheck 'visit-check-reopen' ($cli + $recurrences)
+$reopened = Read-Utf8File (Join-Path $logDir 'visit-check-reopen.stdout.txt') | ConvertFrom-Json
+$savedFinding = $reopened.findings | Where-Object metricId -eq 'map'
+if ($recorded.reviewId -ne $reopened.reviewId -or $savedFinding.recordedChecks -ne 1 -or
+    $savedFinding.recommendation.causeId -ne $suggestion.causeId -or $savedFinding.nextCheck -ne $suggestion.step) {
+    throw 'Reopened check differs.'
+}
+Invoke-OfflineCheck 'visit-check-clear' ($cli + $record + @($recorded.reviewId,'clear'))
+$cleared = Read-Utf8File (Join-Path $logDir 'visit-check-clear.stdout.txt') | ConvertFrom-Json
+if ($cleared.reviewId -ne $review.reviewId -or $cleared.finding.hypotheses[0].id -ne $firstCause.id -or
+    $cleared.finding.plan.suggestion.evidence -ne $assessment.evidence -or
+    $cleared.finding.plan.suggestion.outcome -ne $assessment.outcome -or
+    $cleared.finding.recommendation.causeId -ne $firstCause.id -or $cleared.finding.plan.currentStep -ne 1) { throw 'Reset differs.' }
+# A correction must replace the manual assessment without accumulating evidence.
+Invoke-OfflineCheck 'visit-check-support' ($cli + $record + @($cleared.reviewId,'supports','  Prüfschritt Öltemperatur  '))
+$supported = Read-Utf8File (Join-Path $logDir 'visit-check-support.stdout.txt') | ConvertFrom-Json
+$positive = $supported.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($positive.result.note -ne 'Prüfschritt Öltemperatur' -or $positive.result.outcome -ne 'supports' -or
+    $positive.measurementSupport -ne $firstCause.support -or !$positive.result.savedUtc) { throw 'Manual support lost provenance.' }
+Invoke-OfflineCheck 'visit-check-stale-clear' ($cli + $record + @($cleared.reviewId,'clear')) 1
+Invoke-OfflineCheck 'visit-check-uncertain' ($cli + $record + @($supported.reviewId,'inconclusive'))
+$uncertain = Read-Utf8File (Join-Path $logDir 'visit-check-uncertain.stdout.txt') | ConvertFrom-Json
+$neutral = $uncertain.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($neutral.result.outcome -ne 'inconclusive' -or $neutral.result.note -ne '' -or
+    $neutral.support -ne $firstCause.support -or $neutral.result.source -ne 'manual-unverified') {
+    throw 'Inconclusive result must keep its own identity without changing measurement support.'
+}
+$counterchecks = @($uncertain.finding.plan.counterchecks)
+if ($counterchecks.Count -ne 1 -or $counterchecks[0].causeId -ne $firstCause.id -or
+    $counterchecks[0].trigger -ne 'inconclusive' -or !$counterchecks[0].step -or !$counterchecks[0].reason -or
+    $uncertain.finding.plan.recommendedCountercheckId -ne $firstCause.id -or $counterchecks[0].priority -ne 1 -or
+    !$counterchecks[0].benefit.explanation -or $counterchecks[0].benefit.rankIfSupported -lt 1 -or
+    $counterchecks[0].benefit.rankIfContradicted -lt 1 -or $counterchecks[0].capture.causeId -ne $firstCause.id) { throw 'Expected a separate countercheck for the unclear result.' }
+$resources = @('history','visit-recurrences','-',$seriesId,[string]$pressureFinding[0].number,'--db',$visitDb)
+Invoke-OfflineCheck 'countercheck-none' ($cli + $resources + @('--available','none','--minutes','1'))
+$deferred = Read-Utf8File (Join-Path $logDir 'countercheck-none.stdout.txt') | ConvertFrom-Json
+$blocked = $deferred.finding.plan.counterchecks[0]
+if ($deferred.reviewId -ne $uncertain.reviewId -or $deferred.finding.plan.recommendedCountercheckId -or
+    $null -ne $blocked.priority -or !$blocked.deferredReason -or $blocked.effort.minutes -lt 1 -or
+    !$blocked.effort.requirement) { throw 'Deferred countercheck changed evidence or lost its explanation.' }
+Invoke-OfflineCheck 'countercheck-fit' ($cli + $resources + @('--minutes',[string]$blocked.effort.minutes,'--available',$blocked.effort.source))
+$fit = Read-Utf8File (Join-Path $logDir 'countercheck-fit.stdout.txt') | ConvertFrom-Json
+if ($fit.reviewId -ne $uncertain.reviewId -or $fit.finding.plan.recommendedCountercheckId -ne $firstCause.id) {
+    throw 'The available time and measurement source should fit exactly.'
+}
+Invoke-OfflineCheck 'countercheck-invalid-budget' ($cli + $resources + @('--minutes','0')) 1
+Invoke-OfflineCheck 'countercheck-invalid-source' ($cli + $resources + @('--available','basic,unknown')) 1
+Invoke-OfflineCheck 'visit-check-remove' ($cli + $record + @($uncertain.reviewId,'clear'))
+$removed = Read-Utf8File (Join-Path $logDir 'visit-check-remove.stdout.txt') | ConvertFrom-Json
+if ($removed.reviewId -ne $review.reviewId -or $removed.finding.plan.counterchecks.Count -ne 0 -or
+    $null -ne $removed.finding.plan.recommendedCountercheckId) { throw 'Cleared review must recover the original assessment.' }
+Invoke-OfflineCheck 'visit-check-already-clear' ($cli + $record + @($removed.reviewId,'clear')) 1
+Invoke-OfflineCheck 'visit-check-profile-without-findings' ($cli + @('history','visit-check',$visitProfile,$visitId,
+    '--profile','1',$firstCause.id,$removed.reviewId,'supports','--db',$visitDb)) 1
+$metric = [string]$pressureFinding[0].number
+Invoke-OfflineCheck 'visit-check-number-zero' ($cli + @('history','visit-check','-',$seriesId,'0',$firstCause.id,
+    $removed.reviewId,'inconclusive','--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-check-missing-cause' ($cli + @('history','visit-check','-',$seriesId,$metric,'unknown',
+    $removed.reviewId,'supports','--db',$visitDb)) 1
+Invoke-OfflineCheck 'visit-recurrences-unchanged' ($cli + $recurrences)
+$unchanged = Read-Utf8File (Join-Path $logDir 'visit-recurrences-unchanged.stdout.txt') | ConvertFrom-Json
+if ($unchanged.reviewId -ne $review.reviewId -or @($unchanged.findings | Where-Object recordedChecks -ne 0).Count) {
+    throw 'Rejected edits must not change any manual result.'
+}
+# A valid token makes this a real write if a malformed option were silently accepted.
+$editWithOptions = @('history','visit-check','-',$seriesId,$metric,'--db',$visitDb)
+Invoke-OfflineCheck 'countercheck-reject-numeric-source' ($cli + $editWithOptions + @(
+    '--available','64',$firstCause.id,$unchanged.reviewId,'inconclusive')) 1
+Invoke-OfflineCheck 'countercheck-note-as-text' ($cli + $editWithOptions + @(
+    '--minutes','1','--available','none',$firstCause.id,$unchanged.reviewId,'inconclusive','--minutes'))
+$withNote = Read-Utf8File (Join-Path $logDir 'countercheck-note-as-text.stdout.txt') | ConvertFrom-Json
+$item = $withNote.finding.hypotheses | Where-Object id -eq $firstCause.id
+if ($item.result.note -cne '--minutes' -or $withNote.finding.plan.recommendedCountercheckId -or
+    !$withNote.finding.plan.counterchecks[0].deferredReason) { throw 'Decision note and options must be independent.' }
+Invoke-OfflineCheck 'countercheck-all-sources' ($cli + $resources + @(
+    '--available','basic,extended,pressure,target,independent,context','--minutes','1440'))
+$allSources = Read-Utf8File (Join-Path $logDir 'countercheck-all-sources.stdout.txt') | ConvertFrom-Json
+if ($allSources.reviewId -ne $withNote.reviewId -or $allSources.finding.plan.recommendedCountercheckId -ne $firstCause.id) {
+    throw 'All sources and the maximum time must restore the recommendation without changing the saved note.'
+}
+Invoke-OfflineCheck 'countercheck-defaults' ($cli + $resources)
+$defaults = Read-Utf8File (Join-Path $logDir 'countercheck-defaults.stdout.txt') | ConvertFrom-Json
+if ($defaults.reviewId -ne $withNote.reviewId -or $null -ne $defaults.finding.resources.minutes -or
+    $defaults.finding.plan.recommendedCountercheckId -ne $firstCause.id) { throw 'The filter must not persist.' }
+Invoke-OfflineCheck 'countercheck-clear-note' ($cli + $record + @($withNote.reviewId,'clear'))
+$reset = Read-Utf8File (Join-Path $logDir 'countercheck-clear-note.stdout.txt') | ConvertFrom-Json
+if ($reset.reviewId -ne $review.reviewId -or $reset.finding.plan.completed.Count) { throw 'Review not restored.' }
+Invoke-OfflineCheck 'visit-restore-conflict' ($cli + $restoreVisit + @('--confirm')) 1
+Invoke-OfflineCheck 'visit-previous' ($cli + @('history','visit-summary',$visitProfile,$visitId,'3','--db',$visitDb))
+if ((Read-Utf8File (Join-Path $logDir 'visit-previous.stdout.txt')) -ne (Read-Utf8File (Join-Path $logDir 'visit-summary.stdout.txt'))) {
+    throw 'Original visit changed after restore.'
+}
+
+Invoke-OfflineCheck 'help-visit' ($cli + @('help','visit-report'))
+if ((Read-Utf8File (Join-Path $logDir 'help-visit.stdout.txt')) -notmatch 'visit-report NEW.html') {
+    throw 'Missing visit-report help.'
+}
+Invoke-OfflineCheck 'next-set' ($cli + @('next-check','demo','set'))
+Invoke-OfflineCheck 'next-gap' ($cli + @('next-check','demo','gap'))
+$setReview = Read-Utf8File (Join-Path $logDir 'next-set.stdout.txt') | ConvertFrom-Json
+$gapReview = Read-Utf8File (Join-Path $logDir 'next-gap.stdout.txt') | ConvertFrom-Json
+if ($setReview.alternatives.Count -ne 2 -or $setReview.quality.pairs -ne 6 -or
+    $gapReview.alternatives.Count -ne 0 -or $gapReview.quality.pairs -ne 5) {
+    throw 'Next investigation lost evidence or evaluated a missing phase.'
+}
+$driveFixture = Join-Path $logDir 'visit-drive.json'
+$referenceFixture = Join-Path $logDir 'my-reference.json'
+$reportFixture = Join-Path $logDir 'private-visit.html'
+Invoke-OfflineCheck 'drive-sample' ($cli + @('telemetry','--demo','--seconds','6','--out',$driveFixture))
+Invoke-OfflineCheck 'drive-no-overwrite' ($cli + @('telemetry','--demo','--out',$driveFixture)) 1
+Invoke-OfflineCheck 'drive-quality' ($cli + @('quality','key-on',$driveFixture))
+Invoke-OfflineCheck 'mark-reference' ($cli + @('reference-drive','mark','-',$driveFixture,'offline example','stable synthetic data',$referenceFixture))
+Invoke-OfflineCheck 'reject-self-reference' ($cli + @('reference-drive','compare','-',$referenceFixture,$driveFixture)) 1
+Invoke-OfflineCheck 'visit-html' ($cli + @('visit-report',$reportFixture,'--live',$driveFixture,'--fault-lab','multi'))
+$reportText = Read-Utf8File $reportFixture
+if ($reportText -notmatch 'SIMULATION' -or $reportText -notmatch 'P0300' -or $reportText -match 'ATSH7E0|ATCRA7E8|receivedUtc') {
+    throw 'Visit HTML lacks the simulation label, loses fault codes or exposes transport data.'
+}
+Invoke-OfflineCheck 'visit-no-overwrite' ($cli + @('visit-report',$reportFixture,'--no-codes')) 1
+Invoke-OfflineCheck 'visit-no-duplicate' ($cli + @('visit-report',(Join-Path $logDir 'duplicate.html'),'--vehicle','A','--vehicle','B')) 1
+Invoke-OfflineCheck 'thermostat-invalid-codes' ($cli + @('thermostat-review',$driveFixture,'--codes',',')) 1
+if ($reportText -ne (Read-Utf8File $reportFixture)) { throw 'Existing HTML changed.' }
 Invoke-OfflineCheck 'worker-status' ($cli + @('status'))
 $workerInfo = Read-Utf8File (Join-Path $logDir 'worker-status.stdout.txt') | ConvertFrom-Json
 if ($workerInfo.version -ne ([xml](Get-Content -Raw -LiteralPath 'Directory.Build.props')).Project.PropertyGroup.Version -or
@@ -112,6 +522,8 @@ $cycleB = Join-Path $logDir 'cycle-b.json'
 Invoke-OfflineCheck 'gra-cycle-sample' ($cli + @('gra-cycle','sample','set','A'))
 Read-Utf8File (Join-Path $logDir 'gra-cycle-sample.stdout.txt') | Write-Utf8File -LiteralPath $cycleA
 Invoke-OfflineCheck 'gra-cycle-pack' ($cli + @('gra-cycle','pack',(Join-Path $logDir 'gra-capture.json'),(Join-Path $logDir 'gra-definitions.json'),'-','B','failed','-',$cycleB))
+Invoke-OfflineCheck 'gra-cycle-series' ($cli + @('gra-cycle','series',$cycleA,$cycleB))
+Invoke-OfflineCheck 'gra-cycle-duplicate' ($cli + @('gra-cycle','series',$cycleA,$cycleA)) 1
 Invoke-OfflineCheck 'gra-cycle-compare' ($cli + @('gra-cycle','compare',$cycleA,$cycleB))
 $pair = Read-Utf8File (Join-Path $logDir 'gra-cycle-compare.stdout.txt') | ConvertFrom-Json
 if ($pair.source -ne 'simulation' -or $pair.changed -ne 1 -or $pair.same -ne 11 -or

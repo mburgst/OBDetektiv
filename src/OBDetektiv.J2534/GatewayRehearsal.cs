@@ -47,8 +47,16 @@ public static class GatewayRehearsal
             r.Calls,frames,r.Errors,r.Closed);
     }
 
-    public static async Task<GatewayRehearsalReport> RunAsync(string path,string architecture,string scenario,
-        CancellationToken cancel=default)
+    public static Task<GatewayRehearsalReport> RunAsync(string path,string architecture,string scenario,
+        CancellationToken cancel=default) =>
+        SuperviseAsync(path, architecture, scenario, cancel,
+            () => WorkerCompatibility.InspectAsync(path, architecture, cancel, requireEcuBinding: true, requireGatewayLab: true),
+            args => ProbeWorker.RunAsync(path, args, TimeSpan.FromSeconds(WorkerSeconds), cancel));
+
+    // Only the simulation supervisor deals with receipts. The public entry point fixes both child
+    // processes to the same executable and token. An offline test can supply both responses in memory.
+    internal static async Task<GatewayRehearsalReport> SuperviseAsync(string path, string architecture, string scenario,
+        CancellationToken cancel, Func<Task<WorkerStartup>> inspect, Func<IReadOnlyList<string>, Task<WorkerResult>> simulate)
     {
         RequireCase(scenario);
         var watch=Stopwatch.StartNew();
@@ -56,8 +64,7 @@ public static class GatewayRehearsal
             new(scenario,architecture,state,detail,[],0,null,[],null,watch.ElapsedMilliseconds);
         try
         {
-            var status=await WorkerCompatibility.InspectAsync(path,architecture,cancel,
-                requireEcuBinding:true,requireGatewayLab:true);
+            var status=await inspect();
             if (!status.Compatible) return Stop("status-"+status.State,status.Detail);
             cancel.ThrowIfCancellationRequested();
             var run=Guid.NewGuid();
@@ -65,7 +72,7 @@ public static class GatewayRehearsal
             if (path==Environment.ProcessPath && Path.GetFileNameWithoutExtension(path).Equals("dotnet",StringComparison.OrdinalIgnoreCase))
                 args.Add(Assembly.GetEntryAssembly()!.Location);
             args.AddRange(["_gateway-lab",run.ToString("N"),scenario]);
-            var worker=await ProbeWorker.RunAsync(path,args,TimeSpan.FromSeconds(WorkerSeconds),cancel);
+            var worker=await simulate(args);
             cancel.ThrowIfCancellationRequested();
             if (worker.ExitCode!=0 || !string.IsNullOrWhiteSpace(worker.Error))
                 return Stop("worker-error","Testprozess mit Fehler beendet. Kein Befund.");

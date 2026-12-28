@@ -11,7 +11,7 @@ namespace OBDetektiv.Core;
 public sealed record FaultSet(string Kind, bool Read, IReadOnlyList<string> Codes);
 public sealed record FaultReading(DateTimeOffset CapturedUtc, bool Simulated, IReadOnlyList<FaultSet> Sets);
 
-public enum FaultTrend { New, Persisting, Recurring, Escalated, Gone, Once }
+public enum FaultTrend { New, Persisting, Recurring, Escalated, Gone, Once, Unknown }
 public sealed record FaultCodeHistory(string Code, string Title, FaultTrend Trend, int Seen, int Readings, DateTimeOffset FirstSeen, DateTimeOffset LastSeen,
     IReadOnlyList<string> Marks, string Text, FindingLevel Level);
 public sealed record FaultHistoryResult(int Readings, bool Simulated, IReadOnlyList<FaultCodeHistory> Codes, IReadOnlyList<LiveFinding> Findings, IReadOnlyList<string> Limits);
@@ -24,11 +24,12 @@ public static class FaultHistory
     public const int MaxReadings = 200;
     public static readonly IReadOnlyList<string> Limits = [
         "Nur echte Lesungen von OBDetektiv werden gespeichert, keine Simulationen.",
-        "Verschwunden heißt: gelöscht oder vom Steuergerät nach fehlerfreien Fahrten selbst entfernt. Was davon, sagt der Verlauf nicht; der Zähler „Strecke seit Löschen“ in den Fahrzeugdaten hilft.",
+        "Ein fehlender Code in den verglichenen Listen belegt weder eine Löschung noch eine erfolgreiche Reparatur.",
         "Nur Motorsteuergerät über Standard-OBD. Andere Steuergeräte sind nicht enthalten."
     ];
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
-    private static readonly Regex CodePattern = new("^[PCBU][0-3][0-9A-F]{3}$", RegexOptions.CultureInvariant);
+    private static readonly Regex CodePattern = new(@"\A[PCBU][0-3][0-9A-F]{3}\z", RegexOptions.CultureInvariant);
+    internal static bool ValidCode(string? code) => code is not null and not "P0000" && CodePattern.IsMatch(code);
 
     public static FaultReading? FromElm(ElmFaultResult fault, bool simulated)
     {
@@ -36,11 +37,12 @@ public static class FaultHistory
         var sets = new List<FaultSet> { new("confirmed", true, Clean(fault.Report.Codes)) };
         foreach (var m in fault.Additional ?? [])
             if (m.Kind is "pending" or "permanent") sets.Add(new(m.Kind, m.Report is not null, m.Report is { } r ? Clean(r.Codes) : []));
-        return new(at, simulated, sets);
+        return new(at, simulated || fault.Report.Source == "simulation" ||
+            fault.Additional?.Any(m => m.Report?.Source == "simulation") == true, sets);
     }
 
     private static string[] Clean(IEnumerable<string> codes) =>
-        codes.Select(c => c.Trim().ToUpperInvariant()).Where(c => CodePattern.IsMatch(c)).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToArray();
+        codes.Select(c => c.Trim().ToUpperInvariant()).Where(ValidCode).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToArray();
 
     private static string KindText(string kind) => kind switch { "confirmed" => "bestätigt", "pending" => "anstehend", "permanent" => "permanent", _ => kind };
 
@@ -53,18 +55,21 @@ public static class FaultHistory
         if (readings.Length == 0)
             return new(0, false, [], [new("Fehlercode-Verlauf", FindingLevel.NotAssessable, "Noch keine Fehlerspeicher-Lesung im Verlauf.", "—", "Fehlerspeicher mit dem GD101 lesen; jede echte Lesung wird lokal abgelegt.")], Limits);
 
-        var last = readings[^1];
-        var allCodes = readings.SelectMany(r => r.Sets.SelectMany(s => s.Codes)).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal);
+        if (simulated && readings.Any(r => !r.Simulated))
+            throw new InvalidDataException("Simulationen und Fahrzeuglesungen getrennt auswerten.");
+        var observations = FaultObservation.Index(readings);
+        var allCodes = observations.SelectMany(r => r.Codes).Distinct(StringComparer.Ordinal);
         foreach (var code in allCodes)
         {
             // Per reading: null = list not read, "" = read and absent, otherwise the strongest kind present.
-            var marks = readings.Select(r => State(r, code)).ToArray();
+            var marks = observations.Select(r => r.Mark(code)).ToArray();
             int seen = marks.Count(m => m is { Length: > 0 });
             int firstIdx = Array.FindIndex(marks, m => m is { Length: > 0 }), lastIdx = Array.FindLastIndex(marks, m => m is { Length: > 0 });
             string? now = marks[^1];
             bool inLast = now is { Length: > 0 };
             bool gapBefore = inLast && Enumerable.Range(firstIdx, lastIdx - firstIdx).Any(i => marks[i] == "");
-            bool escalated = inLast && now is "confirmed" or "permanent" && marks.Take(marks.Length - 1).Any(m => m == "pending");
+            bool escalated = (observations[^1].ListsFor(code) & FaultLists.Confirmed) != 0 &&
+                marks[firstIdx] == "pending" && observations[firstIdx].Covers(FaultLists.Confirmed);
             var info = DtcCatalog.Describe(code);
             FaultTrend trend; FindingLevel level; string text;
             if (readings.Length == 1)
@@ -72,26 +77,35 @@ public static class FaultHistory
                 trend = FaultTrend.Once; level = now is "pending" ? FindingLevel.Notice : FindingLevel.Abnormal;
                 text = $"Erste Lesung im Verlauf ({KindText(now!)}). Ein Verlauf entsteht ab der zweiten Lesung.";
             }
+            else if (now is null)
+            {
+                trend = FaultTrend.Unknown; level = FindingLevel.NotAssessable;
+                text = $"Zuletzt fehlen vergleichbare Fehlercodelisten. Zuvor {seen}× erfasst, zuletzt am {Date(readings[lastIdx].CapturedUtc)}.";
+            }
             else if (!inLast)
             {
                 trend = FaultTrend.Gone; level = FindingLevel.Normal;
-                text = now is null ? $"Zuletzt nicht lesbar; vorher {seen}× gespeichert." : $"Nicht mehr gespeichert (vorher {seen}×, zuletzt am {Date(readings[lastIdx].CapturedUtc)}). Gelöscht oder vom Steuergerät nach fehlerfreien Fahrten selbst entfernt.";
-                if (now is null) level = FindingLevel.NotAssessable;
+                text = $"In den verglichenen Listen nicht mehr enthalten (vorher {seen}×, zuletzt am {Date(readings[lastIdx].CapturedUtc)}).";
             }
             else if (escalated)
             {
                 trend = FaultTrend.Escalated; level = FindingLevel.Abnormal;
-                text = "Erst anstehend, jetzt bestätigt: Der Fehler ist wiederholt aufgetreten und hat sich verfestigt.";
+                text = "Zuerst nur anstehend, jetzt auch in der Liste der bestätigten Codes.";
             }
             else if (gapBefore)
             {
                 trend = FaultTrend.Recurring; level = FindingLevel.Abnormal;
-                text = $"Wiedergekommen: war zwischendurch weg (gelöscht oder selbst entfernt) und ist jetzt wieder {KindText(now!)} gespeichert. Die Ursache ist nicht behoben.";
+                text = $"Wieder {KindText(now)} erfasst. Dazwischen fehlte der Code in den verglichenen Listen.";
             }
             else if (seen >= 2)
             {
                 trend = FaultTrend.Persisting; level = now is "pending" ? FindingLevel.Notice : FindingLevel.Abnormal;
-                text = $"Bleibt: in {seen} von {readings.Length} Lesungen gespeichert, seit {Date(readings[firstIdx].CapturedUtc)}.";
+                text = $"In {seen} von {readings.Length} Lesungen erfasst, erstmals am {Date(readings[firstIdx].CapturedUtc)}.";
+            }
+            else if (marks[^2] is null)
+            {
+                trend = FaultTrend.Once; level = now is "pending" ? FindingLevel.Notice : FindingLevel.Abnormal;
+                text = $"Erstmals {KindText(now)} erfasst. Für die vorige Lesung fehlt der Vergleich.";
             }
             else
             {
@@ -107,42 +121,34 @@ public static class FaultHistory
             findings.Add(new($"Verlauf {c.Code}", c.Level, $"{c.Code} {c.Title}: {c.Text}",
                 c.Trend switch
                 {
-                    FaultTrend.Recurring => "Löschen hat nicht geholfen; der Fehler tritt unter denselben Bedingungen wieder auf.",
-                    FaultTrend.Escalated => "Das Steuergerät hat den Fehler in mehreren Fahrzyklen gesehen.",
-                    FaultTrend.Gone => "Kein Hinweis auf eine aktive Störung zu diesem Code.",
+                    FaultTrend.Recurring => "Die Ursache und die Bedingungen des erneuten Auftretens sind offen.",
+                    FaultTrend.Escalated => "Der Listenwechsel allein belegt keinen aktuellen Bauteilfehler.",
+                    FaultTrend.Gone => "Das Ausbleiben des Codes belegt keine Reparatur.",
+                    FaultTrend.Unknown => "Ob der Code noch gespeichert ist, bleibt offen.",
                     _ => "—"
                 },
-                c.Trend == FaultTrend.Gone ? "Bei der nächsten Lesung prüfen, ob er wegbleibt." : (DtcGuide.CheckText(c.Code) is { Length: > 0 } g ? g : "Fehler eingrenzen lassen.")));
+                c.Trend switch
+                {
+                    FaultTrend.Unknown => "Beim nächsten Termin die fehlenden Listen abgleichen.",
+                    FaultTrend.Gone => "Bei der nächsten Lesung prüfen, ob er wegbleibt.",
+                    _ => DtcGuide.CheckText(c.Code) is { Length: > 0 } g ? g : "Fehler eingrenzen lassen."
+                }));
         if (readings.Length >= 2 && codes.Count == 0)
-            findings.Add(new("Fehlercode-Verlauf", FindingLevel.Normal, $"In {readings.Length} Lesungen kein Code gespeichert.", "—", "—"));
+            findings.Add(observations.All(r => r.Read != FaultLists.None) && readings.All(r => r.Sets.All(s => s.Read))
+                ? new("Fehlercode-Verlauf", FindingLevel.Normal, $"In den gelesenen Listen von {readings.Length} Lesungen kein Code.", "—", "—")
+                : new("Fehlercode-Verlauf", FindingLevel.NotAssessable, "Kein Code erfasst. Fehlercodelisten fehlen.", "—", "Lesungen auf Vollständigkeit prüfen."));
         if (readings.Length == 1)
             findings.Add(new("Fehlercode-Verlauf", FindingLevel.NotAssessable, "Erst eine Lesung im Verlauf.", "Neu, wiederkehrend oder verschwunden lässt sich ab der zweiten Lesung sagen.", "Beim nächsten Termin wieder lesen."));
         return new(readings.Length, simulated, ordered, findings, Limits);
     }
 
-    private static string? State(FaultReading r, string code)
-    {
-        bool anyRead = false; string? best = null;
-        foreach (var s in r.Sets)
-        {
-            if (!s.Read) continue;
-            anyRead = true;
-            if (!s.Codes.Contains(code)) continue;
-            int Rank(string? k) => k switch { "permanent" => 3, "confirmed" => 2, "pending" => 1, _ => 0 };
-            if (Rank(s.Kind) > Rank(best)) best = s.Kind;
-        }
-        // Absent only counts if the confirmed list (the main one) was read.
-        if (best != null) return best;
-        return anyRead && r.Sets.Any(s => s.Kind == "confirmed" && s.Read) ? "" : null;
-    }
-
     private static string Date(DateTimeOffset t) => t.ToLocalTime().ToString("dd.MM.yyyy", De);
 
-    public static string Legend => "B bestätigt · A anstehend · P permanent · – nicht gespeichert · ? nicht lesbar";
+    public static string Legend => "B bestätigt · A anstehend · P permanent · – in den verglichenen Listen nicht enthalten · ? Vergleich unvollständig";
 
     // One line for a fault card: how this code behaved across the saved readings of the vehicle.
     public static string CardText(FaultHistoryResult? r, string code) =>
-        r is { Readings: >= 2 } && r.Codes.FirstOrDefault(c => c.Code == code) is { Trend: not (FaultTrend.Gone or FaultTrend.Once) } h ? "Verlauf: " + h.Text : "";
+        r is { Readings: >= 2 } && r.Codes.FirstOrDefault(c => c.Code == code) is { Trend: not (FaultTrend.Gone or FaultTrend.Once or FaultTrend.Unknown) } h ? "Verlauf: " + h.Text : "";
 
     public static string SectionHtml(FaultHistoryResult r)
     {
@@ -165,8 +171,17 @@ public static class FaultHistory
 public sealed class FaultHistoryStore(string directory)
 {
     public const string Schema = "obdetektiv.fault-history.v1";
+    public const int MaxBytes = 64 * 1024;
     private sealed record Envelope(string Schema, FaultReading Reading);
-    private static readonly JsonSerializerOptions Options = new(ReportJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    private static readonly JsonSerializerOptions Options = new(ReportJson.Options)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        PropertyNameCaseInsensitive = false,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        AllowDuplicateProperties = false,
+        MaxDepth = 8
+    };
 
     public string Directory { get; } = directory;
     public static string Root => AppPaths.Combine("history", "faults");
@@ -177,17 +192,47 @@ public sealed class FaultHistoryStore(string directory)
     public static string Serialize(FaultReading r) => JsonSerializer.Serialize(new Envelope(Schema, r), Options);
     public static FaultReading Parse(string json)
     {
-        Envelope? e;
-        try { e = JsonSerializer.Deserialize<Envelope>(json, Options); }
+        if (Encoding.UTF8.GetByteCount(json) > MaxBytes) throw new InvalidDataException("Fehlerspeicher-Datei zu groß.");
+        return Parse(Encoding.UTF8.GetBytes(json));
+    }
+
+    private static FaultReading Parse(byte[] bytes)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = Options.MaxDepth });
+            var e = doc.RootElement.Deserialize<Envelope>(Options);
+            if (e?.Schema != Schema) throw new InvalidDataException("Unbekanntes Format für den Fehlercode-Verlauf.");
+            var stamp = doc.RootElement.GetProperty("reading").GetProperty("capturedUtc").GetString();
+            if (stamp is null || !(stamp.EndsWith('Z') || stamp.Length >= 6 && stamp[^6] is '+' or '-' && stamp[^3] == ':'))
+                throw new InvalidDataException("Messzeit mit Zeitzone erforderlich.");
+            Validate(e.Reading);
+            return e.Reading;
+        }
         catch (JsonException ex) { throw new InvalidDataException("Keine gültige Fehlerspeicher-Lesung.", ex); }
-        if (e is null || e.Schema != Schema || e.Reading?.Sets is null || e.Reading.Sets.Any(s => s?.Codes is null || s.Kind is not ("confirmed" or "pending" or "permanent")))
+    }
+
+    private static void Validate(FaultReading reading)
+    {
+        var kinds = new HashSet<string>(StringComparer.Ordinal);
+        if (reading.CapturedUtc == default || reading.Sets is not { Count: >= 1 and <= 3 })
             throw new InvalidDataException("Keine gültige Fehlerspeicher-Lesung.");
-        return e.Reading;
+        foreach (var set in reading.Sets)
+        {
+            if (set?.Codes is null || set.Kind is not ("confirmed" or "pending" or "permanent") || !kinds.Add(set.Kind))
+                throw new InvalidDataException("Unbekannte oder doppelte Fehlercodeliste.");
+            if (set.Codes.Count > byte.MaxValue || !set.Read && set.Codes.Count > 0 ||
+                set.Codes.Any(c => !FaultHistory.ValidCode(c)) || set.Codes.Distinct(StringComparer.Ordinal).Count() != set.Codes.Count)
+                throw new InvalidDataException("Inkonsistente Fehlercodes.");
+        }
+        if (!reading.Sets.Any(s => s.Kind == "confirmed" && s.Read))
+            throw new InvalidDataException("Die Mode-03-Lesung fehlt.");
     }
 
     public string Add(FaultReading r)
     {
         if (r.Simulated) throw new ArgumentException("Simulationen werden nicht im Verlauf gespeichert.");
+        Validate(r);
         System.IO.Directory.CreateDirectory(Directory);
         var t = r.CapturedUtc.UtcDateTime;
         for (int n = 0; ; n++)
@@ -212,7 +257,12 @@ public sealed class FaultHistoryStore(string directory)
         var list = new List<FaultReading>(); int skipped = 0;
         foreach (var f in files)
         {
-            try { list.Add(Parse(File.ReadAllText(f))); }
+            try
+            {
+                var reading = Parse(OfflineEvidenceFiles.ReadJson(f, MaxBytes));
+                if (reading.Simulated) skipped++;
+                else list.Add(reading);
+            }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { skipped++; }
         }
         list.Reverse();

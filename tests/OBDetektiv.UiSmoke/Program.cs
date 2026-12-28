@@ -13,6 +13,9 @@ using Avalonia.Threading;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 
+if (args is ["--visit-roundtrip", var stage, var folder])
+    return VisitRestartSmoke.Run(stage, folder);
+
 string dataRoot = Path.Combine(Path.GetTempPath(), "obdetektiv-ui-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dataRoot);
 Environment.SetEnvironmentVariable(AppPaths.DataRootVariable, dataRoot);
@@ -30,6 +33,12 @@ void Check(bool ok, string name, string detail = "")
 var sink = new BindingErrorSink();
 try
 {
+    // Headless startup can construct the model before Avalonia has a theme provider.
+    var early = new MainViewModel { ThemeIndex = 1 };
+    early.ThemeCommand.Execute(null);
+    Check(Application.Current == null && early.ThemeIndex == 0, "theme-fallback-before-app-start");
+    OfflineWorkflows.StartupCleanup((ok, name) => Check(ok, name));
+    OfflineWorkflows.LogUnavailable(dataRoot, (ok, name) => Check(ok, name));
     using var session = HeadlessUnitTestSession.StartNew(typeof(SmokeApp));
     session.Dispatch(() =>
     {
@@ -41,6 +50,7 @@ try
         probe.Show(); Pump();
         Check(sink.Errors.Count > 0, "binding-error-sink-works");
         probe.Close(); sink.Errors.Clear();
+        OfflineWorkflows.UnreadableHistory(dataRoot, Check);
         var window = new MainWindow { Width = 1366, Height = 900 };
         window.Show();
         Pump();
@@ -48,15 +58,23 @@ try
         var tabs = window.GetLogicalDescendants().OfType<TabControl>().First();
         Check(tabs.ItemCount == MainViewModel.PageCount, "tab-count", $"{tabs.ItemCount} != {MainViewModel.PageCount}");
 
+        var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
+        Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
         vm.ExpertMode = false; Pump();
         int simpleVisible = VisibleTabs(tabs);
         Check(simpleVisible == MainViewModel.PageCount - MainViewModel.ExpertPages.Count, "simple-view-tabs", simpleVisible.ToString());
         WalkTabs("simple-de", window, tabs, vm, expert: false);
+        Check(pages.Count(p => p.Child != null) == simpleVisible - 1, "hidden-tabs-not-built");
 
         vm.NavigateCommand.Execute(MainViewModel.ExpertPages.First().ToString()); Pump();
         Check(vm.ExpertMode, "expert-page-switches-view-on");
         Check(VisibleTabs(tabs) == MainViewModel.PageCount, "expert-view-tabs", VisibleTabs(tabs).ToString());
         WalkTabs("expert-de", window, tabs, vm, expert: true);
+        var originalViews = pages.Select(p => p.Child).ToArray();
+        Check(originalViews.All(v => v is ScrollViewer), "expert-all-pages-built");
+        foreach (var section in new[] { "JumpLive", "JumpBattery", "JumpCharts", "JumpAnalysis", "JumpThermostat",
+                     "JumpFaultHistory", "JumpVehicleData", "GraModulePanel", "JumpService", "JumpTimeline", "JumpProfiles" })
+            Check(pages.Count(p => p.Section(section) != null) == 1, "named-section-" + section);
 
         vm.ToggleExpertCommand.Execute(null); Pump();
         Check(!vm.ExpertMode && vm.Page == 0, "expert-off-returns-to-overview", $"page {vm.Page}");
@@ -76,21 +94,46 @@ try
         try
         {
             vm.ElmLiveSimulateCommand.Execute("drive-boost-low"); Pump();
-            Check(vm.LiveFindings.Any(f => f.Area == "Ladedruck unter Last" && f.Level == OBDetektiv.Core.FindingLevel.Abnormal), "drive-example-boost-finding");
+            Check(vm.Analysis.LiveFindings.Any(f => f.Area == "Ladedruck unter Last" && f.Level == OBDetektiv.Core.FindingLevel.Abnormal), "drive-example-boost-finding");
         }
         catch (Exception ex) { Check(false, "drive-example-boost-finding", ex.GetType().Name + ": " + ex.Message); }
-        Check(vm.PictureHasItems && vm.PictureItems[0].LevelText == "auffällig" && vm.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.PictureHeadline);
+        Check(vm.Report.PictureHasItems && vm.Report.PictureItems[0].LevelText == "auffällig" && vm.Report.PictureHeadline.StartsWith("SIMULATION"), "overview-overall-picture", vm.Report.PictureHeadline);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var liveResults = vm.Analysis.LiveFindings;
+        var thermostat = vm.Analysis.ThermostatFindings;
+        int liveChanges = 0, thermoChanges = 0;
+        for (int i = 0; i < 50; i++)
+        {
+            if (!ReferenceEquals(liveResults, vm.Analysis.LiveFindings)) liveChanges++;
+            if (!ReferenceEquals(thermostat, vm.Analysis.ThermostatFindings)) thermoChanges++;
+            _ = vm.Analysis.LiveAnalysisLimits;
+            _ = vm.Analysis.ThermostatHeadline;
+            _ = vm.Report.PictureHeadline;
+        }
+        Console.WriteLine($"TIMING 50 binding reads {clock.Elapsed.TotalMilliseconds:F3} ms · new results {liveChanges}/{thermoChanges}");
+        Check(liveChanges == 0 && thermoChanges == 0, "analysis-reused-for-same-input");
+        var snapshot = vm.Analysis;
+        vm.ThermostatAmbient = "3,5";
+        Check(snapshot != vm.Analysis && vm.VisitInput().AmbientC == 3.5, "analysis-ambient-invalidates");
+        snapshot = vm.Analysis;
+        vm.VisitNotes = "Nur Notizen";
+        Check(snapshot == vm.Analysis, "analysis-text-edits-reuse-results");
+        vm.VisitNotes = "";
         vm.ElmFaultsSimulateCommand.Execute(null); Pump();
-        Check(vm.HasDtcChecks && vm.DtcChecks.Any(c => c.Id == "drive-full-load") && vm.PictureItems.Any(i => i.Title.Contains("P0100")), "fault-example-dtc-checks");
-        Check(vm.HasFaultResult && vm.FaultCards.Count == 4 && vm.FaultCards[0].Urgency == "Bald in die Werkstatt" && vm.FaultHeadline.StartsWith("SIMULATION") &&
+        Check(snapshot != vm.Analysis, "analysis-fault-revision-invalidates");
+        Check(vm.Report.HasDtcChecks && vm.Report.DtcChecks.Any(c => c.Id == "drive-full-load") && vm.Report.PictureItems.Any(i => i.Title.Contains("P0100")), "fault-example-dtc-checks");
+        Check(vm.Report.HasFaultResult && vm.Report.FaultCards.Count == 4 && vm.Report.FaultCards[0].Urgency == "Bald in die Werkstatt" && vm.Report.FaultHeadline.StartsWith("SIMULATION") &&
               vm.WorkshopText() is { } note && note.Contains("P0300") && note.StartsWith("SIMULATION"), "fault-cards-and-workshop-note");
-        Check(vm.LiveFindings.Any(f => f.Area.StartsWith("Verbrauch") && f.Observation.Contains("PID 5E")), "drive-example-consumption");
+        Check(vm.Analysis.LiveFindings.Any(f => f.Area.StartsWith("Verbrauch") && f.Observation.Contains("PID 5E")), "drive-example-consumption");
         vm.Page = 6; Pump();
         var jump = window.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Tag as string == "JumpThermostat");
         var liveScroll = jump is null ? null : Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<ScrollViewer>(jump);
         double before = liveScroll?.Offset.Y ?? -1;
         jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
         Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
+        var offset = liveScroll!.Offset;
+        vm.Page = 0; Pump(); vm.Page = 6; Pump();
+        Check(pages.Select(p => p.Child).SequenceEqual(originalViews) && liveScroll.Offset == offset, "keep-tab-instance-and-scroll");
         Check(vm.HasLiveTiles == (vm.VisibleFrames.Count > 0) && vm.LiveTileRows.Count == vm.LatestValues.Count, "live-tiles", vm.LiveTileRows.Count.ToString());
         vm.DtcLookup = "Thermostat"; Check(vm.DtcLookupResult.Contains("P0128"), "dtc-word-search", vm.DtcLookupResult); vm.DtcLookup = "";
         Check(vm.ServiceRows.Count == 5 && vm.GarageLines.Count >= 2 && vm.GarageServiceLines.Count >= 1, "garage-and-service-plan", vm.GarageTitle);
@@ -101,7 +144,7 @@ try
         vm.ServiceRows[1].LastDate = "01.03.2026"; vm.TimelineRefreshCommand.Execute(null); Pump();
         Check(vm.ServiceRows[1].LastDate == "01.03.2026" && vm.ServiceStatus.StartsWith("Nicht gespeicherte"), "service-unsaved-edits-survive-refresh", vm.ServiceStatus);
         Check(vm.StepFaultsState.StartsWith("✓") && vm.StepReportState.StartsWith("○"), "overview-step-states", vm.StepAdapterState + " | " + vm.StepFaultsState + " | " + vm.StepLiveState);
-        vm.MarkVisitSaved();
+        vm.MarkVisitReportSaved();
         Check(vm.StepReportState.StartsWith("✓ gespeichert"), "overview-report-step-done", vm.StepReportState);
         var dossier = vm.VehicleFileHtml(DateTimeOffset.Now);
         Check(dossier.Contains("<h1>Fahrzeugakte</h1>") && dossier.Contains("Wartung") && dossier.Contains("Chronik"), "vehicle-file-html", dossier.Length.ToString());
@@ -117,20 +160,85 @@ try
         vm.ThermostatCompareExampleCommand.Execute(null); Pump();
         Check(vm.ThermostatCompareVisible && vm.ThermostatCompareRows.Count == 6 && vm.ThermostatCompareHeadline.StartsWith("Besser"), "thermostat-compare-example", vm.ThermostatCompareHeadline);
         vm.FaultHistorySimulateCommand.Execute(null); Pump();
-        Check(vm.HasFaultHistory && vm.FaultHistoryRows.Count == 3 && vm.FaultHistoryHeadline.StartsWith("SIMULATION") && vm.PictureItems.Any(i => i.Title.Contains("Verlauf P0128")), "fault-history-example", vm.FaultHistoryHeadline);
+        Check(vm.HasFaultHistory && vm.FaultHistoryRows.Count == 3 && vm.FaultHistoryHeadline.StartsWith("SIMULATION") && vm.Report.PictureItems.Any(i => i.Title.Contains("Verlauf P0128")), "fault-history-example", vm.FaultHistoryHeadline);
         vm.DtcLookup = "P0128"; Pump();
         WalkTabs("examples-de", window, tabs, vm, expert: false);
 
         vm.LanguageIndex = 1; vm.ThemeIndex = 1; Pump();
+        Check(vm.ShellProgress == "Demo test progress" && vm.ShellAdapter.Contains("over USB") &&
+            vm.ShellAdapterHint.Contains("requires confirmation"), "english-shell-confirms-reads");
         Check(vm.NavOverview == "Overview", "language-english", vm.NavOverview);
         var shownButtons = window.GetLogicalDescendants().OfType<Button>().Select(b => b.Content?.ToString()).ToList();
         Check(shownButtons.Contains("Expert view: off"), "language-english-header-button");
-        WalkTabs("simple-en-dark", window, tabs, vm, expert: false);
+        Check(window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light, "theme-light");
+        WalkTabs("simple-en-light", window, tabs, vm, expert: false);
+        vm.ExpertMode = true; Pump();
+        WalkTabs("expert-en-light", window, tabs, vm, expert: true);
+        vm.ExpertMode = false;
         vm.LanguageIndex = 0; vm.ThemeIndex = 0; Pump();
+        Check(vm.ShellProgress == "Demo-Prüffortschritt" && vm.ShellAdapter.Contains("über USB") &&
+            vm.ShellAdapterHint.Contains("Bestätigung"), "german-shell-confirms-reads");
+        Check(window.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark, "theme-dark");
 
         if (shots != null) SaveShot(window, Path.Combine(shots, "final.png"));
+        vm.CycleDemo = 0;
+        vm.SimulateCyclesCommand.Execute(null); Pump();
+        Check(vm.NextReview is { Alternatives.Count: 2 } && vm.NextReview.Next.Contains("Definition"), "overview-set-alternatives");
+        vm.CycleDemo = 2;
+        vm.SimulateCyclesCommand.Execute(null); Pump();
+        Check(vm.NextReview is { Alternatives.Count: 0 } && vm.NextReview.Summary.Contains("während"), "overview-set-gap");
+        vm.VisitNotes = "Nur ohne Profil";
+        var unassigned = vm.ActiveVisit;
+        vm.DossierLoadVehicleProfilesCommand.Execute(null);
+        Check(vm.HistoryVehicles.Count == 0 && vm.DossierStatus.Contains("noch kein Profil"),
+            "empty-dossier-profile-picker", vm.DossierStatus);
+        vm.VehicleLabel = "Profil A";
+        vm.HistoryAddVehicleCommand.Execute(null); Pump();
+        var profileA = vm.HistoryVehicle;
+        Check(profileA != null && !vm.Report.HasFaultResult && !vm.HasVehicleData && vm.VisibleFrames.Count == 0 &&
+            vm.BatteryFindings.Count == 0 && vm.VisitNotes == "", "visit-profile-isolation", vm.HistoryResult);
+        vm.ElmFaultsSimulateCommand.Execute(null);
+        vm.VisitNotes = "Nur A";
+        var visitA = vm.ActiveVisit;
+        var pathA = vm.BatteryHistoryPath();
+        vm.ConnectionIndex = vm.ConnectionIndex == 0 ? 1 : 0;
+        vm.Page = 4;
+        vm.ElmLiveSimulateCommand.Execute("drive-boost-low");
+        vm.VehicleDataSimulateCommand.Execute(null);
+        Pump();
+        Check(vm.Report.HasFaultResult && vm.HasVehicleData && vm.VisibleFrames.Count > 0 && !vm.ElmFaultConsent, "visit-survives-adapter-reset");
+        var fullRead = ElmFaultLab.Run("multi").Result;
+        var full = fullRead with { Additional = [new("07", "pending", "ok", "", null, fullRead.Report),
+            new("0A", "permanent", "ok", "", null, fullRead.Report)] };
+        vm.RecordVisitFaults(full);
+        var old = visitA.Faults;
+        vm.RecordVisitFaults(fullRead with { Additional = null });
+        Check(old is { Complete: true } && ReferenceEquals(old, visitA.Faults) && vm.Report.FaultHeadline.Contains("früheren"), "visit-incomplete-retains-complete");
+        vm.RecordVisitFaults(null);
+        Check(old != null && ReferenceEquals(old, visitA.Faults) && vm.Report.FaultHeadline.Contains("abgebrochen"), "visit-abort-retains-faults");
+        vm.VehicleLabel = "Profil B";
+        vm.HistoryAddVehicleCommand.Execute(null); Pump();
+        Check(vm.HistoryVehicle?.Id != profileA?.Id && !vm.Report.HasFaultResult && vm.VisitNotes == "" &&
+            vm.BatteryHistoryPath() != pathA && !vm.VisitContents.Contains("✓") &&
+            !OBDetektiv.Core.VisitReport.Render(vm.VisitInput()).Contains("Nur A"), "visit-b-does-not-inherit-a");
+        vm.HistoryVehicle = profileA; Pump();
+        Check(vm.ActiveVisit == visitA && vm.Report.HasFaultResult && vm.VisitNotes == "Nur A" && !vm.CanSaveElmFaults &&
+            OBDetektiv.Core.VisitSummary.Text(vm.VisitInput()).Contains("abgebrochen"), "visit-reopen-a-without-binding");
+        vm.NewVisitCommand.Execute(null); Pump();
+        Check(!vm.Report.HasFaultResult && vm.VisitNotes == "" && vm.VisibleFrames.Count == 0, "visit-new-is-empty");
+        vm.ActiveVisit = visitA; Pump();
+        Check(vm.HasVehicleData && vm.VisitNotes == "Nur A" && vm.VisibleFrames.Count > 0, "visit-reopen-same-profile", $"{vm.ActiveVisit == visitA} · {vm.VisitNotes} · {vm.HasVehicleData} · {vm.VisibleFrames.Count} · {vm.VisitChoices.Count}");
+        vm.TimelineVisit = visitA.Id.ToString("N")[..8];
+        vm.TimelineModule = "Motor";
+        Check(vm.TimelineRows.Count >= 2, "visit-timeline-bound-to-session");
+        vm.TimelineSource = "no-such-source";
+        Check(vm.TimelineRows.Count == 0, "visit-source-filter");
+        vm.ClearProfileCommand.Execute(null); Pump();
+        Check(vm.ActiveVisit == unassigned && vm.VisitNotes == "Nur ohne Profil", "visit-reopen-unassigned");
 
         // Exercise the exact route documented in both READMEs with fresh, synthetic data.
+        vm.ExpertMode = false;
+        vm.AttentionOnly = false;
         vm.ThemeIndex = 1;
         vm.NavigateCommand.Execute("2"); Pump();
         Check(vm.Page == 2 && !vm.ExpertMode, "readme-open-cruise");
@@ -151,7 +259,18 @@ try
         vm.AttentionOnly = true; Pump();
         Check(vm.MonitorRows.Length == 1, "readme-set-only-difference");
         if (shots != null) SaveShot(window, Path.Combine(shots, "demo-4.png"));
-        window.Close();
+        Check(window.StorageProvider is PickerProxy, "isolated-file-dialogs");
+        OfflineWorkflows.Run(dataRoot, (ok, name, detail) => Check(ok, name, detail));
+        OfflineWorkflows.FileDialogs(window, dataRoot, Check);
+        VisitRestartSmoke.CloseAndWait(window);
+        VisitRestartSmoke.CheckConcurrentEdit(dataRoot);
+        Check(true, "visit-autosave-during-write");
+        VisitRestartSmoke.CheckRecoveryMarkers(dataRoot);
+        Check(true, "visit-recovery-marker-validation");
+        MeasurementCaptureChecks.Verify(dataRoot, (ok, name) => Check(ok, name));
+        OfflineWorkflows.WorkerResponses(dataRoot,Check);
+        OfflineWorkflows.LateEvents(window,dataRoot,Check);
+        OfflineWorkflows.ServiceInput(Check);
         return 0;
     }, CancellationToken.None).GetAwaiter().GetResult();
 }
@@ -201,7 +320,8 @@ void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, boo
             string header = item.Header?.ToString() ?? "";
             var texts = window.GetLogicalDescendants().OfType<TextBlock>()
                 .Where(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)).Count();
-            bool ok = tabs.SelectedIndex == i && header.Length > 0 && texts > 5;
+            bool attached = item.Content is DeferredPage { Child: { IsEffectivelyVisible: true } } or ScrollViewer { IsEffectivelyVisible: true };
+            bool ok = attached && tabs.SelectedIndex == i && header.Length > 0 && texts > 5;
             Check(ok, $"{pass}-tab{i:00}", $"selected {tabs.SelectedIndex}, header '{header}', texts {texts}");
             if (shots != null) SaveShot(window, Path.Combine(shots, $"{pass}-tab{i:00}.png"));
         }
@@ -211,8 +331,10 @@ void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, boo
 
 public sealed class SmokeApp : App
 {
+    internal static TestPicker Picker { get; } = new();
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<SmokeApp>()
-        .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        .UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+        .With<Avalonia.Controls.Platform.IStorageProviderFactory>(Picker);
 }
 
 internal sealed class BindingErrorSink : ILogSink

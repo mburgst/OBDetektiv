@@ -31,7 +31,7 @@ Nach jeder Live-Messung unter **Live-Daten** die Aufzeichnung mit **JSON speiche
 
 Die **Übersicht** zeigt danach oben das **Gesamtbild**: alles Auffällige dieses Termins, das Dringendste zuerst, und was noch nicht geprüft ist.
 
-Zum Schluss unter **Berichte → Diagnosebericht für diesen Termin** Beobachtungen eintragen (Anzeige im Kombiinstrument, Tempomat, Außentemperatur) und **Diagnosebericht speichern …** wählen. Der Bericht fasst Fehlerspeicher, die zuletzt geladene Live-Messung und die Thermostat-Prüfung zusammen. Nach dem Thermostat-Test also nicht noch eine andere Messung laden, bevor der Bericht gespeichert ist.
+Unter **Berichte → Diagnosebericht für diesen Termin** die enthaltenen Befunde vor dem Speichern kontrollieren. Die Desktop-App kann bei einer neuen Adapterauswahl den bisherigen Fehlerspeicherbefund aus der aktuellen Ansicht entfernen. Deshalb den Befund nach Schritt 2 separat privat sichern. Auch die Live-Ansicht enthält jeweils nur die letzte geladene Messung. Fehlende Abschnitte im Bericht erlauben keine Aussage über Fehlerfreiheit.
 
 ## Wenn etwas nicht klappt
 

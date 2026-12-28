@@ -49,6 +49,8 @@ public sealed partial class MainViewModel
         {
             if (!HardwareIdle || _elmPort == value || (value != null && !ElmPorts.Contains(value))) return;
             _elmPort = value;
+            // Each consent belongs to the exact selected binding, even after deselection.
+            NotifyElmLive();
             ClearElmFaults();
             ElmConsent = false;
             ShowElm(null, value == null ? "Anschluss auswählen." : $"{value.Port} ausgewählt. Der Port ist noch geschlossen. Zum Lesen einmalig bestätigen.");
@@ -108,7 +110,9 @@ public sealed partial class MainViewModel
     public string ElmVoltage => (ElmFaultSnapshot?.SecondVoltage??_elmResult?.Voltage) is decimal v ? v.ToString("0.00#", German) + " V" : "—";
     public string ElmStatus => _elmStatus;
     public string ElmSource => ElmFaultSnapshot is {} fault
-        ? $"ELM327 · FEHLERSPEICHER · experimentell · {fault.Trace.Adapter.Port} · {fault.Stage}"
+        ? fault.Trace.Adapter.Source == "simulation"
+            ? $"SIMULATION · ELM327 · FEHLERSPEICHER · {fault.Stage}"
+            : $"ELM327 · FEHLERSPEICHER · experimentell · {fault.Trace.Adapter.Port} · {fault.Stage}"
         : _elmResult switch
     {
         null => "KEINE MESSUNG",
@@ -145,12 +149,19 @@ public sealed partial class MainViewModel
         });
     }
 
+    internal void RecordVisitFaults(ElmFaultResult? attempt)
+    {
+        ActiveVisit.RecordFaults(attempt);
+        EditVisit();
+        NotifyThermostat();
+    }
+
     private void ShowElm(ElmReading? reading, string message,ElmFaultResult? fault=null)
     {
+        if (fault != null) RecordVisitFaults(fault);
         ElmFaultSnapshot=fault;
         Notify(nameof(CanSaveElmFaults));
         Avalonia.Threading.Dispatcher.UIThread.Post(NotifySteps);
-        NotifyThermostat();
         _elmResult = reading;
         _elmStatus = message;
         Notify(nameof(ElmIdentity));
@@ -191,6 +202,7 @@ public sealed partial class MainViewModel
         Notify(nameof(SelectedElmPort));
         Notify(nameof(ElmPorts));
         NotifyElmControls();
+        NotifyElmLive();
         ShowElm(null, ElmStart);
     }
 
@@ -198,6 +210,7 @@ public sealed partial class MainViewModel
     {
         if (!ElmMode || !CanFindElm || (read && !(faults?CanReadElmFaults:CanReadElm))) return;
         var selected = SelectedElmPort;
+        if (faults) PrepareVisit(VisitOrigin.Experimental);
         ClearElmFaults();
         ResetElmSelection(); // Each live attempt consumes both the binding and consent.
         BeginHardware();
@@ -209,7 +222,7 @@ public sealed partial class MainViewModel
             if (!OperatingSystem.IsWindows() || arch == null)
                 throw new IOException("Windows-Worker fehlt. Bitte das vollständige Windows-Paket verwenden.");
             var path = Path.Combine(WorkerRoot, "probe-" + arch, "OBDetektiv.Cli.exe");
-            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true,requireElmFaults:faults);
+            await _worker.CheckAsync(path, arch, HardwareToken, requireElm: true,requireElmFaults:faults);
             if(faults)
             {
                 string[] request=["_elm-faults-worker",selected!.Port,"--internal-worker",selected.Binding,
@@ -255,22 +268,20 @@ public sealed partial class MainViewModel
         catch (Exception ex)
         {
             if(awaitingClose)LockHardware();
-            if(faults)_elmFaultStopped=true;
+            if (faults) { _elmFaultStopped = true; RecordVisitFaults(null); }
             HandleHardwareFailure(ex);
             ShowElm(null, HardwareOperationInfo);
         }
         finally { EndHardware(); }
     }
 
-    // True while the shown fault result is the offline example, so that report and overview label it.
-    internal bool ElmFaultSimulated { get; private set; }
     public ICommand ElmFaultsSimulateCommand { get; private set; } = null!;
 
     private void ShowElmFaultExample()
     {
         if (!HardwareIdle) return;
         var result = ElmFaultLab.Run("multi").Result;
-        ElmFaultSimulated = true;
+        PrepareVisit(VisitOrigin.Example);
         RealFaultText = "SIMULATION · erfundene Antwort mit vier gespeicherten Codes, nur zum Ausprobieren der Anzeige." +
             string.Concat(result.Report!.Codes.Select(c => "\n" + DtcCatalog.Text(c) + " – " + DtcCatalog.Describe(c).Hint));
         ShowElm(result.Trace.Adapter, RealFaultText, result);
@@ -278,7 +289,6 @@ public sealed partial class MainViewModel
 
     private void ShowElmFaults(ElmPort selected,ElmFaultResult result)
     {
-        ElmFaultSimulated = false;
         var adapter=result.Trace.Adapter;
         ShowSupply(_supply.Append(selected,adapter));
         if(result.SecondVoltage is {} volts)

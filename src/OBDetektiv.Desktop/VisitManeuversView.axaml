@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OBDetektiv.Desktop.VisitManeuversView" x:CompileBindings="False">
+  <UserControl.Styles>
+    <Style Selector="Border.abnormal">
+      <Setter Property="Background" Value="#37E59723"/>
+    </Style>
+    <Style Selector="Border.notice">
+      <Setter Property="Background" Value="#24368CD9"/>
+    </Style>
+  </UserControl.Styles>
+  <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+    <Expander.Header>
+      <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    </Expander.Header>
+    <StackPanel Spacing="8">
+      <TextBlock Text="{Binding Coverage}" TextWrapping="Wrap"/>
+      <StackPanel IsVisible="{Binding HasSections}" Spacing="6">
+        <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding SelectedIndex,Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" AutomationProperties.Name="Fahrmanöver auswählen"/>
+        <Border CornerRadius="5" Background="#204F87" Padding="10,7">
+          <Grid ColumnDefinitions="3*,4*,4*,2.5*" ColumnSpacing="10">
+            <TextBlock Text="Abschnitt" Foreground="White" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="1" Text="{Binding LeftHeading}"
+                       TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="2" Text="{Binding RightHeading}"
+                       TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
+            <TextBlock Grid.Column="3" Text="Differenz" Foreground="White" FontWeight="SemiBold"/>
+          </Grid>
+        </Border>
+        <ScrollViewer x:Name="MetricsScroll" MaxHeight="410" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="Metrics" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Classes.abnormal="{Binding Abnormal}" Classes.notice="{Binding Notice}"
+                        Padding="10,7" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
+                  <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="3*,4*,4*,2.5*" ColumnSpacing="10">
+                    <TextBlock Text="{Binding Field}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Text="{Binding After}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Difference}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <StackPanel Grid.Row="1" Grid.ColumnSpan="4" IsVisible="{Binding HasReview}" Spacing="3" Margin="0,4,0,1">
+                      <TextBlock Text="{Binding Review}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Differenz der Mittelwerte = rechts minus links. Auffällig, wenn Mittelwert und Median die Vergleichsschwelle in gleicher Richtung erreichen. Hinweise markieren mögliche Einflüsse oder uneinheitliche Werte. Die Schwellen sind keine Herstellervorgaben und belegen keinen Defekt oder Reparaturerfolg."/>
+      </StackPanel>
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Mindestens 3 Rahmen über 2 s, Abstände bis 5 s. Bewegung, Last- und Temperaturklasse müssen übereinstimmen. Zulässige Abweichungen für Anfangs- und Endtempo ±10 km/h, Drehzahl ±250 1/min, Last ±10 Prozentpunkte und Kühlmittel ±10 °C. Die Dauer darf sich höchstens verdoppeln. Ähnliche Werte belegen keine identischen Fahrbedingungen."/>
+    </StackPanel>
+  </Expander>
+</UserControl>

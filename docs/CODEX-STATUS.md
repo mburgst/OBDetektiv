@@ -716,6 +716,73 @@ Geprüft wurde der Stand `8a4c881` aus seinem bereits gebauten portablen Windows
 - Runde 26 (23.12.2026): `LiveAnalysis.KeyOn` (MAP gegen Baro ±5/10 kPa, Temperaturspreizung ≤ 10 °C bei Kühlmittel ≤ 40 °C). 2.252 PASS.
 - GitHub-Auftritt (25.12.2026, Frage von Markus nach Releases und Verbesserungen): README/README.en mit Funktionstabelle und zwei Headless-Bildschirmfotos (simulierte Daten), SECURITY, CONTRIBUTING, fünf tote Links in WINDOWS-RUNTIME-REVIEW, Actions auf Node-24-Versionen. Anleitung zum SET-Beispiel über Tempomat → Signalmonitor, weil „Signalvergleich“ in der einfachen Ansicht ausgeblendet ist. Neuer Workflow `windows-preview.yml`. Kein C#-Code geändert; 2.252 PASS, UiSmoke 80 auf Linux. Kein Tag, kein Release.
 
+## 26. Dezember 2026 — OBDetektiv unter Windows geprüft
+
+Ausgangsstand auf `main` war `d1eeead`, Arbeitsbaum sauber. Der Tag `v0.9.26` zeigt unverändert auf `28ddce7`. Änderungen in `eec5d77` (Telemetrie), `9751031` (Historien) und `9693c35` (Terminbericht, Thermostat und Vergleich). Die Ergebnisse betreffen den gemeinsamen Endstand. [Befunde, Messverfahren, Quellen und Prioritäten](REVIEW-2026-12-26.md) sind separat dokumentiert.
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| `dotnet --info` | Exit 0, Windows x64, SDK 10.0.116, Laufzeit 10.0.16, PowerShell 7.7.0. |
+| `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Exit 0 vor dem Release-Build. Online-Abgleich der direkten und transitiven Pakete aller sieben Projekte ohne gemeldete Aktualisierungen oder bekannte Schwachstellen. Keine neuen Abhängigkeiten. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Ausgangsstand und Endstand jeweils Exit 0. Release-Build mit 0 Fehlern und 0 Warnungen. Anfangs 2.285, abschließend 2.330 PASS-Zeilen im C#-Runner. Jeweils 80 PASS im Avalonia-Headless-Test. Letzter Lauf 115 erfolgreiche Skriptschritte einschließlich der erwarteten Ablehnungen. |
+| Gezielte Gegenproben | Der zusätzliche Test für eine ungelesene anstehende Liste scheiterte am bisherigen Verlauf. Die Ein-Rahmen-Aufnahme aus `elm-live-lab run timeout` lieferte im alten `live-review` Exit 1 mit Ausnahme, jetzt Exit 0 und `notAssessable`. |
+| Zusätzliche Release-CLI-Läufe | Exit 0. `gra-cycle demo set` meldet 11 gleiche und eine abweichende Spur. `thermostat-review` mit `thermostat-ok` und manuell vorgegebenem P0128 zeigt den Gegenbefund. `thermostat-compare` mit zweimal derselben Datei meldet `notComparable`. `visit-report` mit `--fault-lab pending-timeout` nennt die unvollständige Abfrage und den fehlenden Folgeschritt. Nur synthetische Eingaben. |
+| `bench 21` im alten und neuen Release-Build | Drei Prozesse je Stand, Median der Prozessmediane bei 3.600 Rahmen. Aufzeichnungsanalyse 31,63 → 8,81 ms, vier Spuren 24,52 → 7,56 ms. Keine Aussage über die Fahrzeugabtastrate. |
+| Nativer Windows-Start | Release-EXE mit neuem, isoliertem `OBDETEKTIV_DATA_ROOT` gestartet. Hauptfenster mit Titel und Handle reagierte, reguläres Schließen mit Exit 0, keine stderr-Ausgabe. Keine manuelle Bedienabnahme. |
+| `python tools/verify_source.py` und `git diff --check` | Exit 0. Statische Ergänzung, 19 Seiten und 31 JSON-Beispiele. |
+
+Die Fehlerhistorie v1 bleibt lesbar für regulär geschriebene Dateien. Ungültige Inhalte und unklare Herkunft werden strenger behandelt. Der Thermostatvergleich verwendet die bisherige 10-°C-Warnschwelle jetzt als Vergleichsgrenze. Nur im fest eingebauten Zweiterminbeispiel liegt die zweite simulierte Aufnahme einen Tag später. Reale Zeitstempel werden nicht geändert.
+
+Nächster Arbeitsschritt ist die vom Adapterzustand getrennte und profilgebundene Terminzuordnung. Eine erneute Adapterauswahl kann den aktiven Fehlerbefund aus der Übersicht entfernen. Kein realer Treiber-, Port- oder Fahrzeugzugriff, kein Push oder Release. Aktuelle Versorgung, GD101/Q5, GRA-Zuordnung, manuelle Abnahme, Datenschutz und unabhängige Lizenz- und Herkunftsprüfung bleiben offen.
+
+## 26. Dezember 2026 — Profilgebundene Termine und adaptive Nachprüfung
+
+Ausgangspunkt war der Review-Stand `cca7fc5` auf `main`. Die neue [Anleitung für Termine und Nachprüfungen](TERMINE-UND-NACHPRUEFUNG.md) beschreibt Bedienung, Datenhaltung, Messbedingungen und CLI-Aufrufe.
+
+- `ab65b77` trennt Termin und Adapterzustand. Zwei Profile sowie die unzugeordnete Auswahl behalten getrennte Terminlisten. Die Listen sind flüchtig. Verlauf, HTML und ausdrücklich gespeicherte Dateien bleiben separate Ablagen.
+- `d3a0283` führt eigene ViewModels für Auswertung und Bericht ein. `be1f20b` verwendet dieselben Messintervalle für Fahr- und Gesamtverbrauch. Testfälle umfassen eine abschnittsweise verdoppelte Abtastrate, fehlende Werte und eine Lücke von 101 Sekunden.
+- `2522915` verbindet Aktenrevision, Hypothesen und Prüfschritt, ergänzt den SET-Gegenversuch, Phasenqualität und Mehrzyklusvergleich. `33fa91d` erhält die Einzelzeiten und prüft Last und Freeze Frame. `7bbffb1` ergänzt private Referenzen und Chronikfilter.
+- `8783d45` erhält den Stoppgrund und trennt Selbsttestergebnisse vom Reparaturnachweis. `e853878` gruppiert die CLI-Hilfe, bündelt die gemeinsamen Berichtsoptionen und schützt Ausgabedateien.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116, Laufzeit 10.0.16. Paketprüfung mit Exit 0 über sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 129 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.357 PASS-Zeilen im C#-Runner, 97 bestandene Avalonia-Headless-Prüfungen ohne Bindungsfehler. Private Protokolle außerhalb des Repositories. |
+| Gezielte Gegenproben | Ein UI-Lauf zeigte einen unbeabsichtigten Wechsel beim Neuaufbau der Terminliste. Die Auswahlsynchronisierung unterdrückt diese Rückmeldung. Die zunächst fehlerhafte Bindung einer leeren Diagnoseübersicht nutzt jetzt einen leeren Anzeigetext. Beide Szenarien bestanden im Abschlusslauf. |
+| 50 Wiederholungen mit `drive-boost-low` im UI-Test | Je Abrufgruppe Live-Befunde, Thermostatbefunde, Live-Grenzen, Thermostatüberschrift und Übersichtszeile. Vor der Entkopplung 93,747 ms im ersten Lauf mit jeweils 50 neuen Live- und Thermostatlisten. Im Abschlusslauf 0,035 ms, je 0 neue Listen. Die vorherigen Getter riefen pro Gruppe zweimal die Live- und zweimal die Thermostatanalyse auf. Der aktuelle Stand verwendet das vorhandene Ergebnis. Gemessen wurden Listenidentitäten und Laufzeit, keine Renderdauer und keine Fahrzeugkommunikation. Keine Zeitschwelle im Test. |
+| CLI direkt aus dem Release-Build | `next-check demo set` mit sechs Phasenpaaren und zwei Erklärungen, `gap` mit fünf und vorrangiger Lücke, `software` mit gesperrtem Vergleich. `reference-drive mark` und `compare` mit zwei zeitversetzten Kopien eines synthetischen Datensatzes lieferten vier vergleichbare Größen und einen offenen Kraftstoffwert. `replay --csv` enthielt die optionale Antwortzeit ohne Rohdatenspalte. |
+| Windows-EXE, isoliertes `OBDETEKTIV_DATA_ROOT` | Hauptfenster mit Handle, reagierte, regulär geschlossen, Exit 0, stderr leer. Kein manueller Klicktest. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 165 Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Noch offen
+
+Für sequenzielle ELM-Antworten können tatsächlich alle Druckpaare zeitlich getrennt sein. Vor einer fachlichen Freigabe mit zulässigen privaten Messungen prüfen, ob eine begründete zeitliche Toleranz überhaupt vertretbar ist. Für die Zyklen bleibt die Funktionsangabe eine Benutzeraussage. Weder OEM-Definitionen noch Steuergeräteidentitäten des Q5 sind durch die Offline-Simulation bestätigt. Keine reale Verbindung, keine Fahrzeugabfrage, kein Push oder Release. Manuelle Windows-Abnahme, GD101/Q5-Prüfung mit gesonderter Freigabe sowie unabhängige Lizenz-, Herkunfts- und Datenschutzprüfung bleiben offen.
+
+## 26.12.2026 · Diagnosetermine speichern und wieder öffnen
+
+Ausgangspunkt war der lokale Stand `15d8800`. [Bedienung und Grenzen](TERMINE-UND-NACHPRUEFUNG.md) und [Datenmodell](HISTORY.md) sind aktualisiert.
+
+- Unter **Berichte & Replay** sind der geöffnete Arbeitsstand, die gespeicherte Terminliste des Profils und der HTML-Export getrennt. Auch ohne Profil ist ein Neustart möglich. Der bearbeitbare Termin wird auf ausdrücklichen Befehl gespeichert. Ein weiteres Speichern aktualisiert dieselbe ID und erhöht die Standnummer. Im Hintergrund laufende Schreibvorgänge nehmen spätere Eingaben nicht als bereits gespeichert an.
+- `history.db` erhält beim ersten Speichern in derselben SQLite-Transaktion das Schema 3. Bereits angelegte Profile, Wartungseinträge und Referenzscans bleiben erhalten. Die Liste liest nur die Metadaten. Das Format `autodiag.visit.v1` ist auf 16 MiB begrenzt. Lesungen bleiben an Quelle und Erfassungskontext gebunden. Auswertungen entstehen beim Öffnen neu, die App übernimmt weder Anschluss noch Freigaben.
+- Die CLI ergänzt `history visits`, `history visit-summary` und `history delete-visit`. Für das Entfernen werden Profil, ID, Stand und Bestätigung geprüft. Vor dem Löschen muss die private Sicherung gelingen. Es wurden ausschließlich synthetische Testdaten in getrennten Verzeichnissen verwendet.
+
+### Prüfung unter Windows 11
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET SDK 10.0.116, Paketprüfung vor den Release-Builds ohne Beanstandung. Keine neue Abhängigkeit. |
+| Neustarttest `--visit-roundtrip` | Drei eigenständige Avalonia-Headless-Prozesse mit dem echten Hauptfenster und einem gemeinsamen privaten Testordner. Anlegen mit und ohne Profil, Fortsetzen und erneutes Öffnen bestanden. Profilgebundener Termin mit gleicher ID, Stand 2, geänderter Notiz, zehn Messrahmen, 151 Batteriewerten und Hinweis auf Leseabbruch. Separater Entwurf und Änderungen während eines Speichervorgangs blieben erhalten. |
+| SQLite und CLI | Schema 1 und 2 auf 3, Sicherung und erneutes Laden, Schutz gegen falsches Profil, falschen Stand und beschädigte Nutzdaten geprüft. Die CLI lehnte den Zugriff über das falsche Profil und den Löschbefehl ohne Bestätigung ab. Ein bestätigter Löschtest auf einer separaten Kopie der Simulation ließ das andere Profil unverändert. Die Sicherung enthielt den entfernten Termin. |
+| Windows-EXE und UI | Isoliertes `OBDETEKTIV_DATA_ROOT`, Fenster mit Handle, reagierte und schloss regulär mit Exit 0, stderr leer. Zusätzlich `OBDetektiv.UiSmoke.dll --shots` mit Sichtprüfung des Reiters Berichte und 97 bestandenen Prüfungen. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Prüfung mit 19 Seiten, 167 Befehlen, 65 Klickhandlern und 31 JSON-Beispielen bestanden. Keine Leerraumfehler. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0 mit 137 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.384 PASS-Zeilen im C#-Runner, 97 bestandene UI-Prüfungen ohne Bindungsfehler sowie die drei Neustartprozesse. Private Protokolle außerhalb des Repositories. |
+
+### Grenzen und nächster Schritt
+
+Es gibt keine automatische Sicherung beim Schließen und kein Archiv früherer Stände. Fahrzeugakte und Sicherungen bleiben unverschlüsselt. Vor einem Wechsel zurück zu einer älteren Programmversion die Kompatibilität der Datenbank beachten. Als Nächstes [manuell unter Windows](WINDOWS-KLICKTEST.md) auch mit hoher Skalierung und längeren Profilnamen prüfen. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, keine Veröffentlichung. Die Hardware- und Freigabeprüfungen bleiben offen.
+
 ## 26. Dezember 2026 · Repository und Windows-Vorschau
 
 Ausgangspunkt ist der öffentliche Stand `d1eeead`. Der Diagnosecode und das Format der gespeicherten Daten bleiben unverändert. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt, welche Prüfungen lokal und in GitHub Actions laufen.
@@ -730,3 +797,960 @@ Ausgangspunkt ist der öffentliche Stand `d1eeead`. Der Diagnosecode und das For
 | `py -3.12 -B tools/check_docs.py`, Quellprüfung, sechs Referenzprüfungen und Selbsttest der nativen Prüfroutinen | Bestanden. Beide READMEs führen dieselben PowerShell-Beispiele und verlinken dieselben Dokumente. |
 
 [Preview 7](WINDOWS-PREVIEW-7-REVIEW.md) bleibt ein unveröffentlichter Entwurf. Keine Freigabe für Tags, Binärveröffentlichung oder Hardware. Die manuelle Windows-Abnahme und die unabhängigen Prüfungen aus den [Freigabekriterien](RELEASE-GATES.md) stehen aus.
+
+
+### Lokaler Abgleich nach PR 2
+
+Der [öffentliche PR 2](https://github.com/mburgst/OBDetektiv/pull/2) wurde als `27d68d5` übernommen. Die Windows- und Ubuntu-Prüfungen des PRs sowie von [main](https://github.com/mburgst/OBDetektiv/actions/runs/51994741228) sind erfolgreich. Der [Paketlauf](https://github.com/mburgst/OBDetektiv/actions/runs/51994235089) erzeugte kein Download-Artefakt und übersprang den Entwurfsjob. Die vorhandene Preview 7 blieb unverändert und unveröffentlicht.
+
+Die anschließende lokale Zusammenführung mit `94cc6d6` enthält zusätzlich die privaten Diagnoseänderungen. In einem getrennten Arbeitsverzeichnis bestanden `tools/check-nuget.ps1`, `validate-offline.ps1` mit 137 Prozessen und drei Neustartstufen sowie `dotnet test OBDetektiv.slnx -c Release --no-build` mit 2.384 C#- und 101 UI-Prüfungen. Der Release-Build hatte 0 Fehler und 0 Warnungen. Alle 70 CLI-Beispiele bestanden mit Python 3.12. Die oben angegebenen Abdeckungswerte beziehen sich nur auf den öffentlichen Stand. Die privaten Änderungen sind nicht zur Veröffentlichung freigegeben.
+
+## 26.12.2026 · Automatische Sicherung von Diagnoseterminen
+
+Ausgangspunkt war der zusammengeführte Stand `f0fb2b3`. Die neue Automatik löst die manuelle Speicherpflicht aus dem vorigen Abschnitt ab. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [Hinweise zur lokalen Datenbank](HISTORY.md) sind aktualisiert.
+
+- Änderungen eines Termins werden direkt zur Speicherung vorgemerkt. Die Warteschlange fasst aufeinanderfolgende Änderungen desselben Termins zusammen. Die App schreibt die Stände im Hintergrund nacheinander über die vorhandene SQLite-Transaktion mit Versionsprüfung. Bei Eingaben während eines Schreibvorgangs bleibt der neuere Stand vorgemerkt. Es gibt keinen periodischen Speicherzeitgeber, kein neues Datenbankschema und keine neue Paketabhängigkeit.
+- Die Automatik erfasst bearbeitete Entwürfe mit und ohne Profil sowie in den Termin übernommene Befunde. Während einer laufenden Hardwareoperation geänderte Felder werden nach deren Ende zur Speicherung vorgemerkt. Unberührte leere Termine erzeugen keinen Eintrag. Der manuelle Befehl bleibt für eine ausdrückliche Speicherung und zum erneuten Versuch erhalten. Die App zeigt Speicherfehler auf allen Seiten an.
+- Beim Schließen wartet das Fenster auf ausstehende Änderungen aller geöffneten Termine. Der Schutz laufender Hardwarevorgänge bleibt vorrangig. Wenn Änderungen nicht gespeichert werden können, kann man zum Bearbeiten zurückkehren oder sie ausdrücklich verwerfen. Ein Neustart übernimmt keine Gerätefreigaben.
+
+### Nachweise unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info` und `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, sieben Projekte einschließlich transitiver Pakete überprüft. |
+| Erster Prüflauf | Eine gleichzeitig verwendete Test-DLL verursachte eine Kopierwarnung. Beim Start des C#-Runners fehlte anschließend `OBDetektiv.Core`. Der erste Lauf scheiterte. Die UI wurde separat mit `--artifacts-path` gebaut und geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Wiederholung im Projektverzeichnis mit Exit 0. 139 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen, 2.384 bestandene C#-Prüfungen und 102 bestandene UI-Prüfungen ohne Bindungsfehler. Private Protokolle blieben außerhalb des Repositories. |
+| `dotnet test OBDetektiv.slnx -c Release --no-build` | Beide Programme bestanden erneut mit 2.384 und 102 Prüfungen. |
+| Gleichzeitige Eingaben | Ein Test hielt den ersten Schreibvorgang gezielt an und fügte zwei weitere Änderungen hinzu. Der erste Abschluss ließ den Termin als geändert markiert. Stand 2 enthielt die letzte Eingabe. |
+| Neustart und Fehlerfall | Die Stufen `create`, `resume`, `verify`, `interrupt` und `recover` verwenden getrennte Prozesse und einen privaten Testordner. Sie prüfen den Profilwechsel unmittelbar vor dem Schließen, vollständig getrennte Entwürfe, den Prozessausstieg ohne Fensterabschluss, das erneute Öffnen sowie eine absichtlich ungültige Eingabe mit Rückkehr zum Bearbeiten und erfolgreicher Korrektur. |
+| Erzwungener Prozessabbruch | Ein zusätzlicher Test startete einen eigenen Avalonia-Prozess mit synthetischen Daten und beendete ihn direkt nach dem Speichersignal von außen. Beim anschließenden CLI-Abruf waren die Notizen vorhanden, zehn Messrahmen und 151 Batterie-Messpunkte erhalten und der unzugeordnete Termin abrufbar. Die SQLite-Prüfungen `integrity_check` und `foreign_key_check` meldeten keine Fehler. |
+| Windows-EXE | Separates `OBDETEKTIV_DATA_ROOT`, reagierendes Hauptfenster mit Handle, regulär geschlossen, Exit 0 und stderr leer. |
+| `python tools/verify_source.py` und `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 167 Befehle, 65 Klickhandler und 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Bei abruptem Abbruch bleibt die letzte abgeschlossene Transaktion erhalten. Noch ausstehende Eingaben und vom Worker noch nicht übernommene Messungen können fehlen. Die lokale Datenbank und Sicherungen bleiben unverschlüsselt. Damit gilt die bisherige Umstellung auf Schema 3 schon bei der ersten automatischen Speicherung. Für die manuelle Windows-Abnahme die aktualisierten Schritte 12a und 12b im [Klicktest](WINDOWS-KLICKTEST.md) verwenden. Keine reale Verbindung oder Fahrzeugabfrage und keine Veröffentlichung.
+
+## 26. Dezember 2026 · Lokale Offline-Prüfung nach der automatischen Terminspeicherung
+
+Auf dem isolierten Ausgangsstand `f0fb2b3` wurden mit Coverlet 14.021 von 16.983 Zeilen und 12.910 von 19.095 Verzweigungen erreicht. In die abschließende Prüfung sind auch die lokalen Terminänderungen `02b7533` eingegangen. Geprüfter lokaler Stand ist `2088749`. Alle folgenden Änderungen bleiben lokal. Die vorhandene [Windows-Vorschau 7](WINDOWS-PREVIEW-7-REVIEW.md) basiert auf `d1eeead` und enthält sie nicht.
+
+### Befunde und Korrekturen
+
+- Eine Löschbestätigung im Verlauf verfällt beim Auswahlwechsel. Der ZIP-Export löscht das gewählte Ziel nicht mehr vor der Prüfung. Werkstattbericht und Messwertanalyse nutzen dieselbe Regel für neue Dateien wie die übrigen Berichte.
+- Simulierte ELM-Fehler sind auch im Quellenfeld als Simulation erkennbar. Batteriereihen ohne Anfangswert in den ersten zwei Sekunden, mit nicht endlichen Werten oder rückläufigen Zeiten liefern keinen Spannungsbefund. Die Auswertung nutzt dieselbe Messwertberechnung wie der Verlauf.
+- Das Dezimalzeichen der relativen CSV-Zeit wird auch bei ganzzahligen Messwerten berücksichtigt. Eine Mischung aus Punkt und Komma bleibt zur Prüfung offen. ISO-Zeitstempel beeinflussen diese Auswahl nicht.
+- Die CLI erzeugt leere Referenzvorlagen für alle drei zugelassenen Werkzeugnamen. Die Importprüfung verweigert weiterhin eine Vorlage ohne dokumentierte Aufnahmezeit. Bei umgeleiteter CLI-Hilfe wird die Ausgabe unabhängig von der Windows-Konsolencodierung als UTF-8 geschrieben.
+
+### Prüfläufe auf Windows
+
+- `dotnet --info` wählte SDK 10.0.116. `tools/check-nuget.ps1` meldete bei sieben Projekten keinen offenen Paketbefund. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror` bestand ohne Warnungen.
+- `./validate-offline.ps1` lief mit 139 Prozessprüfungen einschließlich der erwarteten Ablehnungen und der fünf Neustartstufen durch. Die abschließende CLI-Abdeckungsmessung bestand mit `-NoBuild` und 137 Prozessprüfungen. Restore und Build erfolgten vorher separat, damit die Instrumentierung erhalten blieb. [Befehle und Umfang](DEVELOPMENT-CHECKS.md).
+- `dotnet test OBDetektiv.slnx -c Release --no-build -m:2` bestand mit 2.648 C#-Prüfungen und 560 Oberflächenprüfungen. Mit `--shots` entstanden 67 lokale Fensteraufnahmen. Die einfache und die Expertenansicht wurden auf Deutsch im dunklen und auf Englisch im hellen Design durchlaufen. Die Spracheinstellung betrifft die Navigation und die Kopfzeile. Diagnoseinhalte bleiben deutsch.
+- `tools/check_cli_boundaries.py` bestand mit 211 Prozessprüfungen, darunter die Verweigerung identischer Aufnahmen als Reparaturvergleich und unveränderte Exportziele nach einem zweiten Schreibversuch. `tools/check_cli_examples.py` bestand mit 70 synthetischen Beispielen.
+- Die aktuelle Windows-EXE öffnete mit jeweils leerem Testprofil ein reagierendes Hauptfenster. Bei zwei Größen mit 1.064 × 701 und 1.364 × 861 Pixeln meldete die Windows-Oberflächenautomatisierung je acht Reiter. Alle vier Prozesse schlossen regulär mit Exitcode 0 und leerem Fehlerkanal. Bis zum reagierenden Fenster vergingen unter parallelen Tests 15,70 s, danach 7,30 s, 6,59 s und 6,65 s. Im letzten Lauf benötigte der Starter 56 ms, der Prozess rund 6,66 CPU-Sekunden. Die systemweite CPU-Auslastung lag vor und nach diesem Lauf bei 71 und 100 %. Das Ziel unter fünf Sekunden aus dem [Klicktest](WINDOWS-KLICKTEST.md) bleibt hier offen. Der Lauf prüft keine DPI-Darstellung und ersetzt keine Sichtprüfung.
+- `py -3.12 -B` mit `check_docs.py`, `verify_source.py`, den SQLite- und Modellreferenzen, `test_audit_native.py` und `test_distribution.py` bestand. Die Python-Referenzen bleiben von den C#-Prüfungen getrennt.
+- `git fsck --connectivity-only --no-dangling` und `tools/check_source_history.py` liefen lokal. Beim Stand `2088749` wurden 201 Commits und 2.562 verschiedene Dateiinhalte geprüft. Die 13 ursprünglichen VIN-Treffer gehörten zur gleichen synthetischen Testkennung in zwei Testdateien. Nur dort wird diese Kennung toleriert. Der Scan erkennt ausgewählte Indikatoren. Er kann die unabhängige Entstehung der Implementierung nicht beweisen.
+
+### Ausgeführter Produktcode
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 8.745 / 9.053 (96,60 %) | 10.027 / 12.378 (81,01 %) |
+| History | 350 / 359 (97,49 %) | 232 / 306 (75,82 %) |
+| Desktop | 5.107 / 5.899 (86,57 %) | 2.300 / 3.972 (57,91 %) |
+| J2534 | 1.529 / 1.772 (86,29 %) | 1.841 / 2.491 (73,91 %) |
+| Vier Hauptmodule | 15.731 / 17.083 (92,09 %) | 14.400 / 19.147 (75,21 %) |
+| CLI | 758 / 966 (78,47 %) | 1.268 / 1.928 (65,77 %) |
+| Produktcode einschließlich CLI | 16.489 / 18.049 (91,36 %) | 15.668 / 21.075 (74,34 %) |
+
+Die vier Hauptmodule wurden mit `tools/check-coverage.ps1` einschließlich der fünf separaten Terminprozesse gemessen. Die CLI-Zeile kommt aus `tools/check-cli-coverage.ps1`, das nur die CLI-Assembly instrumentiert. Die Gesamtwerte sind aus den LCOV-Zählern beider Läufe berechnet und auf zwei Nachkommastellen gerundet. Auch generierter Code und Hardwarepfade zählen mit. Für 341 nicht ausgeführte Verzweigungen liefern die LCOV-Dateien nur die Summen pro Datei, keine Zeilennummern. Die Messung belegt ausgeführten Code, keine fachliche Vollständigkeit. Offen sind insbesondere native Treiberaufrufe und Geräteabbrüche, Windows-Porterkennung, seltene Fehler beim Dateizugriff und alternative Bedienfolgen.
+
+### Freigabegrenzen
+
+Das zusätzliche CycloneDX-Inventar für das unveränderte ZIP wurde zweimal bytegleich erzeugt. SHA-256 der lokalen Inventardatei ist `f556724c09719d8f1613ef65985cc06e48ecfded507ff1ca9e84ca50da9a07de`. Der [Prüfbericht](WINDOWS-PREVIEW-7-REVIEW.md) trennt die automatisierte Sandbox-Prüfung von der persönlichen Abnahme. Unabhängige Herkunfts-, Lizenz- und Datenschutzprüfung, endgültige native Zuordnung und belastbare [Protokollquellen](OFFENE-PUNKTE.md) bleiben offen. Keine Treiber- oder Fahrzeugverbindung, keine Live-Freigabe, kein Push und keine Änderung an Release oder Entwurf.
+
+## 26.12.2026 · Letzten Diagnosetermin nach einem Abbruch anbieten
+
+Ausgangspunkt war der lokale Stand `d79acfc`. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [Hinweise zur lokalen Datenhaltung](HISTORY.md) sind aktualisiert.
+
+- Nach einem unerwarteten Ende bietet das Hauptfenster den letzten aktiven gespeicherten Termin mit Profil, Kurz-ID und Speicherzeit an. Das gilt auch für unzugeordnete Termine und ältere Termine, die nur geöffnet wurden. Erst **Wiederherstellen** lädt und prüft den gespeicherten Inhalt. Danach wechselt die App zum passenden Profil und zu **Berichte & Replay**. **Überspringen** lässt den Termin unverändert.
+- Pro Fenster mit einem gespeicherten Termin gibt es im lokalen Datenordner unter `visit-recovery` eine exklusiv geöffnete 32-Byte-Datei. Sie enthält nur die IDs von Termin und Profil. Eine leere Profil-ID steht für den unzugeordneten Bestand. Andere laufende Fenster sind durch die Sperre ausgeschlossen. Erst das abgeschlossene Schließen entfernt die aktive Markierung. Datenbankformat, Sicherungen und das gesonderte Verfahren für Diagnoseakten bleiben unverändert.
+- Bei der Wiederaufnahme gelten dieselben Regeln für historische Beobachtungen und die Trennung von Hardwarefreigaben wie beim manuellen Öffnen. Keine neuen Abhängigkeiten, keine automatische Geräteverbindung und keine Wiederholung von Abfragen.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, sieben Projekte einschließlich transitiver Pakete überprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | 143 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build mit 0 Fehlern und 0 Warnungen. 2.648 bestandene C#-Prüfungen und 561 bestandene UI-Prüfungen ohne Bindungsfehler. Private Protokolle außerhalb des Repositories. |
+| Neun getrennte Terminprozesse | Abrupter Ausstieg nach dem Speichern und nach dem erneuten Öffnen eines älteren Profiltermins. Angebot sowohl mit als auch ohne Profil geprüft. Bestätigung, Überspringen, manuelles Öffnen, unveränderte Revision und Ausbleiben des Hinweises nach regulärem Schließen bestanden. Die UI-Suite prüfte zusätzlich verkürzte Markierungen, falsche Profile und fehlende Termine. |
+| Zusätzlicher Fenstertest | Ein isolierter Avalonia-Test zeigte die Schaltflächen bei 1040 × 760 im dunklen und 900 × 650 im hellen Design. Ein simulierter Mausklick öffnete den erwarteten Termin einschließlich der Notiz. Die Windows-EXE übernahm in einem separaten Test die Dateisperre, reagierte, schloss regulär mit Exit 0 und leerem stderr. Der Startverweis war danach entfernt, der Datenbankstand unverändert. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden, 19 Seiten, 169 Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Das Angebot setzt einen erfolgreich gespeicherten Termin und eine lesbare Markierung voraus. Es kann nur den letzten abgeschlossenen SQLite-Stand öffnen. Ein harter Abbruch während der Eingabe oder Aufnahme kann noch ungesicherte Änderungen betreffen. Das Verfahren erkennt ein unerwartetes Ende ohne regulären Fensterabschluss und ermittelt keine Absturzursache. Für die persönliche Abnahme sind die Schritte 12c und 12d im [Windows-Klicktest](WINDOWS-KLICKTEST.md) ergänzt. Kein Zugriff auf reale Treiber, Ports, Adapter oder Fahrzeug, kein Push oder Release.
+
+## 26. Dezember 2026 · Desktopstart und zusätzliche Verzweigungen
+
+Stand `fc2ccb7`, lokal auf Windows x64, .NET SDK 10.0.116. Der lokale Stand für die Wiederaufnahme eines abgebrochenen Termins ist enthalten. Kein Zugriff auf Treiber, Ports, Adapter oder Fahrzeug. Die Preview wurde weder neu gepackt noch veröffentlicht.
+
+### Zeit bis zum bedienbaren Fenster
+
+Der Desktop baut beim Öffnen die Übersicht auf. Die übrigen 18 Seiten entstehen beim ersten Aufruf und bleiben für weitere Besuche erhalten. Die UI-Prüfung deckt auch das Zurückkehren, den Scrollzustand und Sprünge zu Abschnitten ab. Unter Windows hebt der Desktop für erste Layout- und Zeichenaufträge die eigene normale Prozesspriorität kurz auf `AboveNormal` an. Beim ersten Leerlauf nach dem Laden setzt er sie zurück. Als Rückfall dient ein Fünf-Sekunden-Timer. Andere Prozesse und abweichende Prioritäten bleiben unverändert.
+
+Für die [Messung](DEVELOPMENT-CHECKS.md#windows-x64-startup) wurde der lokale ReadyToRun-Build mit `.\start.ps1 -Prepare` erstellt. `.\tools\measure-startup.ps1 -Runs 5` startete die EXE mit jeweils leerem, isoliertem Profil. Gemessen wurde ab Prozessstart bis zur Antwort des Hauptfensters und bis Windows UI Automation die acht Standardreiter und die aktivierte erste Seite erkannte.
+
+| Start | Fenster reagiert | Navigation erkannt | Fenster unter hoher Last | Navigation unter hoher Last |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.238 ms | 1.902 ms | 3.722 ms | 4.573 ms |
+| 2 | 1.293 ms | 1.585 ms | 2.974 ms | 3.682 ms |
+| 3 | 1.317 ms | 1.679 ms | 2.823 ms | 3.305 ms |
+| 4 | 1.660 ms | 2.065 ms | 2.959 ms | 3.560 ms |
+| 5 | 1.716 ms | 2.235 ms | 2.667 ms | 3.237 ms |
+| Median | 1.317 ms | 1.902 ms | 2.959 ms | 3.560 ms |
+
+Alle zehn Direktstarts der beiden Reihen lagen unter fünf Sekunden. Jedes Mal war die Priorität wieder `Normal`, der Exitcode 0 und die Fehlerausgabe leer. Die CPU-Auslastung vor und nach den Reihen lag bei 30 % und 57 % bzw. bei 100 % und 74 %. Die Reihe unter hoher Last lief vor der letzten Änderung der Verzeichnissuche im Startskript, mit demselben Desktopquellcode. Eine frühere Messreihe mit demselben Startcode vor der Korrektur der Historie ergab maximal 3.806 ms und 4.813 ms. In Vorversuchen unter hoher Last überschritt ein früherer Stand auch das Zeitlimit beim Beenden. Betriebssystem- und Dateicaches wurden zwischen Starts nicht geleert. Ein Start nach Rechnerneustart, große Datenbestände und die erste Nutzung eines nachgeladenen Reiters sind hier nicht gemessen.
+
+Zwei weitere Einzelstarts verwendeten die synthetischen Daten der UI-Neustartprüfung. Mit gespeicherten Terminen reagierte das Fenster nach 2.652 ms und die Navigation war nach 3.304 ms erkennbar. Nach einem simulierten Abbruch mit Profil waren es 1.554 und 1.948 ms. Die Schaltfläche „Überspringen“ des Wiederherstellungshinweises war nach 1.974 ms erreichbar. Die Zeit bis zum vollständigen Öffnen des wiederhergestellten Termins wurde nicht gemessen.
+
+Für den Direktstart unter Windows x64 liegt die vorbereitete Version unter `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe`. Der Aufruf über eine neu gestartete PowerShell samt Skript und Quellprüfung brauchte bei geringerer Last 2.926, 3.355 und 2.863 ms bis zum reagierenden Fenster. Unter hoher Last brauchte er vor bzw. nach der Änderung der Verzeichnissuche 6,57 bzw. 10,15 Sekunden. Die CPU-Last war unterschiedlich. Dieser Weg bleibt unter Last über der Zielzeit. Alle fünf Skriptstarts wählten die vorbereitete EXE und schlossen mit Exitcode 0. Eine getrennte Prüfung mit temporären Dateien bestätigte Änderungen, neue und entfernte Dateien, unverändert wiederhergestellte Inhalte, zentrale Paketversionen und die Ausnahme für `bin` und `obj`.
+
+### Offline-Prüfungen und Korrekturen
+
+- `dotnet build OBDetektiv.slnx -c Release -warnaserror -m:3` ohne Warnungen und Fehler. Im abschließenden Lauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestanden alle 141 Prozessprüfungen einschließlich der vorgesehenen Ablehnungen. Die enthaltenen Tests meldeten 3.737 bestandene C#-Prüfungen und 703 bestandene UI-Prüfungen ohne Bindungsfehler. Alle fünf simulierten Szenarien von `history-lab suite` bestanden. Die Abdeckungsmessung enthält zusätzlich neun Prozesse der Terminwiederaufnahme.
+- Vier neue Prüfungen zeigten, dass der Wechsel des ELM-Anschlusses Freigaben stehen lassen konnte. Wechsel und Abwahl verwerfen jetzt auch die Zustimmungen für Live-Werte, Batterie und Fahrzeugdaten. Die Überprüfung verwendet ausschließlich künstliche Auswahldaten.
+- Bei fehlendem aktuellem Status bleibt der Zustand der Motorkontrollleuchte unbekannt, auch wenn sie zuvor an war. Ein gesättigter Zähler begründet keinen Widerspruch zum Kilometerstand. Geprüft sind auch Grenzen bei Trendwerten, lückenhafte Selbsttests und die Richtung von Referenzänderungen in Diagnoseakten.
+- Weitere Prüfungen betreffen Bitmasken, fehlerhafte gespeicherte Beobachtungen, Signalphasen, abgebrochene synthetische Antworten, Standtests, CSV-Import, Änderungen an der Zuordnung, Abbruch und den Schutz vorhandener Dateien.
+
+### Gemessene Abdeckung
+
+Die Werte beruhen auf den Trefferzahlen aus `tools/check-coverage.ps1` und `tools/check-cli-coverage.ps1`. Das CLI-Modul wurde auf `0afbe39` separat gemessen. CLI-Quellen und die beiden Python-Tests dafür sind bis `fc2ccb7` unverändert. Der separate Lauf umfasste 330 CLI-Grenzprüfungen, 70 Beispiele und die Offline-Validierung. Die Summen zählen alle gemessenen Stellen der fünf Module jeweils einmal. Bei 342 der offenen Verzweigungen liefert LCOV keine einzelne Zeilenzuordnung. Es wurden keine ungetesteten Produktbereiche aus der Messung entfernt.
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 8.802 / 9.060 (97,15 %) | 10.526 / 12.396 (84,91 %) |
+| History | 350 / 359 (97,49 %) | 232 / 306 (75,82 %) |
+| Desktop | 5.298 / 6.085 (87,07 %) | 2.468 / 4.068 (60,67 %) |
+| J2534 | 1.531 / 1.772 (86,40 %) | 1.863 / 2.491 (74,79 %) |
+| Vier Hauptmodule | 15.981 / 17.276 (92,50 %) | 15.089 / 19.261 (78,34 %) |
+| CLI | 773 / 966 (80,02 %) | 1.453 / 1.928 (75,36 %) |
+| Produktcode einschließlich CLI | 16.754 / 18.242 (91,84 %) | 16.542 / 21.189 (78,07 %) |
+
+Gegenüber `d79acfc` stieg die Zeilenabdeckung von 91,36 % auf 91,84 % und die Zweigabdeckung von 74,34 % auf 78,07 %. Die Zahl nicht durchlaufener Zweige sank von 5.407 auf 4.647. Die Angabe schließt auch Pfade ein, die ohne echte Hardware offen bleiben. Weitere Lücken liegen in alternativen Dialogabläufen, Datei- und Abbruchfehlern, defensiven Prüfungen sowie der Windows-Prozessinitialisierung. Die separate Zeitmessung instrumentiert den Desktop nicht. Die Ergebnisse sind kein Nachweis für eine Fahrt, einen realen Adapter oder eine Freigabe.
+
+## 27.12.2026 · Versionshistorie für Diagnosetermine
+
+Ausgangspunkt war der lokale Stand `b8abffc`. Die [Anleitung zur Wiederherstellung](TERMINE-UND-NACHPRUEFUNG.md) beschreibt den Ablauf und die [Speicherdokumentation](HISTORY.md) die CLI-Befehle und die Datenbank.
+
+- **Berichte & Replay** bietet für den geöffneten Termin eine Liste früherer Speicherstände an. Die Auswahl lädt eine Vorschau mit Notizen und Angaben zu den Befunden. Die Bestätigung übernimmt die vollständige Fassung als neuen Stand. Der vorherige Stand bleibt auswählbar. Termin-ID, Profil, Beginn, Herkunft und Erfassungszeiten bleiben erhalten. Die App übernimmt keine Freigaben oder Geräteverbindungen.
+- SQLite wechselt beim nächsten Speichern eines Termins in derselben Transaktion auf Schema 4. Das Lesen ändert das Schema nicht. Version 3 liefert den zuletzt vorhandenen Stand, auch wenn seine Nummer größer als eins ist. Bereits überschriebene Daten fehlen weiterhin. Ältere Programme bis Schema 3 können die aktualisierte Datenbank nicht öffnen. Vor dem Umstieg ist eine private Sicherung sinnvoll.
+- Die aktuelle Fassung bleibt eigenständig lesbar. Das Archiv teilt unveränderte Blöcke innerhalb eines Termins und prüft beim Laden Größe, Prüfsumme, Profil und Inhalt. Die CLI unterstützt `history visit-versions`, `history visit-summary` mit optionaler Standnummer und `history restore-visit` mit erwarteter aktueller Revision und Bestätigung. Beim Löschen eines Termins werden nach der Sicherung alle zugehörigen Versionen und Blöcke entfernt. Keine neue Abhängigkeit.
+
+### Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. Der Offline-Lauf vor der Erweiterung war erfolgreich. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Release-Build ohne Fehler oder Warnungen. Im ersten Lauf nach der Erweiterung schlug die bestehende Prüfung „ELM handshake rejected by J2534-only fixture“ fehl. Ursache nicht belegt. Die Prüfung und ihre Zeitgrenzen blieben unverändert. |
+| UI-Tests und `dotnet build tests/OBDetektiv.UiSmoke -c Release --no-restore --no-dependencies` | In der Entwicklung meldete die Oberfläche beim Schließen der Historie leere Bindungsziele. Die Anzeige verwendet nun eine eigene Datenvorlage. Die Prüfung der Schaltfläche verwendet den visuellen Baum, weil der logische Baum den Eintrag mehrfach enthielt. Testprojekt ohne Fehler und Warnungen gebaut. |
+| `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` | Exit 0 mit 149 protokollierten Schritten einschließlich erwarteter Ablehnungen. Die zuvor fehlgeschlagene ELM-Statusprüfung war erfolgreich. 3.750 C#-Prüfungen und 703 UI-Prüfungen bestanden, keine Bindungsfehler. Alle elf Terminprozesse bestanden. Die CLI stellte Stand 1 als Stand 4 wieder her. Stand 3 war danach unverändert lesbar. Fehlende Bestätigung und eine veraltete Standnummer wurden abgewiesen. |
+| SQLite-Prüfung mit synthetischen Testdaten | Schema 4, `quick_check` meldete `ok`, `foreign_key_check` keine Treffer. Zehn archivierte Fassungen mit zusammen 93.765 Byte Nutzdaten belegten 62.471 Byte in den gespeicherten Blöcken und 640 Byte in den Blocklisten. Diese Werte betreffen die Testdaten und schließen weitere Metadaten und den SQLite-Verwaltungsaufwand aus. |
+| Zusätzlicher Fenstertest | Ein isolierter Avalonia-Test öffnete die Versionshistorie per Mausklick. Vorschau im dunklen Design bei 1190 × 980 und im hellen Design bei 900 × 650 geprüft. Ein weiterer Mausklick stellte die erste Notiz wieder her. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1` und `-Runs 2` | Die Windows-EXE reagierte, die acht Standardregister waren verfügbar und der Prozess schloss regulär. Im Einzellauf während paralleler Tests brauchte das Fenster 34,214 s und die Navigation 36,539 s. In zwei weiteren Läufen nach Ende der Testsuite lagen die Fensterzeiten bei 9,679 und 10,521 s, die Navigationszeiten bei 13,260 und 13,112 s. Das Fünf-Sekunden-Ziel wurde in diesen Läufen verfehlt. Gemessen wurde der reguläre Build mit leerem Profil. Ein ursächlicher Zusammenhang mit der Versionshistorie ist daraus nicht ableitbar. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden. 19 Seiten, 170 direkt gebundene Befehle, 65 Klickhandler, 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Es bleiben alle abgeschlossenen Stände bis zum Löschen des Termins erhalten. Auch frühere Notizen und Sicherungen bleiben privat und unverschlüsselt. Tastatureingaben können in einer Speicherung zusammengefasst werden. Die nächsten sinnvollen Prüfungen sind die persönliche Abnahme nach [12e und 12f](WINDOWS-KLICKTEST.md), eine Messung mit langer Historie und die Wiederholung der Startmessung auf einem unbelasteten Rechner. Keine realen Treiber, Ports, Adapter oder Fahrzeuge angesprochen. Kein Push oder Release.
+
+## 27.12.2026 · Zwei gespeicherte Stände eines Diagnosetermins vergleichen
+
+Die Arbeit begann auf `beed049`. Der reguläre Windows-Build enthält auch die zwischenzeitlich lokal zusammengeführten Prüfungen aus `d6aa281`. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [CLI-Dokumentation](HISTORY.md) sind aktualisiert.
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** steht der gewählte frühere Stand einem neueren gegenüber. Voreingestellt ist der aktuelle Stand. Auch zwei archivierte Fassungen sind wählbar. Die Tabelle zeigt nur Unterschiede. Sind die Inhalte gleich, meldet sie das ausdrücklich. Der Vergleich lässt den geöffneten Termin und die Datenbank unverändert.
+- Die eigene Avalonia-Ansicht und die CLI verwenden dieselbe Vergleichslogik im Core. Der Speicher liest beide konkreten Standnummern mit der bestehenden Profil- und Inhaltsprüfung. Pro geöffneter Versionshistorie läuft höchstens ein Lesevorgang für Vorschau oder Vergleich. Beim schnellen Auswahlwechsel werden überholte Anfragen vor dem Lesen übersprungen und verspätete Ergebnisse ignoriert. Vergleichen und Wiederherstellen sind getrennte Bedienvorgänge.
+- Der Vergleich berücksichtigt Notizen, Fahrzeugtext, Bedingungen, Erfassungskontexte, Fehlerspeicher, Leseversuche, Messreihen, Szenario-Codes, Fahrzeugdaten und Spannungskurven. Fehlender Befund, nicht gelesene Liste und positive leere Antwort bleiben getrennt. Lange Texte werden nach der VIN-Maskierung rund um die erste Abweichung gekürzt. `history compare-visit` liefert die geänderten Felder, mit `--details` auch potenziell private Inhalte. Keine neue Abhängigkeit oder Schemamigration.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 155 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 4.863 C#-Prüfungen, 1.196 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Die CLI erkannte zwischen Stand 1 und 2 ausschließlich die geänderte Notiz, zwischen Stand 1 und 4 keine Inhaltsänderung. |
+| Abschließende UI-Prüfung | Nach der Begrenzung gleichzeitiger Lesevorgänge erneut `dotnet build tests/OBDetektiv.UiSmoke -c Release --no-restore -m:1` ohne Warnungen und Fehler ausgeführt. Beide Prozesse `versions` und `version-restart` mit isolierter Kopie der Testdaten und die gesamte UI-Suite mit 1.196 Prüfungen erneut bestanden. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1` | Im einzelnen Starttest mit leerem Profil reagierte das Windows-Fenster nach 19,643 s. Die Navigation war nach 21,774 s verfügbar. Das Programm schloss regulär. Das Fünf-Sekunden-Ziel wurde erneut verfehlt. Der Test öffnet die Versionshistorie nicht. |
+| Gezielte Regressionstests | Zwei archivierte Stände, aktueller Stand, identische Inhalte nach Wiederherstellung, falsches Profil, ungültige Reihenfolge, beschädigter Speicherstand, gleich lange Messreihen mit anderen Werten, leere und nicht gelesene Fehlerlisten, VIN-Maskierung, schneller Auswahlwechsel und Schutz vor ungewolltem Wiederherstellen. |
+| Große Messreihen | Zwei archivierte synthetische Fassungen mit jeweils 3.600 Messrahmen, erster Stand 3.088.882 Byte. Die geänderte Notiz und genau ein abweichender Wert im letzten Rahmen wurden erkannt. Ein einzelner Vergleich beider Stände einschließlich Laden dauerte unter paralleler Testlast 4.488 ms. Der aktuelle dritte Stand blieb erhalten. Diese Messung ist keine allgemeine Laufzeitgarantie. |
+| Visueller Avalonia-Test mit isolierten Beispieldaten | Per Mausklick drei Unterschiede bei Notizen, Außentemperatur und Bedingungen angezeigt. Dunkles Design bei 1210 × 1020 und helles Design bei 900 × 650 geprüft. Die geöffnete Notiz blieb unverändert. Nach dem Zurückschalten zur Vorschau war die Wiederherstellung erfolgreich. |
+| `python tools/verify_source.py`, `git diff --check` | Statische Quellprüfung bestanden. 19 Seiten, 170 direkt gebundene Befehle im Hauptfenster, 65 Klickhandler und 31 JSON-Beispiele. Keine Leerraumfehler. |
+
+### Grenzen und nächster Schritt
+
+Der Vergleich zeigt Änderungen am gespeicherten Inhalt. Er ordnet Messwerte nach ihrer Position im jeweiligen Datensatz und fasst längere Reihen mit einem Beispiel zusammen. Eine zeitliche Zuordnung unabhängiger Messungen oder eine Aussage zum Reparaturerfolg lässt sich daraus nicht ableiten. Für die persönliche Abnahme ist der [Windows-Klicktest 12g](WINDOWS-KLICKTEST.md) ergänzt. Ein Vergleich längerer privater Aufzeichnungen steht aus. Keine reale Treiber- oder Fahrzeugverbindung, keine Veröffentlichung.
+
+## 27.12.2026 · Alle Abweichungen in Messreihen
+
+Im [Standvergleich](TERMINE-UND-NACHPRUEFUNG.md) öffnet **Messdetails** die vollständige Liste der Abweichungen. Die Übersicht bleibt kompakt. Die Detailansicht unterstützt Filter, Vor- und Zurückblättern sowie die direkte Wahl einer Seite. Beim Wechsel der Messgröße beginnt die Auswahl auf Seite 1. Die ursprünglichen Rahmennummern bleiben erhalten.
+
+- Der Core vergleicht Messrahmen nach Position und die enthaltenen Messgrößen nach Kennung. Eine geänderte Rahmenzeit erscheint einmal. Einheit, Qualität und vorhandene Antwortzeiten begleiten die Messwerte. Fehlender Rahmen, fehlende Messgröße, Messung ohne Zahlenwert und gemessene Null sind getrennt erkennbar. Auch Spannungskurven, Fahrzeugwerte, Freeze Frames, Monitore und Bordtests lassen sich einzeln prüfen.
+- Der Vergleich liest zwei geprüfte Stände einmal ein und merkt sich die Abweichungen. Die Ansicht formatiert jeweils bis zu 20 Einträge. Blättern und Filtern benötigen keinen weiteren Datenbankzugriff. Die [CLI](HISTORY.md) bietet mit `history compare-visit PROFILE VISIT_ID EARLIER LATER --series PAGE` dieselben Seiten. Ausgabe und Daten bleiben lokal. Keine neue Abhängigkeit oder Änderung des Speicherformats.
+- Beim Klicktest blieb der vorherige Termin nach dem Öffnen im Auswahlfeld sichtbar, obwohl der Vergleich bereits zum neuen Termin gehörte. Beim Ersetzen der Liste löst die Oberfläche die bisherige Auswahl und zeigt dann den aktiven Termin an. Ein Regressionstest prüft die Zuordnung.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64, sieben Projekte mit transitiven Abhängigkeiten geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Exit 0. 159 protokollierte Schritte einschließlich vorgesehener Ablehnungen. Release-Build ohne Warnungen und Fehler. 4.978 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Die CLI erkannte 20 Messabweichungen zwischen Stand 1 und 3 und keine bei reiner Notizänderung. Seite 0 und eine Seite außerhalb des Ergebnisses wurden abgelehnt. |
+| Abschließende Prüfungen nach Anpassung von Zeitformat und Terminauswahl | `dotnet build OBDetektiv.slnx -c Release --no-restore -m:1` ohne Fehler und Warnungen. C#-Prüfungen, elf Neustartprozesse und CLI-Seite mit 20 Unterschieden erneut bestanden. Beim separaten UI-Lauf aus einem temporären Ausgabeverzeichnis fehlten die relativ zum Build-Verzeichnis gesuchten Beispiele. Mit `dotnet run --project tests/OBDetektiv.UiSmoke -c Release --no-build` aus der regulären Projektstruktur bestanden alle 1.218 Prüfungen ohne Bindungsfehler. |
+| Belastungstest über SQLite | Zwei archivierte synthetische Aufzeichnungen mit jeweils 3.600 Rahmen und acht geänderten Werten pro Rahmen. Alle 28.800 Abweichungen auf 1.440 Seiten in der erwarteten Reihenfolge überprüft, einschließlich der letzten gefilterten Drehzahl auf Seite 180. Der dritte Stand blieb unverändert. Unter paralleler Last benötigte ein Durchlauf einschließlich Laden 5.577 ms bis zur ersten Seite und weitere 3.913 ms für die Prüfung aller Zeilen im Core. Keine allgemeine Laufzeitgarantie. |
+| Gerenderter Avalonia-Klicktest mit Beispieldaten | Termin öffnen, neuen Termin anlegen, zurückwechseln, 60 Messabweichungen anzeigen, blättern und 30 Drehzahlwerte filtern. Nach dem Seitenwechsel steht die Liste wieder oben. Die Rückkehr zur Übersicht und zur Vorschau änderte den Stand nicht. Dunkles Design bei 1250 × 1150 und helles Design bei 900 × 650 geprüft. |
+| `pwsh -NoProfile -File ./tools/measure-startup.ps1 -RegularBuild -Runs 1 -Verbose` | Unter paralleler Last reagierte das Fenster nach 41,335 s, die Navigation nach 47,279 s. Nach dem Abschluss der parallelen Prüfungen waren es 9,229 s und 10,816 s. Beide Starts mit leerem Profil und regulärem Ende. Das Fünf-Sekunden-Ziel bleibt offen. Der Starttest öffnet die Versionshistorie nicht. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quellprüfung, Dokumentationsprüfung und Leerraumprüfung bestanden. |
+
+### Grenzen und nächster Schritt
+
+Es findet keine zeitliche Synchronisierung verschiedener Aufnahmen statt. Gleiche Positionen können verschiedene Betriebszustände zeigen. Die persönliche Abnahme mit privaten Daten nach [Windows-Klicktest 12h](WINDOWS-KLICKTEST.md) bleibt offen. Ausschließlich offline geprüft, ohne Treiber-, Adapter- oder Fahrzeugzugriff. Keine Veröffentlichung.
+
+## 27. Dezember 2026 · Erweiterte Offline-Prüfung der Verzweigungen
+
+### Geprüfter Umfang
+
+- Produktcode `f463c83` mit Terminversionen und Terminvergleich. Die C#- und UI-Suiten liefen auf `cb4f1e8` mit identischen Produktquellen. Die ergänzenden Testfälle vergleichen unter anderem fehlende und hinzugekommene Beobachtungen in beiden Richtungen. Auswertungen beziehen sich auf die genannten Stände, spätere parallele Arbeiten an Reihendetails gehören nicht zu dieser Messung.
+- Die Windows-Oberfläche erhielt für die Tests einen unveränderlichen internen Worker-Client. Der normale Konstruktor verwendet die vorhandenen Prozessaufrufe. Die Tests verwenden ausschließlich vorbereitete Antworten. Windows-Treiber, Geräte und Fahrzeugschnittstellen wurden nicht geöffnet.
+- Die feste Motorabfragefolge lässt sich mit einer virtuellen Uhr und vorbereiteten Antworten prüfen. Reihenfolge, Zeitbudgets, Abbruch, ausbleibende Antwort, Ablehnung, leere Liste und Folgeabfragen werden getrennt geprüft. Keine neue Geräteschnittstelle oder Live-Freigabe.
+- Ungültige ELM-Einträge werden vor dem Zugriff auf die Antwort geprüft. Die Batterieauswertung weist negative Laufzeiten und widersprüchliche Empfangszeiten zurück. Nach einem ungültigen Mode-03-Ergebnis bleibt der Hinweis auf die unbekannte Fehlerlage sichtbar.
+- Wartungseingaben mit einem Folgetermin jenseits des Kalenders werden rechtzeitig abgewiesen. Das Fahrdiagramm begrenzt die Arbeit pro Achse auf 32 Intervalle und lässt bei unbrauchbarer Skala das Diagramm aus. Messwerte bleiben unverändert.
+- Die Historienprüfung erkennt die separat geprüfte Maskierungsdeklaration im Test des Terminvergleichs am genauen Pfad und am Fingerabdruck der Deklaration. Abweichende Werte, weitere Vorkommen und andere Dateien bleiben prüfpflichtig.
+
+### Ausführung unter Windows 11
+
+- .NET SDK 10.0.116, Release, Coverlet Console 10.1.1. Ein Zwischenbuild im gemeinsam bearbeiteten Arbeitsverzeichnis traf auf unterschiedliche Stände von CLI und History. Die Abschlussläufe erfolgten in getrennten lokalen Git-Arbeitsverzeichnissen.
+- `dotnet restore OBDetektiv.slnx -p:NuGetAudit=false --ignore-failed-sources`, `dotnet tool restore --ignore-failed-sources`, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -p:UseSharedCompilation=false` jeweils erfolgreich. Keine Warnung, kein Fehler. Für diesen Offline-Lauf fand keine neue Prüfung der Paketquellen statt.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` bestand mit 5.129 C#-Prüfungen, 1.218 UI-Prüfungen und elf Neustartphasen einschließlich Wiederherstellung und Versionswechsel.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` bestand mit 402 Prozessprüfungen, 70 synthetischen Beispielen und dem vollständigen `validate-offline.ps1 -NoBuild` mit 153 Prozessprüfungen. Diese Zahlen sind getrennte Testgruppen und enthalten Wiederholungen.
+- `py -3.12 -B -m unittest discover -s tools -p "test_*.py"` bestand mit sieben Tests. Statische Prüfungen mit `tools/verify_source.py`, `tools/check_docs.py`, `tools/check_source_history.py`, `git diff --check` und `git fsck --connectivity-only --no-dangling` bestanden.
+- Bei gleichem Produktcode stieg die Abdeckung von `VisitComparison.cs` durch zwölf Vergleichstests von 154 auf 236 der 240 Verzweigungen. 146 weitere Prüfungen zu Triggern, Offline-Regeln, Berichtsimporten und lückenhaften Vergleichszeiträumen deckten zusätzlich 134 Verzweigungen in zehn Dateien ab.
+- Auf dem neueren Produktstand `c9871e2` mit Reihendetails bestanden der Release-Build der Lösung, 4.990 C#- und 1.218 UI-Prüfungen sowie die CLI-Simulationen `next-check demo set` und `next-check demo gap`. `start.ps1 -Prepare` bereitete das lokale Desktop-Programm vor. Nach der Integration der 146 zusätzlichen Prüfungen bestanden auf `45122f2` der separate Release-Build von `tests/OBDetektiv.Checks` und alle 5.136 C#-Prüfungen. Diese separaten Kontrollläufe fließen nicht in die LCOV-Zahlen ein.
+
+### LCOV-Ergebnis
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 9.029 / 9.188 (98,27 %) | 11.467 / 12.662 (90,56 %) |
+| History | 491 / 501 (98,00 %) | 329 / 382 (86,13 %) |
+| Desktop | 5.872 / 6.292 (93,32 %) | 3.011 / 4.184 (71,96 %) |
+| J2534 | 1.579 / 1.768 (89,31 %) | 2.046 / 2.491 (82,14 %) |
+| Vier Hauptmodule | 16.971 / 17.749 (95,62 %) | 16.853 / 19.719 (85,47 %) |
+| CLI | 796 / 987 (80,65 %) | 1.574 / 1.956 (80,47 %) |
+| Produktcode einschließlich CLI | 17.767 / 18.736 (94,83 %) | 18.427 / 21.675 (85,01 %) |
+
+Der Vergleichsstand `b8abffc` erreichte bei allen fünf Modulen 91,84 % Zeilen- und 78,07 % Zweigabdeckung. Die Zahl der offenen Verzweigungen sank von 4.647 auf 3.248. Die Summen beruhen auf den absoluten Trefferzahlen. Die Bezugsgrößen sind durch neue Funktionen mitgewachsen. Generierter Code sowie echte Treiber- und Gerätepfade bleiben in den Berichten enthalten. Für 326 offene Zweige enthalten die LCOV-Dateien keine eindeutige Zeilenzuordnung. Die Gesamtquote zählt auch diese mit.
+
+### Grenzen und nächste Schritte
+
+Die Zahlen belegen keine vollständige Abdeckung aller offline erreichbaren Zweige. Die größten verbleibenden Gruppen betreffen die Befehlsauswahl und Fehlerbehandlung in `OBDetektiv.Cli/Program.cs`, die Windows-Treiberintegration in `Drivers.cs`, die Fensterereignisse in `MainWindow.axaml.cs` und das synthetische `Tp20NativeLab.cs`. Weitere Offline-Kandidaten sind Fehlerpfade bei Dateioperationen, unvollständige Historieneinträge und Zustandswechsel in der UI. Nicht jede rechnerische Alternative ist bei gültigen Eingaben erreichbar. LCOV unterscheidet das nicht automatisch. Die Abnahme mit GD101 und Fahrzeug, die unabhängige Prüfung sowie die Veröffentlichung bleiben offen. Alle Änderungen und Berichte blieben lokal. Die Preview wurde nicht veröffentlicht.
+
+## 27.12.2026 · Automatische zeitliche Zuordnung im Standvergleich
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** vergleicht **Seit Messbeginn** die verstrichene Zeit ab dem ersten gespeicherten Rahmen jeder Aufnahme. Eine einheitliche Verschiebung von Rahmen und Antwortzeiten erscheint einmal als geänderter Messbeginn. **Uhrzeit (UTC)** vergleicht die tatsächlichen Zeitpunkte. Für den bisherigen Vergleich bleibt **Position** verfügbar. Die [Bedienung](TERMINE-UND-NACHPRUEFUNG.md) und die [CLI](HISTORY.md) sind dokumentiert.
+- Der Core verwendet die Hälfte des kleineren unteren Medians der positiven Messabstände als Toleranz. Ohne bestimmbaren Takt sind nur exakte Zeitpaare zulässig. Die chronologische Zuordnung arbeitet nach der Ermittlung des Zeitfensters in einem Durchgang. Sie verwendet jeden Messrahmen höchstens einmal. Zeitgleiche Rahmen bleiben in Eingabereihenfolge erhalten. Bei unterschiedlichen Quellen oder Fahrzeugangaben der Aufzeichnung bleibt es mit Hinweis beim Positionsvergleich. Spannungskurven nutzen ihre gespeicherten Sekunden seit Testbeginn.
+- Beide Ansichten zeigen die Anzahl der Paare und Einzelwerte, die Toleranz und den größten Zeitabstand. Die ursprünglichen Rahmennummern und Zeitstempel bleiben sichtbar. **Nur Zeitpaare** und `--series PAGE --paired` beschränken die Liste auf Abweichungen innerhalb zugeordneter Paare. Das Filtern erfordert kein erneutes Laden. Die Auswahl des Zeitbezugs vergleicht die beiden geprüften Revisionen erneut. Keine Schemamigration oder neue Abhängigkeit.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | .NET 10.0.116, Windows x64. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Der erste Durchlauf deckte eine geänderte Beschriftung beim Hinzufügen einer ganzen Aufzeichnung auf. Die ursprüngliche Nummerierung ohne Vergleichspartner ist wiederhergestellt. Nach der Korrektur Exit 0 mit 165 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 5.152 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Eine Stunde Startversatz, Messintervalle von einer und zwei Sekunden, ein zusätzlicher Zeitversatz von 140 ms. 15 Paare und 15 Einzelwerte bei einer Toleranz von 0,5 s. Wechsel zwischen den drei Zeitbezügen, Drehzahlfilter, Seitenwechsel, Rückkehr zur Vorschau und unveränderte Standnummer geprüft. Dunkles Design bei 1330 × 1260 und helles Design bei 900 × 650. |
+| CLI mit denselben simulierten Aufzeichnungen | 151 Unterschiede ab Messbeginn, davon 31 in Zeitpaaren. Bei UTC keine zeitliche Überlappung. 360 einseitige Messwerte. Beim Positionsvergleich 235 Unterschiede. |
+| SQLite mit zwei archivierten Messreihen | 3.600 gegenüber 1.800 Rahmen, ein Tag Startversatz. Ab Messbeginn 1.800 Paare und 1.800 Einzelrahmen, alle 28.800 Detailzeilen und 14.400 Zeilen innerhalb der Paare kontrolliert. Erste Seite einschließlich Laden nach 1.766 ms in diesem Einzellauf. Der aktuelle dritte Stand blieb unverändert. |
+| Zusätzlicher lokaler C#-Test mit deterministisch erzeugten Zeitreihen | 1.000 Vergleiche mit 51.446 Drehzahlzeilen einschließlich Pausen und doppelter Zeitstempel. Reihenfolge, Toleranz, Seiteneinteilung, Symmetrie beim Vertauschen der Aufnahmen und einmalige Verwendung jedes Werts geprüft. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Ein Start mit leerem Profil. Fenster nach 3,762 s ansprechbar, Navigation nach 4,732 s verfügbar, reguläres Ende. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Zuordnung markiert zeitliche Nähe. Es gibt keine Interpolation, automatische Erkennung gleicher Fahrmanöver oder Aussage zur mechanischen Ursache. Die persönliche Abnahme mit privaten Aufnahmen nach [Windows-Klicktest 12i](WINDOWS-KLICKTEST.md) bleibt offen. Alle Versuche verwendeten isolierte Testdaten. Kein Adapter- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 27.12.2026 · Fahrmanöver und Betriebszustände im Standvergleich
+
+- Unter **Berichte & Replay → Versionshistorie → Stände vergleichen** listet **Fahrmanöver und Betriebszustände** ähnliche Abschnitte zweier gespeicherter Messreihen auf. Die Tabellen zeigen ursprüngliche Rahmen, Beginn, Dauer, Geschwindigkeitsverlauf, Mittelwerte und Differenzen. Abschnitte ohne Gegenstück bleiben getrennt einsehbar. Die [CLI](HISTORY.md) bietet denselben Vergleich mit `--maneuvers [NUMBER]`.
+- Der Core erkennt Stand, Leerlauf, erhöhte Drehzahl im Stand, gleichmäßige Fahrt, Beschleunigung und Verzögerung. Er verwendet die vorhandenen Grenzen für Drehzahl, Motorlast und Kühlmitteltemperatur. Die [Vergleichsregeln](TERMINE-UND-NACHPRUEFUNG.md#fahrmanöver-und-betriebszustände-vergleichen) berücksichtigen die Auflösung der Geschwindigkeit, trennen Lücken und schließen unvereinbare Quellen und Fahrzeugangaben aus. Jeder linke Abschnitt erhält in zeitlicher Reihenfolge den ähnlichsten noch freien passenden rechten Abschnitt. Die Zeitzuordnung einzelner Messwerte bleibt unabhängig davon verfügbar.
+- Die Messreihen bleiben unverändert. Kein Mittelwert bei einer unvollständigen Messgröße und keine Differenz ohne zwei vollständige Reihen im jeweiligen Abschnitt. Keine neue Abhängigkeit und keine Änderung am Speicherformat.
+
+### Ausgeführte Prüfungen unter Windows
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | Nach der letzten Korrektur Exit 0 mit 169 protokollierten Schritten einschließlich vorgesehener Ablehnungen. Release-Build ohne Fehler oder Warnungen. 5.169 C#-Prüfungen, 1.218 UI-Prüfungen ohne Bindungsfehler und elf Neustartprozesse bestanden. Der CLI-Test zu den Volllastbeispielen lieferte ein Paar und den erwarteten Unterschied des absoluten Saugrohrdrucks von +120 kPa. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Die erste Prüfung deckte einen fehlerhaften Verweis auf die Spaltenüberschrift und eine Rundungsdifferenz bei konstant 14,1 V auf. Beides korrigiert. Nach erneutem Rendern drei Paare trotz geänderter Reihenfolge und Abtastrate. Bei 40 bis 80 km/h in acht Sekunden 161 gegenüber 191 kPa, Differenz +30 kPa. Eine weitere Verzögerung nur links. Auswahl, Zurücksetzen der Scrollposition, Rückkehr zur Vorschau und unveränderte Historie geprüft. Dunkles Design bei 1290 × 1300, helles bei 900 × 650. |
+| CLI mit denselben simulierten Aufzeichnungen | Drei Paare, ein Abschnitt nur links. Beschleunigung in den Rahmen 1–9 gegenüber 6–10. Druckdifferenz +30 kPa, Spannungsdifferenz 0 V, keine Differenzen für die einzelne Verzögerung. |
+| Zusätzliche lokale C#-Prüfungen | Die erste Erkennung trennte Tempoänderungen um 1 km/h zu häufig. Nach der Korrektur bleiben 80/81 km/h als gleichmäßige Fahrt und kurze wiederholte Tempowerte im Anstieg zusammen. 1.000 weitere deterministisch erzeugte Vergleiche mit 12.713 Abschnitten, 848 Paaren und 3.250 Rahmen mit unvollständigen Betriebsdaten. Keine doppelt verwendeten Intervalle und keine Differenzen bei fehlenden Werten. |
+| SQLite mit zwei archivierten Messreihen | Je 3.600 Rahmen, ein Tag Startversatz. 1.200 gleichartige Leerlaufabschnitte je Seite in 1.484 ms einschließlich Laden in diesem Einzellauf. Eindeutige Zuordnung in Eingabereihenfolge bei Gleichstand, alle 1.200 Differenzen für Druck, Drehzahl und Spannung geprüft. Der dritte Stand blieb erhalten. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Ein Start mit leerem Profil. Fenster nach 2,239 s ansprechbar, Navigation nach 2,761 s verfügbar, reguläres Ende. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Fenster sind heuristische Vergleichsregeln. Gang, Steigung und Pedalstellung bleiben offen. Der Vergleich ersetzt keine Prüfung der Ursache oder der Reparatur. Die persönliche Abnahme nach [Windows-Klicktest 12j](WINDOWS-KLICKTEST.md) und die Prüfung an unabhängig markierten privaten Aufzeichnungen stehen aus. Alle Laufzeittests verwendeten isolierte Testdaten. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.
+
+## 27. Dezember 2026 · Grenzfälle bei Messreihen, Adapterantworten und Terminvergleichen
+
+### Geprüfter Stand
+
+- Die lokale Messung umfasst die fünf Produktmodule einschließlich Zeitabgleich und Manöververgleich. Die CLI lief auf `15ecdec`. Stand `b3a1980` ergänzt ausschließlich C#- und UI-Tests. Der Produktcode ist identisch. Verglichen wird mit der letzten Messung von `f463c83` mit Tests bis `cb4f1e8` (94,83 % der Zeilen und 85,01 % der Verzweigungen).
+- Bei `cm³` erkannte die Hubraumerkennung das Ende der Einheit nach der hochgestellten Ziffer nicht. Der Test für `600 cm³` schlug vor der Korrektur fehl. Jetzt werden unter anderem `1968 cm³ TDI` und die Plausibilitätsgrenzen geprüft. Nicht unterstützte Ziffernfolgen bleiben unbekannt.
+- Die Tests prüfen alle 16 Kombinationen der Erreichbarkeit zweier Referenzbeobachtungen und unterscheiden fehlende, abgelehnte und leere Antworten. Sie simulieren außerdem fehlerhafte gespeicherte Adapterdaten, vertauschte Journalzuordnungen, abgebrochene Lesungen und beschädigte Terminversionen in temporären Dateien und Datenbanken.
+- Die UI-Prüfungen umfassen Mehrfachauswahl und Abbruch, bearbeitete Entwürfe während der Dateiauswahl, Messreihenkopien mit und ohne Profil sowie Thermostat- und Werkstattansichten nach einem fehlgeschlagenen Folgeversuch. Der Manöververgleich prüft unter anderem einseitige Abschnitte, fehlende Werte, kurze Verläufe und Zeitgleichstände.
+
+### Abdeckung
+
+| Modul | Zeilen | Verzweigungen |
+| --- | ---: | ---: |
+| Core | 9.350 / 9.465 (98,78 %) | 12.126 / 13.080 (92,71 %) |
+| History | 494 / 502 (98,41 %) | 342 / 382 (89,53 %) |
+| Desktop | 6.239 / 6.532 (95,51 %) | 3.328 / 4.372 (76,12 %) |
+| J2534 | 1.591 / 1.768 (89,99 %) | 2.131 / 2.491 (85,55 %) |
+| Vier Hauptmodule | 17.674 / 18.267 (96,75 %) | 17.927 / 20.325 (88,20 %) |
+| CLI | 836 / 1.022 (81,80 %) | 1.651 / 1.998 (82,63 %) |
+| Produktcode einschließlich CLI | 18.510 / 19.289 (95,96 %) | 19.578 / 22.323 (87,70 %) |
+
+Die Summen verwenden die Treffer und Gesamtzahlen aus beiden LCOV-Dateien. Der Umfang wuchs um 648 messbare Verzweigungen. Offen sind 2.745 statt 3.248, also 503 weniger. Der Vergleich umfasst auch hinzugekommenen Produktcode. Für 322 der offenen Verzweigungen fehlen in LCOV die zugehörigen Zeilennummern. Generierte und native Integrationspfade bleiben in den Summen. Es wurden keine Abdeckungsfilter geändert.
+
+### Lokale Ausführung unter Windows
+
+- `dotnet restore OBDetektiv.slnx -p:NuGetAudit=false --ignore-failed-sources` und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -p:UseSharedCompilation=false` erfolgreich ohne Warnungen. Nach Ergänzungen die betreffenden Testprojekte in Release erneut gebaut. Keine Online-Paketprüfung.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.668 bestandenen C#-Prüfungen, 1.388 UI-Prüfungen und 11 Neustartphasen.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 432 Prozessprüfungen, 70 synthetischen Beispielen und 167 Schritten aus `validate-offline.ps1 -NoBuild`. Ein erster Gesamtlauf scheiterte an einer neuen Testannahme zur Profilzuordnung. Die Tests prüfen nun die Sperre für Simulationen ausdrücklich und verwenden für die Dateiprüfung eine lokale JSON-Datei. Der Wiederholungslauf bestand vollständig. Die einzelnen Prüfzahlen überschneiden sich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 3 -Verbose` mit drei leeren lokalen Testprofilen. Fenster nach 1,012 bis 1,159 s, Navigation nach 1,258 bis 1,354 s. Alle drei Prozesse regulär beendet.
+- Sieben Python-Tests sowie `verify_source.py`, `check_source_history.py`, `check_docs.py` und `git diff --check` bestanden.
+
+### Verbleibende Aufgaben
+
+Weitere Softwarepfade betreffen unter anderem Abbrüche bei Dateidialogen, Terminwechsel während der Berichtserstellung und Fehler bei der Prozessüberwachung. Die Rohdaten trennen solche Fälle nicht automatisch von generiertem Code, defensiven Prüfungen und Gerätepfaden. Keine Aussage über die vollständige Ausschöpfung aller Offline-Fälle. Native Treiberfreigabe und Diagnose am Fahrzeug bleiben separat zu prüfen. Keine Hardware geöffnet, kein Push und keine Preview veröffentlicht.
+
+## 27.12.2026 · Auffällige Unterschiede bei vergleichbaren Fahrmanövern
+
+- Der [Manöververgleich](TERMINE-UND-NACHPRUEFUNG.md#auffällige-unterschiede-einordnen) prüft je Messgröße Mittelwert und Median in zwei zugeordneten Abschnitten. Beide Differenzen müssen die Schwelle in derselben Richtung erreichen. Bei relativen Regeln bezieht sich die Schwelle auf beide Mediane. Unterschiede der Betriebsbedingungen und widersprüchliche Kennwerte führen zu Hinweisen. Fehlende, nicht darstellbare oder für den Zustand ungeeignete Daten bleiben offen. Einzelabschnitte erhalten keine Bewertung.
+- Die Oberfläche zeigt das Paar mit den meisten Auffälligkeiten zuerst an. Die Abschnittsnummer bleibt erhalten. Orange und blaue Zeilen zeigen die Einstufung auch als Text, die Schwelle, die Mediandifferenz und einen nächsten Prüfschritt. Bei deutlichen Änderungen von Saugrohrdruck und Luftmasse unterscheidet der Core gleiche und gegenläufige Richtungen. Die Auswertung bildet aus den Abschnittsmitteln keinen Ladedruck.
+- Die [CLI](HISTORY.md) liefert Anzahlen je Paar und mit `--maneuvers NUMBER` dieselben Bewertungen wie die Oberfläche. Keine Änderung der gespeicherten Beobachtungen, des Schemas oder der Abhängigkeiten.
+
+### Ausgeführte Prüfungen unter Windows
+
+Die Prüfung verwendete eine temporäre Kopie des lokalen Stands `a91faf1` mit den hier geänderten Programm- und Testdateien, damit parallele Arbeiten an anderen Tests das Ergebnis nicht beeinflussen. Die Testdaten blieben außerhalb des Repositorys.
+
+| Prüfung | Beobachtung |
+|---|---|
+| `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` | Windows x64, SDK 10.0.116. Sieben Projekte einschließlich transitiver Pakete auf neuere Versionen und bekannte Schwachstellen geprüft. |
+| `dotnet build OBDetektiv.slnx -c Release -warnaserror -m:2 -p:UseSharedCompilation=false -p:NuGetAudit=false -v:q` | Erster isolierter Build ohne Warnungen und Fehler. |
+| Zusätzlicher lokaler C#-Test mit synthetischen Messreihen | 57 Vergleiche über alle 19 Messgrößen. Je Kanal beide Richtungen mit fünf und neun Rahmen und eine Reihe ohne den jeweiligen Zahlenwert geprüft. Vorzeichen, Schwellen, Zuordnung und offene Bewertungen wie erwartet. |
+| Automatisierter Avalonia-Klicktest mit Beispieldaten | Drei Paare und eine einzelne Verzögerung. Bei 40 bis 80 km/h unter hoher Last Saugrohrdruck +30 kPa und Luftmasse +13,3 g/s hervorgehoben. Im Leerlauf löste eine Spitze bei einer Mittelwertdifferenz von +20 kPa und einer Mediandifferenz von 0 kPa einen Hinweis aus. Markierungen beim Wechsel der Abschnitte, Scrollposition und unveränderte Historie geprüft. Dunkles Design bei 1290 × 1470, helles bei 900 × 650. |
+| `pwsh -NoProfile -File ./validate-offline.ps1` | 169 protokollierte Schritte einschließlich vorgesehener Ablehnungen, elf Neustartphasen und der CLI-Prüfung mit simulierten Volllastfahrten. Druckdifferenz +120 kPa bei 20 kPa Schwelle, Luftmassendifferenz +58,3 g/s bei 16,57 g/s Schwelle. Release-Build ohne Fehler oder Warnungen. Der inkrementelle Build verwendete wegen der Dateizeitstempel noch die bisherigen Testprogramme mit 5.668 C#- und 1.388 UI-Prüfungen. |
+| Beide Testprojekte separat mit `dotnet build tests/OBDetektiv.Checks -c Release --no-restore --no-dependencies -m:1 -warnaserror -v:q` und entsprechend für `OBDetektiv.UiSmoke`, anschließend `dotnet` mit der jeweiligen Release-DLL | Zeitstempel der neuen Testquellen in der isolierten Kopie aktualisiert und den Neubau der Testprogramme kontrolliert. Der erste neue Median-Test stellte versehentlich drei und acht Sekunden gegenüber. Die bestehende Zeitgrenze schloss das Paar korrekt aus. Die korrigierten Testdaten umfassen sechs und acht Sekunden. Die abschließenden Läufe mit den neuen Fällen bestanden mit 5.677 C#-Prüfungen und 1.390 UI-Prüfungen ohne Bindungsfehler. Testnamen in den Protokollen und Quellgleichheit mit den geänderten Dateien kontrolliert. Die Zahlen der Läufe überschneiden sich. |
+| CLI mit denselben Daten wie der Klicktest | Drei Paare, eines mit zwei auffälligen Messgrößen und eines nur mit einem Hinweis. Druck und Luftmasse, einzelne Druckspitze und fehlende Bewertung der einzelnen Verzögerung in den Detailausgaben geprüft. |
+| `pwsh -NoProfile -File ./start.ps1 -Prepare` und zweimal `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` | Lokaler ReadyToRun-Build für Windows x64. Zwei regulär beendete Starts mit leerem Profil. Fenster nach 7,457 bzw. 4,141 s ansprechbar, Navigation nach 10,226 bzw. 5,986 s. Vor beiden Läufen meldete Windows 100 % CPU-Auslastung. Das Fünf-Sekunden-Ziel für die Navigation blieb hier offen. Unter geringer Last erneut messen. |
+| `python -B tools/verify_source.py`, `python -B tools/check_docs.py`, `git diff --check` | Quell-, Dokumentations- und Leerraumprüfung bestanden. |
+
+### Grenzen und nächste Schritte
+
+Die Schwellen dienen zur Sichtung der Messreihen und sind keine Herstellergrenzen. Eine Auffälligkeit allein belegt weder Ursache noch Reparaturerfolg. Die manuelle Abnahme nach [Windows-Klicktest 12k](WINDOWS-KLICKTEST.md) und die Prüfung auf fehlende oder irreführende Hinweise an unabhängig markierten privaten Aufzeichnungen stehen aus. Kein Zugriff auf Adapter oder Fahrzeug und keine Veröffentlichung.
+
+## 27. Dezember 2026 · Desktop-Tests und Bestätigung von GRA-Zyklen
+
+Ein bestätigter GRA-Entwurf ließ sich noch speichern, obwohl während des Dateidialogs seine Bestätigung zurückgenommen oder der geänderte Entwurf neu bestätigt wurde. Beide Regressionstests schlugen vor der Korrektur fehl. Jetzt prüft die Ansicht vor dem Schreiben, ob Modell und Bestätigung noch zum Entwurf gehören. Ein verspäteter Abschluss überschreibt auch den Status eines neuen Entwurfs nicht.
+
+Die Tests verwenden isolierte Verzeichnisse, synthetische Messwerte, simulierte Dateidialoge und vorbereitete Prozessantworten. Sie prüfen unter anderem Terminwechsel während eines Exports, unvollständige Lesungen, die Unterscheidung zwischen negativer und ausbleibender Antwort, den Ausfall eines Workers zwischen zwei Schritten, Konfigurationsfehler, lokale Verläufe sowie die Offline-Labore. Die CSV-Prüfung zählt eine Zeile pro Messwert und prüft beim Import Zeitabstände und Nachkommastellen. Die Diagrammtests prüfen die gezeichneten Punkte und Linien, auch bei unregelmäßigen Zeitabständen. Fehlende Messwerte unterbrechen Kurven, und eine manuelle Referenz erzeugt keinen Messpunkt. Die CSV-Prüfung mit 1.200 Messrahmen darf einen geschlossenen Dialog nachträglich weder freigeben noch ändern. Beide Kopiertests prüfen den Simulationshinweis in der Zwischenablage der Headless-Plattform. Der Leertest des Standprotokolls hat ein eigenes Modell, damit die vorherige GRA-Simulation keinen Befund hinterlässt.
+
+### Gemessene Abdeckung
+
+Der Teststand `3329b97` enthält auch den inzwischen lokal übernommenen Manöververgleich `99d5c76`. Die Vergleichswerte stammen aus `a91faf1`. Gezählt werden die Treffer und Gesamtzahlen aus den beiden unverändert gefilterten LCOV-Berichten. Die Zahl der erfassten Verzweigungen hat sich mit dem Produktcode geändert.
+
+| Modul | Zeilen | Verzweigungen | Verzweigungen vorher |
+| --- | ---: | ---: | ---: |
+| Desktop | 6.435 / 6.570 (97,95 %) | 4.034 / 4.412 (91,43 %) | 76,12 % |
+| Core | 9.456 / 9.569 (98,82 %) | 12.297 / 13.268 (92,68 %) | 92,71 % |
+| History | 495 / 502 (98,61 %) | 342 / 382 (89,53 %) | 89,53 % |
+| J2534 | 1.591 / 1.768 (89,99 %) | 2.133 / 2.491 (85,63 %) | 85,55 % |
+| CLI | 839 / 1.025 (81,85 %) | 1.651 / 1.998 (82,63 %) | 82,63 % |
+| Vier Hauptmodule | 17.977 / 18.409 (97,65 %) | 18.806 / 20.553 (91,50 %) | 88,20 % |
+| Gesamt | 18.816 / 19.434 (96,82 %) | 20.457 / 22.551 (90,71 %) | 87,70 % |
+
+In den drei Zeichenklassen `DigitalSignalChart`, `MeasurementPlot` und `TelemetryChart` trafen die Tests alle 104 Verzweigungen und alle 69 Zeilen. `CsvImportDialog` erreicht alle 94 Zeilen und 83 von 92 Verzweigungen.
+
+Offen bleiben 378 Desktop-Verzweigungen gegenüber vorher 1.044 und 2.094 Verzweigungen im Produktcode gegenüber vorher 2.745. Im zusammengeführten lokalen Coverlet-JSON konnten 82 weitere offene Verzweigungen einer Quellzeile zugeordnet werden, für die LCOV keinen eigenen Eintrag liefert. Die Zuordnung verändert die Trefferzahl nicht.
+
+### Windows-Prüfungen
+
+- .NET SDK 10.0.116, lokale Paketquellen und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2`. Keine Warnungen oder Fehler. Die letzten Ergänzungen betreffen nur die Tests. Dafür wurde das UI-Testprojekt auf dem lokalen `main` nochmals mit Warnungen als Fehler gebaut und ausgeführt.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.677 C#-Prüfungen, 2.082 UI-Prüfungen und elf Neustartphasen. Der Lauf kombiniert die beiden Testsuiten. Die JSON-Dateien enthalten lokale Pfade und bleiben außerhalb der Versionsverwaltung.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 432 Prozessprüfungen, 70 synthetischen Beispielen und 167 Schritten aus `validate-offline.ps1 -NoBuild`. Nach dieser Messung wurden nur Desktop-Tests und Dokumentation ergänzt. Die Prüfungen überschneiden sich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 3 -Verbose` mit drei leeren lokalen Testprofilen. Der optimierte Desktop zeigte das Fenster nach 1,327 bis 1,737 s. Die Navigation war nach 1,615 bis 2,135 s bereit. Alle drei Prozesse endeten regulär. Der reguläre Release-Build brauchte in einer Einzelmessung unter hoher Last 17,748 s bis zur Navigation. Die Messreihen erlauben keinen direkten Leistungsvergleich.
+- `pwsh -NoProfile -File ./validate-offline.ps1` bestand auf `d6d77f5` alle 169 Schritte einschließlich Wiederherstellung, Build und 2.073 UI-Prüfungen. Danach kamen neun zusätzliche UI-Prüfungen für die Zeitachse und CSV-Pflichtfelder hinzu. Der Produktcode blieb unverändert.
+- Sieben Python-Tests sowie `verify_source.py`, `check_source_history.py`, `check_docs.py` und `git diff --check` bestanden.
+
+### Weiter offen
+
+Offene Desktop-Fälle betreffen unter anderem den nativen Start des Desktop-Prozesses, Fehlerpfade der Gateway-Simulation sowie plattformspezifische Fenster- und Zwischenablagefehler. Nicht alle offenen Zweige setzen Hardware voraus. Generierter Code ist in den Summen enthalten. Weder Treiber noch Adapter oder Fahrzeug wurden geöffnet. Kein Push und keine Veröffentlichung der Preview.
+
+## 27.12.2026 · Wiederkehrende Auffälligkeiten und mögliche Ursachen
+
+Die Versionshistorie prüft beim Öffnen ab drei Ständen die gespeicherten Messreihen. Auf Wunsch betrachtet sie pro Termin desselben Fahrzeugprofils jeweils den letzten Stand. `history visit-recurrences PROFILE|- VISIT_ID [--profile] [NUMBER]` verwendet dieselbe Auswertung. Der Vergleich bleibt lokal und lesend. Er ändert weder das Datenbankschema noch die Auswahl des Einzelvergleichs.
+
+Die erste nutzbare Aufzeichnung in Speicherreihenfolge ist die Referenz. Zwei weitere zeitlich getrennte Messreihen müssen beim gleichen Referenzmanöver dieselbe Messgröße in dieselbe Richtung auffällig zeigen. Die vorhandenen Regeln für Zuordnung, Mittelwert und Median gelten weiter. Die Übersicht trennt Gegenrichtung, Werte unter der Schwelle, Hinweise, offene Messungen und fehlende Manöver. Bei wiederholt abweichenden Betriebsbedingungen oder widersprüchlicher Luftmasse wird die Vermutung eines eingeschränkten Luftwegs zurückgestellt.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File tools/check-nuget.ps1` für sieben Projekte. Keine neuen Abhängigkeiten.
+- `pwsh -NoProfile -File ./validate-offline.ps1` in einer isolierten Kopie von `0d0cbc8` mit den hashgleichen Änderungen an Quellcode, Tests und Prüfsystem. Alle 173 Schritte bestanden, einschließlich Build ohne Warnungen und Fehler, 5.689 C#-Prüfungen, 2.082 UI-Prüfungen, elf Neustartphasen und vier neuer CLI-Prüfungen. Eine Zwischenfassung änderte den Parameternamen bei unbekannten Manövern. Der bestehende UI-Test erkannte dies. Der Name `match` blieb im endgültigen Code erhalten.
+- Separater Avalonia-Test mit temporärer Datenbank, sechs Ständen, zwei weiteren Terminen und wechselnden Abtastraten. Saugrohrdruck und Luftmasse lagen in drei von vier Vergleichen niedriger. Die Notizkopie zählte nicht mit. Beim Profilvergleich mit anderer Referenz lagen beide Werte zweimal höher. Wechsel von Messgröße und Umfang, schnelle Wechsel, Darstellung in hellem und dunklem Design und CLI-Details geprüft.
+- Zusätzlicher synthetischer Test des Kerns mit 32 Reihen zu je 3.600 Rahmen und 120 Abschnitten pro Reihe. Je Abschnitt und Messgröße blieben 15 niedrigere und 16 höhere Vergleiche getrennt. Auch der Abbruch zwischen Aufzeichnungen funktionierte.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 1 -Verbose` mit leerem Profil. Beim korrigierten Stand erschien das Fenster nach 2,946 s, die Navigation war nach 3,646 s bereit. Ein vorheriger Lauf unter höherer Last brauchte 4,889 s und 5,646 s. Beide endeten regulär. Die Einzelmessungen erlauben keine Leistungszusage.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:q` im Arbeitsverzeichnis ohne Warnungen und Fehler. Die lokale Release-CLI bestätigte beide Auswertungen und die Profildetails. `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Höchstens 32 Stände einschließlich des gewählten Termins werden geprüft. Identische oder überlappende Aufnahmezeiten werden nur einmal berücksichtigt. Eine ungewöhnliche Referenz kann mehrere Treffer erklären. Als Nächstes die Zuordnung und die Prüfhypothesen an unabhängig markierten Aufnahmen prüfen. Der manuelle Windows-Klicktest und die Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Ursachen nach Plausibilität und gezielte Gegenprüfungen
+
+Die Versionshistorie und `history visit-recurrences` verwenden dieselbe Rangfolge pro Messgröße, Referenzabschnitt und Richtung. Die Liste unterscheidet zusätzlich gestützte, vereinbare, offene und abgeschwächte Erklärungen. Gleiche Beleglage ergibt den gleichen Rang. Jede Zeile enthält einen Grund, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Die Übersicht der CLI liefert alle Vorschläge auf Rang 1, die nummerierte Detailabfrage die vollständige Liste. Die bisherigen Felder `possibleCause` und `nextCheck` zeigen den ersten Vorschlag.
+
+Mittelwert und Median müssen die Änderung derselben Betriebsbedingung in mindestens zwei Treffern bestätigen, bevor sie als zusätzliche Stütze zählt. Ein Hinweis allein reicht nicht aus. Druck und Luftmasse werden nur im selben Manöver gemeinsam bewertet. Gegenläufige Werte schwächen die gemeinsame Erklärung. Eine ungewöhnliche Referenz und ein Messversatz bleiben eigenständig prüfbar. Die Auswertung schreibt keine Änderungen und startet keine Diagnose am Fahrzeug.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File tools/check-nuget.ps1` für sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Eine ungültige Ausrichtungseigenschaft der neuen Avalonia-Liste wurde nach dem ersten Build entfernt.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` nach dem Release-Build mit allen 171 Schritten einschließlich 5.695 C#-Prüfungen, 2.082 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfung von Übersicht und Detail. Im inkrementellen Build fehlte noch die zuletzt ergänzte Prüfung für 0 Umdrehungen. Nach erneutem Build von `tests/OBDetektiv.Checks` bestand `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` alle 5.696 Prüfungen einschließlich dieses Falls.
+- Separater Avalonia-Bedienungstest mit synthetischen Messreihen und temporärer Datenbank in hellem und dunklem Design. Beim Wechsel der Messgröße blieb zunächst die vorige Ursache ausgewählt. Die Auswahl wird jetzt vor dem Wechsel gelöst und auf Rang 1 gesetzt. Die Detailansicht entsteht nur bei ausgewählter Ursache. Damit bestanden auch der zuvor fehlgeschlagene Start mit leerer Auswahl und der Neustart nach gespeicherten Vergleichen. Die CLI bestätigte die Rangfolge für Termin und Profil.
+- Ein zusätzlicher Test des Kerns mit 14 Messgrößen prüfte die Rangfolge, Gleichstände und die Vollständigkeit der Empfehlungen bei stehendem Motor, im Leerlauf und während einer simulierten Fahrt. Der erste Durchgang zeigte, dass eine niedrigere Kühlmitteltemperatur bei stehendem Motor zu früh einen Thermostat vermuten ließ. Bei 0 Umdrehungen berücksichtigt die Prüfung von Kühlmittel, Öl und Ansaugluft nun zuerst Standzeit und Restwärme. Der Wiederholungstest bestand.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File tools/measure-startup.ps1 -Runs 1 -Verbose` sowie `-Runs 2` mit leeren Testprofilen unter wechselnder Rechnerlast. Das Fenster erschien nach 7,091, 3,893 und 4,032 s. Die Navigation war nach 8,367, 5,546 und 5,130 s bereit. Alle drei Prozesse endeten regulär. Die Navigation blieb in allen drei Läufen über fünf Sekunden. Für einen Leistungsvergleich bei geringer Last erneut messen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Rangfolge ist eine qualitative Prüfhilfe. Die Stufen sind keine Fehlerwahrscheinlichkeiten und gelten nicht über verschiedene Manöver hinweg. Die Beispiele sind synthetisch. Als Nächstes die Erklärungen und die Trennschärfe der vorgeschlagenen Prüfungen mit unabhängig markierten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Prüfergebnisse und automatische Neubewertung
+
+**Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** und `history visit-check` speichern den letzten manuellen Befund je Ursache mit optionaler Notiz und Speicherzeit. Stützende Ergebnisse heben die Bewertung um höchstens eine Stufe an. Gegenbefunde führen zu „Abgeschwächt“. „Unklar“ übernimmt die ursprüngliche Bewertung. Zurücksetzen löscht Ergebnis und Notiz. Die automatische Auswertung der Messwerte bleibt getrennt sichtbar. Alle Vorschläge derselben Auffälligkeit werden erneut geordnet, gleiche Stufen behalten denselben Rang.
+
+Die Datenbank wechselt mit dem ersten erfolgreichen Eintrag in derselben Transaktion auf Schema 5. Vorher bei Bedarf privat sichern, da ältere Builds bis Schema 4 die erweiterte Datei nicht öffnen können. Ein Prüfergebnis erzeugt keine Terminversion. Es gilt für die verwendeten Aufnahmen in ihrer Reihenfolge, Vergleichsmodus, Fahrzeug, Referenzabschnitt, Messgröße, Richtung und Ursache. Veraltete Eingaben werden abgewiesen. Die Datenbank und ihre Sicherungen enthalten die unverschlüsselten Notizen.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File ./tools/check-nuget.ps1` für alle sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Nach dem ersten Build wurden die Initialisierung der Rückmeldung und die Kompatibilität mit den parallel hinzugekommenen UI-Tests aus `7b3f603` korrigiert.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` nach dem Release-Build mit allen 175 Schritten, 5.874 C#-Prüfungen, 2.288 UI-Prüfungen, elf Neustartphasen und vier CLI-Prüfungen für Eingabe, Konflikt, Wiederöffnen und Zurücksetzen. Im ersten Durchlauf erfasste der UI-Test auch ein internes Textfeld der Auswahlliste. Die Testauswahl wurde auf die Prüfergebnisnotiz begrenzt.
+- Nach den weiteren Tests aus `4b4d9a9` kollidierte ein zusätzlicher Build mit Dateien der laufenden CLI. Nach Ende der Suite war der Release-Build ohne Warnungen und Fehler erfolgreich. `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` und `dotnet tests/OBDetektiv.UiSmoke/bin/Release/net10.0/OBDetektiv.UiSmoke.dll` bestanden separat mit 5.888 und 2.290 Prüfungen.
+- Separater Test mit zwei Avalonia-Prozessen, synthetischen Aufnahmen und eigener Datenbank. Beim Wiederöffnen blieben Gegenbefund, Notiz und Rang 2 erhalten. Zurücksetzen stellte Rang 1 wieder her. Auch Auswahl, Wechsel der Messgröße, Wechsel zum Fahrzeugprofil und Ranggleichheit beim Aufwerten wurden im gerenderten Fenster geprüft.
+- Zusätzliche CLI-Prozesse prüften alle drei Ergebnisse und Zurücksetzen im Profilvergleich. Bei zwei konkurrierenden Eingaben mit derselben Vergleichskennung wurde genau eine angenommen. Datenbankintegrität, Fremdschlüssel und unveränderte Terminversion geprüft. Beim Löschen des Referenztermins in einer separaten Testkopie wurden die Einträge entfernt. Die vorherige Sicherung enthielt weiterhin den lesbaren Befund mit Unicode-Notiz. Separater C#-Test mit 64 Ergebniswechseln, 256 Rangfolgekombinationen und Grenzfällen für die Notiz.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` sowie `-Runs 2` mit leeren Testprofilen unter wechselnder Last. Fenster nach 5,523, 2,388 und 2,461 s, Navigation nach 6,417, 2,781 und 2,916 s. Alle Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde im ersten Lauf überschritten.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Je Ursache und Vergleich bleibt der aktuelle Befund erhalten. Korrekturen ersetzen die frühere Eingabe. Die manuelle Beobachtung bleibt ungeprüft und beweist weder einen Defekt noch eine Reparatur. Die Bewertungsregeln mit unabhängig beurteilten Aufnahmen abgleichen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 2026-12-27 · Offline-Grenzfälle bei Messreihen und Terminwechseln
+
+Lokaler Windows-Lauf mit .NET SDK 10.0.116, Teststand `4b4d9a9`, Produktstand `6cd3f7f`. Der Vergleichsstand `0d0cbc8` hatte 4.034 von 4.412 Desktop-Zweigen (91,43 %) und insgesamt 20.457 von 22.551 Zweigen (90,71 %). Inzwischen gehört auch die Auswertung wiederkehrender Auffälligkeiten einschließlich der Ursachenbewertung aus `2ce2094` und `6cd3f7f` zum Produkt. Die Anzahl der messbaren Zweige hat sich dadurch geändert. Der spätere Funktionsstand `016b606` mit manuellen Prüfergebnissen ist nicht Teil dieser Messung.
+
+### Was geprüft wurde
+
+- Die Oberfläche behandelt einen abgebrochenen oder unvollständigen Messvorgang getrennt von einer erfolgreichen leeren Lesung. Gesperrte bzw. unbeschreibbare Ziele, verspätete Ereignisse aus CSV-Dialogen und die Wiedergabe mit Zeitlücken sind mit temporären Dateien oder im Speicher nachgestellt.
+- Bei gespeicherten Terminen bleiben frühere Messungen, offene Änderungen und die Zuordnung zum Fahrzeugprofil getrennt. Wiederholungen erfordern getrennte Aufnahmen. Änderungen der Last, entgegengesetzte Abweichungen und unvollständige Listen bleiben erkennbar. Für Ursachenhypothesen werden Rang, Gegenbefunde und die Rücknahme der Auswahl beim Profilwechsel geprüft.
+- Weitere Fälle prüfen unter anderem die Kühlmittel- und Öltemperatur, die Chronologie von Standmessungen, Referenzspuren, defekte SQLite-Zuordnungen und ungültige Argumente der CLI.
+
+### Ausführung und Ergebnis
+
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` nach lokaler Wiederherstellung ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 5.874 C#-Prüfungen, 2.290 Desktop-Prüfungen und elf Neustartphasen. `pwsh -NoProfile -File tools/check-cli-coverage.ps1` mit 499 CLI-Grenzfällen, 70 synthetischen Beispielen und `validate-offline.ps1 -NoBuild` mit 171 erfolgreichen Schritten.
+- Quelltext-, Historien- und Dokumentationsprüfungen, Python-Tests und `git diff --check` bestanden. Für die Summen sind die Treffer und Gesamtzahlen der vier Module und der separat instrumentierten CLI addiert. Die Messregeln blieben unverändert. Die separate CLI-Messung lief auf `e2cc251` mit identischem Produktcode und denselben CLI-Tests. Die vier anderen Module wurden mit den ergänzten C#- und Desktop-Tests aus `4b4d9a9` gemessen. 62 im LCOV-Bericht fehlende Zeilenzuordnungen konnten anhand der Coverlet-JSON-Datei bei gleicher Anzahl an Treffern und Zweigen ergänzt werden.
+- Ein erster CLI-Gesamtlauf auf diesem Produktstand scheiterte beim Kompatibilitätstest eines lokalen Statusprozesses. Der Fehler ließ sich im vollständigen Wiederholungslauf mit unveränderten Zeitgrenzen nicht reproduzieren. Seine Ursache ist offen. Der fehlgeschlagene Lauf zählt nicht zur Abdeckung.
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 4.228 / 4.485 | 94,27 % | 6.620 / 6.721 | 98,50 % |
+| Core | 12.652 / 13.542 | 93,43 % | 9.697 / 9.804 | 98,91 % |
+| History | 372 / 400 | 93,00 % | 512 / 517 | 99,03 % |
+| J2534 | 2.138 / 2.491 | 85,83 % | 1.591 / 1.768 | 89,99 % |
+| CLI | 1.724 / 2.018 | 85,43 % | 863 / 1.047 | 82,43 % |
+| Gesamt | 21.114 / 22.936 | 92,06 % | 19.283 / 19.857 | 97,11 % |
+
+Der Desktop-Bereich für wiederkehrende Auffälligkeiten (`VisitRecurrencesViewModel.cs`) erreicht 71 von 71 Zweigen und 110 von 110 Zeilen. Die Fälle unterscheiden unter anderem drei getrennte, stabile Aufnahmen von drei Ständen einer einzigen Aufnahme.
+
+### Verbleibende Grenzen
+
+Noch offen sind 257 Desktop-Zweige und insgesamt 1.822 Zweige. Die Zähler umfassen auch generierten Code, defensive Abfragen, den nativen Programmstart und Treiberpfade. Als Nächstes gezielt noch erreichbare Fehler bei Prozessabbrüchen und Windows-Fensterereignissen mit isolierten Testprozessen prüfen. Der Avalonia-Test läuft ohne sichtbares Fenster. Kein realer Treiber-, Adapter- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
+
+## 27.12.2026 · Nächster Prüfschritt bei wiederkehrenden Auffälligkeiten
+
+Die Regel in `ManeuverRecommendation` leitet die Empfehlung je Auffälligkeit aus der bestehenden Rangfolge und den aktuellen manuellen Ergebnissen ab. Nach dem ersten Ergebnis werden nur ungeprüfte Ursachen mit dem besten verbleibenden Rang angeboten. Bei Gleichstand haben abweichende Betriebsbedingungen, die Gegenprobe zur Referenz nach einer stützenden Eingabe und die unabhängige Messung nach unklarem Ausgang in dieser Reihenfolge Vorrang, sofern die jeweilige Prüfung offen ist. Anschließend gilt die vorhandene Reihenfolge. Keine Speicherung eines zweiten Bearbeitungsstands und keine Änderung am Datenbankschema.
+
+Unter **Nächster Prüfschritt** nennt die Versionshistorie Ursache, Prüfung und Begründung. **Ursache auswählen** wechselt gezielt zur vorgeschlagenen Zeile. Nach dem letzten Ergebnis empfiehlt die App zusätzliche Vergleichsdaten für offene Fragen, eine unabhängige Gegenprobe oder eine Überprüfung der Vergleichsgrundlage. In `history visit-recurrences` und `history visit-check` enthält `recommendation` dieselbe Entscheidung. `possibleCause` bleibt die erste Erklärung der Rangliste. Das Feld `nextCheck` der Auffälligkeit folgt nun der Empfehlung und kann zu einer anderen Ursache gehören. Die Prüfschritte der einzelnen Hypothesen bleiben erhalten.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116 und `pwsh -NoProfile -File ./tools/check-nuget.ps1` für alle sieben Projekte einschließlich transitiver Pakete. Keine neuen Abhängigkeiten.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Beim ersten Durchlauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` meldete die Neustartphase `create` drei Bindungsfehler bei fehlender Empfehlung. Nach der Korrektur des Datenkontexts bestand die Einzelprüfung mit `--visit-roundtrip create` auf einem frischen Testverzeichnis.
+- Der vollständige Wiederholungslauf von `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 175 Schritte einschließlich 5.910 C#-Prüfungen, 2.290 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfungen für Übersicht, Detail, Speichern, Konflikt, erneutes Öffnen und Zurücksetzen.
+- Separater CLI-Test mit synthetischen Daten und fünf nacheinander empfohlenen Ursachen. Nach einem stützenden Befund blieb der Luftweg auf Rang 1 und die Referenz wurde als Gegenprobe empfohlen. Prüfung aller drei Abschlussfälle, erneutes Öffnen, Zurücksetzen, Trennung von Kanal und Profil sowie unveränderte Terminversion und Datenbankintegrität bestanden.
+- Eine zusätzliche C#-Prüfung der vier Beispielbefunde erfasste 2.560 Kombinationen aus offenen, stützenden, widersprechenden und unklaren Ergebnissen. In 1.912 Fällen war das Ziel eine ungeprüfte Ursache auf dem besten verbleibenden Rang. In 648 Fällen enthielt die Empfehlung einen neuen Vergleich ohne Ursachenkennung. Änderungen von Notiz und Speicherzeit hatten keinen Einfluss.
+- Separater Avalonia-Bedienungstest mit synthetischen Daten im hellen und dunklen Design. Geprüft wurden der Wechsel zur vorgeschlagenen Ursache ohne Übernahme der bisherigen Notiz, das Abarbeiten aller fünf Ursachen mit unklarem Ausgang, der abschließende Hinweis ohne Auswahltaste, Zurücksetzen sowie Wechsel von Messkanal und Vergleichsmodus.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 2 -Verbose` mit leeren Testprofilen unter hoher Last. Fenster nach 8,305 und 3,995 s, Navigation nach 11,628 und 4,894 s. Beide Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde im ersten Lauf überschritten. Nach Abschluss der Offline-Prüfung mit `-Runs 1 -Verbose` erschien das Fenster nach 1,942 s, die Navigation nach 2,670 s. Auch dieser Prozess endete regulär.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Reihenfolge ist eine qualitative Prüfhilfe innerhalb desselben Befunds. Ein manueller Befund bleibt ungeprüft. Die Auswahl der Gegenproben an unabhängig beurteilten Aufnahmen auf ihren diagnostischen Nutzen prüfen. Manueller Windows-Klicktest und Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Geführte Eingrenzung bei wiederkehrenden Auffälligkeiten
+
+Unter **Berichte → Versionshistorie → Wiederkehrende Auffälligkeiten** lässt sich für den ausgewählten Befund ein Prüfplan starten, fortsetzen oder nach der letzten Eingabe ansehen. Die Führung zeigt die aktuelle Aufgabe mit Begründung und Auswertungshilfe, die vorläufige Reihenfolge, die bisherigen Ergebnisse und den Fortschritt. Der Nutzer wählt für jeden Schritt ein Ergebnis und speichert ausdrücklich. Erst ein erfolgreicher Schreibvorgang öffnet die nächste Frage. Bei einem Konflikt bleiben die Eingaben sichtbar. In der freien Ursachenliste lassen sich Befunde korrigieren oder zurücksetzen.
+
+`ManeuverCheckPlan` leitet den aktuellen Schritt aus derselben Empfehlung wie die freie Auswahl ab. Die weiteren offenen Prüfungen folgen zunächst der Rangliste. Die aktuelle Beleglage entscheidet nach jeder Eingabe neu. Der Plan enthält pro Ursache das zuletzt gespeicherte Ergebnis. „Unklar“ zählt als erfasst. Nach der letzten Eingabe folgt eine Empfehlung für zusätzliche Belege. Ein vollständiger Prüfplan belegt keine Fehlerursache.
+
+Die CLI-Übersicht nennt `recordedChecks` und `totalChecks`. Der nummerierte Vergleich und `history visit-check` liefern `finding.plan` einschließlich `currentStep`, `completed` und `remaining`. Ein Plan benötigt keine zusätzliche Speicherung oder Migration. Nur gespeicherte Ergebnisse und Notizen bleiben nach dem Schließen erhalten. Ein Vergleich mit anderer Messgrundlage erhält einen eigenen Plan.
+
+### Windows-Prüfungen
+
+- `dotnet --info` mit SDK 10.0.116, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte einschließlich transitiver Pakete und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnungen und Fehler. Keine neuen Abhängigkeiten.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 175 Schritte einschließlich 5.930 C#-Prüfungen, 2.290 UI-Prüfungen, elf Neustartphasen und der CLI-Prüfungen für den Plan.
+- Separater CLI-Test an einer Kopie der synthetischen Testdatenbank mit fünf aufeinanderfolgenden Prüfungen. Ergebnisänderungen, die drei Abschlussfälle, Zurücksetzen, Wiederöffnen, Trennung von Kanal und Profil sowie die unveränderte Terminversion und Datenbankintegrität wurden geprüft.
+- Zusätzliche C#-Prüfung mit 2.560 Ergebniskombinationen für vier synthetische Befunde. Bei 1.912 offenen Plänen stimmten die nächste Prüfung, die Vorschau und die erfassten Ergebnisse überein. Bei 648 vollständig bearbeiteten Plänen gab es keine weitere Ursache zur Eingabe.
+- Separater Avalonia-Bedienungstest im hellen und dunklen Design mit fünf Eingaben, Wechsel zur Gegenprobe nach dem ersten Befund, Pause, Abschluss, doppelter Übermittlung eines früheren Schritts, Profilwechsel und konkurrierender Änderung. Zwei getrennte Avalonia-Prozesse auf derselben Testdatenbank zeigten in einem 950 × 790 großen Fenster nach dem Neustart Schritt 2 von 5 mit dem gespeicherten Befund, erhaltener Notiz und leerer Folgeeingabe.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 2 -Verbose` mit leeren Testprofilen unter hoher Last. Die Fenster erschienen nach 5,378 und 7,992 s, die Navigation war nach 9,322 und 9,196 s bereit. Beide Prozesse endeten regulär. Die Fünf-Sekunden-Marke wurde in beiden Läufen überschritten. Nach Abschluss der Suite bei weiterhin hoher Last erschien mit `-Runs 1 -Verbose` das Fenster nach 4,025 s und die Navigation war nach 5,523 s bereit. Der Prozess endete regulär. Die Startzeit bei geringer Last bleibt zu prüfen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+
+### Grenzen und nächster Schritt
+
+Die Reihenfolge gilt für eine konkrete wiederkehrende Auffälligkeit. Der Plan führt ausschließlich durch die vorhandenen, manuell zu beurteilenden Prüfungen. Die Trennschärfe an unabhängig markierten Aufnahmen prüfen. Der manuelle Windows-Klicktest und die Fahrzeugvalidierung bleiben offen. Keine Treiber-, Adapter- oder Fahrzeugzugriffe und keine Veröffentlichung.
+
+## 27.12.2026 · Automatische Messwertauswertung im geführten Prüfplan
+
+- `finding.plan.suggestion` leitet für genau die empfohlene offene Ursache eine Einschätzung aus den zugeordneten Abschnitten ab. Desktop und CLI zeigen Ergebnis, Begründung und Messwertdifferenzen mit Einheiten und Vergleichsschwellen. Kein eigener Datenbankeintrag, keine Schemaänderung und kein Diagnosezugriff. Erst nach ausdrücklichem Speichern zählt die Eingabe als manuelles, ungeprüftes Ergebnis.
+- Der Core verwendet die vorhandenen Zuordnungsfenster und Bewertungen von Mittelwert und Median. Gegenproben umfassen unter anderem dasselbe Fahrmanöver bei geringerer Last, warmen Leerlauf gegenüber Fahrt unter Last und zeitgleiche Druckpaare bei 0 1/min. Unbekannte Einzelzeiten reichen für diese Druckpaare nicht aus. Fehlende Sollwerte, Standzeiten oder unabhängige Messungen werden benannt. Eine auffällige Referenz erfordert mindestens drei auch untereinander ähnliche Treffer. Keine Aussage über die Unabhängigkeit der Aufnahmen oder einen nachgewiesenen Defekt.
+- Windows, .NET SDK 10.0.116. `dotnet --info` und `pwsh -NoProfile -File ./tools/check-nuget.ps1` geprüft. Nach Einbindung der neuen Testdatei und Korrektur eines Objektvergleichs im GUI-Test lief `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` ohne Warnung und Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 175 Schritte einschließlich 5.950 C#-Prüfungen, 2.290 GUI-Prüfungen, elf Neustartphasen und der CLI-Prüfungen für den Vorschlag bei Auswahl, Speichern und Zurücksetzen. `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+- Ergänzend offline mit synthetischen Aufnahmen geprüft. 19 gezielte C#-Tests der Messwertauswertung, dazu eine temporäre Matrix mit 2.560 Ergebniskombinationen (1.912 offene und 648 abgeschlossene Pläne). Temporärer CLI-Test mit separaten Prozessen und privater Beispieldatenbank für alle fünf Schritte, Neustart, Zurücksetzen, Profiltrennung und SQLite-Integrität. Gerenderte Avalonia-Oberfläche mit simulierten Mausklicks im hellen und dunklen Design kontrolliert. Übernehmen, Überschreiben, Pausieren, Fortsetzen und Konfliktschutz bestanden. `pwsh -NoProfile -File ./start.ps1 -Prepare` hat die lokale ReadyToRun-App erstellt. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 1 -Verbose` unter hoher Last ergab 7.865 ms bis zum Fenster und 9.055 ms bis zur Navigation. Bei drei weiteren Starts mit `-Runs 3` unter geringerer Last lag der Median bei 2.489 bzw. 3.184 ms, das Maximum bei 3.707 bzw. 4.698 ms. Alle vier Prozesse schlossen sauber. Das Fünf-Sekunden-Ziel ist unter Last nicht durchgehend belegt.
+- Offen bleiben der manuelle Windows-Klicktest mit Skalierung und die fachliche Überprüfung an unabhängig markierten Aufnahmen, insbesondere der Last- und Referenzgegenproben. Kein Hardwaretest, keine Veröffentlichung.
+
+## 27.12.2026 · Gezielte Messung im geführten Prüfplan
+
+- Für den aktuellen offenen Schritt beschreibt `finding.plan.capture` die fehlende Gegenprobe mit Kanälen, Einheiten und Betriebsbedingungen. Ein fehlender Abschnitt ist ein eigener Anlass. Bei Beschränkung auf Basiswerte oder gemeldeter Nichtunterstützung verweist der Plan auf unabhängige Angaben. Keine erneute Fahrzeugabfrage und keine Übernahme von Freigaben.
+- Desktop und `history visit-capture` prüfen getrennte lokale Telemetrie-JSONs, manuelle Wertepaare oder Kontextangaben. Gleiches Fahrzeug und gleiche Quelle, getrennte Zeiträume, passende Manöver und vollständige Kanäle sind für die technische Prüfung einer JSON-Aufnahme erforderlich. Ergebnisse bleiben getrennt von den historischen Daten. Erst nach Übernahme der Notiz und explizitem Speichern des manuellen Ergebnisses ändert sich der Prüfplan. Kein zusätzliches Datenbankschema.
+- Windows, .NET SDK 10.0.116. `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` geprüft. Nach einer vorübergehenden Dateisperre durch laufende CLI-Prüfungen den Build separat wiederholt. Abschließend 0 Warnungen und 0 Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 185 Schritte, darunter 6.360 C#-Prüfungen, 2.373 GUI-Prüfungen, elf Neustartphasen und die Abweisung eines veralteten Messauftrags. `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden.
+- Ergänzend mit synthetischen Aufnahmen geprüft. 30 C#-Prüfungen für Vorschläge und Erfassung sowie eine temporäre Matrix mit 2.560 Ergebnisvarianten bestanden. Zusätzlicher Test mit explizit als nicht unterstützt gemeldetem Umgebungsdruck bestätigte die Umstellung auf unabhängige Angaben. Gerenderte Avalonia-Ansichten in Dunkel und Hell mit simulierten Mausklicks geprüft. Fehlende Datei, Abbruch, unvollständiges und vollständiges Manöver, Übernahme ohne Speicherung und Sperre während der Erfassung kontrolliert. Separater CLI-Test mit privater Beispieldatenbank für beide Eingabewege, erneutes Öffnen, veraltete Messaufträge, unveränderte Terminrevision und SQLite-Integrität bestanden. `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale ReadyToRun-App. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` ergab unter Last bis zum Fenster 3.275 ms im Median und 5.264 ms maximal, bis zur Navigation 3.817 ms im Median und 6.037 ms maximal. Alle drei Starts schlossen sauber. Beim ersten wurde das Fünf-Sekunden-Ziel verfehlt.
+- Offen bleiben der manuelle Windows-Klicktest mit Dateiauswahl und Skalierung sowie die fachliche Überprüfung anhand unabhängig markierter echter Aufnahmen. Entwürfe der Gegenprobe werden vor dem Speichern nicht dauerhaft abgelegt. Die Originaldatei bleibt separat. Keine Hardwareprüfung, keine Veröffentlichung.
+
+## 27.12.2026 · Manuelle Prüfergebnisse, Prüfplan und Offline-Sonderfälle
+
+Gemessen wurde der lokale Quellstand `f35be2a` mit dem geführten Prüfplan und Messwertvorschlägen aus `a776024`. Änderungen aus späteren Arbeitsständen sind darin nicht enthalten. Die Vergleichsbasis `4b4d9a9` lag ohne manuelle Ergebnisse bei 94,27 % Zweigabdeckung im Desktop und 92,06 % in allen fünf Modulen.
+
+### Was geprüft und korrigiert wurde
+
+- Die Tests kombinieren vier mögliche Zustände je Ursache und prüfen in 1.540 Kombinationen, welche Prüfung offen bleibt, wie gleichrangige Ursachen behandelt werden und wann ein zusätzlicher Beleg nötig ist. Die Reihenfolge abgeschlossener Schritte ist auch bei gleicher Eingabezeit nachvollziehbar. Korrektur, Rücknahme, ein zweiter Bearbeiter, ein Abbruch, Profilwechsel, Datenbankmigration und Sicherung behalten ihre eigenen Prüfungen.
+- Beim Speichern sperrt der geführte Ablauf einen Profilwechsel. Beim anschließenden Wechsel zu einem leeren Vergleich entfernt der Desktop die Notiz und die Statusmeldung und deaktiviert das Zurücksetzen. Die Tests verifizieren die tatsächlich gespeicherte Zuordnung. Inaktive und bereits abgeschlossene Prüfpläne übernehmen keine nachgereichte Antwort.
+- 64 gezielte Prüfungen in `ManeuverSuggestionChecks.cs` unterscheiden fehlende Werte, widersprüchliche Aufnahmen und vergleichbare Gegenproben. Dazu gehören gleichzeitige Druckpaare bei stehendem Motor, gegensätzliche Druck- und Luftmassentrends, AGR-Rückmeldungen, Temperaturwechsel und der Verbrauch im Leerlauf. Die Tests sichern ab, dass ein angezeigter Vorschlag das manuelle Ergebnis offenlässt.
+- Der Warmlaufhinweis für einen ganzen Abschnitt setzt in `RecordingReview` jetzt auch vollständige Kühlmittelwerte voraus. Für die reine Änderung genügen weiterhin zwei bekannte Endpunkte. Hinzu kommen Prüfungen für lückenhafte Lastdaten, gekürzte Ereignislisten, manuelle Signale, fehlende GRA-Definitionen, einen beschädigten lokalen Verlauf und den Unterschied zwischen einer gültigen leeren Antwort und einem Abbruch.
+- Die Gateway-Simulation verwendet denselben Desktop-Worker wie die übrigen Vorgänge. Ein Testclient liefert Abschluss, verspätetes Ergebnis und unbestätigtes Prozessende ohne Gerät. Die Tests prüfen die Sperre gegen einen zweiten Start und das Verhalten nach einem Abbruch.
+- Bei einem fehlgeschlagenen Testlauf hatte Coverlet für die C#-Suite null Treffer und dennoch einen Erfolgsstatus geliefert. Dieser Bericht wurde verworfen. `tools/check-coverage.ps1` prüft zusätzlich zum Exitcode die Abschlussmeldung beider Testsuiten. Der abgebrochene Lauf scheitert an dieser Bedingung.
+
+### Verifikation unter Windows
+
+Release-Build mit .NET SDK 10.0.116 und `dotnet build OBDetektiv.slnx -c Release --no-restore` nach lokaler Wiederherstellung. Anschließend `dotnet build tests/OBDetektiv.Checks -c Release --no-restore --no-dependencies -warnaserror -m:1` für die zusätzlichen Tests. Keine Warnungen oder Fehler. `pwsh -NoProfile -File tools/check-coverage.ps1` bestand mit 6.394 C#-Prüfungen, 2.373 Desktop-Prüfungen und elf Neustartphasen. `pwsh -NoProfile -File tools/check-cli-coverage.ps1` bestand mit 514 CLI-Prozessprüfungen, 70 synthetischen Beispielen und 184 Schritten von `validate-offline.ps1 -NoBuild`. Der Status-Test eines Hilfsprozesses war in einem früheren Lauf einmal fehlgeschlagen. Die vollständigen Wiederholungen bestanden mit unverändertem Zeitlimit.
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 4.377 / 4.601 | 95,13 % | 6.851 / 6.935 | 98,79 % |
+| Core | 13.091 / 13.954 | 93,82 % | 10.017 / 10.121 | 98,97 % |
+| History | 413 / 442 | 93,44 % | 607 / 612 | 99,18 % |
+| J2534 | 2.139 / 2.491 | 85,87 % | 1.591 / 1.768 | 89,99 % |
+| CLI | 1.752 / 2.040 | 85,88 % | 882 / 1.065 | 82,82 % |
+| Gesamt | 21.772 / 23.528 | 92,54 % | 19.948 / 20.501 | 97,30 % |
+
+Die Summen stammen aus den LCOV-Zählern beider Läufe. Die Messung behält generierten Code und native Integrationspfade im Nenner. In `ManeuverCauses.cs` sind 104 von 104 Zweigen getroffen, in `ManeuverRecommendation.cs` 34 von 34, in `ManeuverCheckPlan.cs` 6 von 6 und in `VisitCheckGuide.cs` 28 von 28. Das zugehörige XAML steht bei 1 von 2. `VisitRecurrencesViewModel.cs` steht bei 152 von 155, `ManeuverCheckHistory.cs` bei 37 von 38 Zweigen. Die Testsuiten treffen alle ausführbaren Zeilen dieser sechs C#-Dateien. In `ManeuverCheckEvaluation.cs` sind 250 von 252 Zweigen und 163 von 163 Zeilen getroffen. Die offenen Abfragen schützen vor einer fehlenden Referenz und einer fehlenden Bewertung. Der reguläre Vergleich erzeugt für jedes Paar eine Referenz und bewertet alle vorhandenen Messgrößen.
+
+Die CLI-Messung stammt aus `2e8f75f`. Ein Git-Vergleich bestätigt unveränderte CLI-Quellen und identische CLI-Prüfskripte. `pwsh -NoProfile -File ./validate-offline.ps1` prüfte zusätzlich den integrierten Stand `88aed04` einschließlich der Vorschläge aus Messwerten in 186 Schritten. Danach kamen ausschließlich Tests für diese Vorschläge hinzu.
+
+`pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale ReadyToRun-App im getrennten Arbeitsverzeichnis. Bei `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit jeweils leerem Profil waren Fenster und Navigation im Median nach 3.818 und 4.689 ms erreichbar. Das Maximum lag bei 7.439 und 9.151 ms. Alle drei Prozesse schlossen sauber. Zwei Starts lagen unter fünf Sekunden. Unter paralleler Last ist das Ziel nicht durchgehend erreicht. Nach Abschluss der Tests ergaben drei weitere Starts mit derselben App 3.211 ms bis zum Fenster und 4.042 ms bis zur Navigation im Median. Die Maxima lagen bei 3.354 und 4.223 ms. Auch diese drei Prozesse schlossen sauber.
+
+### Noch offen
+
+1.756 Zweige sind ohne Treffer, davon 224 im Desktop. Dazu gehören defensive Zustandsabfragen, der native Start, generierter Code, CLI-Fehlersituationen und Treiberpfade. Beim Speichern ist der konkurrierende SQLite-Commit genau zwischen dem Einlesen der Datenversion und der Transaktion noch nicht deterministisch nachgestellt. Ein veralteter Vergleich vor einem Schreibversuch ist abgedeckt. Als Nächstes diesen engen Zeitpunkt reproduzierbar prüfen und das Verhalten des nativen Fensters bei einem Startfehler separat untersuchen.
+
+Alle Vorgänge blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Reale Messungen, manuelle Abnahme und Freigabe der Preview stehen aus.
+
+## 27.12.2026 · Gegenprobe automatisch auswerten
+
+### Geführter Prüfplan
+
+- Der gemeinsame Diagnosekern liefert für die abgeschlossene Erfassung einen neuen Vorschlag mit Quelle, Ergebnis, Begründung und Messbelegen. Die CLI gibt ihn über `history visit-capture` als `review.suggestion` aus. Eine unvollständige Erfassung hat weder Vorschlag noch Notiz.
+- Die erste Aufnahme behält für den aktuellen Vergleich ihre Abschnittszusammenfassungen, auch für anfangs ungepaarte Lastabschnitte. Spätere Gegenproben verwenden die vorhandenen Zuordnungsfenster und Vergleichsregeln für Mittelwert und Median. Die Prüfung der Referenz bezieht die bisherigen Treffer mit ein. Fehlende Vergleichswerte, uneindeutige Richtung und widersprüchliche Ausgangsbefunde begrenzen die Aussage.
+- Bei festen Wertepaaren zeigt der Plan Differenz, Einheit und die passende Vergleichsschwelle. Zeitbezug und Messbedingungen manueller Angaben bleiben ungeprüft. Freitext wird nicht als Messwert interpretiert. Die Vergleichsschwellen sind keine Herstellergrenzwerte.
+- Im Desktop ist die neue Bewertung zuerst eine Vorschau. Zurück und Abbrechen verwerfen nur den Entwurf. Nach Übernahme bleibt die Auswahl frei. Wer den Messblock entfernt, verwirft auch die zugehörige Vorauswahl. Nur das ausdrücklich gespeicherte manuelle Ergebnis verändert die Reihenfolge. Die ursprünglichen Aufnahmen und das Speicherformat bleiben unverändert.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit sieben Projekten, null Warnungen und null Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 185 Prozessprüfungen, darunter 6.416 erfolgreiche C#-Prüfungen im Prüfprogramm, 2.373 UI-Prüfungen und elf Neustartphasen. Der Lauf der Versionshistorie umfasste Korrektur, Abbruch, Übernahme, Entfernen der Messwerte und manuelles Übersteuern.
+- Nach dem ersten Durchlauf von `OBDetektiv.Checks` ausschließlich das C#-Prüfprogramm um vier Regressionstests ergänzt. `dotnet build tests/OBDetektiv.Checks --no-dependencies -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` und `dotnet run --project tests/OBDetektiv.Checks -c Release --no-build` bestanden mit 6.420 Prüfungen. Darunter sind kurzfristige Messspitzen, eine fehlende AGR-Anforderung in der Referenz, gegensätzliche frühere Befunde und ein enges Spannungspaar.
+- Getrennte lokale C#-Prüfung mit synthetischen Aufnahmen und 2.560 Kombinationen aus offenen und gespeicherten Ergebnissen, davon 1.912 offene und 648 abgeschlossene Pläne. Coverlet mit dem Filter `[OBDetektiv.Core]*Maneuver*` in einer temporären Kopie ergab mit 86 gezielten Prüfungen und dieser Kombinationstabelle 93,66 % Zeilen und 83,30 % Zweige. Mit zehn zusätzlichen Grenzfällen ergaben sich 95,06 % und 84,57 %. Die Zahlen gelten nur für diese Auswahl des Diagnosekerns. Vier Grenzfälle sind anschließend in das reguläre Prüfprogramm eingeflossen.
+- Renderprüfung mit Avalonia Headless in heller und dunkler Darstellung. Eine Luftweg-Gegenprobe änderte **Unklar** zu **Stützt die Ursache**. Saugrohrdruck und Luftmasse lagen bei hoher Last um 36 kPa und 24 g/s niedriger. Bei geringerer Last blieben beide gleich. Abbruch der Dateiauswahl, fehlende Datei, unvollständige Messreihe, Übernahme und Sperre während einer neuen Erfassung geprüft.
+- Separate CLI-Prozesse auf einer temporären SQLite-Kopie bestätigten denselben Vorschlag, zwei manuelle Druckpaare, Ablehnung eines unpassenden Eingabetyps und einer veralteten Vergleichskennung. Der Aufruf von `visit-capture` ließ den Vergleich unverändert. Nach expliziten Prüfergebnissen blieben sechs Terminversionen erhalten. `PRAGMA integrity_check` meldete `ok`.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leerem Profil. Unter paralleler Last lagen Fenster und Navigation im Median bei 4.786 und 8.442 ms. Die Navigation überschritt in allen drei Läufen fünf Sekunden. Nach Abschluss der Offline-Prüfung lagen Fenster und Navigation bei drei weiteren Starts im Median bei 3.530 und 4.419 ms. Maximal waren es 3.553 und 4.728 ms. Alle sechs Prozesse schlossen sauber.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Die Datei-Hashes der geänderten Programm- und Testdateien entsprechen den jeweils getesteten Ständen.
+
+### Offen
+
+Vergleichbarkeit und Schwellen an unabhängig markierten privaten Aufnahmen prüfen. Den manuellen Windows-Klicktest mit realen Bedienabläufen ergänzen. Alle Prüfungen blieben lokal. Kein Adapter-, Treiber- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 27.12.2026 · Gezielte Gegenproben bei unklaren und widersprüchlichen Ergebnissen
+
+### Prüfplan
+
+- Der Diagnosekern leitet optionale Gegenproben für die jeweilige Auffälligkeit aus den gespeicherten Entscheidungen und der Messauswertung ab. Vorrang haben Widersprüche bei derselben Ursache. Uneinheitliche Messreihen, unklare Ergebnisse, mehrere gestützte Erklärungen und eine ungeklärte Referenz nach Ausschluss aller Vorschläge bleiben unterscheidbar. Unterschiedliche Antworten zu verschiedenen Ursachen sind für sich kein Widerspruch.
+- Der Prüfplan zeigt die jeweilige Vergleichsaufgabe und den Anlass. Eine Gegenprobe öffnet die zugehörige Ursache auch nach Abschluss aller regulären Schritte. Die bestehende Erfassung prüft die Messwerte. Die vorherige Notiz bleibt editierbar, die neue Entscheidung ist offen. Die Aktualisierung ersetzt genau ein manuelles Ergebnis. Abbrechen, Blättern und Vorschauen ändern keine gespeicherten Daten.
+- Bei einer unklaren neuen Messung oder einer vom Messvorschlag abweichenden Auswahl zeigt der Desktop bereits vor dem Speichern einen Hinweis. Nach erneutem Öffnen stehen für die Auswertung die ursprünglichen Aufnahmen und die gespeicherten Ergebnisse zur Verfügung. Freitext und zusätzliche Messdateien liefern keine verdeckten Stimmen. Speicherformat, reguläre Reihenfolge und Fortschrittszählung bleiben erhalten.
+- Die CLI liefert im nummerierten Vergleich `finding.plan.counterchecks` sowie fallweise `finding.plan.furtherCheck` und `review.furtherCheck`. `history visit-capture` akzeptiert auch den aktuellen Auftrag einer vorgeschlagenen Gegenprobe. Die bisherige Vergleichskennung schützt weiterhin vor veralteten Eingaben.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` baute die sieben Projekte ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 185 Prozessprüfungen, darunter das Prüfprogramm mit 6.429 erfolgreichen C#-Prüfungen, 2.373 UI-Prüfungen und elf Neustartphasen. Die Versionshistorie prüft auch den Wechsel zwischen Gegenproben, Abbruch und Aktualisierung eines abgeschlossenen Schritts.
+- In einer getrennten temporären C#-Prüfung bestanden 99 gezielte Prüfungen und 2.560 Kombinationen aus offenen und gespeicherten Ergebnissen, davon 1.912 offene und 648 abgeschlossene Pläne. Geprüft wurden auch die eindeutige Zuordnung von Gegenproben zu bearbeiteten Ursachen, das Angebot für jede unklare Entscheidung und die Trennung von privaten Notizen. Coverlet mit dem Filter `[OBDetektiv.Core]*ManeuverCountercheck*` erfasste in diesem Lauf 56 von 56 ausführbaren Zeilen und 84 von 84 Zweigen der neuen Klasse. Das ist eine gezielte Messung.
+- Avalonia Headless in heller und dunkler Darstellung mit einer simulierten Luftwegprüfung. Nach einem gespeicherten **Unklar** blieb die erste Notiz erhalten. Ein fehlender Abschnitt mit geringerer Last blockierte die Übernahme. Die vollständige Gegenprobe erlaubte die Aktualisierung auf **Stützt die Ursache**. Genau ein Ergebnis blieb erfasst. Die sechs Terminversionen blieben erhalten.
+- Separate CLI-Prozesse auf einer temporären SQLite-Kopie prüften Gegenproben für eine bereits beantwortete Ursache, eine abgelehnte veraltete Kennung und das Verschwinden des Vorschlags nach der Korrektur. Ein vollständig bearbeiteter Plan bot vier weitere Gegenproben für vier unklare Ergebnisse an. Ein uneindeutiges Druckpaar lieferte einen weiteren Hinweis. `PRAGMA integrity_check` meldete `ok`.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale ReadyToRun-App. Bei `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leerem Profil und hoher paralleler Systemlast lagen Fenster und Navigation im Median bei 4.580 und 5.612 ms. Das Maximum lag bei 8.692 und 13.187 ms. Alle drei Starts schlossen sauber. Die Navigation überschritt in diesem Lauf jeweils fünf Sekunden. Bei niedriger Systemlast erneut messen.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Die Datei-Hashes der 13 geänderten Programm- und Testdateien einschließlich des Offline-Skripts entsprachen dem getesteten Stand.
+
+### Offen
+
+Unabhängig markierte reale Aufnahmen zur Prüfung der Zuordnung und Vergleichsschwellen heranziehen. Die manuellen Klicktests 12t und 12u mit realen Bedienabläufen ergänzen. Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 27.12.2026 · Gegenproben nach diagnostischem Nutzen priorisieren
+
+### Prüfplan
+
+- Für jede offene Gegenprobe ersetzt der Diagnosekern die bisherige Antwort probeweise einmal durch „stützt“ und einmal durch „spricht dagegen“. Beide Varianten nutzen die reguläre Ursachenbewertung und verändern weder gespeicherte Ergebnisse noch den Fortschritt im Prüfplan.
+- Zuerst zählt, ob sich die Gegenprobe mit den vorhandenen Vergleichsdaten auswerten lässt. Bei gleicher Grundlage erhalten direkte Widersprüche Vorrang. Anschließend zählt, ob die Antwort die führende Ursache wechseln, einen Gleichstand an der Spitze verändern oder lediglich nachrangige Ursachen verschieben könnte. Bei gleichem Einfluss entscheidet der Anlass. Gleichwertige Gegenproben teilen sich die Priorität. Die Ursachenkennung bestimmt dann einen stabilen Einstieg. Die Reihenfolge schätzt keine Fehlerwahrscheinlichkeit.
+- Der Desktop zeigt die Empfehlung, beide möglichen Auswirkungen auf die Rangfolge und bekannte Einschränkungen. „Weitere Gegenprobe“ und „Zur Empfehlung“ wechseln die Ansicht. Eine bestätigte Korrektur berechnet die Empfehlung neu. Die CLI liefert im nummerierten Vergleich `finding.plan.recommendedCountercheckId` sowie `priority` und `benefit` für jede Gegenprobe. Die Angaben werden aus den bestehenden Daten berechnet. Keine zusätzlichen Abhängigkeiten oder Änderungen am Speicherformat.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung.
+- `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 201 Prozessprüfungen einschließlich der JSON-CLI, 6.700 C#-Prüfungen, 2.422 UI-Prüfungen und elf Neustartphasen. Drei weitere Tests prüfen fehlende Abschnittsdaten, eine Leerlaufreferenz ohne Lastfahrt und ein fehlendes zeitgleiches Druckpaar. `dotnet build tests/OBDetektiv.Checks --no-dependencies -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` war fehlerfrei. Ein direkter DLL-Testlauf überschritt das Zeitlimit des synthetischen Echo-Prozesses. Mit dem regulären `dotnet run --project tests/OBDetektiv.Checks -c Release --no-build` bestanden alle 6.703 Prüfungen einschließlich dieses Prozesses bei unverändertem Zeitlimit.
+- Eine getrennte temporäre C#-Prüfung verglich 2.560 synthetische Ergebniskombinationen und 11.956 Rangvorschauen mit der jeweiligen Neuberechnung. 1.892 Fälle boten mehrere Gegenproben, davon 316 mit geteilter erster Priorität. Geänderte Notizen und Zeitstempel änderten die Auswahl nicht.
+- Die Kombination dieser Fälle mit 263 gezielten Prüfungen erreichte mit Coverlet für die beiden Kernklassen `CountercheckBenefit` und `ManeuverCountercheck` 108 von 108 ausführbaren Zeilen und 143 von 148 Zweigen (96,62 %). Die Messung gilt nur für diese beiden Klassen.
+- Ein separater Avalonia-Test mit fünf simulierten Messreihen prüfte die Anzeige im hellen und dunklen Design, Wechsel und Rückkehr zur Empfehlung, unvollständige und vollständige Zusatzaufnahmen, den Erhalt der Notiz und den Wechsel der empfohlenen Ursache nach einer bestätigten Korrektur. Die Anzahl der Ergebnisse und die sechs Terminstände blieben erhalten.
+- Die CLI prüfte zusätzlich in getrennten Prozessen mit temporärer SQLite-Datenbank die Rangfolge nach Neustart und Korrektur, Vorrang bei Widerspruch, unvollständige und vollständige Zusatzaufnahmen, veraltete Vergleichskennungen, manuelle Wertepaare und vier Gegenproben im abgeschlossenen Plan. Die Terminrevision blieb unverändert und die SQLite-Integritätsprüfung war erfolgreich.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale Windows-Version. Die erste Messung mit `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` überschritt das Zeitlimit für die Navigation. Die Wiederholung bei hoher Systemlast (100 % CPU beim Start) erreichte in allen drei Durchgängen die Navigation, stellte die normale Priorität wieder her und schloss fehlerfrei. Median und Maximum lagen für das Fenster bei 6.311 und 21.653 ms, für die Navigation einschließlich UI-Automatisierung bei 8.447 und 26.164 ms. Das Fünf-Sekunden-Ziel wurde unter dieser Last verfehlt.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Geprüft wurden 103 Dokumente, 458 lokale Verweise, vier Beispiele und Preview 7.
+
+### Offen
+
+Die Startzeiten auf einem unbelasteten System erneut messen. Den praktischen Nutzen der Reihenfolge mit unabhängig beurteilten Aufnahmen prüfen und den manuellen Windows-Klicktest 12v ergänzen. Die automatisierten Prüfungen nutzten ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 27.12.2026 · Gemeinsame Prüfung von Messreihen und manuellen Gegenproben
+
+Die lokalen Commits `976784d`, `f35be2a` und `81f7a5b` sind über `f652b72` im lokalen Hauptzweig enthalten. Die zusätzlichen Tests berücksichtigen die Neubewertung aus `ed58a8e` und die gezielten Gegenproben aus `231222d`. Die Integration in `3ffa38d` und die Anpassung der Desktop-Tests in `443b120` erfolgten lokal. Der Messstand `9eac615` enthält auch die Priorisierung aus `e38823f` und die Tests zum Wechsel zwischen Empfehlungen mit gleicher oder unterschiedlicher Priorität.
+
+- Derselbe synthetische Vergleich dient als Grundlage für Desktop und CLI. Er deckt unter anderem fehlende Laststufen, widersprüchliche Druckwerte, doppelte Notizen und eine fehlende Referenz ab. Die Prüfung umfasst beide Richtungen an den Druckgrenzen und die Herkunft manuell eingegebener Paare.
+- Die Desktop-Tests prüfen Abbruch und Wiederholung der Dateiauswahl, eine laufende Auswahl, verworfene Vorschauen und das Entfernen einer bereits übernommenen Beobachtung. Eine Vorauswahl aus dieser Beobachtung muss dann entfallen.
+- Die Prüfungen der gezielten Gegenproben umfassen gegensätzliche Messhinweise und manuelle Entscheidungen, die Reihenfolge bei gemischten Befunden sowie das Öffnen, Wechseln und Verlassen einzelner Vorschläge. Eine abgebrochene Gegenprobe lässt den gespeicherten Befund unverändert.
+- Eine zweite SQLite-Verbindung schreibt und bestätigt eine Änderung, nachdem die erste Verbindung die Datenversion gelesen hat und bevor sie die Transaktion beginnt. Die Anwendung verwirft den veralteten Vergleich. Weitere Tests prüfen Archivgrenzen, Wiederherstellung und blockierte Pfade.
+- Die Gateway-Simulation verarbeitet auch Zeitüberschreitung, Abbruch und ein ungeklärtes Prozessende. 48 statische Prüfungen mit synthetischen PE-Dateien für x86, x64 und ARM64 halten fehlende Einträge, beschädigte Tabellen und ungültige Ziele auseinander.
+
+### Nachweise unter Windows
+
+- `dotnet --info` mit SDK 10.0.116, lokale Paketquellen und `pwsh -NoProfile -File ./validate-offline.ps1`. Zuerst 187 erfolgreiche Schritte nach der Integration, dann 203 auf dem erweiterten Zwischenstand. Mit dem Stand `9eac615` liefen 35 CLI-Schritte aus `validate-offline.ps1` erneut auf einer Kopie der synthetischen Testdaten. Sie prüfen unter anderem `visit-capture`, Speichern, Zurücknehmen und die neu hinzugekommenen Aussagen über Priorität und Auswirkung einer Gegenprobe.
+- `pwsh -NoProfile -File ./tools/check-coverage.ps1` auf `9eac615` nach `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2`. Der Build lief ohne Warnungen und Fehler. 6.723 C#-Prüfungen, 2.444 UI-Prüfungen und elf separate Prozessphasen bestanden.
+- Die CLI wurde über `tools/check-cli-coverage.ps1` mit dem Dateistand von `443b120` gemessen. 523 Prozessprüfungen, 70 Beispiele und 201 Schritte ohne erneuten Build liefen durch. Die CLI-Quellen, die beiden Python-Prüfprogramme und das Messskript sind in beiden Ständen identisch. Die Auswertung im Core und einzelne Prüfbedingungen in `validate-offline.ps1` haben sich seitdem geändert. Der Gesamtwert kombiniert daher zwei Messläufe.
+- `start.ps1 -Prepare` und `tools/measure-startup.ps1 -Runs 3 -Verbose` mit temporärem Profil. Bei paralleler Last auf einem Zwischenstand vor `231222d` dauerte die Navigation bis zu 18.122 ms. Auf `9eac615` meldete die erste Serie vor einem Messwert `No responsive native window`. Der Wiederholungslauf mit unverändertem Skript und drei frischen Profilen ergab 4.620 und 5.370 ms im Median, maximal 5.218 und 15.006 ms. Bei fünf weiteren Starts mit `-Runs 5 -Verbose` lagen Fenster und Navigation im Median bei 3.401 und 3.993 ms, maximal bei 3.599 und 4.182 ms. Alle acht ausgewerteten Prozesse endeten regulär. Der erste Fehlversuch ist in keinem Median enthalten. Das Fünf-Sekunden-Ziel ist nicht durchgängig belegt.
+- `tools/verify_source.py`, `tools/check_source_history.py`, `tools/check_docs.py`, Python-Unittests, `git diff --check` und `git fsck --connectivity-only --no-dangling` bestanden.
+
+### Abdeckung aus den summierten LCOV-Zählern
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 4.664 / 4.893 | 95,32 % | 7.167 / 7.229 | 99,14 % |
+| Core | 13.658 / 14.476 | 94,35 % | 10.453 / 10.535 | 99,22 % |
+| History | 424 / 442 | 95,93 % | 615 / 615 | 100,00 % |
+| J2534 | 2.163 / 2.491 | 86,83 % | 1.613 / 1.770 | 91,13 % |
+| CLI | 1.782 / 2.068 | 86,17 % | 903 / 1.083 | 83,38 % |
+| Gesamt | 22.691 / 24.370 | 93,11 % | 20.751 / 21.232 | 97,73 % |
+
+Die Vergleichsmessung zu `f35be2a` lag bei 92,54 % der Zweige insgesamt und 95,13 % im Desktop. Die neue Messung umfasst zusätzliche Funktionen einschließlich der Priorisierung von Gegenproben. Die Modulgrenzen blieben gleich. Es gab keine zusätzlichen Ausschlüsse. Insgesamt sind 77 Zweige weniger offen. Im Desktop kamen 292 Zweige hinzu, davon sind im Saldo 287 zusätzlich abgedeckt. Die Zahl der offenen Desktop-Zweige stieg deshalb von 224 auf 229.
+
+Vollständig erfasst sind die Zweige in `ManeuverCountercheck` (90/90), `ManeuverCaptureReview` (92/92), `ManeuverPairCheck` (50/50), `ManeuverSignals` (78/78) und `ManeuverCheckHistory.cs` (38/38). `VisitCheckGuide` erreicht 212 von 216 Zweigen.
+
+### Offen
+
+1.679 Zweige sind ohne Treffer, davon 229 im Desktop. Dazu gehören defensive Zustandsprüfungen, generierter Code, Fehlerpfade der CLI und native Treiberpfade. Der simulierte Startfehler prüft die Rücknahme der Prozesspriorität. Ein echter Fehler beim Erzeugen des nativen Fensters bleibt offen. Als Nächstes Fehler der Zwischenablage und abweichende Windows-Umgebungen prüfen. Die restlichen Zweige sind noch nicht vollständig nach Erreichbarkeit eingeordnet.
+
+Alle Prüfungen blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Der manuelle Windows-Klicktest und die Hardwareabnahme stehen aus. Die Preview wurde nicht veröffentlicht.
+
+## 28.12.2026 · Arbeitszeit und verfügbare Messquellen im geführten Prüfplan
+
+### Prüfplan
+
+- **Zeit und Messquellen** gilt für den geöffneten Vergleich. Ohne Einschränkungen berücksichtigt der Plan alle sechs Quellarten. Die Auswahl ist eine Vorgabe des Nutzers und bestätigt keine verfügbaren Messwerte. Als Arbeitszeit bei bereits vorliegenden Daten sind je nach Erfassungsart 3, 5, 10 oder 15 Minuten angesetzt. Fahrten, neue Aufnahmen und Wartezeiten sind darin nicht enthalten.
+- Der Diagnosekern unterscheidet Aufnahmen mit Basis- oder Zusatzwerten, ein zeitgleiches Druckpaar bei Motorstillstand, dokumentierte Soll- und Istwerte, unabhängige Messungen und Angaben zu den Messbedingungen. Ohne passenden Erfassungsweg, bei abgewählter Quelle oder bei zu wenig Zeit bleibt die Aufgabe mit Begründung sichtbar und erhält keine Priorität. Passt keine Aufgabe, bleibt die Empfehlung leer. Bei gleicher Messgrundlage, gleichem Konfliktstatus und gleicher Auswirkung auf die Ursachenrangfolge gewinnt die kürzere Gegenprobe.
+- Die CLI nimmt in `history visit-recurrences` und `history visit-check` nach der Befundnummer optional `--minutes` und `--available` an. Die Auswahl betrifft nur die ausgegebene Planung. Ursachenbewertung, Messanforderungen, gespeicherte Entscheidungen, Vergleichskennung und Terminrevision bleiben von den Einstellungen unberührt. Keine neue Abhängigkeit oder Änderung des Speicherformats.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 205 Prozessprüfungen einschließlich der JSON-CLI, 6.731 C#-Prüfungen, 2.444 UI-Prüfungen und elf Neustartphasen. Der erste Lauf war im bestehenden UI-Test `PendingCapture` beim Warten auf die Versionsliste während der Demo in das Zeitlimit gelaufen. Der vollständige zweite Lauf bestand mit unveränderten Quellen und Zeitgrenzen.
+- Eine getrennte temporäre C#-Prüfung variierte 2.560 synthetische Ergebniskombinationen mit insgesamt 10.240 Zeit- und Quellenauswahlen. Die Empfehlung änderte sich in 6.142 Fällen, darunter 4.678 mit vollständig zurückgestellten Gegenproben. In allen Fällen blieben die regulären Schritte und Messvorschläge gleich.
+- Die Kombination dieser Fälle mit 291 gezielten Prüfungen und einem Test der Quellenbezeichnungen erreichte in Coverlet für `CountercheckBenefit`, `CountercheckEffort` und `ManeuverCountercheck` alle ausführbaren Zeilen und 196 von 201 Zweigen (97,51 %). Die neue Datei `CountercheckEffort.cs` erreichte 37 von 37 Zeilen und 51 von 51 Zweigen. Die Messung gilt nur für die genannten Teile des Diagnosekerns.
+- Ein separater Avalonia-Test mit fünf simulierten Messreihen prüfte die Anzeige im hellen und dunklen Design, den Wechsel der Empfehlung bei zehn statt 15 Minuten, das Abwählen von Quellen, fehlende Alternativen, den Erhalt eines Entwurfs sowie die bestätigte Korrektur mit einer ergänzenden Aufnahme. Die Auswahl blieb beim Schrittwechsel erhalten.
+- Zusätzliche CLI-Prozesse auf einer temporären SQLite-Kopie prüften Zeit- und Quellenauswahl, die Ablehnung ungültiger und doppelter Optionen, den unveränderten Vergleich nach Fehlern und eine Notiz mit dem Text `--minutes`. Eine gezielt gefilterte Antwort auf `visit-check` änderte die nächste ungefilterte Abfrage nur durch das gespeicherte Ergebnis. Auch die Prüfung von Zusatzaufnahmen, Wertepaaren und veralteten Kennungen sowie `PRAGMA integrity_check` bestanden.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale Windows-Version. Die Inhaltsprüfung von `source.stamp` stimmte mit den Quellen überein. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` erreichte bei hoher Last (100 % CPU beim Start) dreimal die Navigation, stellte die normale Priorität wieder her und schloss fehlerfrei. Median und Maximum lagen für das Fenster bei 4.662 und 8.826 ms, für die Navigation mit UI-Automatisierung bei 5.424 und 9.991 ms. Das Fünf-Sekunden-Ziel wurde unter dieser Last nur in einem der drei Läufe für die Navigation erreicht.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` bestanden. Geprüft wurden 103 Dokumente, 458 lokale Verweise, vier Beispiele und Preview 7.
+
+### Offen
+
+Startzeiten ohne parallele Prüfläufe erneut messen. Die angenommenen Zeiten mit unabhängig beobachteten Prüfabläufen abgleichen und den manuellen Windows-Klicktest 12w durchführen. Die automatisierten Prüfungen nutzten ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 28.12.2026 · Grenzfälle bei Gegenproben, Batterietest und Zwischenablage
+
+Die 19 lokalen Dateien vom Arbeitsbeginn stimmen mit den entsprechenden Dateien in `1648fbb` überein. Das wurde vor der Integration mit dem gesicherten Git-Baum geprüft. Die neun Produktdateien daraus erreichen in voller Dateilänge 966 von 993 Zweigen (97,28 %) und 955 von 955 Zeilen. Die übrigen zehn Dateien betreffen Dokumentation und Prüfungen.
+
+- Die CLI akzeptierte mit `--available` undefinierte Zahlenwerte wie `64`, `-1` und `basic,64`. Die Prüfung der definierten Einzelquellen verhindert, dass daraus eine ungewollte Auswahl entsteht. Die SQLite-Prüfung mit gültiger Vergleichskennung testet das abgelehnte Speichern, Zeitgrenzen, Notiztext und das Rücksetzen der Auswahl.
+- Der Batterietest unterscheidet einen Abbruch vor dem ersten Byte von einem Zeitlimit. Bereits erfasste Werte bleiben erhalten. Unbekannte Antwortzustände und leere Messreihen nach erfolgreicher Adapterprüfung liefern keinen Erfolg. Die Aufzeichnung und die Liste der erlaubten Anfragen bleiben unverändert.
+- Im Desktop ersetzen Kopierfehler die vorige Erfolgsmeldung. Geprüft wurden auch gesperrte lokale Dateien, unveränderte Eingaben, zurückgestellte Gegenproben, verspätete Ereignisse aus einem geschlossenen Entwurf und der Wechsel von Zeitlimit und Quellen. Synthetische Spuren decken negative und ausstehende Folgeantworten, Lücken in der Referenz sowie gemischte Profile und Evidenzrevisionen ab.
+
+### Lokale Prüfung unter Windows x64
+
+- `dotnet --info` mit SDK 10.0.116, Restore aus dem lokalen Paketbestand. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal` und der nachfolgende Build der ergänzten UI-Tests bestanden mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./tools/check-cli-coverage.ps1` auf `7d34471` mit 540 CLI-Grenzprüfungen, 70 synthetischen Beispielen und 210 Offline-Schritten. Die CLI-Quellen und die CLI-Prüfskripte blieben danach unverändert. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` wiederholte die 210 Schritte auf dem korrigierten Produktstand `821fba8` mit 6.837 C#- und 2.463 UI-Prüfungen.
+- `pwsh -NoProfile -File ./tools/check-coverage.ps1` auf `39b06cc` einschließlich der letzten UI-Testfälle mit 6.837 C#-Prüfungen, 2.465 UI-Prüfungen und elf Neustartphasen. Die Tabelle summiert die LCOV-Zähler der vier Hauptmodule und der separaten CLI. Keine zusätzlichen Ausschlüsse.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte die lokale Windows-Version. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` maß ohne parallele eigene Prüfläufe 2.495, 1.386 und 1.103 ms bis zum Fenster und 2.672, 1.588 und 1.291 ms bis zur Navigation einschließlich UI-Automatisierung. Alle drei Läufe stellten die normale Priorität wieder her und schlossen fehlerfrei. Die früher beobachteten Überschreitungen unter hoher Last bleiben relevant.
+- `tools/verify_source.py`, `tools/check_docs.py`, sieben Python-Tests und `git diff --check` bestanden.
+
+| Modul | Zweige vorher | Zweige jetzt | Treffer / Zweige | Zeilen | Treffer / Zeilen |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 95,32 % | 95,54 % | 4.713 / 4.933 | 99,21 % | 7.241 / 7.299 |
+| Core | 94,35 % | 94,85 % | 13.787 / 14.535 | 99,58 % | 10.538 / 10.582 |
+| History | 95,93 % | 95,93 % | 424 / 442 | 100,00 % | 615 / 615 |
+| J2534 | 86,83 % | 86,83 % | 2.163 / 2.491 | 91,13 % | 1.613 / 1.770 |
+| CLI | 86,17 % | 86,45 % | 1.824 / 2.110 | 83,73 % | 926 / 1.106 |
+| Gesamt | 93,11 % | 93,47 % | 22.911 / 24.511 | 97,95 % | 20.933 / 21.372 |
+
+Vergleich mit der vorigen Gesamtmessung zu `9eac615`. Die Zahl offener Zweige sank von 1.679 auf 1.600, im Desktop von 229 auf 220. Alle Zweige in `CountercheckEffort.cs` (51), `VisitCountercheckSettings.cs` (16) und `ManeuverCountercheck.cs` (92) wurden erreicht. In `CountercheckBenefit.cs` wurden 57 von 58 Zweigen erreicht.
+
+### Offen
+
+Die verbleibenden Zweige enthalten unter anderem defensive Zustandsprüfungen, generierten Code und native Treiberpfade. Ihre Offline-Erreichbarkeit ist nicht abschließend klassifiziert. Als Nächstes prüfen, welche Fehler bei der Fenstererstellung und welche weiteren Zustandswechsel im Desktop reproduzierbar sind. Die simulierten Prüfungen ersetzen weder den manuellen Klicktest 12w noch die Abnahme am GD101 und Q5. Alle Änderungen und Berichte blieben lokal. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung der Preview.
+
+## 28.12.2026 · Zeit und Messquellen je Fahrzeugprofil speichern
+
+### Prüfplan
+
+- Änderungen unter **Zeit und Messquellen** werden für die Profil-ID des geöffneten Termins automatisch gespeichert. Die Hintergrundspeicherung fasst schnelle Änderungen zusammen. Beim Schließen der Anwendung oder erneuten Öffnen des Vergleichs wartet die Oberfläche auf laufende Schreibvorgänge. Speicherfehler bleiben sichtbar und lassen sich erneut prüfen. Ein älterer Stand aus einem zweiten Fenster darf eine inzwischen geänderte Auswahl nicht überschreiben.
+- Bei jedem Vergleich eines Termins und beim Vergleich mehrerer Termine desselben Profils liest der Diagnoseplan die Profilwerte zusammen mit den manuellen Ergebnissen. Die Einstellungen beeinflussen die Reihenfolge der Gegenproben. Sie ändern weder die Messdaten noch die Identität des Vergleichs oder die Terminrevision. Ohne Profil gilt die Auswahl nur für den geöffneten Vergleich.
+- Die erste gespeicherte Abweichung von den Standardwerten führt im selben Schreibvorgang die SQLite-Migration auf Schema 6 aus. Lesen und Standardwerte erfordern kein Upgrade. Die neue Tabelle `countercheck_settings` gehört zum Fahrzeugprofil und ist in privaten Datenbanksicherungen enthalten. Beim Zurücksetzen entfällt nur die Einstellung für dieses Profil. Ältere Programme bis Schema 5 können das neue Format nicht öffnen.
+- Die CLI zeigt und ändert die Einstellungen mit `history countercheck-settings PROFILE`. Bei `visit-recurrences` und `visit-check` bleiben die gleichnamigen Optionen auf die jeweilige Antwort begrenzt. Ausgelassene Angaben erben die Profilwerte. Eine über die CLI gespeicherte eigene Minutenangabe erscheint auch in der Desktop-Auswahl.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 222 Prozessprüfungen einschließlich der erwarteten Ablehnungen. Die Suite umfasste 6.853 C#-Prüfungen, 2.468 UI-Prüfungen und 13 Neustartphasen.
+- Zwei separate Avalonia-Prozesse änderten die Auswahl, schlossen das Fenster unmittelbar danach und prüften beim nächsten Start die gespeicherte Fünf-Minuten-Grenze, das Druckpaar als einzige Messquelle und die Empfehlung. Ein zusätzlicher gerenderter Desktop-Test prüfte den Konflikt mit einer externen Änderung, die Übernahme eines Sieben-Minuten-Limits nach erneutem Öffnen sowie das Zurücksetzen und sofortige Wiederöffnen.
+- Zusätzliche CLI-Prozesse auf einer temporären Kopie prüften zwei gleich benannte Profile, 14 ungültige Eingaben, einmalige Optionen, unveränderte Terminrevisionen und den Inhalt einer geprüften Sicherung. Ungültige Zeit- und Quellenwerte wurden auch direkt durch die SQL-Regeln abgewiesen.
+- In einer temporären, mit `dotnet tool run coverlet` instrumentierten Kopie durchliefen neun Zeitvorgaben und alle 64 Kombinationen der sechs Quellen 576 Speicher- und Lesevorgänge. Getestet wurden zwei Termine eines Profils, ein gleich benanntes zweites Profil, ein Termin ohne Profil, unveränderte Vergleichskennungen und Revisionen, konkurrierende und beschädigte Einstellungen sowie die Migration ab Schema 1. In `CountercheckSettingsHistory.cs` wurden dabei 44 von 44 Zeilen und 26 von 26 Zweigen ausgeführt. Diese Zahlen gelten nur für diese Datei.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte den lokalen ReadyToRun-Desktop. `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` lief während und nach der Offline-Suite. Alle sechs Starts erreichten die Navigation und endeten regulär. Die CPU-Auslastung lag vor beiden Serien bei 100 %. Während der Suite lagen Median und Maximum für das Fenster bei 3.818 und 7.505 ms und für die Navigation bei 4.537 und 8.659 ms. Danach lagen sie für das Fenster bei 4.166 und 4.400 ms und für die Navigation bei 4.811 und 7.045 ms. Bei zwei der sechs Starts überschritt die Navigation das Fünf-Sekunden-Ziel.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich. Geprüft wurden 103 Dokumente, 458 lokale Links, vier Beispiele und die Angaben zur Preview 7.
+
+### Offen
+
+Die Startzeiten bei geringerer Systemlast erneut messen, den manuellen Windows-Klicktest 12x durchführen und die angenommenen Prüfzeiten mit unabhängig beobachteten Abläufen vergleichen. Ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder installierte Treiber. Keine Veröffentlichung.
+
+## 2026-12-28 · Offline-Prüfung der 1.600 offenen Zweige
+
+### Vergleich mit demselben Produktcode
+
+Für den Ausgangsstand `d5ced7c` wurden die 1.600 offenen Zweige anhand der Coverlet-Daten und der jeweiligen Quellstelle eingeordnet. Für Core, Desktop, J2534 und History wurden die JSON-Einträge mit Zeile, IL-Offset, Sprungziel, Pfad, Ordinal und Methode verglichen. In der normalisierten LCOV-Datei fehlen für 41 der offenen Zweige einzelne BRDA-Einträge. Für die separat ausgeführte CLI gelten Datei, Zeile, Block und Zweignummer. Kurzschlussbedingungen können sich dieselbe Quellzeile teilen. Die Einschätzung der Offline-Testbarkeit ist daher stellenweise eine Zuordnung zur Bedingung, kein Beweis der Unerreichbarkeit.
+
+Die Tests bis `ce28c88` erreichten 234 vorher offene Zweige. Das waren 179 in Core, 24 in J2534, 22 in der CLI, sieben im Desktop und zwei in History. Kein zuvor getroffener Zweig ging verloren. Die Abdeckung stieg bei unveränderten 24.511 Zweigen von 22.911 (93,47 %) auf 23.145 (94,43 %). Von 21.372 Zeilen wurden 20.939 getroffen (97,97 %). Auf diesem Stand bestanden 7.219 C#-Prüfungen, 2.487 Desktop-Prüfungen, elf Neustartphasen, 558 CLI-Prozessprüfungen, 70 Beispiele und 213 Schritte der Offline-Validierung.
+
+Die lokale Liste ordnet die 1.366 verbliebenen Zweige nach Quellstelle ein. 621 sind weitere Offline-Kandidaten, 60 betreffen Zeit- oder Fehlerfälle und 47 die Systemumgebung. Bei 239 greifen Vorbedingungen oder feste Laborerwartungen, 29 entfallen auf erzeugten Code. Weitere 245 liegen an Geräte- und Treiberpfaden, 125 an internen Worker-Grenzen. Die Kategorien helfen bei der Auswahl weiterer Tests. Keine Kategorie wurde von der Messung ausgeschlossen.
+
+### Integrierter Stand mit Profileinstellungen aus `82aab59`
+
+Die zusätzliche Profilfunktion änderte den Umfang des Produktcodes. Die folgende Messung wurde separat erhoben. Sie umfasst unter anderem die 64 Kombinationen der sechs Messquellen, die Zeitgrenzen und beschädigte Einstellungen in einer isolierten Datenbankkopie. Der CLI-Test akzeptiert die neuen Optionen `--available all` und `--minutes unlimited`. Er verwirft widersprüchliche Listen und prüft nach einer Ablehnung den zuvor gespeicherten Wert. Die Profileinstellungen für Gegenproben erreichen in `VisitCountercheckSettings.cs` 44 von 44 und in `CountercheckSettingsHistory.cs` 26 von 26 Zweigen. Weitere Tests prüfen wiederholte Speicherversuche im Desktop, fehlende Druckpaare, Grenzwerte der Manövererkennung, lückenhafte Messreihen und unvollständige Termine.
+
+| Modul | Zweige | Anteil | Zeilen | Anteil |
+| --- | ---: | ---: | ---: | ---: |
+| Core | 14023 / 14545 | 96,41 % | 10548 / 10585 | 99,65 % |
+| Desktop | 4791 / 5011 | 95,61 % | 7310 / 7369 | 99,20 % |
+| History | 437 / 454 | 96,26 % | 652 / 652 | 100,00 % |
+| J2534 | 2195 / 2491 | 88,12 % | 1614 / 1770 | 91,19 % |
+| CLI | 1870 / 2132 | 87,71 % | 943 / 1122 | 84,05 % |
+| Gesamt | 23316 / 24633 | 94,65 % | 21067 / 21498 | 98,00 % |
+
+Bei 1.569 der ursprünglich offenen Zweige blieb die jeweilige Produktdatei unverändert. Die Folgemessung trifft davon 282, darunter 56 zusätzliche Treffer seit dem ersten Vergleichslauf. Für 31 Einträge hat sich die Quelldatei geändert. Acht davon wurden bereits im Vergleichslauf erreicht. Die neue Messung zählt alle Zweige der geänderten Dateien und setzt sie nicht einzeln mit früheren Sprüngen gleich.
+
+### Verifikation und Grenzen
+
+- Windows, .NET SDK 10.0.116, Wiederherstellung aus dem lokalen Paketcache. `dotnet build OBDetektiv.slnx -c Release --no-restore --no-incremental -warnaserror -m:2` ohne Warnungen und Fehler. Die geänderten Testprojekte wurden danach separat mit `--no-dependencies --no-incremental` im Release-Modus neu gebaut.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 7.426 bestandenen C#-Prüfungen, 2.495 Avalonia-Prüfungen im Headless-Modus und elf Neustartphasen. Ein früherer Lauf scheiterte beim Start des Status-Testprozesses. Drei separate Starts benötigten 13.567, 3.052 und 4.059 ms. Die Zehn-Sekunden-Grenze blieb unverändert. Nur der vollständige Lauf nach dem Neubau zählt.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` in einem separaten Arbeitsverzeichnis auf Teststand `f4c2765` mit dem gleichen Produktcode wie im Modullauf (`cfbd5c8`). Dazu gehören ein fehlender Messverlauf in einer älteren Terminversion sowie die Kennzeichnung einer simulierten ELM-Aufzeichnung. Die Ergänzungen in vier weiteren C#-Testdateien wurden im Modullauf geprüft. 574 Prozessprüfungen, 70 Beispiele und 227 erfolgreiche Schritte über `validate-offline.ps1 -NoBuild`.
+- `tools/verify_source.py`, `tools/check_docs.py`, die sieben Python-Hilfstests und `git diff --check` bestanden. Detailberichte, CSV, Messdaten und Protokolle bleiben außerhalb der versionierten Quellen.
+
+Im integrierten Stand bleiben 1.317 Zweige offen. Die Einordnung nennt 544 weitere Offline-Kandidaten, 73 Zeit- oder Fehlerfälle und 50 plattformabhängige Fälle. Die übrigen Zweige verteilen sich auf Vorbedingungen (251), erzeugten Code (29), Geräte- und Treiberpfade (245) und interne Worker (125). Von den 544 Offline-Kandidaten liegen 343 in Core, 132 im Desktop, 64 in J2534 und fünf in History. Die Zuordnung ist eine Arbeitshypothese. Bei Kurzschlussbedingungen können sich mehrere Zweige dieselbe Quellstelle teilen. Besonders zu untersuchen bleiben verkettete Prüfungen von Aktenrevisionen und der Wechsel einer geöffneten Ansicht während einer Auswertung. Die Simulation bestätigt weder echte Treiberkommunikation noch das Verhalten am Fahrzeug. Keine Veröffentlichung der Preview, kein Push.
+
+## 28.12.2026 · Messmöglichkeiten aus früheren Aufnahmen erkennen
+
+### Erkennung und Grenzen
+
+- Der geführte Prüfplan zeigt unter **Im Profil erkannt** für jede beobachtete Messmöglichkeit die Quelle, den Aufnahmezeitpunkt, den Termin, die Revision und den Rahmen. Die Angaben zum konkreten Schritt und zur Gegenprobe beziehen sich auf die jeweils benötigten Messkanäle.
+- Der Vergleich wertet zusätzlich bis zu 32 aktuelle oder archivierte Speicherstände mit gleicher Profil-ID, Terminquelle und Fahrzeugangabe aus. Bereits gelesene Stände werden übersprungen. Nur passende Messquellen und Fahrzeugangaben der Aufzeichnung zählen. Fehlerhafte zusätzliche Versionen werden ausgewiesen. Diese ergänzenden Daten verändern weder die Diagnose noch die Vergleichskennung oder die gespeicherten Prüfergebnisse.
+- Gemeinsame Basiswerte und optionale Zusatzwerte müssen im selben Messrahmen vorliegen. Für Druckpaare gelten Stillstand, 0 1/min und bestätigte zeitgleiche Druckantworten. Abgebrochene Reihen, fehlende Werte und Werte außerhalb des Kanalbereichs liefern keinen Beleg. Die Erkennung behält nur ein Beispiel je Kanalkombination. Die tatsächliche Aufnahmezeit entscheidet über das neueste Beispiel.
+- Manuelle Einschränkungen und Zeitbudget bleiben wirksam. Bei gleicher Vergleichsgrundlage, gleichem Konfliktstatus und gleichem diagnostischem Nutzen haben Gegenproben mit bereits gemeinsam beobachteten Kanälen Vorrang vor der kürzeren Dauer. Unbekannte Möglichkeiten bleiben wählbar. Kein automatischer Nachweis für Sollwerte, unabhängige Messungen oder Angaben zu den Messbedingungen. Ohne Profil gibt es keine Erkennung.
+- Die CLI liefert `detectedSources`, `unreadableProfileVersions`, `finding.plan.captureObservation` und `observation` für die einzelnen Gegenproben. Kein neues Datenbankschema, keine zusätzliche Abhängigkeit und keine automatische Hardwarefreigabe.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte alle sieben Projekte einschließlich transitiver Pakete ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand nach dem letzten Lösungsbuild alle 227 Prozessprüfungen einschließlich der erwarteten Ablehnungen. Enthalten sind 7.440 C#-Prüfungen, 2.495 UI-Prüfungen und 13 Neustartphasen.
+- In einer temporären Kopie mit `dotnet tool run coverlet` führten 832 Prüfungen aus `ManeuverRecurrenceChecks` alle 33 ausführbaren Zeilen und alle 44 Zweige von `ProfileMeasurements.cs` aus. Diese Abdeckung gilt nur für die neue Erkennungslogik.
+- Zwei zusätzliche Avalonia-Prozesse prüften Anzeige und manuelle Abwahl nach Neustart. Ein gerenderter Prüfplan mit simulierten Daten zeigte nach Bedienung der Auswahlfelder die passende Gegenprobe mit ihrem Messrahmen. Separate CLI-Prozesse prüften an einer privaten Testkopie den regulären Schritt, die zurückgestellte Gegenprobe, temporäre Optionen, das Speichern eines Ergebnisses und den unveränderten Profilfilter.
+- Bei identischen simulierten Messreihen und zwei unklaren Ergebnissen teilten sich `conditions` und `boost-control` ohne Profil die erste Priorität. Mit Profil erhielt `conditions` wegen der gemeinsam erfassten Zusatzwerte den Vorrang. Nach der manuellen Begrenzung auf Soll- und Istwerte erhielt beim erneuten Öffnen `boost-control` den Vorrang. Ein gleich benanntes zweites Profil blieb unverändert.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` erstellte den lokalen ReadyToRun-Desktop. Zwei Serien mit `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` erreichten jeweils die Navigation und endeten regulär. Während des Prüflaufs lag die CPU-Auslastung zu Beginn bei 100 %. Die Navigation brauchte 6.975, 5.026 und 4.310 ms. Bei 6 % Anfangslast lagen danach alle drei Starts unter fünf Sekunden. Der Median betrug 1.666 ms für das Fenster und 2.020 ms für die Navigation. Die Maxima lagen bei 1.687 und 2.056 ms.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich. Geprüft wurden 103 Dokumente, 458 lokale Links, vier Beispiele und die Angaben zur Preview 7.
+
+### Offen
+
+Den manuellen Windows-Klicktest 12y durchführen und mit unabhängigen Messreihen prüfen, wie oft sich die zuvor beobachteten Kanalkombinationen erneut erfassen lassen. Nur lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder Treiber. Keine Veröffentlichung.
+
+## 28.12.2026 · Aktualität und Zuverlässigkeit der Messmöglichkeiten
+
+### Geführter Prüfplan
+
+- Bei gleicher Vergleichsgrundlage, gleichem Konfliktstatus und gleichem diagnostischem Nutzen zählen zuerst das Alter und dann die Wiederholbarkeit der benötigten Kanäle. Anschließend entscheiden Prüfzeit und Anlass. Ausgeschlossene Quellen und das Zeitbudget bleiben verbindlich.
+- Maßgeblich ist die tatsächliche Aufnahmezeit des neuesten passenden Rahmens. Das Alter wird für jeden Vergleich zu einem gemeinsamen Zeitpunkt berechnet. Unter 30 Tagen erhalten geeignete Messungen Vorrang vor 30 bis 89 Tage alten Messungen. Innerhalb beider Gruppen zählen wiederholte Aufnahmen stärker als Einzelbelege. Lückenhafte Belege oder Belege ab 90 Tagen bleiben sichtbar und geben keinen Vorrang. Unbekannte und zukünftige Zeitpunkte werden ausgelassen.
+- Für jede angefragte Kombination zählt die größte Anzahl zeitlich getrennter Messreihen mit einem passenden Rahmen in den letzten 90 Tagen. Kopien, überlappende Reihen und reine Notizänderungen erhöhen die Zahl nicht. Sind angeforderte Werte in diesem Zeitraum teils verwendbar und teils unvollständig, entfällt der Vorrang. Nicht angeforderte Kanäle und fehlende externe Einträge zählen nicht als Fehlversuche.
+- In der Desktopansicht sind Alter und Wiederholbarkeit unter **Im Profil erkannt**, am Prüfschritt und an der Gegenprobe sichtbar. Die CLI liefert `ageDays`, `recency`, `recordingsInWindow`, `reliability` und `preferred`. Die gemeinsame Auswertung in Core erfordert weder eine Datenbankmigration noch neue Abhängigkeiten. Sie verändert keine gespeicherten Befunde, Messwerte oder Vergleichskennungen.
+
+### Lokal überprüft
+
+- Windows x64, `dotnet --info` mit SDK 10.0.116. `pwsh -NoProfile -File ./tools/check-nuget.ps1` prüfte sieben Projekte einschließlich transitiver Abhängigkeiten ohne Beanstandung. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` mit 0 Warnungen und 0 Fehlern.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 227 Prozessprüfungen einschließlich der erwarteten Ablehnungen. Enthalten sind 7.454 C#-Prüfungen, 2.495 UI-Prüfungen und 13 Neustartphasen.
+- In einer temporären, mit `dotnet tool run coverlet` instrumentierten Kopie erreichten 846 Prüfungen aus `ManeuverRecurrenceChecks` alle 88 ausführbaren Zeilen und alle 80 Verzweigungen in `ProfileMeasurements.cs`. Die Abdeckung bezieht sich ausschließlich auf diese Datei.
+- Sieben temporäre CLI-Fälle mit identischem diagnostischem Nutzen ergaben bei 3, 29, 30 und 89 Tagen den Vorrang für `conditions`. Bei 90 und 120 Tagen sowie einer zusätzlichen ausgebliebenen Antwort im aktuellen Zeitraum fiel der Vorteil weg. Im Gleichstand war `boost-control` die erste stabile Ursachenkennung. Die Vergleichskennung blieb bei der ergänzenden Messreihe unverändert.
+- Zwei weitere Avalonia-Prozesse prüften Anzeige und Neustart. Im gerenderten Beispiel mit drei getrennten Aufnahmen war der Beleg vier Tage alt. Änderungen an Zeitbudget und Messquellen wirkten sofort. `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` erfolgreich. Die Navigation war nach 3.431, 2.119 und 2.139 ms bereit. Alle drei Starts endeten regulär.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich. 103 Dokumente, 458 lokale Links, vier Beispiele und die Angaben zur Preview 7 wurden geprüft.
+
+### Offen
+
+Die zeitlichen Grenzen sind Annahmen für die Planung. Den manuellen Windows-Klicktest 12z durchführen und anhand unabhängiger Messreihen prüfen, wie gut frühere Aufnahmen die spätere Verfügbarkeit vorhersagen. Die Einstufung beschreibt die Wiederholbarkeit der Erfassung. Sie belegt keine Sensorgenauigkeit. Ausschließlich lokale Testdaten. Kein Zugriff auf Fahrzeug, Adapter oder Treiber. Keine Veröffentlichung.
+
+## 28. Dezember 2026 – Nachprüfung der 544 Offline-Kandidaten
+
+Ausgangspunkt ist die Auswertung von `f062cc9`. Die 544 Kandidaten stehen für einzelne Zweige an 410 Quellstellen. Mehrere Zweige können sich einen Testfall teilen. Der direkte Vergleich mit `2adb6b8` ergab 316 Treffer aus dieser Liste sowie zwei weitere Treffer bei der Speicherwarnung für Termine. Die übrigen damals gemessenen Zweige blieben abgedeckt. Im Anschluss wurde die lokale Profilerweiterung `141ffe4` integriert und erneut gemessen.
+
+Im Stand `c07de6a` sind 323 der 544 Kandidaten abgedeckt. Davon entfallen 207 auf Core, 73 auf Desktop, 40 auf J2534 und drei auf History. Neun mit den Profilfunktionen verschobene Prüfpunkte wurden nach ihrer Bedingung zugeordnet und bleiben offen. Die ursprüngliche Zeile und der IL-Pfad allein reichen dort nicht als Vergleich.
+
+| Einordnung der übrigen 221 Kandidaten | Anzahl | Beispiel |
+| --- | ---: | --- |
+| Vorbedingung oder Datenvertrag | 194 | Ein zweiter Vergleich mit einem bereits ausgeschlossenen Wert oder eine zuvor geprüfte Liste |
+| Fester Laborablauf | 12 | Ein eingebautes Beispiel prüft sein eigenes Sollresultat |
+| Vom Compiler erzeugter Pfad | 11 | Ein neu angelegtes Objekt prüft einen noch nicht belegten Rückruf |
+| Zeit oder Plattform | 3 | Erwarteter Windows-Ordner, konkrete Treiberdatei oder gestarteter Worker |
+| Feste Eingabegrenze | 1 | Eine vollständige Identifikation benötigt bereits alle 15 zulässigen Einträge |
+
+Die Einordnung beschreibt den geprüften Stand. Sie ist kein Beweis der Unerreichbarkeit. Alle Pfade zählen weiterhin zur Messung. Die Zuordnung je Zweig mit IL-Ausschnitt, Testgruppe und verbleibendem Grund liegt ausschließlich lokal vor.
+
+### Korrekturen und Prüfungen
+
+- Bei fehlendem Zeitabstand im abschließenden Fünf-Minuten-Fenster war der Temperaturanstieg als null ausgewiesen. Der Regressionstest schlug vor der Korrektur fehl. Eine einzelne Messzeit oder zwei gleiche Zeitstempel ergeben nun keine Steigung. Ein früherer Punkt genau am Fensterrand gilt weiterhin.
+- Bei der Demoaufnahme trennt das Modell die Zeitmessung von der Verarbeitung. Der Test prüft 86.400.000 und 86.400.001 Millisekunden. Bei einem Tag entsteht höchstens ein neuer Messrahmen. Darüber stoppt die Aufnahme.
+- Die Messung schließt jetzt beide Neustartphasen der Profileinstellungen ein. Der erste integrierte Lauf scheiterte beim CLI-Lesen der gespeicherten Auswahl. Der neue Konflikttest hatte den für die Folgeprüfung vorgesehenen Wert überschrieben. Er verwendet nun eine eigene synthetische Datenbank. Die CLI prüft weiterhin die ursprüngliche Auswahl mit fünf Minuten und der Druckmessung.
+- Die weiteren Tests prüfen unter anderem fehlende und widersprüchliche Beobachtungen, Lücken an beiden Seiten eines Auslösers, Größenlimits, die Wiederherstellung lokaler Entwürfe sowie simulierte Abbrüche und Protokollantworten.
+
+### Messung unter Windows mit .NET SDK 10.0.116
+
+| Modul | Zeilen | Anteil | Zweige | Anteil | Offene Zweige |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 7.364 / 7.421 | 99,23 % | 4.885 / 5.031 | 97,10 % | 146 |
+| Core | 10.603 / 10.639 | 99,66 % | 14.307 / 14.623 | 97,84 % | 316 |
+| History | 679 / 679 | 100,00 % | 448 / 464 | 96,55 % | 16 |
+| J2534 | 1.615 / 1.770 | 91,24 % | 2.235 / 2.491 | 89,72 % | 256 |
+| CLI | 943 / 1.122 | 84,05 % | 1.870 / 2.132 | 87,71 % | 262 |
+| Gesamt | 21.204 / 21.631 | 98,03 % | 23.745 / 24.741 | 95,97 % | 996 |
+
+- Lokaler Paketcache für Restore und Coverlet 10.1.1. `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnung und ohne Fehler.
+- `pwsh -NoProfile -File tools/check-coverage.ps1` mit 7.716 C#-Prüfungen, 2.574 Avalonia-Prüfungen und 13 Neustartphasen. Die vier Module zusammen erreichen 96,75 % der Zweige.
+- `pwsh -NoProfile -File tools/check-cli-coverage.ps1` in einem getrennten lokalen Arbeitsverzeichnis mit demselben Inhalt wie `c07de6a`. Die 574 Prozessprüfungen, 70 Beispiele und alle 227 Prüfungen von `validate-offline.ps1 -NoBuild` einschließlich erwarteter Ablehnungen bestanden. Für die Gesamtquote werden die LCOV-Zähler der fünf Module addiert.
+- Gegenüber dem Ausgangsstand mit 23.316 von 24.633 Zweigen (94,65 %) hat die integrierte Messung 108 Zweige mehr. Die Erkennung historischer Messkanäle und die Korrektur der Steigungsberechnung haben den Nenner geändert. Keine zusätzlichen Ausschlüsse.
+- Quell- und Dokumentationsprüfungen sowie die sieben Python-Tests bestanden. Messdateien, Testdatenbanken, Protokolle und der vollständige Prüfnachweis bleiben lokal.
+
+Die Ergebnisse gelten für synthetische Eingaben. Der manuelle Windows-Klicktest 12y, unabhängige Messreihen und reale Hardwareprüfungen bleiben offen. Kein Treiber- oder Fahrzeugzugriff, kein Push und keine Veröffentlichung der Preview.
+
+### Gemeinsamer Stand nach Integration von `9711c20`
+
+Der geprüfte Produktstand `bc23dba` enthält auch die Priorisierung nach Aktualität und Wiederholbarkeit. Beim Zusammenführen blieben die neu datierten Messreihen und die getrennte Konfliktdatenbank erhalten. Die gemeinsame Kopie und das zusammengeführte Arbeitsverzeichnis stimmten bis auf die zusammengeführten Statusnotizen überein.
+
+Der Release-Build mit Warnungen als Fehlern und alle 227 Prozessprüfungen liefen erfolgreich. Die erneute Modulmessung mit `tools/check-coverage.ps1` umfasste 7.730 C#-Prüfungen, 2.574 Avalonia-Prüfungen und 13 Neustartphasen. Für die Gesamtsumme zählt der separat gemessene CLI-Lauf von `c07de6a`. Der CLI-Quelltext und die CLI-Prüfprogramme blieben gleich. Die beiden zusätzlichen Bedingungen zur Aktualität und Wiederholbarkeit in `validate-offline.ps1` wurden am gemeinsamen Stand geprüft.
+
+| Modul | Zeilen | Anteil | Zweige | Anteil | Offene Zweige |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 7.373 / 7.434 | 99,18 % | 4.889 / 5.039 | 97,02 % | 150 |
+| Core | 10.659 / 10.695 | 99,66 % | 14.347 / 14.663 | 97,84 % | 316 |
+| History | 679 / 679 | 100,00 % | 448 / 464 | 96,55 % | 16 |
+| J2534 | 1.615 / 1.770 | 91,24 % | 2.235 / 2.491 | 89,72 % | 256 |
+| CLI | 943 / 1.122 | 84,05 % | 1.870 / 2.132 | 87,71 % | 262 |
+| Gesamt | 21.269 / 21.700 | 98,01 % | 23.789 / 24.789 | 95,97 % | 1.000 |
+
+Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und 221 weiterhin offenen Zweigen. Die neue Messung enthält zusätzlich die später ergänzte Profillogik. Alle Ergebnisse sind lokal und ersetzen weder den manuellen Klicktest noch die Erprobung am Fahrzeug.
+
+## 28.12.2026 · Gezielte Kontrollmessung im Prüfplan
+
+**Verhalten** · Bei zugeordneten Terminen nutzen der aktuelle Schritt und die Gegenproben die vorhandene Kanalbewertung. Ab 90 vollen Tagen schlägt der Plan die gemeinsame Kontrolle des vollständigen Satzes vor. Bei gemischter Verfügbarkeit innerhalb des Zeitfensters nennt er die Kanäle mit ungültigen oder ausgebliebenen Antworten. Für das Druckpaar zählen beide Absolutdruckwerte, der Stillstand und identische, dokumentierte Antwortzeiten. Ein fehlender Beleg und ein einzelner lückenloser neuerer Beleg lösen keine Kontrolle aus.
+
+**Umsetzung** · Desktop und CLI teilen sich den Messauftrag, den Grund und die Kanal-IDs. Zeitbudget und abgewählte Quellen bleiben wirksam. Die Erfassung behält ihren Entwurf bei einer Filteränderung. Die Dateivorschau kennzeichnet ungeeignete Messzeiten für die aktuelle Kontrolle und lässt den historischen Vergleich zu. Die Übernahme bestätigt keine Messquelle und speichert keine Entscheidung. Das Datenbankschema und die Rangfolge der Ursachen bleiben unverändert.
+
+### Prüfung unter Windows mit .NET SDK 10.0.116
+
+- `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` erfolgreich. Der Build meldete keine Warnungen und keine Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` erfolgreich mit 231 Prozessprüfungen einschließlich aller 13 Neustartphasen. 7.741 C#-Prüfungen und 2.583 UI-Prüfungen bestanden. Der CLI-Test prüft den vollständigen Altbestand, ein zu kurzes Zeitbudget sowie eine aktuelle und eine historische Vergleichsdatei.
+- Separater Lauf von `ManeuverRecurrenceChecks.Run` mit Coverlet und 857 Prüfungen. In `MeasurementControl.cs` 18 von 18 Zeilen und 14 von 14 Verzweigungen erreicht. In `ProfileMeasurements.cs` 90 von 90 Zeilen und 84 von 84 Verzweigungen erreicht. Die Werte beziehen sich nur auf diese Dateien.
+- Zusätzliche lokale Simulation mit sieben CLI-Vergleichen für 3, 29, 30, 89, 90 und 120 Tage sowie eine Lücke beim Umgebungsdruck. Ein temporärer C#-Test prüfte 3.072 Kombinationen aus sechs synthetischen Fällen, 64 Quellenauswahlen und acht Zeitbudgets. Er berücksichtigte auch fehlende Antwortzeiten sowie eine Differenz von 1 ms beim Druckpaar. Die gerenderte Avalonia-Ansicht zeigt den betroffenen Kanal samt Einheit auf der Gegenprobe und nach dem Öffnen im ersten Erfassungsschritt.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leeren Testprofilen. Beim ersten Durchgang unter hoher Auslastung lag die Navigation nach 8.826 ms außerhalb des Fünf-Sekunden-Ziels. Die weiteren Starts brauchten 4.115 und 3.754 ms. Nach Abschluss der Offline-Prüfung erneut 5.078, 4.770 und 3.333 ms. Alle sechs Prozesse endeten regulär, das Zeitziel wurde in vier Fällen erreicht.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
+
+**Offen** · Windows-Klicktest 12aa und 12ab von Hand sowie die Prüfung der Zeitfenster und der Messbedingungen an unabhängigen Fahrzeugaufnahmen. Nur lokale synthetische Daten, kein Treiber- oder Fahrzeugzugriff und keine Veröffentlichung.
+
+## 28.12.2026 · Neubewertung nach Kontrollmessungen
+
+**Verhalten** · Die Vorschau zeigt die Zuverlässigkeit vor und nach einer geeigneten Kontrollmessung. Erst das Speichern des Prüfergebnisses übernimmt den Beleg in das Fahrzeugprofil. Die Messquelle wird unabhängig vom diagnostischen Ergebnis bewertet. Eine Notiz, eine abgebrochene Erfassung, ein manuell eingegebenes Wertepaar oder eine ungeeignete Datei kann keine Messmöglichkeit bestätigen. Für das Druckpaar akzeptiert die App eine Messreihe mit dokumentiert identischen Antwortzeiten bei Stillstand von Motor und Fahrzeug.
+
+**Wiederholbarkeit** · Eine erfolgreiche Kontrolle nach der jüngsten Lücke ermöglicht die erneute Einstufung anhand der seitdem getrennt erfassten gültigen Aufnahmen. Die Zahl der Aufnahmen im 90-Tage-Fenster bleibt separat sichtbar. Ein späterer Aussetzer hebt den Vorteil auf. Die Auswertung trennt Profile, Terminquelle, Fahrzeugangaben und Aufzeichnungsquelle. Eine erneut importierte Kontrolle bekommt keine zweite Stimme.
+
+**Speicherung** · Die erste gespeicherte Kontrolle erweitert die Datenbank in derselben SQLite-Transaktion wie das Ergebnis auf Schema 7. Frühere Programmstände bis Schema 6 können sie dann nicht mehr öffnen. Die gesonderte Tabelle enthält Kanalbelege mit Zeit- und Terminbezug. Die Messdatei bleibt außerhalb der Datenbank. Die letzten 32 Kontrollen des jeweiligen Kontexts ergänzen das Profil ohne Änderung des Vergleichs oder der Terminversionen. Zurücksetzen des manuellen Ergebnisses lässt die Evidenz bestehen. Die CLI unterstützt die Vorschau über `visit-capture` und die gemeinsame Speicherung über `visit-check --control`.
+
+### Prüfung unter Windows mit .NET SDK 10.0.116
+
+- `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` erfolgreich. Im ersten Zwischenstand fehlte die neu angelegte Testklasse im bereits laufenden Build. Ein Namenskonflikt im Test wurde durch eindeutige Enum-Bezeichner behoben. Der vollständige Build lief anschließend ohne Warnungen und Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` erfolgreich mit 234 Prozessprüfungen einschließlich aller 13 Neustartphasen, 7.762 C#-Prüfungen und 2.585 UI-Prüfungen. Geprüft wurden auch die Ablehnung veralteter Kontrollen, die Speicherung per CLI und das erneute Öffnen in einem weiteren Prozess.
+- Separater Lauf von `ManeuverRecurrenceChecks.Run` mit Coverlet und 878 Prüfungen. Darunter die erneute Einstufung nach einem Aussetzer, Druckpaare mit fehlenden oder unterschiedlichen Zeiten, doppelte Aufnahmen, Profiltrennung und Sicherung mit Schema 7. Erreicht wurden in `ManeuverCaptureReview.cs` 138 von 138 Zeilen und 116 von 116 Zweigen, in `ProfileMeasurements.cs` 136 von 138 Zeilen und 145 von 170 Zweigen.
+- Zusätzliche lokale Tests auf synthetischen Kopien bestätigten die Ablehnung von sieben beschädigten Belegen, den Erhalt der Kontrolle beim Zurücksetzen einer Entscheidung und das gemeinsame Zurückrollen bei einem absichtlich ausgelösten SQLite-Schreibfehler. Zwei separat gerenderte Avalonia-Abläufe für eine lückenhafte Umgebungsdruckmessung und ein zeitgleiches Druckpaar bestätigten die Neubewertung auch nach Verschieben der Testdatei und erneutem Öffnen der Datenbank.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leeren Testprofilen. Drei reguläre Starts und Prozessenden. Bei zu Beginn gemeldeten 100 % CPU-Auslastung war die Navigation nach 10.206, 5.760 und 6.280 ms verfügbar. Das Fünf-Sekunden-Ziel wurde in allen drei Läufen verfehlt.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
+
+**Offen** · Windows-Klicktest 12ac und 12ad von Hand sowie die Prüfung des Verhaltens nach erneuten Ausfällen an unabhängigen Fahrzeugmessungen. Die Tests verwendeten ausschließlich synthetische Daten. Kein Zugriff auf Treiber oder Fahrzeug und keine Veröffentlichung.
+
+## 28.12.2026 · Plattformübergreifende Pfadprüfung
+
+Im ersten GitHub-Lauf von PR #3 (52370918573) akzeptierte die Ubuntu-Prüfung einen UNC-Pfad als lokalen Dateinamen. `OfflineEvidenceFiles` prüft Freigabepfade jetzt auch vor der Normalisierung und weist die Schreibweise benannter Datenströme auf allen Plattformen zurück. Die Tests für beide Schreibweisen der Freigabe und für lokale Dateien benötigen keinen Netzwerkzugriff.
+
+Unter Windows bestand `dotnet build tests/OBDetektiv.Checks/OBDetektiv.Checks.csproj -c Release --no-restore -warnaserror` ohne Warnungen. `dotnet tests/OBDetektiv.Checks/bin/Release/net10.0/OBDetektiv.Checks.dll` bestand alle 7.764 Prüfungen. Die erneute Prüfung unter Ubuntu erfolgt in PR #3.

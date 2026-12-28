@@ -42,8 +42,11 @@ public static class LiveAnalysis
         // Extended ELM set only: mixture adaptation, oil temperature, EGR.
         if (frames.Any(f => f.Values.Any(v => v.Id is "stft1" or "ltft1"))) findings.Add(Mixture(frames));
         if (frames.Any(f => f.Values.Any(v => v.Id == "oil" && v.Value is not null))) findings.Add(Oil(frames));
-        if (frames.Count(f => Value(f, "speed") is >= 5) >= 5) findings.Add(Consumption(frames, engine));
-        if (TripSummary.Finding(frames) is { } trip) findings.Insert(1, trip);
+        if (TripSummary.Build(frames) is { } trip)
+        {
+            findings.Add(Consumption(trip, engine));
+            findings.Insert(1, TripSummary.Finding(trip));
+        }
         if (KeyOn(frames) is { } keyOn) findings.Add(keyOn);
         var limits = new List<string>
         {
@@ -56,6 +59,8 @@ public static class LiveAnalysis
             limits.Insert(0, "Importierte Messwerte · Herkunft und Fahrzeug nicht geprüft.");
         else
             limits.Insert(0, "Fahrzeugmessung · Fahrzeugidentität nicht automatisch geprüft. Bedingungen (Außentemperatur, Heizung, Verbraucher) mit dokumentieren.");
+        if (recording.Stop is { } stop)
+            limits.Add($"Aufnahme nach {frames.Count} vollständigen Rahmen gestoppt · {stop.Metric} · {stop.Reason}.");
         return new(recording.Source, frames.Count, duration, findings, limits);
     }
 
@@ -70,33 +75,27 @@ public static class LiveAnalysis
     // for a petrol engine without 5E estimated from the air mass at lambda 1. Diesel runs lean, so the
     // air mass says nothing about its fuel: without 5E it is not assessed. Information only, no limit.
     public const double PetrolDensityGramsPerLitre = 745, Stoichiometric = 14.7;
-    private static LiveFinding Consumption(IReadOnlyList<TelemetryFrame> frames, EngineKind engine)
+    private static LiveFinding Consumption(TripSummaryResult trip, EngineKind engine)
     {
         const string area = "Verbrauch (Bordcomputer)";
-        var driving = frames.Where(f => Value(f, "speed") is >= 5).ToArray();
-        var rated = driving.Where(f => Opt(f, "fuel-rate") is not null).ToArray();
-        string kind; double[] rates; double[] speeds;
-        if (rated.Length >= 5)
+        double seconds = trip.MovingMinutes * 60;
+        double km = seconds * trip.AvgMovingKmh / 3600;
+        var coverage = trip.Driving;
+        string kind = "gemessen (PID 5E)";
+        if (!coverage.Covers(seconds, km))
         {
-            kind = "gemessen (PID 5E)";
-            rates = rated.Select(f => Opt(f, "fuel-rate")!.Value).ToArray(); speeds = rated.Select(f => Value(f, "speed")!.Value).ToArray();
-        }
-        else if (engine == EngineKind.Petrol && driving.Count(f => Value(f, "maf") is > 0) >= 5)
-        {
+            if (engine != EngineKind.Petrol || !trip.Estimate.Covers(seconds, km))
+                return new(area, FindingLevel.NotAssessable,
+                    $"PID 5E deckt {N(coverage.Seconds)} von {N(seconds)} Fahrsekunden und {N(coverage.DistanceKm)} von {N(km)} km ab.",
+                    "Zu wenige gemeinsame Intervalle. Die Schätzung aus der Luftmasse setzt einen Benzinmotor voraus.",
+                    "Aufzeichnung auf Lücken und fehlende Werte prüfen.");
+            coverage = trip.Estimate;
             kind = "geschätzt aus der Luftmasse (Benziner, Lambda 1)";
-            var withMaf = driving.Where(f => Value(f, "maf") is > 0).ToArray();
-            rates = withMaf.Select(f => Value(f, "maf")!.Value * 3600 / (Stoichiometric * PetrolDensityGramsPerLitre)).ToArray();
-            speeds = withMaf.Select(f => Value(f, "speed")!.Value).ToArray();
         }
-        else
-            return new(area, FindingLevel.NotAssessable, "Kein Kraftstoffverbrauch (PID 5E) mitgelesen.",
-                engine == EngineKind.Petrol ? "Zu wenige Fahrwerte mit Luftmasse." : "Ohne PID 5E lässt sich der Verbrauch nur beim Benziner aus der Luftmasse schätzen. Ein Diesel läuft mit Luftüberschuss; seine Luftmasse sagt nichts über den Kraftstoff. Motorart im Fahrzeugprofil eintragen.",
-                "Fahrt mit erweiterten Werten aufzeichnen; nicht jedes Steuergerät bietet PID 5E an.");
-        double perHundred = rates.Average() / speeds.Average() * 100;
-        var idleRates = frames.Where(f => Value(f, "speed") is 0 && Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Opt(f, "fuel-rate") is not null).Select(f => Opt(f, "fuel-rate")!.Value).ToArray();
-        string idle = idleRates.Length >= 3 ? $" Leerlauf {N(idleRates.Average())} l/h." : "";
-        return new(area, FindingLevel.Normal, $"Etwa {N(perHundred)} l/100 km bei durchschnittlich {N(speeds.Average(), "0")} km/h ({driving.Length} Fahrwerte), {kind}.{idle}",
-            "Nur ein Abschnitt dieser Aufzeichnung, kein Langzeitverbrauch. Hängt stark von Strecke, Steigung und Fahrweise ab.", "—");
+        string idle = trip.IdleLitresPerHour is { } rate ? $" Leerlauf {N(rate)} l/h." : "";
+        return new(area, FindingLevel.Normal,
+            $"In Fahrt {N(coverage.PerHundred!.Value)} l/100 km, {kind}. Abgedeckt {N(coverage.Seconds)} von {N(seconds)} Fahrsekunden und {N(coverage.DistanceKm)} von {N(km)} km.{idle}",
+            "Nur die erfassten Fahrintervalle ab 5 km/h. Die Fahrtübersicht schließt Standzeit ein. Lücken über 30 s bleiben offen.", "—");
     }
 
     // Ignition on, engine off: nothing moves air or heat, so related sensors must agree. Intake pressure
@@ -106,19 +105,26 @@ public static class LiveAnalysis
     private static LiveFinding? KeyOn(IReadOnlyList<TelemetryFrame> frames)
     {
         const string area = "Sensorabgleich (Zündung an, Motor aus)";
-        var off = frames.Where(f => Value(f, "rpm") is 0 && Value(f, "speed") is null or 0).ToArray();
+        var off = frames.Where(f => Value(f, "rpm") is 0 && Value(f, "speed") is 0).ToArray();
         if (off.Length == 0) return null;
         var obs = new List<string>(); var bad = new List<string>(); var notice = new List<string>();
-        double? map = off.Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var m && double.IsFinite(m) ? m : null;
-        double? baro = off.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b : null;
-        if (map is { } mp && baro is { } bp)
+        // Compare only within a frame. Opposite errors in different frames must not cancel.
+        var pairs = off.Where(ObservationCoverage.PressurePair).Select(f => (Map: Value(f, "map"), Baro: Opt(f, "baro")))
+            .Where(p => p.Map.HasValue && p.Baro.HasValue)
+            .Select(p => (Map: p.Map!.Value, Baro: p.Baro!.Value)).ToArray();
+        if (pairs.Length > 0)
         {
-            double d = Math.Abs(mp - bp);
-            obs.Add($"Saugrohrdruck {N(mp, "0")} kPa, Luftdruck {N(bp, "0")} kPa");
-            if (d > KeyOnPressureAbnormalKpa) bad.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab; bei stehendem Motor müssen beide gleich sein. Das spricht für einen falsch messenden Drucksensor oder eine verstopfte Leitung zum Sensor");
-            else if (d > KeyOnPressureNoticeKpa) notice.Add($"Saugrohrdruck weicht um {N(d, "0")} kPa vom Luftdruck ab");
+            double d = pairs.Average(p => Math.Abs(p.Map - p.Baro));
+            obs.Add($"{pairs.Length} Druckpaar(e), mittlere absolute Abweichung {N(d)} kPa");
+            string difference = $"Saugrohrdruck und Luftdruck weichen im Mittel um {N(d, "0")} kPa voneinander ab";
+            if (d > KeyOnPressureAbnormalKpa) bad.Add(difference + ". Zuordnung und Druckmessung prüfen");
+            else if (d > KeyOnPressureNoticeKpa) notice.Add(difference);
         }
-        else if (map is { } mp2) obs.Add($"Saugrohrdruck {N(mp2, "0")} kPa (kein Luftdruck zum Vergleich, PID 33 fehlt)");
+        else if (off.Any(f => Value(f, "map") is not null))
+            obs.Add(off.Any(f => Opt(f, "baro") is not null)
+                ? "Saugrohrdruck und Luftdruck liegen in getrennten Messrahmen vor oder die Antwortzeiten passen nicht zusammen"
+                : "Kein Luftdruck zum Vergleich, PID 33 fehlt");
+        else if (off.Any(f => Opt(f, "baro") is not null)) obs.Add("Kein Saugrohrdruck zum Vergleich");
         var first = off[0];
         var temps = new (string Label, double? V)[] { ("Kühlmittel", Value(first, "coolant")), ("Ansaugluft", Value(first, "iat")), ("außen", Opt(first, "ambient")), ("Öl", Opt(first, "oil")) }
             .Where(t => t.V is not null).Select(t => (t.Label, V: t.V!.Value)).ToArray();
@@ -137,7 +143,15 @@ public static class LiveAnalysis
         string observation = string.Join(". ", obs) + ".";
         if (bad.Count > 0) return new(area, FindingLevel.Abnormal, observation, string.Join(". ", bad.Concat(notice)) + ".", "Sensor und Leitung prüfen lassen; den Abgleich nach einer Nacht Standzeit wiederholen.");
         if (notice.Count > 0) return new(area, FindingLevel.Notice, observation, string.Join(". ", notice) + ".", "Nach mindestens 6 Stunden Standzeit mit Zündung an wiederholen, bevor der Motor startet.");
-        string meaning = baro is not null && map is not null ? "Druck- und Temperaturgeber passen bei stehendem Motor zueinander." : "Die vorhandenen Werte passen zueinander.";
+        if (pairs.Length == 0 && !tempsJudged)
+            return new(area, FindingLevel.NotAssessable, observation, "Es fehlt ein vergleichbares Druck- oder Temperaturpaar.",
+                "Für den Vergleich Messwerte im selben Messrahmen bei kaltem, stehendem Motor erfassen.");
+        string meaning = (pairs.Length > 0, tempsJudged) switch
+        {
+            (true, true) => "Druck- und Temperaturvergleich unauffällig.",
+            (true, false) => "Druckvergleich unauffällig.",
+            _ => "Temperaturvergleich unauffällig."
+        };
         if (!tempsJudged && temps.Length >= 2) meaning += " Die Temperaturen sind nur bei kaltem Motor vergleichbar.";
         return new(area, FindingLevel.Normal, observation, meaning, "—");
     }
@@ -218,6 +232,9 @@ public static class LiveAnalysis
                     "Mit eingeschalteten und ausgeschalteten Verbrauchern vergleichen.");
             return new(area, FindingLevel.Normal, obs, "Ladespannung im üblichen Bereich von etwa 13,2–14,9 V.", "—");
         }
+        if (offV.Length == 0)
+            return new(area, FindingLevel.NotAssessable, $"Nur {runV.Length} Spannungswert(e) bei laufendem Motor.",
+                "Für die Auswertung fehlen weitere Messwerte.", "Mindestens drei Spannungswerte bei laufendem Motor erfassen.");
         double meanOff = offV.Average();
         string offObs = $"Motor aus, Zündung an: Mittel {N(meanOff, "0.00")} V.";
         if (meanOff < 12.0)
@@ -240,10 +257,13 @@ public static class LiveAnalysis
         bool runningAll = points.All(p => p.rpm is > IdleRpmMin);
         double minutes = duration / 60;
         string obs = $"{N(first)} → {N(last)} °C in {N(minutes)} min (Maximum {N(max)} °C).";
-        double peakAfterWarm = 0;
-        for (int i = 0; i < points.Length; i++)
-            for (int j = i + 1; j < points.Length; j++)
-                if (points[i].c >= 80) peakAfterWarm = Math.Max(peakAfterWarm, points[i].c - points[j].c);
+        double peakAfterWarm = 0, earlierMax = double.NegativeInfinity;
+        foreach (var point in points)
+        {
+            if (earlierMax >= ThermostatAnalysis.WarmC)
+                peakAfterWarm = Math.Max(peakAfterWarm, earlierMax - point.c);
+            earlierMax = Math.Max(earlierMax, point.c);
+        }
         if (peakAfterWarm >= 8)
             return new(area, FindingLevel.Abnormal, obs + $" Nach Erreichen von 80 °C fällt die Temperatur um {N(peakAfterWarm)} °C.",
                 "Ein deutlicher Abfall im warmen Zustand passt zu einem Thermostat, das zu früh oder dauerhaft öffnet, oder zu einem unzuverlässigen Sensor.",
@@ -267,7 +287,7 @@ public static class LiveAnalysis
     private static LiveFinding Idle(IReadOnlyList<TelemetryFrame> frames)
     {
         const string area = "Leerlauf";
-        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0)
+        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is 0)
             .Select(f => Value(f, "rpm")!.Value).ToArray();
         if (idle.Length < 5)
             return new(area, FindingLevel.NotAssessable, $"{idle.Length} Leerlaufwerte.", "Zu wenige Messungen im Leerlauf.", "Motor im Leerlauf mindestens 10 Messungen aufzeichnen.");
@@ -284,7 +304,7 @@ public static class LiveAnalysis
     private static LiveFinding Manifold(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool driving)
     {
         const string area = "Saugrohrdruck / Ladedruck";
-        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is null or 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        var idle = frames.Where(f => Value(f, "rpm") is >= IdleRpmMin and <= IdleRpmMax && Value(f, "speed") is 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         var off = frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
         if (off.Length > 0 && idle.Length == 0)
         {
@@ -370,16 +390,14 @@ public static class LiveAnalysis
     private static LiveFinding Boost(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool? turbo)
     {
         const string area = "Ladedruck unter Last";
-        double? baro = frames.Select(f => Opt(f, "baro")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var b && double.IsFinite(b) ? b
-            : frames.Where(f => Value(f, "rpm") is 0).Select(f => Value(f, "map")).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var o && double.IsFinite(o) ? o : null;
-        var load = frames.Where(f => Value(f, "load") is >= 80 && Value(f, "rpm") is >= 1800 && Value(f, "speed") is > 0).Select(f => Value(f, "map")).OfType<double>().ToArray();
+        var load = frames.Where(ObservationCoverage.HighLoad).Where(ObservationCoverage.PressurePair)
+            .Select(f => Value(f, "map")!.Value - Opt(f, "baro")!.Value).ToArray();
         if (load.Length < 3)
-            return new(area, FindingLevel.NotAssessable, $"{load.Length} Messungen unter hoher Last.", "Ladedruck lässt sich nur bei kräftigem Beschleunigen bewerten (Last ab 80 %, ab etwa 1800 1/min).",
-                "Bei der nächsten Fahrt einmal zügig im 3. oder 4. Gang beschleunigen, wo das sicher und erlaubt ist.");
-        if (baro is not double ambient)
-            return new(area, FindingLevel.NotAssessable, $"Saugrohrdruck unter Last bis {N(load.Max(), "0")} kPa.", "Ohne Luftdruck (PID 33) oder Messung bei stehendem Motor fehlt der Bezug.", "Erweiterte Werte mitlesen oder die Aufzeichnung mit Zündung an und Motor aus beginnen.");
-        double peak = load.OrderByDescending(v => v).Take(3).Average() - ambient;
-        string obs = $"Bis {N(peak, "0")} kPa über Umgebungsdruck ({N(ambient, "0")} kPa) bei {load.Length} Messungen unter hoher Last.";
+            return new(area, FindingLevel.NotAssessable, $"{load.Length} gemeinsame Druckpaare unter hoher Last.",
+                "Mindestens drei gemeinsame Messrahmen mit MAP und Luftdruck, Last ab 80 %, ab 1800 1/min und Fahrt erforderlich.",
+                "Abdeckung und Antwortzeiten prüfen. Getrennte Druckwerte werden nicht verrechnet.");
+        double peak = load.OrderByDescending(v => v).Take(3).Average();
+        string obs = $"Bis {N(peak, "0")} kPa über Umgebungsdruck bei {load.Length} Druckpaaren unter hoher Last.";
         if (turbo != true)
             return peak >= 30
                 ? new(area, FindingLevel.Normal, obs, "Der Motor ist aufgeladen und baut Ladedruck auf.", "Für eine genauere Einordnung im Profil den Motor eintragen (z. B. TDI, TFSI).")
@@ -392,7 +410,7 @@ public static class LiveAnalysis
             "Ladeluftschläuche und Schellen auf Ölnebel und Risse prüfen; Fehlerspeicher lesen (z. B. P0299 Ladedruck zu niedrig). Bleibt es so, Ladedrucksystem in der Werkstatt prüfen lassen.");
     }
 
-    private static double Median(double[] values)
+    internal static double Median(IEnumerable<double> values)
     {
         var sorted = values.OrderBy(v => v).ToArray();
         int n = sorted.Length;

@@ -34,6 +34,8 @@ dotnet build OBDetektiv.slnx -c Release
 dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
+Für einen schnelleren lokalen Start unter Windows x64 führe einmal `.\start.ps1 -Prepare` aus. Öffne danach `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` direkt. `.\start.ps1` prüft zusätzlich den Quellstand und nutzt bei Änderungen den SDK-Start. [Startzeiten messen](docs/DEVELOPMENT-CHECKS.md#windows-x64-startup).
+
 ![Die Übersicht von OBDetektiv mit vier Diagnoseschritten und dem Gesamtbild eines simulierten Termins. Die dringendsten Befunde stehen oben.](docs/images/obdetektiv-overview.png)
 
 *Übersicht mit simulierten Daten. Die Beispiele laufen ohne Fahrzeug, Adapter oder Treiber.*
@@ -68,13 +70,15 @@ Die CLI nutzt denselben Diagnosekern wie die Desktop-App. Der Befehl öffnet kei
 
 ## Funktionen
 
+[Termine, Messqualität und Nachprüfung](docs/TERMINE-UND-NACHPRUEFUNG.md) beschreibt den Ablauf vom Profil über den Vergleich zweier Tempomat-Zyklen bis zur eigenen Referenzfahrt. Für den Einstieg ohne Auto auf der Übersicht **Tempomat prüfen** wählen und den SET-Ausfall simulieren.
+
 | Bereich | Was du damit machen kannst |
 | --- | --- |
 | **Fehlerspeicher** | Bestätigte, anstehende und permanente Codes in Klartext mit Dringlichkeit sehen. Dazu gibt es die passende Prüfung und einen Text für die Werkstatt zum Kopieren. |
 | **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
 | **Live-Daten** | Standardwerte über ELM327 im Stand aufzeichnen. Nur die bestätigte passive Mode-01-Aufzeichnung darf während der Fahrt weiterlaufen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
 | **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
-| **Berichte** | Alle Befunde eines Termins als Gesamtbild, Kurzbericht oder druckbaren HTML-Bericht festhalten. |
+| **Berichte** | Geänderte Diagnosetermine werden automatisch lokal und unverschlüsselt gespeichert. Nach einem unerwarteten Ende bietet die App beim Start an, den zuletzt geöffneten Termin wiederherzustellen. In der **Versionshistorie** kannst du zwei Speicherstände nebeneinander vergleichen oder frühere Fassungen als neuen Stand wiederherstellen. Messreihen werden automatisch ab Messbeginn verglichen. Unter **Zeitbezug** kannst du zu UTC oder zur gespeicherten Reihenfolge wechseln. **Messdetails** lässt sich nach Messgröße und Zeitpaaren filtern. Unter **Fahrmanöver und Betriebszustände** siehst du vergleichbare Abschnitte beider Messreihen mit Mittelwerten und Differenzen. Unter **Wiederkehrende Auffälligkeiten** siehst du ab drei passenden Messreihen nach Plausibilität geordnete Ursachen, Gegenbefunde und gezielte Prüfschritte. Mit **Prüfplan starten** führt dich OBDetektiv durch die Eingrenzung und passt die nächsten Schritte nach jedem gespeicherten Ergebnis an. Für den aktuellen Schritt schlägt die App anhand der Messwerte ein Ergebnis vor. Du kannst es übernehmen, ändern oder selbst wählen. Fehlen Messwerte, führt dich **Messung vorbereiten** durch eine passende Gegenprobe. Die Vorschau zeigt sofort, wie sich die neuen Messwerte auf den Vorschlag auswirken. Bei unklaren oder widersprüchlichen Ergebnissen empfiehlt der Plan die nächste Gegenprobe und zeigt, wie die möglichen Antworten die Ursachenrangfolge ändern würden. Unter **Zeit und Messquellen** speichert OBDetektiv deine Prüfzeit und verfügbaren Datenquellen für das jeweilige Fahrzeugprofil und berücksichtigt sie beim nächsten Termin. Unter **Im Profil erkannt** siehst du, welche Messmöglichkeiten frühere Aufnahmen belegen. Bei gleichem Nutzen bevorzugt der Prüfplan Gegenproben mit aktuellen und wiederholt gemeinsam erfassten Messwerten. Bei Lücken oder einem mindestens 90 Tage alten Beleg schlägt er eine **Kontrollmessung** vor und nennt die betroffenen Messwerte. Nach der Kontrolle zeigt die Vorschau, wie sich die Zuverlässigkeit ändert. Beim Speichern des Ergebnisses aktualisiert die App das Fahrzeugprofil automatisch. Ohne Profil gilt die Auswahl nur für den geöffneten Vergleich. Mit **Gegenprobe öffnen** kannst du sie durchführen. Optional kannst du mehrere Termine desselben Fahrzeugprofils einbeziehen. Gesamtbild, Kurzbericht und druckbarer HTML-Bericht bleiben separat verfügbar. |
 | **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
 | **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
 

@@ -35,7 +35,7 @@ jobs:
         run: |
           foreach ($script in 'check_docs','verify_source','check_backup_sqlite','check_history_schema',
                   'check_correlation_reference','check_recorder_trigger_reference',
-                  'check_sampling_reference','check_workflow_reference','test_audit_native') {
+                  'check_sampling_reference','check_workflow_reference','test_audit_native','test_distribution') {
             python -B "tools/$script.py"
             if ($LASTEXITCODE) { throw "$script failed" }
           }
@@ -55,7 +55,12 @@ jobs:
             "" >> $env:GITHUB_STEP_SUMMARY
           }
       - name: Exercise all CLI examples in a temporary directory
-        run: python -B tools/check_cli_examples.py
+        shell: pwsh
+        run: |
+          python -B tools/check_cli_examples.py
+          if ($LASTEXITCODE) { throw 'CLI examples failed' }
+          python -B tools/check_cli_boundaries.py
+          if ($LASTEXITCODE) { throw 'CLI contract tests failed' }
       - name: Full Windows validation including exit codes and negative cases
         if: runner.os == 'Windows'
         shell: pwsh

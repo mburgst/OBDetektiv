@@ -11,7 +11,7 @@ public sealed record BatterySample(long Ms, ElmExchange Exchange);
 public sealed record ElmBatteryTrace(ElmReading Adapter, int Seconds, BatterySample[] Samples);
 public sealed record BatteryPoint(double Seconds, double Volts);
 public sealed record ElmBatteryResult(ElmBatteryTrace Trace, string State, string Message, IReadOnlyList<BatteryPoint> Points,
-    IReadOnlyList<LiveFinding> Findings, string Source);
+    IReadOnlyList<LiveFinding> Findings, string Source) : IBatteryObservation;
 
 public static class ElmBatteryTest
 {
@@ -72,20 +72,30 @@ public static class ElmBatteryTest
             string msg = a.Voltage is { } v ? $"Erste Spannung {v.ToString("0.00", CultureInfo.GetCultureInfo("de-DE"))} V außerhalb 11,8–15,5 V. Batterie zuerst laden, dann den Test wiederholen." : a.Advice;
             return new(trace, a.State, msg, [], [], source);
         }
+        if (trace.Samples.Length == 0) throw new InvalidDataException("Batteriemessung fehlt nach erfolgreicher Adapterprüfung.");
         var points = new List<BatteryPoint>();
-        long previous = -1;
+        long previous = 0;
+        DateTimeOffset? previousUtc = a.VoltageUtc;
         string state = "ok", message = "";
         for (int i = 0; i < trace.Samples.Length; i++)
         {
             var s = trace.Samples[i];
-            if (s.Ms < previous || s.Ms > trace.Seconds * 1000L + 5000 || (s.Exchange.ReceivedUtc != null) != (!simulation && s.Exchange.Outcome == "received"))
+            if (s is null || s.Ms < previous || s.Ms > trace.Seconds * 1000L + 5000 ||
+                (s.Exchange.ReceivedUtc != null) != (!simulation && s.Exchange.Outcome == "received") ||
+                s.Exchange.ReceivedUtc is { } time && (time.Offset != TimeSpan.Zero || time < previousUtc))
                 throw new InvalidDataException("Zeitfolge widersprüchlich.");
             previous = s.Ms;
+            previousUtc = s.Exchange.ReceivedUtc ?? previousUtc;
             if (Volts(s.Exchange) is { } v) points.Add(new(s.Ms / 1000.0, v));
             else
             {
                 if (i != trace.Samples.Length - 1) throw new InvalidDataException("Messwerte nach Stopp.");
-                state = s.Exchange.Outcome == "received" ? "invalid" : s.Exchange.Hex.Length == 0 ? "timeout" : s.Exchange.Outcome;
+                state = s.Exchange switch
+                {
+                    { Outcome: "incomplete", Hex.Length: 0 } => "timeout",
+                    { Outcome: "incomplete" or "interrupted" } => s.Exchange.Outcome,
+                    _ => "invalid"
+                };
                 message = $"Stopp nach {points.Count} Messungen ({state}). Bis dahin gemessene Werte sind ausgewertet.";
             }
         }
@@ -98,8 +108,14 @@ public static class ElmBatteryTest
     // Rest voltage (median of the first 2 s), lowest value, whether a crank was seen, charge voltage (median of the last 5 s).
     public static BatteryMeasures? Measure(IReadOnlyList<BatteryPoint> points)
     {
-        if (points.Count < 10) return null;
-        double Median(IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a.Length == 0 ? double.NaN : a[a.Length / 2]; }
+        if (points.Count < 10 || points[0].Seconds > 2) return null;
+        for (int i = 0; i < points.Count; i++)
+        {
+            var point = points[i];
+            if (!double.IsFinite(point.Seconds) || point.Seconds < 0 || !double.IsFinite(point.Volts)
+                || (i > 0 && point.Seconds < points[i - 1].Seconds)) return null;
+        }
+        double Median(IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a[a.Length / 2]; }
         double rest = Median(points.Where(p => p.Seconds <= 2).Select(p => p.Volts));
         int minIndex = 0;
         for (int i = 1; i < points.Count; i++) if (points[i].Volts < points[minIndex].Volts) minIndex = i;
@@ -113,16 +129,11 @@ public static class ElmBatteryTest
     {
         var de = CultureInfo.GetCultureInfo("de-DE");
         string N(double v) => v.ToString("0.00", de);
-        if (points.Count < 10)
-            return [new("Batterie", FindingLevel.NotAssessable, $"{points.Count} Werte.", "Zu wenige Messwerte.", "Test wiederholen.")];
-        double Median(IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a.Length == 0 ? double.NaN : a[a.Length / 2]; }
-        double rest = Median(points.Where(p => p.Seconds <= 2).Select(p => p.Volts));
-        int minIndex = 0;
-        for (int i = 1; i < points.Count; i++) if (points[i].Volts < points[minIndex].Volts) minIndex = i;
-        double min = points[minIndex].Volts;
-        bool cranked = rest - min >= 1.0;
-        var after = cranked ? points.Where(p => p.Seconds >= points[^1].Seconds - 5 && p.Seconds > points[minIndex].Seconds + 3).Select(p => p.Volts).ToArray() : [];
-        double charge = after.Length >= 5 ? Median(after) : double.NaN;
+        if (Measure(points) is not { } measured)
+            return [new("Batterie", FindingLevel.NotAssessable, $"{points.Count} Werte.",
+                points.Count < 10 ? "Zu wenige Messwerte." : "Anfangsspannung, Zeitfolge oder Messwerte nicht auswertbar.",
+                "Test wiederholen.")];
+        var (rest, min, cranked, charge) = measured;
         var list = new List<LiveFinding>();
 
         list.Add(rest >= 12.4
@@ -141,13 +152,13 @@ public static class ElmBatteryTest
                     : new("Startspannung", FindingLevel.Abnormal, $"Tiefster Wert beim Anlassen {N(min)} V.", "Die Spannung bricht beim Anlassen stark ein. Typisch für eine schwache Batterie, seltener für schlechte Kontakte oder einen Anlasser mit hohem Strom.", "Batterie in der Werkstatt testen lassen, Polklemmen und Masseband prüfen."));
 
         if (cranked)
-            list.Add(double.IsNaN(charge)
+            list.Add(charge is null
                 ? new("Ladespannung", FindingLevel.NotAssessable, "Zu wenige Werte nach dem Start.", "—", "Test länger laufen lassen (30 s oder mehr).")
                 : charge is >= 13.2 and <= 14.9
-                    ? new("Ladespannung", FindingLevel.Normal, $"{N(charge)} V nach dem Start.", "Die Lichtmaschine lädt.", "—")
+                    ? new("Ladespannung", FindingLevel.Normal, $"{N(charge.Value)} V nach dem Start.", "Die Lichtmaschine lädt.", "—")
                     : charge < 13.2
-                        ? new("Ladespannung", FindingLevel.Abnormal, $"{N(charge)} V nach dem Start.", "Unter etwa 13,2 V wird die Batterie kaum geladen. Manche Fahrzeuge mit Energiemanagement senken die Ladespannung kurzzeitig ab.", "Mit Live-Messung im Leerlauf über einige Minuten prüfen. Bleibt es so, Lichtmaschine und Riemen prüfen lassen.")
-                        : new("Ladespannung", FindingLevel.Abnormal, $"{N(charge)} V nach dem Start.", "Über etwa 14,9 V: mögliche Überladung.", "Laderegler prüfen lassen."));
+                        ? new("Ladespannung", FindingLevel.Abnormal, $"{N(charge.Value)} V nach dem Start.", "Unter etwa 13,2 V wird die Batterie kaum geladen. Manche Fahrzeuge mit Energiemanagement senken die Ladespannung kurzzeitig ab.", "Mit Live-Messung im Leerlauf über einige Minuten prüfen. Bleibt es so, Lichtmaschine und Riemen prüfen lassen.")
+                        : new("Ladespannung", FindingLevel.Abnormal, $"{N(charge.Value)} V nach dem Start.", "Über etwa 14,9 V: mögliche Überladung.", "Laderegler prüfen lassen."));
         return list;
     }
 

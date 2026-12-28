@@ -10,13 +10,15 @@ public static class VisitSummary
 {
     private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
-    public static string Text(VisitReportInput input)
+    public static string Text(VisitReportInput input) => Text(input, OverallPicture.Build(input));
+
+    internal static string Text(VisitReportInput input, OverallPictureResult p)
     {
-        var p = OverallPicture.Build(input);
         var s = new StringBuilder();
         s.AppendLine($"OBDetektiv – Kurzbericht vom {input.CreatedLocal.ToString("dd.MM.yyyy HH:mm", De)}");
         if (input.Vehicle.Trim().Length > 0) s.AppendLine("Fahrzeug: " + input.Vehicle.Trim());
         if (p.Simulated && !p.Headline.StartsWith("SIMULATION", StringComparison.Ordinal)) s.AppendLine("SIMULATION – enthält erfundene Werte, kein Befund über ein echtes Fahrzeug.");
+        if (input.Context is { } context) s.AppendLine(context.Summary);
         s.AppendLine(p.Headline);
 
         var first = p.Priorities;

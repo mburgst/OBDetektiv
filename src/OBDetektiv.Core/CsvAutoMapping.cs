@@ -91,9 +91,9 @@ public static class CsvAutoMapping
         else notes.Add("Keine Zeitspalte erkannt. Bitte selbst wählen.");
         if (timeFormat == "elapsed-seconds") notes.Add("Zeit in Sekunden ab Aufnahmebeginn: Startzeit mit Zeitzone selbst eintragen.");
 
-        // Decimal separator from the data: a comma inside numbers with ';' or tab separation, else a point.
+        // Elapsed seconds share the numeric parser with readings. ISO timestamps do not.
         string? decimalSeparator = null;
-        var numberCells = rows.SelectMany(r => r.Where((c, i) => i != timeIndex)).Select(c => c.Trim()).Where(c => c.Length > 0).ToArray();
+        var numberCells = rows.SelectMany(r => r.Where((c, i) => i != timeIndex || timeFormat == "elapsed-seconds")).Select(c => c.Trim()).Where(c => c.Length > 0).ToArray();
         bool commaNumbers = numberCells.Any(c => Regex.IsMatch(c, @"^-?\d+,\d+$"));
         bool pointNumbers = numberCells.Any(c => Regex.IsMatch(c, @"^-?\d+\.\d+$"));
         if (commaNumbers && !pointNumbers && separator != ",") decimalSeparator = ",";

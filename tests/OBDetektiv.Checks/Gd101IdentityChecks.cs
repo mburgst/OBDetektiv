@@ -43,6 +43,12 @@ internal static class Gd101IdentityChecks
             check(!r.Complete && !r.LiveAllowed && r.State == state && r.MatchedCommands.Length == matched,
                 $"GD101 first ID {reason} ({r.State})");
         }
+        Stop(sample with { RequestId = null },"route-open",0,"missing request ID");
+        Stop(sample with { ResponseId = null },"route-open",0,"missing response ID");
+        Stop(Reply(12,"22F187\r?\r>"),"unsupported",13,"echo and adapter refusal");
+        Stop(Reply(12,"513 03 7F 22 12\r>"),"unsupported",13,"unsupported subfunction");
+        Stop(Reply(12,"513 03 7F 22 31\r>"),"negative",13,"explicit negative response");
+        Stop(Reply(12,"513 04 62 F1 87 20\r>"),"invalid-identity",13,"whitespace only");
         Stop(sample with { Protocol = "unknown" },"protocol-open",0,"unknown protocol");
         Stop(sample with { Transport = "unknown" },"route-open",0,"unknown transport");
         Stop(sample with { RouteEvidence = "unbekannt" },"route-open",0,"missing route evidence");
@@ -76,6 +82,9 @@ internal static class Gd101IdentityChecks
             check(false,"Expected rejection of " + reason);
         }
         void Invalid(Gd101IdCapture input,string reason) => Reject(ReportJson.Serialize(input),reason);
+        Reject("[]","array root");
+        Invalid(sample with { Initial = "\u007f" },"non-printable input");
+        Invalid(sample with { Initial = "ü" },"non-ASCII input");
         Invalid(sample with { Address = "01" },"motor");
         Invalid(sample with { Source = "live" },"forged live source");
         Invalid(sample with { RequestId = "7DF" },"functional OBD address");

@@ -1,21 +1,60 @@
 #Requires -Version 7.0
 # Run after dotnet tool restore and a Release build. Each invocation gets its
 # own merge file. The report covers the product DLLs loaded by both suites.
+param([switch]$RunUiFixtures)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $tfm = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.TargetFramework
+    if ($RunUiFixtures) {
+        # The restart processes share one isolated folder of synthetic data.
+        $app = "tests/OBDetektiv.UiSmoke/bin/Release/$tfm/OBDetektiv.UiSmoke.dll"
+        dotnet $app
+        if ($LASTEXITCODE) { throw 'UI suite failed' }
+        $folder = [IO.Directory]::CreateTempSubdirectory('OBDetektiv-Coverage-')
+        try {
+            $visits = Join-Path $folder.FullName 'visits'
+            foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
+                dotnet $app --visit-roundtrip $stage $visits
+                if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
+            }
+            $settings = Join-Path $folder.FullName 'settings'
+            foreach ($stage in 'settings','settings-restart') {
+                dotnet $app --visit-roundtrip $stage $settings
+                if ($LASTEXITCODE) { throw "Settings fixture failed at $stage" }
+            }
+        } finally {
+            $folder.Delete($true)
+        }
+        Write-Output 'OBDetektiv.UiSmoke completed.'
+        return
+    }
     $work = New-Item -ItemType Directory -Path "artifacts/coverage/$([guid]::NewGuid().ToString('N'))"
     $report = Join-Path $work.FullName 'coverage.info'
-    $merge = Join-Path $work.FullName 'coverage.json'
+    $merge = Join-Path $work.FullName 'checks.json'
     foreach ($suite in 'Checks','UiSmoke') {
         $app = "tests/OBDetektiv.$suite/bin/Release/$tfm/OBDetektiv.$suite"
         $hostPath = if ($IsWindows) { "$app.exe" } else { $app }
         $options = if ($suite -eq 'Checks') { @('--format','json','--output',$merge) }
-                   else { @('--merge-with',$merge,'--format','lcov','--output',$report) }
+                   # LCOV totals can include branches with no BRDA entry. Keep the full
+                   # per-method map locally alongside the portable, normalized report.
+                   else { @('--merge-with',$merge,'--format','lcov','--format','json','--output',"$($work.FullName)/") }
+        $target = (Resolve-Path $hostPath).Path
+        if ($suite -eq 'UiSmoke') {
+            $target = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
+            $options += @('--targetargs','-NoProfile -File tools/check-coverage.ps1 -RunUiFixtures')
+        }
         $log = Join-Path $work.FullName "$suite.log"
-        dotnet tool run coverlet -- "$app.dll" --target (Resolve-Path $hostPath).Path --include '[OBDetektiv.*]*' @options *> $log
-        if ($LASTEXITCODE) { Get-Content $log -Tail 10; throw "Coverage failed for $suite" }
+        dotnet tool run coverlet -- "$app.dll" --target $target --include '[OBDetektiv.*]*' @options *> $log
+        # A terminated test host can leave Coverlet with a zero exit code and an empty report.
+        # Require the final message from each suite before accepting its contribution.
+        if ($LASTEXITCODE -or !(Select-String -LiteralPath $log -Quiet -SimpleMatch "OBDetektiv.$suite completed.")) {
+            Get-Content $log -Tail 35
+            throw "Coverage failed or did not finish for $suite"
+        }
+    }
+    if (!(Test-Path -LiteralPath (Join-Path $work.FullName 'coverage.json') -PathType Leaf)) {
+        throw 'Missing merged coverage details.'
     }
     # Generated Avalonia member names can contain control characters that XML
     # cannot encode. Keep LCOV and strip local roots from source file names.

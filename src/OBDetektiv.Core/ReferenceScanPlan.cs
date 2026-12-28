@@ -4,7 +4,15 @@ public record ReferenceIdentity(string State,string? PartNumber,string? Software
 public record ReferencePlanItem(string Address,string Module,string State,string Reason,string NextCheck,bool InFocus,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ReferenceIdentity? Identity=null);
 public record ReferencePlanResult(string Schema,string Source,string Topic,DateTimeOffset ReferenceTime,
-    IReadOnlyList<ReferencePlanItem> Items,string Limitation);
+    IReadOnlyList<ReferencePlanItem> Items,string Limitation)
+{
+    public string[] Focus => Items.Where(i => i.InFocus).Select(i => $"{i.Address} {i.Module} · " + (i.State switch
+    {
+        "reference-response" => i.Identity?.State == "reported-complete" ? "Antwort dokumentiert" : "Antwort, Identität lückenhaft",
+        "reference-no-response" => "unbeantwortet", "reference-negative" => "abgelehnt", "unknown" => "unbekannt",
+        _ => i.Reason
+    })).ToArray();
+}
 
 // Logical addresses for documentation only; never used by native transport.
 public static class ReferenceScanPlan

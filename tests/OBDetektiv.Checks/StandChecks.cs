@@ -24,6 +24,8 @@ internal static class StandChecks
         var utc=DateTimeOffset.Parse("2026-01-01T10:00:00Z");
         var probe=new ProbeResult("hardware-probe","fixture","fw","v","04.04","synthetic fixture",11.799,"ok")
             {DriverSha256=binding.Sha256,VoltageUtc=utc};
+        var gap = new SupplyHistory().Append(binding, probe with { SupplyVoltage = null, VoltageUtc = null });
+        check(gap.Points.Single().Volts == null && gap.FirstStop == 1, "A status without voltage cannot create a usable reading");
         var a=history.Append(binding,probe);
         check(a.FirstStop==1 && !ReportJson.Serialize(a).Contains("firstStop"),
             "Live stop retains the storage contract and uses unrounded voltage");

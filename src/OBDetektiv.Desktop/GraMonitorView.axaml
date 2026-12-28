@@ -41,11 +41,13 @@
           <Button Grid.Column="1" Grid.Row="1" Tag="B" Click="PickCycle" Content="B wählen"/>
         </Grid>
         <WrapPanel>
+          <Button Click="PickSeries" Content="Mehrere Zyklen zählen …" Margin="0,0,8,0"/>
           <Button Command="{Binding LoadCyclesCommand}" Content="Dateien auswerten" Margin="0,0,8,0"/>
           <Button Command="{Binding NavigateCommand}" CommandParameter="9" Content="Zur GRA-Aufnahme"/>
         </WrapPanel>
       </StackPanel>
     </Expander>
+    <TextBlock Text="{Binding SeriesSummary}" TextWrapping="Wrap" IsVisible="{Binding HasSeries}"/>
     <TextBlock Text="{Binding MonitorStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
     <StackPanel IsVisible="{Binding HasMonitor}" Spacing="8">
       <ThemeVariantScope RequestedThemeVariant="Dark">

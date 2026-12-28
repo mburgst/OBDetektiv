@@ -5,13 +5,86 @@ using OBDetektiv.Core;
 namespace OBDetektiv.Desktop;
 public partial class MainWindow:Window
 {
-    public MainWindow(){InitializeComponent();var vm=new MainViewModel();Width=vm.Preferences.Width;Height=vm.Preferences.Height;DataContext=vm;Closing+=(_,e)=>{if(vm.HardwareBusy){e.Cancel=true;vm.RequestHardwareCancellation();}};}
+    public MainWindow()
+    {
+        InitializeComponent();
+        var vm = new MainViewModel();
+        Width = vm.Preferences.Width;
+        Height = vm.Preferences.Height;
+        DataContext = vm;
+        Opened += (_, _) => vm.StartVisitRecovery();
+        Closing += OnWindowClosing;
+        Closed += (_, _) => vm.EndVisitRecovery();
+    }
+
+    private bool _finishingClose;
+    private bool _closeConfirmed;
+
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (vm.HardwareBusy)
+        {
+            e.Cancel = true;
+            vm.RequestHardwareCancellation();
+            return;
+        }
+        if (_closeConfirmed || (!_finishingClose && !vm.HasPendingVisitChanges)) return;
+        e.Cancel = true;
+        if (_finishingClose) return;
+        _finishingClose = true;
+        var content = (Control)Content!;
+        content.IsEnabled = false;
+        try
+        {
+            // Let Avalonia cancel the original close before requesting another one.
+            await Task.Yield();
+            await vm.FlushVisitsForCloseAsync();
+            if (vm.VisitSaveWarning.Length > 0 && !await ConfirmDiscardAsync(vm.VisitSaveWarning)) return;
+            _closeConfirmed = true;
+            Close();
+        }
+        finally
+        {
+            _finishingClose = false;
+            content.IsEnabled = true;
+        }
+    }
+
+    private Task<bool> ConfirmDiscardAsync(string warning)
+    {
+        var back = new Button { Content = "Zurück", IsCancel = true };
+        var discard = new Button { Content = "Ohne Speichern schließen" };
+        var dialog = new Window
+        {
+            Title = "Ungespeicherte Diagnosetermine",
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 480,
+            SizeToContent = SizeToContent.Height,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20),
+                Spacing = 16,
+                Children =
+                {
+                    new TextBlock { Text = warning, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new TextBlock { Text = "Beim Schließen gehen alle noch ungespeicherten Änderungen verloren.",
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { back, discard } }
+                }
+            }
+        };
+        back.Click += (_, _) => dialog.Close(false);
+        discard.Click += (_, _) => dialog.Close(true);
+        return dialog.ShowDialog<bool>(this);
+    }
+
     private void OpenAdapter_Click(object? sender, RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm)return;
         vm.OpenAdapter();
         vm.ElmFaultMode=false;
-        HardwareScroll.Offset=default;
+        if (HardwarePage.Child is ScrollViewer scroll) scroll.Offset = default;
     }
     private void OpenElmFaults_Click(object? sender, RoutedEventArgs e)
     {
@@ -19,7 +92,7 @@ public partial class MainWindow:Window
         vm.OpenAdapter();
         vm.ElmConsent=false;
         vm.ElmFaultMode=true;
-        HardwareScroll.Offset=default;
+        if (HardwarePage.Child is ScrollViewer scroll) scroll.Offset = default;
     }
     private void SavePreferences_Click(object? sender, RoutedEventArgs e)
     {
@@ -210,9 +283,10 @@ public partial class MainWindow:Window
         if(DataContext is not MainViewModel vm)return;
         try {
             var report=vm.ExportMeasurement();
-            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Private Analyse speichern",SuggestedFileName="OBDetektiv-measurement-review.json",DefaultExtension="json",FileTypeChoices=[InventoryJson],ShowOverwritePrompt=true});
+            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Private Analyse speichern (neue Datei)",SuggestedFileName="OBDetektiv-measurement-review.json",DefaultExtension="json",FileTypeChoices=[InventoryJson],ShowOverwritePrompt=true});
             if(file is null)return;
-            using var stream=await file.OpenWriteAsync();if(stream.CanSeek){stream.Position=0;stream.SetLength(0);}using var writer=new StreamWriter(stream);await writer.WriteAsync(ReportJson.Serialize(report));await writer.FlushAsync();
+            var path=file.TryGetLocalPath()??throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await Task.Run(()=>DiagnosticDossier.SaveNewText(path,ReportJson.Serialize(report)));
             vm.MeasurementFileStatus("Analyse lokal gespeichert. Zeitstempel und Notizen vor Weitergabe prüfen.");
         }catch(Exception ex){vm.MeasurementFileStatus("Export fehlgeschlagen: "+ex.Message);}
     }
@@ -231,10 +305,10 @@ public partial class MainWindow:Window
         if(DataContext is not MainViewModel vm)return;
         try{
             var report=vm.ExportFaultCase();
-            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Privaten Werkstattbericht speichern",SuggestedFileName="OBDetektiv-Befund.html",DefaultExtension="html",FileTypeChoices=[new FilePickerFileType("HTML-Bericht"){Patterns=["*.html"]}],ShowOverwritePrompt=true});
+            var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Privaten Werkstattbericht speichern (neue Datei)",SuggestedFileName="OBDetektiv-Befund.html",DefaultExtension="html",FileTypeChoices=[new FilePickerFileType("HTML-Bericht"){Patterns=["*.html"]}],ShowOverwritePrompt=true});
             if(file is null)return;
-            // Picker can create an empty file. Explicit save dialog authorizes replacing its selected contents.
-            using var stream=await file.OpenWriteAsync();if(stream.CanSeek){stream.Position=0;stream.SetLength(0);}using var writer=new StreamWriter(stream);await writer.WriteAsync(FaultCases.Html(report));await writer.FlushAsync();
+            var path=file.TryGetLocalPath()??throw new InvalidOperationException("Lokale Datei erforderlich.");
+            await Task.Run(()=>DiagnosticDossier.SaveNewText(path,FaultCases.Html(report)));
             vm.FaultCaseFileStatus("HTML lokal gespeichert. Vor Weitergabe prüfen.");
         }catch(Exception ex){vm.FaultCaseFileStatus("Export fehlgeschlagen: "+ex.Message);}
     }

@@ -34,6 +34,8 @@ dotnet build OBDetektiv.slnx -c Release
 dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
+For faster local startup on Windows x64, run `.\start.ps1 -Prepare` once. Then open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly. The `.\start.ps1` launcher also checks the source files and falls back to the SDK after changes. [Measure startup times](docs/DEVELOPMENT-CHECKS.md#windows-x64-startup).
+
 ![The OBDetektiv overview with four diagnostic steps and the overall picture of a simulated visit. The most urgent findings come first.](docs/images/obdetektiv-overview.png)
 
 *Overview with simulated data. The examples run without a vehicle, adapter or driver.*
@@ -70,13 +72,15 @@ The CLI and desktop app share the same diagnostic core. The command opens no dev
 
 ## Features
 
+[Visits, measurement quality and follow-up checks](docs/TERMINE-UND-NACHPRUEFUNG.md) covers profile selection, comparing cruise control cycles and using a reference drive. For a simulation, choose **Tempomat prüfen** on the overview and simulate a missing SET signal.
+
 | Area | What you can do |
 | --- | --- |
 | **Trouble codes** (Fehlerspeicher) | See confirmed, pending and permanent codes in plain language with their urgency. OBDetektiv names a suitable check and prepares a text you can copy for the workshop. |
 | **Vehicle data** (Fahrzeugdaten) | Review the malfunction indicator lamp, emissions self-tests, freeze frame and distance since codes were cleared in a used-car check. |
 | **Live data** (Live-Daten) | Start an ELM327 recording while parked. Only a separately confirmed passive Mode 01 recording may continue while driving. The analysis covers boost pressure, air mass, fuel mixture, the electrical system and more. |
 | **[Thermostat](docs/THERMOSTAT.md) and battery** | Assess warm-up and operating temperature, compare two thermostat tests and measure the voltage during engine start. |
-| **Reports** (Berichte) | Keep all findings of a visit as an overall picture, a short summary or a printable HTML report. |
+| **Reports** (Berichte) | Visit changes are saved automatically in the local, unencrypted database. After an unexpected exit, the app offers to reopen the last active visit at startup. Use **Versionshistorie** to compare two saved versions side by side or restore an earlier one as a new revision. Recordings are automatically aligned by elapsed time. Choose UTC or stored order under **Zeitbezug**. Open **Messdetails** to filter by channel or show matched samples only. Open **Fahrmanöver und Betriebszustände** to compare similar driving segments, channel means and differences. Open **Wiederkehrende Auffälligkeiten** to review ranked causes, counterevidence and targeted checks across three or more comparable recordings. Select **Prüfplan starten** to follow a guided plan that adapts after each saved result. Each step shows a suggested outcome, the measurements behind it and any missing evidence. When data is missing, choose **Messung vorbereiten** to check a separate recording or document independent readings. The preview updates the suggestion from the new readings and explains why. Review or change the outcome before saving. For unclear or conflicting results, the plan recommends a follow-up and explains how each outcome could affect the ranking. OBDetektiv saves the time per check and available data sources under **Zeit und Messquellen** for each vehicle profile and applies them to future visits. Open **Im Profil erkannt** to see previously observed measurement sources. For equally informative checks, the plan favors channels recorded together recently and repeatedly. If readings are intermittent or the last complete sample is at least 90 days old, **Kontrollmessung empfohlen** identifies the channels to check in a fresh recording. The preview shows the change in reliability. Saving the result automatically updates the vehicle profile from an eligible control recording. For unassigned visits, the selection lasts only for the open comparison. Select **Gegenprobe öffnen** to review a check, even after completing the plan. You can include other visits for the same vehicle profile. Review the overall findings, copy a short summary or print the HTML report. |
 | **Vehicle history** (Fahrzeughistorie) | Follow trouble codes, vehicle data and battery tests across visits. This includes a maintenance plan and a vehicle file. |
 | **Cruise control and expert view** | [Compare signals from two ignition cycles](docs/GRA-ZYKLEN.md), [test hypotheses](docs/ADAPTIVE-DIAGNOSIS.md) and [analyze CSV files from other programs](docs/EXTERNAL-MEASUREMENTS.md). |
 

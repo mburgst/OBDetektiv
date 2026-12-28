@@ -2,6 +2,89 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Lokale Belegdateien** · OBDetektiv weist Windows-Freigabepfade und benannte Datenströme auch unter Linux zurück.
+
+- **Warmlaufanalyse** · Liegt im abschließenden Fünf-Minuten-Fenster nur ein Messzeitpunkt vor, bleibt der Temperaturanstieg offen. Eine Messlücke kann damit kein vermeintliches Temperaturplateau begründen.
+- **Offline-Tests** · Neue Prüfungen decken unter anderem fehlende Signalphasen, Aussetzer beim Aufzeichnen, die Tagesgrenze der Demoaufnahme und Konflikte beim Speichern von Profileinstellungen ab. Die lokale Messung erfasst alle 13 Neustartphasen.
+
+- **Automatische Neubewertung** · Nach einer aktuellen Kontrollmessung zeigt der Prüfplan die bisherige und die erwartete Zuverlässigkeit. Beim Speichern des Ergebnisses übernimmt das Fahrzeugprofil die bestätigten Kanäle. Auch Druckpaare lassen sich direkt aus einer passenden Datei prüfen. Die erste gespeicherte Kontrolle erweitert die Datenbank auf Schema 7. Vor einem Wechsel zurück zu einer älteren Version ist eine Sicherung aus der Zeit vor dem Upgrade erforderlich.
+
+- **Kontrollmessung im Prüfplan** · Bei Lücken oder einem mindestens 90 Tage alten Beleg benennt der Prüfplan die betroffenen Messwerte und führt durch eine separate Kontrollmessung. Für ein Druckpaar weist er auf den Zeitbezug beider Werte hin. Das Prüfergebnis bleibt bis zur eigenen Entscheidung offen.
+
+- **Messmöglichkeiten im Fahrzeugprofil** · Der Prüfplan erkennt Basiswerte, Zusatzwerte und zeitgleiche Druckpaare aus passenden Messreihen. Bei gleichem Nutzen zählen Aktualität und Wiederholbarkeit der benötigten Kanäle. Kopien, überlappende Aufnahmen und wiederhergestellte Stände erhöhen die Anzahl nicht. Historische oder lückenhafte Belege geben keinen Vorrang. Desktop und CLI zeigen den Speicherstand und den Messrahmen. Manuelle Auswahl und Zeitbudget bleiben verbindlich.
+
+- **Offline-Prüfungen** · Zusätzliche Tests prüfen unter anderem Zeitschranken beim Adapteraufbau, unvollständige Bordprüfungen, widersprüchliche Signalphasen, fehlende Verlaufsdaten und die Zuordnung von Messreihen im Desktop. Die Profiltests lesen alle 64 Kombinationen der Messquellen erneut ein und prüfen, dass unzulässige Eingaben die gespeicherten Werte unverändert lassen.
+
+- **Kurzbericht und Werkstatttext** · Ist die Zwischenablage nicht verfügbar, ersetzt ein Hinweis die frühere Erfolgsmeldung. Bei einem Schreibfehler zeigt der Desktop den Grund für den betroffenen Text an.
+
+- **Prüfplan je Fahrzeugprofil** · Zeitbudget und Messquellen bleiben über Termine und Neustarts hinweg erhalten. Die erste gespeicherte Abweichung von den Standardwerten erweitert die lokale Historie auf Schema 6. Vor dem Wechsel kann eine private Sicherung für ältere Programmstände sinnvoll sein. Die CLI unterstützt `history countercheck-settings` zum Anzeigen, Ändern und Zurücksetzen.
+
+- **Gegenproben in der CLI** · `--available` weist auch unbekannte numerische Werte in Quellenlisten zurück. Eine ungültige Auswahl lässt gespeicherte Prüfergebnisse unverändert.
+
+- **Batterietest** · Bei einer unterbrochenen Verbindung bleibt der Abbruch auch ohne Antwortbytes erkennbar. Frühere Messwerte bleiben erhalten. Eine leere Messreihe nach erfolgreicher Adapterprüfung oder ein unbekannter Antwortstatus kann keinen erfolgreichen Test mehr vortäuschen.
+
+- **Prüfzeit und verfügbare Messquellen** · Der Prüfplan schätzt den Aufwand für jede Gegenprobe. Er empfiehlt die passende Gegenprobe mit dem größten diagnostischen Nutzen und bevorzugt bei gleichem Nutzen die kürzere. Zurückgestellte Aufgaben bleiben mit Begründung sichtbar. Desktop und CLI verwenden dieselben Regeln.
+
+- **Gegenproben nach Nutzen ordnen** · Der Prüfplan empfiehlt die nächste Gegenprobe und zeigt, wie sich die beiden möglichen eindeutigen Antworten auf die Rangfolge auswirken würden. Fehlende Vergleichswerte und gleichwertige Alternativen bleiben sichtbar. Die CLI liefert Priorität, Begründung und die Kennung der Empfehlung.
+
+- **Gezielt nachprüfen** · Bei unklaren oder widersprüchlichen Ergebnissen schlägt der Prüfplan weitere Gegenproben vor. Du siehst den Anlass, die Messaufgabe und die passende Erfassung. Du kannst einen abgeschlossenen Schritt erneut prüfen und sein Ergebnis nach Bestätigung ersetzen. Die CLI unterstützt dieselben Gegenproben.
+
+- **Gegenproben auswerten** · Der Prüfplan aktualisiert den Ergebnisvorschlag bereits in der Vorschau. Bei einer zusätzlichen Messreihe oder einem manuellen Wertepaar zeigt er die entscheidenden Differenzen und Vergleichsschwellen. Zurückgehen oder Abbrechen stellt den vorherigen Vorschlag wieder her. Die CLI liefert die Einschätzung unter `review.suggestion`.
+
+- **Gezielte Messung** · Fehlen Messwerte, zeigt der Prüfplan die benötigten Kanäle, Einheiten und Betriebszustände. Eine zusätzliche JSON-Aufnahme kann direkt geprüft werden. Unabhängige Messwerte und Vergleichsbedingungen lassen sich paarweise dokumentieren. Erst nach deiner Prüfung wird die Gegenprobe als Notiz zum Ergebnis gespeichert. Die CLI unterstützt `history visit-capture`.
+
+- **Messwerte im Prüfplan** · Für den aktuellen Schritt schlagen Desktop und CLI ein Ergebnis vor und zeigen Messwertdifferenzen, Schwellen und fehlende Belege. Im Desktop füllt **Vorschlag übernehmen** die Auswahl aus. Erst beim Speichern ändert sich der Prüfplan.
+
+- **Gegenproben im Desktop und in der CLI** · Die Offline-Prüfungen verwenden dieselben synthetischen Messreihen für beide Oberflächen. Sie prüfen unter anderem fehlende Laststufen, widersprüchliche Druckwerte, doppelte Notizen und den Abbruch der Dateiauswahl. Ein Abgleich mit zwei SQLite-Verbindungen sichert den Schutz vor zwischenzeitlich geänderten Daten ab.
+- **Start und Wiederherstellung** · Neue Tests prüfen die Prozesspriorität bei einem Startfehler, den Erhalt eines gespeicherten Termins bei blockierter Wiederherstellungsdatei und einen erneuten Migrationsversuch nach einem Pfadkonflikt.
+- **Statische Dateiprüfung** · Für x86, x64 und ARM64 unterscheiden die Tests fehlende Exporte, ungültige Tabellen und ungültige Einzelziele. Die synthetischen Testdateien enthalten keine aufrufbaren Funktionen.
+
+- **Manuelle Prüfergebnisse und Messlücken** · Verlässt man einen Profilvergleich, verschwinden Notiz und Speicherstatus auch bei einer anschließenden leeren Auswahl. Der Warmlaufhinweis für einen ganzen Zehn-Minuten-Abschnitt setzt jetzt vollständige Kühlmittelwerte voraus. Desktop und HTML-Bericht benennen einen einzelnen weiteren Prüfpunkt korrekt.
+- **Offline-Tests** · Neue Fälle prüfen die Rangfolge und den Prüfplan bei gemischten Ergebnissen, konkurrierende Änderungen, den Abbruch der Gateway-Simulation und unvollständige Signalfolgen. Für Vorschläge aus Aufzeichnungen prüfen die Tests auch uneinheitliche Gegenproben und fehlende Vergleichswerte. Die Abdeckungsmessung verlangt eine Abschlussmeldung von beiden Testsuiten.
+
+- **Geführter Prüfplan** · Für wiederkehrende Auffälligkeiten zeigt die Versionshistorie jeweils eine Prüfung mit Begründung und Auswertungshilfe. Nach dem Speichern passt sich die Reihenfolge automatisch an. Desktop und CLI zeigen Fortschritt, bisherige Ergebnisse und offene Prüfungen auch nach einem Neustart.
+
+- **Nächster Prüfschritt** · Desktop und CLI empfehlen zu jeder wiederkehrenden Auffälligkeit eine offene Prüfung mit Begründung. Sind alle Ergebnisse erfasst, zeigen sie, welche zusätzlichen Belege zur Eingrenzung fehlen.
+
+- **Prüfergebnisse** · In der Versionshistorie und per `history visit-check` lassen sich stützende, widersprechende und unklare Ergebnisse mit einer Notiz speichern, korrigieren oder zurücksetzen. Die Rangfolge wird neu berechnet. Der erste gespeicherte Befund erweitert die lokale Datenbank auf Schema 5. Ältere Programmstände bis Schema 4 können sie danach nicht mehr öffnen.
+
+- **Offline-Tests** · Neue Prüfungen unterscheiden fehlende, abgebrochene und vollständige Messungen. Sie prüfen außerdem das Verhalten bei Profilwechseln, beim Wiederöffnen gespeicherter Termine und bei widersprüchlichen Messreihen. Weitere Fälle betreffen unvollständige Gateway-Spuren, die CSV-Vorschau, beschädigte Datenbanken und ungültige CLI-Eingaben.
+
+- **Ursachen nach Plausibilität** · Für wiederkehrende Auffälligkeiten ordnen Desktop und CLI die Erklärungen nach Beleglage. Jede Ursache hat eine Begründung, einen gezielten Prüfschritt und eine Einordnung des Ergebnisses. Gleich gut belegte Ursachen teilen sich einen Rang.
+
+- **Wiederkehrende Auffälligkeiten** · Die Versionshistorie erkennt gleichgerichtete Abweichungen beim selben Referenzmanöver in mehreren Messreihen. Sie zeigt mögliche Ursachen, Gegenbefunde, Treffer und nächste Prüfschritte. Optional lassen sich die letzten Stände mehrerer Termine desselben Profils vergleichen. Die CLI unterstützt `history visit-recurrences`.
+
+- **GRA-Zyklen** · Wird die Bestätigung während der Dateiauswahl zurückgezogen oder der Entwurf ersetzt, schreibt der Desktop die alte Datei nicht mehr. Eine neue Bestätigung bleibt für den aktuellen Entwurf erhalten.
+- **Offline-Prüfung** · Zusätzliche Desktop-Tests prüfen unter anderem Terminwechsel während eines Exports, Abbrüche während der CSV-Prüfung, Messlücken in Diagrammen, beschädigte lokale Verläufe und ausbleibende oder widersprüchliche Antworten des Diagnoseprozesses.
+
+- **Diagnostischer Manöververgleich** · Die Versionshistorie hebt auffällige Messgrößen hervor und zeigt die Vergleichsschwelle, die Mediandifferenz und den nächsten Prüfschritt. Hinweise unterscheiden veränderte Fahrbedingungen und mögliche Einzelspitzen von einer Verschiebung beider Kennwerte. Die CLI liefert dieselbe Bewertung mit `--maneuvers NUMBER`.
+- **Fahrzeugprofil** · Die Hubraumerkennung liest jetzt auch Angaben wie `1968 cm³ TDI`. Unlesbare Zahlenfolgen bleiben unbekannt.
+- **Offline-Prüfung** · Neue Tests prüfen widersprüchliche Referenzscans, beschädigte Terminversionen, den Vergleich von Fahrmanövern und den Umgang mit abgebrochenen Messungen. Die Oberfläche behält eine vollständige frühere Lesung mit einem Hinweis auf den fehlgeschlagenen Folgeversuch.
+- **Diagnosedaten** · Unvollständige ELM-Antworten und widersprüchliche Zeitangaben werden beim Einlesen abgewiesen. Nach einer ungültigen Mode-03-Antwort bleibt sichtbar, dass keine Aussage über Fehlerfreiheit möglich ist.
+- **Wartungsplan und Berichte** · Nicht darstellbare Folgetermine werden beim Bearbeiten erkannt. Das Fahrdiagramm entfällt bei unbrauchbarer Achsenskalierung. Die gespeicherten Werte bleiben erhalten.
+- **Offline-Tests** · Synthetische Antworten prüfen die Desktop-Freigaben, den Abbruch und die feste Reihenfolge der Motorabfragen. Weitere Tests decken unter anderem fehlende Messwerte, Zündzyklen, lokale Datenbankeinträge, Archivgrenzen und die CLI ab.
+
+- **Start unter Windows** · Beim Öffnen entsteht zunächst nur die Übersicht. Weitere Seiten werden beim ersten Aufruf erstellt und behalten ihren Zustand. Für Windows x64 bereitet `.\start.ps1 -Prepare` einen lokalen ReadyToRun-Build vor. [Startzeiten messen](DEVELOPMENT-CHECKS.md#windows-x64-startup).
+- **Fahrzeughistorie** · Fehlt der letzte Status der Motorkontrollleuchte, bleibt er unbekannt. Ein Zähler an seiner Messgrenze liefert keinen Beleg für einen Rückgang oder eine Abweichung vom Kilometerstand.
+- **Freigaben** · Abwählen und Wechseln des ELM-Anschlusses verwerfen auch die Zustimmung zu Live-Messung, Batterietest und Fahrzeugdaten. Die Offline-Prüfungen decken den Bindungswechsel, fehlerhafte gespeicherte Beobachtungen, unterbrochene Antworten, CSV-Grenzen, fehlende Signalphasen und ungültige CLI-Argumente ab.
+
+- **Datenqualität und Dateischutz** · Beim Wechsel des Historieneintrags verfällt eine Löschbestätigung. ZIP-Export, Messwertanalyse und Werkstattbericht lassen bestehende Ziele unangetastet. Die ELM-Anzeige kennzeichnet auch simulierte Fehler als Simulation.
+- **Messungen und CLI** · Fehlende Anfangswerte beim Batterietest ergeben keinen Spannungsbefund. Relative CSV-Zeiten gehen in die Erkennung des Dezimalzeichens ein. Die CLI erstellt leere Referenzvorlagen ohne erfundene Aufnahmezeit und schreibt umgeleitete Hilfe in UTF-8.
+- **Offline-Prüfung** · Zusätzliche Tests für Arbeitsabläufe, Datei-Dialoge, Ablehnungen und Neustarts. Die [Prüfanleitung](DEVELOPMENT-CHECKS.md) beschreibt die separate CLI-Abdeckung, die lokale Prüfung der Git-Historie und das vollständige Dateiinventar des Windows-ZIPs.
+
+- **[Termine und Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md)** trennen den aktuellen Befund vom Adapterzustand. Beim Profilwechsel, bei einer Teillesung oder nach einem Abbruch bleibt die bisherige vollständige Lesung dem richtigen Termin zugeordnet. Neue Batterie-Verläufe sind profilbezogen. Geänderte Termine mit und ohne Profil werden automatisch lokal gesichert. Beim Schließen wartet die App auf ausstehende Schreibvorgänge und warnt bei Fehlern. Nach einem unerwarteten Ende bietet die App beim nächsten Start den zuletzt aktiven gespeicherten Termin zur Wiederherstellung an. Überspringen belässt den Termin in der Liste unter „Berichte & Replay“. Beim nächsten Speichern eines Termins wechselt die Fahrzeugakte auf Schema 4. Die Versionshistorie bietet eine Vorschau und zeigt die Unterschiede zwischen zwei Ständen nebeneinander. Die CLI unterstützt `history compare-visit` mit optionalen Detailwerten. Wiederherstellen erzeugt einen neuen Stand im selben Termin. Unveränderte Datenblöcke werden im Archiv eines Termins nur einmal gespeichert. Frühere Messungen bleiben gekennzeichnet. Die CLI kann gespeicherte Termine auflisten, zusammenfassen und nach ausdrücklicher Bestätigung mit vorheriger Datensicherung einzeln löschen.
+- **Zeitlicher Vergleich** · Die Versionshistorie ordnet Messrahmen automatisch nach der Zeit seit Messbeginn zu. Alternativ sind UTC und die ursprüngliche Reihenfolge wählbar. Bei unterschiedlichen Messintervallen lassen sich Einzelwerte über **Nur Zeitpaare** ausblenden. Die CLI unterstützt `--align` und `--paired`.
+- **Fahrmanöver und Betriebszustände** · Die Versionshistorie erkennt vergleichbare Abschnitte auch bei unterschiedlicher Reihenfolge und Abtastrate. Beginn, Dauer, Tempo und Mittelwerte stehen nebeneinander. Abschnitte ohne Gegenstück und fehlende Werte bleiben erkennbar. Die CLI unterstützt `--maneuvers [NUMBER]`.
+- **Messdetails** zeigt im Standvergleich alle geänderten, hinzugekommenen und entfallenen Messwerte mit Zeit und Qualität. Ein Filter und die Seitenwahl helfen bei langen Aufzeichnungen. Die CLI liefert mit `history compare-visit` und `--series PAGE` bis zu 20 Unterschiede je Seite.
+- **Übersicht und Signalmonitor** zeigen den nächsten Prüfschritt, Gegenbefunde, fehlende Phasen und die Vergleichbarkeit mehrerer Zündzyklen. Zeitversetzte Druckwerte bilden kein gemeinsames Paar. Vorhandene Antwortzeiten und der Grund einer unterbrochenen ELM-Reihe bleiben im Messformat erhalten.
+- **Verbrauch und Nachprüfung** nutzen Zeitintervalle, belegte Lastbereiche und passende Betriebsbedingungen. Eigene Referenzfahrten und Chronikfilter ergänzen die Auswertung. Ein bestandener Bordtest gilt nicht als Reparaturbeweis.
+- **Oberfläche und CLI** verwenden getrennte Analyse- und Berichtsansichten, gemeinsame Optionsprüfung für Berichte und Thermostat sowie gruppierte Hilfe. Neue Berichts- und Messungsexporte überschreiben keine Dateien. Der CSV-Export aus der App und der CLI ersetzt die Rohdatenspalte durch die optionale UTC-Antwortzeit.
+
+- **Fehlerverlauf und Chronik** zeigen bei fehlenden Vergleichslisten einen offenen Befund. Unvollständige Abfragen bleiben in den Berichten sichtbar. Beim Laden der privaten Verläufe werden dort abgelegte Simulationen und ungültige Einträge übersprungen.
+- **Messwertauswertung** verarbeitet kurze Spannungsreihen ohne Ausnahme und vergleicht nur zusammengehörige Druckpaare. Die Messwertprüfung verwendet einen indizierten PID-Katalog. Der größte Temperaturabfall nach dem Warmlaufen wird in einem Durchgang bestimmt.
+- **Thermostat und Bericht** zeigen einen Gegenbefund, wenn die Temperaturkurve einen gespeicherten Hinweis nicht bestätigt. Bei unvereinbaren Vorher-/Nachher-Messungen bleiben die Einzelwerte sichtbar und der Trend entfällt. Übersicht und HTML-Bericht verwenden dieselbe fachliche Auswertung.
+- [Windows-Prüfung und Produktvergleich vom 26. Dezember](REVIEW-2026-12-26.md) mit Laufzeitmessungen, Grenzen der Terminzuordnung und nächsten Schritten für die Fehlereingrenzung.
+
 - **Einstieg und Tests** · Zweisprachiger Schnellstart mit animiertem SET-Beispiel und Kompatibilitätsübersicht. `dotnet test` startet beide Offline-Programme. CI prüft die Anleitungen, zusätzliche CLI-Fälle, den Windows-Ablauf und die Codeabdeckung. [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md)
 - **Paketprüfung** · Lokaler Standard und Workflow verwenden Preview 7. Der [geprüfte Entwurf](WINDOWS-PREVIEW-7-REVIEW.md) bleibt unveröffentlicht. Pull Requests prüfen das Paket ohne Schreibrechte oder ZIP-Upload.
 

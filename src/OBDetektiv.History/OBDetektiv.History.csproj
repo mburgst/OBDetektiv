@@ -2,9 +2,15 @@
   <ItemGroup>
     <ProjectReference Include="../OBDetektiv.Core/OBDetektiv.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <InternalsVisibleTo Include="OBDetektiv.Checks" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="schema.sql" />
     <EmbeddedResource Include="schema-v1-to-v2.sql" />
+    <EmbeddedResource Include="schema-v2-to-v3.sql" />
+    <EmbeddedResource Include="schema-v3-to-v4.sql" />
+    <EmbeddedResource Include="schema-v4-to-v5.sql" />
+    <EmbeddedResource Include="schema-v5-to-v6.sql" />
+    <EmbeddedResource Include="schema-v6-to-v7.sql" />
   </ItemGroup>
 </Project>

@@ -30,9 +30,8 @@ public sealed partial class MainViewModel
     internal void VehicleHistoryProfileChanged()
     {
         _vehicleHistory = null;
-        foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText), "LiveFindings", "LiveAnalysisLimits", nameof(VehicleDataFindings) }) Notify(n);
+        foreach (var n in new[] { nameof(HasVehicleHistory), nameof(VehicleHistoryFindings), nameof(VehicleHistoryVerdict), nameof(VehicleHistoryAccent), nameof(VehicleHistoryRows), nameof(VehicleHistoryTrends), nameof(VehicleHistoryProfileText) }) Notify(n);
         VehicleHistoryStatus = VehicleHistoryCountText();
-        if (HistoryVehicle is { } p && VisitVehicle == "Audi Q5 8R") VisitVehicle = $"{p.Label} · {p.Model}".Trim(' ', '·');
         NotifyVisit();
     }
 
@@ -78,9 +77,16 @@ public sealed partial class MainViewModel
 
     private void InitializeVehicleHistory()
     {
-        VehicleHistoryEvaluateCommand = new ActionCommand(_ => EvaluateVehicleHistory());
+        VehicleHistoryEvaluateCommand = new ActionCommand(_ =>
+        {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Experimental);
+            EvaluateVehicleHistory();
+        });
         VehicleHistorySimulateCommand = new ActionCommand(_ =>
         {
+            if (HardwareBusy) return;
+            PrepareVisit(VisitOrigin.Example);
             SetVehicleHistory(VehicleHistory.Analyze(VehicleHistoryLab.Series("cleared")));
             VehicleHistoryStatus = "SIMULATION · erfundener Verlauf (P0401 gelöscht und wiedergekommen). Wird nicht gespeichert.";
         });
@@ -105,7 +111,7 @@ public sealed partial class MainViewModel
         {
             var (readings, skipped) = VehicleHistoryStoreFactory().LoadAll();
             SetVehicleHistory(VehicleHistory.Analyze(readings));
-            VehicleHistoryStatus = $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} beschädigte Datei(en) übersprungen" : "") + ".";
+            VehicleHistoryStatus = $"{readings.Count} Lesung(en) ausgewertet" + (skipped > 0 ? $", {skipped} ungeeignete Datei(en) übersprungen" : "") + ".";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { VehicleHistoryStatus = "Verlauf nicht auswertbar · " + ex.Message; }
     }
@@ -142,11 +148,11 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Fahrzeugverlauf speichern", SuggestedFileName = $"OBDetektiv-Verlauf-{DateTime.Now:yyyy-MM-dd}.html",
-                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Bericht") { Patterns = ["*.html"] }], ShowOverwritePrompt = false
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            await File.WriteAllTextAsync(path, VehicleHistory.RenderHtml(h, vm.VisitVehicle.Trim(), DateTimeOffset.Now), new System.Text.UTF8Encoding(false));
+            OfflineEvidenceFiles.SaveHtml(path, VehicleHistory.RenderHtml(h, vm.VisitVehicle.Trim(), DateTimeOffset.Now));
             vm.VehicleHistoryStatus = "Gespeichert: " + path;
         }
         catch (Exception ex) { vm.VehicleHistoryStatus = "Nicht gespeichert · " + ex.Message; }

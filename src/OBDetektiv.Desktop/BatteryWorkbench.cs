@@ -9,7 +9,7 @@ public sealed partial class MainViewModel
 {
     private bool _batteryConsent;
     private string _batteryStatus = "Noch kein Test. Ablauf: Zündung aus, Häkchen setzen, Test starten, dann innerhalb von 10 Sekunden den Motor anlassen.";
-    internal ElmBatteryResult? Battery { get; private set; }
+    internal VisitBattery? Battery => ActiveVisit.Battery;
     public const int BatterySeconds = 30;
 
     public ICommand BatteryCommand { get; private set; } = null!;
@@ -23,7 +23,7 @@ public sealed partial class MainViewModel
     public string BatteryStatus { get => _batteryStatus; private set { _batteryStatus = value; Notify(); } }
     private IReadOnlyList<LiveFinding> _batteryHistory = [];
     private string _batteryHistoryStatus = "";
-    internal Func<string> BatteryHistoryPath { get; set; } = () => BatteryHistory.DefaultPath;
+    internal string BatteryHistoryPath() => BatteryHistory.PathFor(HistoryVehicle?.Id);
     public IReadOnlyList<LiveFinding> BatteryHistoryFindings => _batteryHistory;
     public string BatteryHistoryStatus { get => _batteryHistoryStatus; private set { _batteryHistoryStatus = value; Notify(); } }
 
@@ -31,11 +31,12 @@ public sealed partial class MainViewModel
     {
         try
         {
-            var record = VehicleHistoryAutoSave ? BatteryHistory.FromResult(result, DateTimeOffset.UtcNow, AmbientValue(out _)) : null;
+            var record = VehicleHistoryAutoSave && result.Trace.Samples.FirstOrDefault()?.Exchange.ReceivedUtc is { } captured
+                ? BatteryHistory.FromResult(result, captured, AmbientValue(out _)) : null;
             var path = BatteryHistoryPath();
             var list = record is null ? BatteryHistory.Load(path) : BatteryHistory.Append(path, record);
             _batteryHistory = BatteryHistory.Analyze(list);
-            BatteryHistoryStatus = (record is null ? (VehicleHistoryAutoSave ? "Test nicht im Verlauf abgelegt (zu wenige Werte). " : "Automatisches Speichern ist aus. ") : "Test im lokalen Batterie-Verlauf abgelegt. ") + $"{list.Count} Test(s) gespeichert.";
+            BatteryHistoryStatus = (record is null ? (VehicleHistoryAutoSave ? "Test nicht im Verlauf abgelegt (Messzeit oder Werte fehlen). " : "Automatisches Speichern ist aus. ") : "Test im lokalen Batterie-Verlauf abgelegt. ") + $"{list.Count} Test(s) gespeichert.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { BatteryHistoryStatus = "Batterie-Verlauf nicht verfügbar · " + ex.Message; }
         Notify(nameof(BatteryHistoryFindings));
@@ -46,8 +47,9 @@ public sealed partial class MainViewModel
     public string BatterySummary => Battery is { Points.Count: > 0 } b
         ? $"{b.Points.Count} Werte · min {b.Points.Min(p => p.Volts).ToString("0.00", German)} V · max {b.Points.Max(p => p.Volts).ToString("0.00", German)} V" : "";
 
-    private void InitializeBattery()
+    private void ReloadBattery()
     {
+        _batteryHistory = [];
         try
         {
             var saved = BatteryHistory.Load(BatteryHistoryPath());
@@ -55,6 +57,13 @@ public sealed partial class MainViewModel
             _batteryHistoryStatus = saved.Count == 0 ? "Noch kein Starttest gespeichert." : $"{saved.Count} Starttest(s) im lokalen Verlauf.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { _batteryHistoryStatus = "Batterie-Verlauf nicht lesbar · " + ex.Message; }
+        Notify(nameof(BatteryHistoryFindings));
+        Notify(nameof(BatteryHistoryStatus));
+    }
+
+    private void InitializeBattery()
+    {
+        ReloadBattery();
         BatteryCommand = new ActionCommand(async _ => await RunBattery());
         BatterySimulateCommand = new ActionCommand(_ =>
         {
@@ -67,6 +76,7 @@ public sealed partial class MainViewModel
     {
         if (!CanRunBattery) return;
         var selected = SelectedElmPort!;
+        PrepareVisit(VisitOrigin.Experimental);
         ResetElmSelection();
         BatteryConsent = false;
         NotifyElmLive();
@@ -79,7 +89,7 @@ public sealed partial class MainViewModel
             if (!OperatingSystem.IsWindows() || arch == null)
                 throw new IOException("Windows-Worker fehlt. Bitte das vollständige Windows-Paket verwenden.");
             var path = Path.Combine(WorkerRoot, "probe-" + arch, "OBDetektiv.Cli.exe");
-            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmData: true);
+            await _worker.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmData: true);
             string[] request = ["_elm-battery-worker", selected.Port, "--internal-worker", selected.Binding,
                 BatterySeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), "--confirm-stationary", "--confirm-start-test"];
             awaitingClose = true;
@@ -102,7 +112,8 @@ public sealed partial class MainViewModel
 
     private void ShowBattery(ElmBatteryResult result, string? label)
     {
-        Battery = result;
+        if (label != null) PrepareVisit(VisitOrigin.Example);
+        if (result.Points.Count > 0) { ActiveVisit.Battery = VisitBattery.From(result); EditVisit(); }
         BatteryStatus = (label != null ? label + "\n" : "") + result.Message;
         if (label == null) RememberBattery(result);
         else { _batteryHistory = BatteryHistory.Analyze(BatteryHistory.Example()); BatteryHistoryStatus = "SIMULATION · erfundener Verlauf über fünf Tests (Batterie wird schwächer). Wird nicht gespeichert."; Notify(nameof(BatteryHistoryFindings)); }

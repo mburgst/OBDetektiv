@@ -5,7 +5,7 @@ namespace OBDetektiv.History;
 
 internal static class HistorySchema
 {
-    public const int Original=1, WithReferences=2;
+    public const int Original=1, WithReferences=2, WithVisits=3, WithVisitVersions=4, WithManeuverChecks=5, WithCountercheckSettings=6, WithMeasurementControls=7;
 
     public static int Version(SqliteConnection connection,SqliteTransaction? transaction=null)
     {
@@ -15,16 +15,39 @@ internal static class HistorySchema
         return Convert.ToInt32(command.ExecuteScalar(),CultureInfo.InvariantCulture);
     }
 
-    public static bool IsSupported(int version)=>version is Original or WithReferences;
+    public static bool IsSupported(int version) => version is >= Original and <= WithMeasurementControls;
 
     public static void Initialize(SqliteConnection connection,SqliteTransaction? transaction=null)
         =>ExecuteResource(connection,transaction,"schema.sql");
 
-    public static void EnableReferences(SqliteConnection connection,SqliteTransaction transaction)
+    public static void EnableReferences(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithReferences);
+
+    public static void EnableVisits(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithVisitVersions);
+
+    public static void EnableManeuverChecks(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithManeuverChecks);
+
+    public static void EnableCountercheckSettings(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithCountercheckSettings);
+
+    public static void EnableMeasurementControls(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithMeasurementControls);
+
+    // Check the existing schema before upgrading in the transaction of the first write.
+    private static void EnableThrough(SqliteConnection connection, SqliteTransaction transaction, int target)
     {
-        if(Version(connection,transaction)==WithReferences)return;
-        RequireKnown(connection,Original,transaction);
-        ExecuteResource(connection,transaction,"schema-v1-to-v2.sql");
+        int current = Version(connection, transaction);
+        if (current >= target) return;
+        RequireKnown(connection, current, transaction);
+        Migrate(connection, transaction, current, target);
+    }
+
+    private static void Migrate(SqliteConnection connection, SqliteTransaction? transaction, int current, int target)
+    {
+        for (int version = current; version < target; version++)
+            ExecuteResource(connection, transaction, $"schema-v{version}-to-v{version + 1}.sql");
     }
 
     public static void RequireKnown(SqliteConnection connection,int version,SqliteTransaction? transaction=null)
@@ -33,7 +56,7 @@ internal static class HistorySchema
         using var reference=new SqliteConnection("Data Source=:memory:;Foreign Keys=True;Pooling=False");
         reference.Open();
         Initialize(reference);
-        if(version==WithReferences)ExecuteResource(reference,null,"schema-v1-to-v2.sql");
+        Migrate(reference, null, Original, version);
         if(!Definition(connection,transaction).SequenceEqual(Definition(reference,null)))
             throw new InvalidDataException("Unbekannte Datenbankstruktur.");
     }

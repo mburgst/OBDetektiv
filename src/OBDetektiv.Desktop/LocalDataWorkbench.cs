@@ -14,7 +14,7 @@ public sealed partial class MainViewModel
     {
         get
         {
-            try { return LocalData.Describe(LocalData.Inventory(VehicleHistoryRoot(), BatteryHistoryPath())); }
+            try { return $"Batterie-Verlauf für {HistoryVehicle?.Label ?? "nicht zugeordnet"}. Fahrzeugdaten aller Profile.\n" + LocalData.Describe(LocalData.Inventory(VehicleHistoryRoot(), BatteryHistoryPath())); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Lokale Daten nicht lesbar · " + ex.Message; }
         }
     }
@@ -57,12 +57,11 @@ public partial class MainWindow
         {
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
-                Title = "Lokale Verläufe exportieren", SuggestedFileName = $"OBDetektiv-Verlaeufe-{DateTime.Now:yyyy-MM-dd}.zip",
+                Title = "Lokale Verläufe in neue ZIP-Datei exportieren", SuggestedFileName = $"OBDetektiv-Verlaeufe-{DateTime.Now:yyyy-MM-dd}.zip",
                 DefaultExtension = "zip", FileTypeChoices = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }], ShowOverwritePrompt = true
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            if (File.Exists(path)) File.Delete(path); // the picker already asked before overwriting
             int n = LocalData.Export(path, vm.VehicleHistoryRoot(), vm.BatteryHistoryPath());
             vm.LocalDataStatus = $"{n} Datei(en) exportiert: {path}. Vor dem Weitergeben prüfen; die Dateien enthalten Software-Kennungen des Steuergeräts.";
         }

@@ -25,5 +25,22 @@ internal static class ThermostatComparisonChecks
         check(ThermostatComparison.Compare(open, Later(shortRun, 1)).Change == ThermostatChange.NotComparable, "Too short a test is not compared");
         var cold = ThermostatComparison.Compare(open, Later(ok, 1), new(-5), new(15));
         check(cold.Caveats.Any(c => c.Contains("Außentemperatur")), "Different outside temperatures are named");
+        static bool Blocked(ThermostatComparisonResult result) =>
+            result.Change == ThermostatChange.NotComparable && result.Rows.All(row => row.Change == "—");
+        check(Blocked(swapped) && Blocked(ThermostatComparison.Compare(open, ok)), "Reversed and overlapping recordings cannot show an improvement");
+        check(Blocked(cold) && Blocked(ThermostatComparison.Compare(open, Later(ok, 1), new(5), new(15))),
+            "The ambient difference limit includes the boundary");
+        check(Blocked(ThermostatComparison.Compare(open, Later(ok, 1) with { Vehicle = "Other" })) &&
+              Blocked(ThermostatComparison.Compare(open, Later(ok, 1) with { Source = ElmLive.Source })),
+            "Different vehicles or source classes prevent a repair trend");
+        var later = Later(ok, 1);
+        TelemetryRecording Speed(double? speed) => later with { Frames = later.Frames.Select(f => f with
+        {
+            Values = f.Values.Select(v => v.Id == "speed" ? v with { Value = speed, Quality = speed is null ? "unsupported" : "ok" } : v).ToArray()
+        }).ToArray() };
+        check(Blocked(ThermostatComparison.Compare(open, Speed(10))) && Blocked(ThermostatComparison.Compare(open, Speed(null))),
+            "A slow drive and unknown speed are not equivalent to a stationary test");
+        check(Blocked(ThermostatComparison.Compare(open, Later(ElmLiveLab.Run("overheat").Result.Recording!, 1))),
+            "Overheating cannot count as better warm-up");
     }
 }

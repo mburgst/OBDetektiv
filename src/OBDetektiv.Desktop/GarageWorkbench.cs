@@ -75,11 +75,11 @@ public sealed partial class MainViewModel
         {
             if (HistoryVehicle is { } p)
                 foreach (var e in _history.Entries(p.Id, 200))
-                    own.Add(new(e.CapturedAt, e.Kind == "maintenance" ? "Wartung" : "Archiv", e.Title, e.MileageKm is { } km ? $"{km.ToString("#,0", GarageDe)} km" : e.Kind, FindingLevel.NotAssessable));
+                    own.Add(new(e.CapturedAt, e.Kind == "maintenance" ? "Wartung" : "Archiv", e.Title, e.MileageKm is { } km ? $"{km.ToString("#,0", GarageDe)} km" : e.Kind, FindingLevel.NotAssessable, Source: e.Source));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or System.Data.Common.DbException) { }
         _timelineEvents = VehicleTimeline.Build(readings, faults, battery, own);
-        TimelineRows = _timelineEvents.Select(e => new TimelineRow(VehicleTimeline.DateText(e.When), e.Kind, e.Title, e.Detail, GarageBrush(e.Level))).ToArray();
+        RefreshTimelineRows();
 
         var lines = new List<string>();
         if (readings.LastOrDefault() is { CapturedUtc: { } t } last)
@@ -240,11 +240,11 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = "Fahrzeugakte speichern", SuggestedFileName = $"OBDetektiv-Fahrzeugakte-{DateTime.Now:yyyy-MM-dd}.html",
-                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Akte") { Patterns = ["*.html"] }], ShowOverwritePrompt = true
+                DefaultExtension = "html", FileTypeChoices = [new FilePickerFileType("HTML-Akte") { Patterns = ["*.html"] }], ShowOverwritePrompt = false
             });
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
-            await File.WriteAllTextAsync(path, html, new System.Text.UTF8Encoding(false));
+            OfflineEvidenceFiles.SaveHtml(path, html);
             vm.VehicleDossierStatus = "Gespeichert: " + path + ". Enthält keine Fahrgestellnummer; vor dem Weitergeben trotzdem prüfen.";
         }
         catch (Exception ex) { vm.VehicleDossierStatus = "Nicht gespeichert · " + ex.Message; }
@@ -253,7 +253,6 @@ public partial class MainWindow
 
 public sealed partial class MainViewModel
 {
-    private DateTimeOffset? _visitSaved;
     private static string Clock(DateTimeOffset? t) => t is { } x ? " um " + x.ToLocalTime().ToString("HH:mm", GarageDe) : "";
     public string StepAdapterState => ElmSnapshot is { } r
         ? (r.Source == ElmLive.SimulationSource || r.Source.Contains("simulation", StringComparison.OrdinalIgnoreCase) ? "◐ nur Beispiel" : r.Opened ? "✓ geprüft" : "✗ nicht erreicht")
@@ -263,7 +262,7 @@ public sealed partial class MainViewModel
         get
         {
             var parts = new List<string>();
-            if (ElmFaultSnapshot is { Report: not null } f) parts.Add(ElmFaultSimulated ? "Fehlerspeicher (Beispiel)" : "Fehlerspeicher" + Clock(f.CapturedUtc));
+            if (ActiveVisit.Faults is { } f) parts.Add(f.Simulated ? "Fehlerspeicher (Beispiel)" : "Fehlerspeicher" + Clock(f.CapturedUtc));
             if (VehicleData is { } d) parts.Add(d.Source == ElmVehicleData.SimulationSource ? "Fahrzeugdaten (Beispiel)" : "Fahrzeugdaten" + Clock(d.CapturedUtc));
             return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
         }
@@ -278,7 +277,7 @@ public sealed partial class MainViewModel
             return parts.Count == 0 ? "○ noch offen" : "✓ " + string.Join(", ", parts);
         }
     }
-    public string StepReportState => _visitSaved is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
-    public void MarkVisitSaved() { _visitSaved = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
+    public string StepReportState => ActiveVisit.ReportSavedAt is { } t ? "✓ gespeichert" + Clock(t) : "○ noch offen";
+    public void MarkVisitReportSaved() { ActiveVisit.ReportSavedAt = DateTimeOffset.Now; Notify(nameof(StepReportState)); }
     internal void NotifySteps() { foreach (var n in new[] { nameof(StepAdapterState), nameof(StepFaultsState), nameof(StepLiveState), nameof(StepReportState) }) Notify(n); }
 }

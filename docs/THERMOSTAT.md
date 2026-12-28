@@ -1,14 +1,10 @@
 # Thermostat prüfen
 
-Diese Prüfung klärt, ob der Motor richtig warm wird und warm bleibt. Anlass: Beim Q5 steht die Temperaturanzeige nicht dauerhaft auf 90.
+Beim Q5 steht die Temperaturanzeige nicht dauerhaft auf 90. OBDetektiv prüft, wie sich die gemessene Kühlmitteltemperatur entwickelt und welche Fragen offenbleiben. Die Fahrzeugabfrage ist experimentell.
 
 ## Muss die Anzeige immer auf 90 stehen?
 
-Im warmen Zustand ja, sie sollte nach einigen Kilometern auf 90 stehen und dort bleiben. Bei vielen Audi-Modellen ist die Anzeige gedämpft: Sie zeigt 90 über einen breiten Temperaturbereich, damit der Zeiger bei normalen Schwankungen ruhig bleibt. Wandert der Zeiger sichtbar unter 90, vor allem bei Fahrt auf Landstraße oder Autobahn und bei Kälte, ist das Kühlmittel deutlich kälter als vorgesehen.
-
-Die häufigste Ursache ist ein Thermostat, das zu früh öffnet oder offen hängen bleibt. Dann fließt das Kühlmittel schon kalt durch den großen Kühler, und der Fahrtwind kühlt den Motor zu stark. Seltener sind ein schadhafter Temperaturgeber oder zu wenig Kühlmittel. Das Motorsteuergerät erkennt einen zu kalten Motor nach mehreren Fahrten selbst und speichert dann **P0128**.
-
-Ein zu kalter Motor ist kein Notfall. Er verbraucht aber mehr, die Heizung wird schlechter, und beim Diesel leidet die Regeneration des Partikelfilters. Die Reparatur sollte zeitnah erfolgen.
+Die genaue Kennlinie der Anzeige und die Sollwerte der Motorvariante sind hier offen. Dokumentiere die Beobachtung am Kombiinstrument getrennt vom Messwert. Ein Temperaturabfall kann Anlass geben, Kühlkreislauf und Geber prüfen zu lassen. Ein einzelner Code wie **P0128** belegt keinen Bauteildefekt. Wenn die Messkurve unauffällig ist, nennt die Auswertung das ausdrücklich als Gegenbefund.
 
 ## Ablauf mit OBDetektiv
 
@@ -16,14 +12,14 @@ Es gibt zwei Tests. Der **Standtest** läuft 30 Minuten im Leerlauf. Der **Fahrt
 
 1. Auto mindestens 6 Stunden stehen lassen, am besten über Nacht. Der Motor muss ganz kalt sein.
 2. Kühlmittelstand bei kaltem Motor prüfen (zwischen MIN und MAX). Ist zu wenig drin, zuerst auffüllen bzw. die Ursache klären.
-3. Zündung an, Motor aus. Unter **Übersicht → Fehlerspeicher auslesen** die Codes lesen. Sie fließen automatisch in die Thermostat-Bewertung ein.
+3. Eine separat freigegebene Fehlerspeicherlesung im Stand vor dem Wechsel zur Messung privat sichern. Die erneute Adapterauswahl kann den aktuellen Befund aus der Ansicht entfernen. Unter **Thermostat-Prüfung** kontrollieren, welche Codes tatsächlich einfließen. Unabhängige Beispiele und neu geladene Dateien werden in der Oberfläche getrennt ausgewertet.
 4. **Live-Daten → Thermostat-Prüfung → Standtest einstellen** (180 Messungen alle 10 s, 30 min) oder **Fahrtest einstellen** (300 Messungen alle 5 s, 25 min, Aufzeichnung während der Fahrt). Außentemperatur eintragen.
 5. Heizung, Gebläse, Sitzheizung und Heckscheibenheizung aus. Motor starten, Bedingungen bestätigen, **Live-Messung starten**.
    - Standtest: Motor 30 Minuten im Leerlauf laufen lassen, Fahrzeug nicht bewegen.
    - Fahrtest: Laptop sicher verstauen (nicht auf dem Beifahrersitz lose liegen lassen), USB-Kabel so führen, dass es Pedale und Wählhebel nicht berührt. Dann losfahren, möglichst Landstraße oder Autobahn mit gleichmäßiger Geschwindigkeit. **Während der Fahrt nichts am Laptop bedienen.** Die Aufzeichnung endet von selbst.
 6. Im Stand nach dem Ende **JSON speichern**. Die Bewertung steht unter **Thermostat-Prüfung**.
 
-Optional, während der Messung (Hände weg von Lüfter und Riemen): Den dicken Schlauch zum Kühler vorsichtig anfassen. Er muss kalt bleiben, bis die Kühlmitteltemperatur etwa 80–90 °C erreicht, und wird dann recht schnell warm. Wird er schon bei 50–60 °C warm, öffnet das Thermostat zu früh.
+Für die Softwareauswertung genügt die Aufzeichnung. Keine Schläuche am laufenden Motor anfassen. Kühlmittelstand nur am kalten Motor prüfen. Siehe die [Hinweise des ADAC zum Kühlmittel](https://www.adac.de/verkehr/tanken-kraftstoff-antrieb/tipps-zum-tanken/kuehlmittel-motor/). Die Voreinstellungen sind Zeitfenster der Software. Unnötigen Motorlauf vermeiden, siehe [§ 30 StVO](https://www.gesetze-im-internet.de/stvo_2013/__30.html).
 
 ## Was geprüft wird
 
@@ -41,11 +37,9 @@ Alle Grenzen sind allgemeine Erfahrungswerte für Pkw, keine Herstellervorgaben.
 
 **Verdacht Thermostat offen**
 
-1. Kühlmittelstand prüfen.
-2. Schlauchtest wie oben.
-3. Thermostat mit neuer Dichtung tauschen lassen. Das Teil passend zur Fahrgestellnummer bestellen; je nach Motor gibt es verschiedene Ausführungen. Beim Q5 2.0 TDI sitzt das Thermostat in einem eigenen Gehäuse am Motor.
-4. Kühlmittel nach Herstellervorgabe einfüllen (die Norm steht auf dem Ausgleichsbehälter bzw. in der Betriebsanleitung) und das System nach Vorgabe entlüften.
-5. Thermostat-Test wiederholen und beide JSON-Dateien vergleichen. Die Zeit bis 80 °C sollte deutlich kürzer sein und die Temperatur danach stabil bleiben.
+1. Kühlmittelstand bei kaltem Motor prüfen.
+2. Den Temperaturverlauf in der Werkstatt mit einer unabhängigen Messung und den Herstellervorgaben für die konkrete Motorvariante abgleichen lassen.
+3. Nach einer bestätigten Reparatur die Messung unter vergleichbaren Bedingungen wiederholen. Beide JSON-Dateien getrennt aufbewahren.
 
 **Verdacht Temperaturgeber**
 
@@ -55,7 +49,7 @@ Stecker am Geber prüfen (Korrosion, Sitz), Geber und Leitung in der Werkstatt p
 
 Motor abstellen und abkühlen lassen, Ausgleichsbehälter nicht heiß öffnen. Kühlmittelstand, Undichtigkeiten, Lüfter, Thermostat und Wasserpumpe in der Werkstatt prüfen lassen. Nicht weiterfahren, bevor die Ursache klar ist.
 
-OBDetektiv löscht keine Fehlercodes. P0128 erlischt nach der Reparatur nach einigen fehlerfreien Fahrten von selbst oder wird in der Werkstatt gelöscht.
+OBDetektiv löscht keine Fehlercodes. Das Ausbleiben von P0128 allein belegt keinen Reparaturerfolg.
 
 ## Fahrtdaten
 
@@ -77,5 +71,7 @@ OBDetektiv.Cli elm-live-lab run thermostat-open
 
 ## Vorher und nachher vergleichen
 
-Nach einem Thermostattausch denselben Test wiederholen (Standtest oder Fahrtest, möglichst ähnliche Außentemperatur) und unter **Live-Daten → Thermostat-Prüfung → Frühere Messung wählen und vergleichen …** die gespeicherte Messung von vorher wählen. OBDetektiv stellt Warmlaufzeiten (40/60/75/80 °C), die Temperatur am Ende und das Ergebnis beider Tests nebeneinander und sagt, ob es besser, gleich oder schlechter ist. Unterschiedliche Bedingungen (Außentemperatur, Stand gegen Fahrt, Reihenfolge) werden genannt. Bleibt das Bild nach dem Tausch gleich, kommen ein Thermostat mit falscher Öffnungstemperatur, Luft im Kühlsystem oder der Temperaturgeber in Frage. CLI: `thermostat-compare VORHER.json NACHHER.json`.
+Unter **Live-Daten → Thermostat-Prüfung → Frühere Messung wählen und vergleichen …** die frühere Datei zur aktuellen Messung laden. Der CLI-Befehl lautet `thermostat-compare VORHER.json NACHHER.json`.
+
+Die beiden Einzelbefunde bleiben sichtbar. **Nicht vergleichbar** erscheint bei abweichender Quelle oder Fahrzeugbezeichnung, überlappenden oder vertauschten Zeiträumen, unklarer oder unterschiedlicher Messart, mindestens 10 °C bekannter Außentemperaturdifferenz, unzureichenden Daten oder einem Geber- bzw. Überhitzungsverdacht. Die 10 °C sind eine Vergleichsregel der Anwendung. Eine unbekannte Außentemperatur wird ausdrücklich genannt. Gleiche Fahrzeugtexte bestätigen die Identität nicht. Last, Heizungsbetrieb und Strecke separat prüfen.
 

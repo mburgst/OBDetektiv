@@ -38,13 +38,29 @@
       </Grid>
     </Border>
     </ThemeVariantScope>
-    <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <Border IsVisible="{Binding LauncherOpen}" Classes="panel" Margin="18,8,18,0"><StackPanel Spacing="6">
-        <TextBox Text="{Binding NavigationQuery,Mode=TwoWay}" PlaceholderText="{Binding NavigationHint}"/>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding NavigationChoices}" SelectedItem="{Binding NavigationSelected,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Grid.Column="1" Content="{Binding NavigationGo}" Command="{Binding GoNavigationCommand}"/></Grid>
-        <TextBlock Classes="muted" Text="{Binding NavigationCount}"/>
-      </StackPanel></Border>
-      <TabControl Grid.Row="1" TabStripPlacement="Left" SelectedIndex="{Binding Page, Mode=TwoWay}" Margin="18,8,18,14">
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" IsEnabled="{Binding !RestoringVisitVersion}">
+      <StackPanel>
+        <Border Classes="panel" IsVisible="{Binding ShowVisitRecovery}" Margin="18,12,18,0" BorderBrush="#469D99">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="h2" Text="{Binding VisitRecoveryTitle}" IsVisible="{Binding HasInterruptedVisit}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitRecoveryDetails}" IsVisible="{Binding HasInterruptedVisit}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitRecoveryError}" TextWrapping="Wrap" IsVisible="{Binding VisitRecoveryError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding !VisitStorageBusy}">
+              <Button Content="{Binding RestoreVisitLabel}" Command="{Binding RestoreVisitCommand}" IsEnabled="{Binding HardwareIdle}"
+                      IsVisible="{Binding HasInterruptedVisit}" Background="#55DAC8" Foreground="#092A36" FontWeight="SemiBold"/>
+              <Button Content="{Binding DismissVisitLabel}" Command="{Binding DismissVisitRecoveryCommand}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border IsVisible="{Binding LauncherOpen}" Classes="panel" Margin="18,8,18,0"><StackPanel Spacing="6">
+          <TextBox Text="{Binding NavigationQuery,Mode=TwoWay}" PlaceholderText="{Binding NavigationHint}"/>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding NavigationChoices}" SelectedItem="{Binding NavigationSelected,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox><Button Grid.Column="1" Content="{Binding NavigationGo}" Command="{Binding GoNavigationCommand}"/></Grid>
+          <TextBlock Classes="muted" Text="{Binding NavigationCount}"/>
+        </StackPanel></Border>
+      </StackPanel>
+      <TabControl x:Name="Pages" Grid.Row="1" TabStripPlacement="Left" SelectedIndex="{Binding Page, Mode=TwoWay}" Margin="18,8,18,14">
         <TabControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Vertical"/></ItemsPanelTemplate>
         </TabControl.ItemsPanel>
@@ -98,10 +114,18 @@
             </Border>
             <Border Classes="panel">
               <StackPanel Spacing="8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Command="{Binding NavigateCommand}" CommandParameter="8" Content="Tempomat prüfen …"/>
+                  <TextBlock VerticalAlignment="Center" Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
+                  <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !HasNextReview}" Text="Für eine gezielte Prüfung eine Diagnoseakte oder zwei Zündzyklen auswerten. Im Signalmonitor gibt es ein SET-Beispiel."/>
+                </DockPanel>
+                <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
                 <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
-                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding PictureHeadline}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !PictureHasItems}"/>
-                <ItemsControl ItemsSource="{Binding PictureItems}">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
+                <TextBlock Text="{Binding Analysis.FreezeCoverage}" TextWrapping="Wrap" IsVisible="{Binding Analysis.FreezeCoverage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Report.PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !Report.PictureHasItems}"/>
+                <ItemsControl ItemsSource="{Binding Report.PictureItems}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <Grid ColumnDefinitions="6,*" Margin="0,4">
@@ -115,7 +139,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
+                <TextBlock Text="{Binding Report.PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jeder Punkt stammt aus der jeweiligen Prüfung (Grenzen dort). Keine Bauteildiagnose, sondern die Reihenfolge, in der du nachsehen solltest."/>
               </StackPanel>
             </Border>
@@ -138,7 +162,9 @@
 <Border Classes="panel" IsVisible="{Binding ShowHistoryCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHistory}" /><TextBlock Text="{Binding ShellHistoryHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding NavHistory}" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,0,8,6"/><Button Content="{Binding NavLive}" Command="{Binding NavigateCommand}" CommandParameter="6" Margin="0,0,8,6"/><Button Content="{Binding NavReports}" Command="{Binding NavigateCommand}" CommandParameter="5" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
           </StackPanel></ScrollViewer>
         </TabItem>
-        <TabItem Header="{Binding NavModules}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        <TabItem Header="{Binding NavModules}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Steuergeräte &amp; Identität"/>
           <Border Classes="panel"><StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="GD101 · Erstidentifikation ohne CarPort" TextWrapping="Wrap"/>
@@ -216,27 +242,35 @@
               </StackPanel></Grid></Border>
           </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
 
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavCruise}"><ScrollViewer><StackPanel Spacing="12" Margin="6,18,6,6">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavCruise}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Spacing="12" Margin="6,18,6,6">
           <Button Content="Signalmonitor und Zündzyklen" Command="{Binding NavigateCommand}" CommandParameter="8"/>
           <TextBlock Classes="h1" Text="Geführte Tempomatdiagnose"/><TextBlock Classes="muted" Text="Synthetische Messwerte · Fahrzeug steht · keine Aussage über den realen Zustand" TextWrapping="Wrap"/>
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding Scenarios}" SelectedIndex="{Binding ScenarioIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"/><Button Grid.Column="1" Content="Neu starten" Command="{Binding ResetCommand}"/><Button Grid.Column="2" Content="Alle Demo-Tests" Command="{Binding AllCommand}"/></Grid>
           <Border Classes="panel"><StackPanel Spacing="10"><TextBlock Classes="h2" Text="{Binding CurrentInstruction}" TextWrapping="Wrap"/><TextBlock Classes="muted" Text="Der Button erzeugt ein simuliertes Vorher-/Während-Signal. Keine reale Messung." TextWrapping="Wrap"/><ProgressBar Minimum="0" Maximum="8" Value="{Binding Progress}"/><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center"/><Button Grid.Column="1" Content="Demo-Signal erfassen" Command="{Binding NextCommand}"/></Grid></StackPanel></Border>
           <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate><Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1" Padding="8,8"><Grid ColumnDefinitions="*,120,170"><TextBlock Text="{Binding Label}"/><TextBlock Grid.Column="1" Text="{Binding Values}" Classes="muted"/><TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" FontWeight="SemiBold"/></Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Auswertung (Demo)"/><TextBlock Text="{Binding Findings}" TextWrapping="Wrap"/><Separator/><TextBlock Classes="h2" Text="Nächste Prüfschritte"/><TextBlock Text="{Binding AssessmentText}" TextWrapping="Wrap"/></StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavFaults}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavFaults}">
+          <local:DeferredPage x:Name="FaultsPage"><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="h1" Text="Fehlerspeicher"/>
             <Button Grid.Column="1" Content="Fehlerspeicher auslesen" Click="OpenElmFaults_Click" IsEnabled="{Binding !HardwareBusy}"
                     Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6"/>
           </Grid>
           <WrapPanel><Button Content="Beispiel ohne Auto: Fehlerspeicher mit vier Codes" Command="{Binding ElmFaultsSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,16,6"/><Button Classes="jump" Content="Verlauf" Tag="JumpFaultHistory" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Fahrzeugdaten" Tag="JumpVehicleData" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel>
-          <Border Classes="panel" IsVisible="{Binding HasFaultResult}">
+          <Border Classes="panel" IsVisible="{Binding Report.HasFaultResult}">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Gelesene Fehlercodes"/>
-              <TextBlock Text="{Binding FaultHeadline}" TextWrapping="Wrap" Classes="muted"/>
-              <ItemsControl ItemsSource="{Binding FaultCards}">
+              <TextBlock Text="{Binding Report.FaultHeadline}" TextWrapping="Wrap" Classes="muted"/>
+              <ItemsControl ItemsSource="{Binding Report.FaultCards}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Grid ColumnDefinitions="6,*" Margin="0,5">
@@ -263,11 +297,11 @@
               </WrapPanel>
             </StackPanel>
           </Border>
-          <Border Classes="panel" IsVisible="{Binding HasDtcChecks}">
+          <Border Classes="panel" IsVisible="{Binding Report.HasDtcChecks}">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Passende Prüfungen zu den gelesenen Codes"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Welche Messung in OBDetektiv hilft, den Fehler einzugrenzen. „Einstellen“ bereitet die Messung nur vor; gestartet wird erst nach deiner Bestätigung."/>
-              <ItemsControl ItemsSource="{Binding DtcChecks}">
+              <ItemsControl ItemsSource="{Binding Report.DtcChecks}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4">
@@ -329,8 +363,8 @@
                 <Button Content="Ohne Auto ausprobieren" Command="{Binding VehicleDataSimulateCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
               <TextBlock Text="{Binding VehicleDataStatus}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-              <TextBlock Text="{Binding VehicleDataVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding VehicleDataAccent}"/>
-              <ItemsControl ItemsSource="{Binding VehicleDataFindings}">
+              <TextBlock Text="{Binding Analysis.VehicleDataVerdict}" TextWrapping="Wrap" FontSize="16" FontWeight="Bold" Foreground="{Binding Analysis.VehicleDataAccent}"/>
+              <ItemsControl ItemsSource="{Binding Analysis.VehicleDataFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -419,8 +453,12 @@
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Simulation · künstliche DEMO-Codes"/><TextBlock Text="{Binding FaultSummary}" TextWrapping="Wrap"/><TextBlock Classes="muted" Text="{Binding FaultFilterStatus}" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding FilteredFaults}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Spacing="4" Margin="0,4"><TextBlock Text="{Binding Code}" FontWeight="Bold"/><TextBlock Text="{Binding Description}" TextWrapping="Wrap"/><TextBlock Classes="muted" Text="{Binding Address}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           </StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavHardware}"><ScrollViewer x:Name="HardwareScroll"><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavHardware}">
+          <local:DeferredPage x:Name="HardwarePage"><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="h1" Text="Hardware" VerticalAlignment="Center"/>
             <ComboBox Grid.Column="1" Width="270" SelectedIndex="{Binding ConnectionIndex,Mode=TwoWay}"
@@ -635,10 +673,46 @@
           <WrapPanel><Button Margin="0,0,8,6" Content="Letzten Live-Trace sichern (neue Datei)" Command="{Binding SaveRouteTraceCommand}" IsEnabled="{Binding HardwareIdle}"/><Button Margin="0,0,8,6" Content="Datei offline analysieren" Command="{Binding LoadRouteTraceCommand}" IsEnabled="{Binding HardwareIdle}"/></WrapPanel>
           <TextBlock Text="{Binding RouteTraceStatus}" TextWrapping="Wrap"/>
           <TextBox Text="{Binding RouteTraceText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="320" FontFamily="Consolas"/>
-        </StackPanel></Border></StackPanel></StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavReports}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12"><TextBlock Classes="h1" Text="Berichte &amp; Replay"/>
+        </StackPanel></Border></StackPanel></StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavReports}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12"><TextBlock Classes="h1" Text="Berichte &amp; Replay"/>
           <Border Classes="panel">
             <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Diagnosetermine"/>
+              <TextBlock Text="{Binding VisitHeading}" TextWrapping="Wrap"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Änderungen werden automatisch lokal gespeichert. Nach einem Neustart das passende Profil und den gespeicherten Termin auswählen. Ein Wechsel zwischen Beispiel, Import und Fahrzeug beginnt einen eigenen Termin."/>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <TextBlock Text="Fahrzeugprofil" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" PlaceholderText="Nicht zugeordnet" MinWidth="240" Margin="0,0,8,6"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                <Button Content="Ohne Profil" Command="{Binding ClearProfileCommand}" Margin="0,0,8,6"/>
+                <Button Content="Liste aktualisieren" Command="{Binding HistoryRefreshCommand}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <TextBlock Text="Gespeicherte Termine" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding SavedVisits}" SelectedItem="{Binding SelectedSavedVisit,Mode=TwoWay}" PlaceholderText="Keine gespeicherten Termine für dieses Profil" MinWidth="320" MaxWidth="580" Margin="0,0,8,6">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Termin öffnen" Command="{Binding OpenSavedVisitCommand}" IsEnabled="{Binding CanOpenSavedVisit}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <WrapPanel IsEnabled="{Binding HardwareIdle}">
+                <TextBlock Text="Geöffneter Termin" VerticalAlignment="Center" Width="168" Margin="0,0,8,6"/>
+                <ComboBox ItemsSource="{Binding VisitChoices}" SelectedItem="{Binding SelectedVisit,Mode=TwoWay}" MinWidth="240" MaxWidth="460" Margin="0,0,8,6"/>
+                <Button Content="Termin speichern" Command="{Binding SaveVisitCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6"/>
+                <Button Content="Versionshistorie" Command="{Binding ShowVisitVersionsCommand}" IsEnabled="{Binding !VisitStorageBusy}" Margin="0,0,8,6" ToolTip.Tip="Frühere Speicherstände des geöffneten Termins vergleichen oder wiederherstellen"/>
+                <Button Content="Neuer Termin" Command="{Binding NewVisitCommand}" Margin="0,0,8,6"/>
+              </WrapPanel>
+              <TextBlock Text="{Binding VisitStorageStatus}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding VisitStorageMessage}" TextWrapping="Wrap" IsVisible="{Binding VisitStorageMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <ContentControl Content="{Binding VersionHistory}" IsVisible="{Binding ShowingVisitVersions}"
+                              HorizontalContentAlignment="Stretch" IsEnabled="{Binding HardwareIdle}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate><local:VisitVersionsView/></DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Die Fahrzeugakte speichert alle Stände lokal und unverschlüsselt. Für eine separate Diagnose „Neuer Termin“ wählen."/>
               <TextBlock Classes="h2" Text="Diagnosebericht für diesen Termin"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Fasst Fehlerspeicher, Live-Messung, Thermostat-Prüfung und deine Notizen in einer HTML-Datei zusammen. Die Datei öffnet sich in jedem Browser und lässt sich dort drucken oder als PDF speichern. Sie enthält keine Fahrgestellnummer und keine Rohdaten."/>
               <TextBlock Text="Fahrzeug (ohne Fahrgestellnummer)"/>
@@ -648,14 +722,27 @@
                        PlaceholderText="z. B. Temperaturanzeige fällt auf der Autobahn unter 90; Tempomat lässt sich nicht einschalten; Außentemperatur 4 °C"/>
               <TextBlock Text="{Binding VisitVinHint}" TextWrapping="Wrap" Foreground="#E0A030" IsVisible="{Binding VisitVinHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <TextBlock Text="{Binding VisitContents}" TextWrapping="Wrap"/>
+              <Expander Header="Eigene Vergleichsfahrt" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="6">
+                  <TextBlock TextWrapping="Wrap" Text="Eine unauffällige Fahrt als private Referenz markieren. Für den Vergleich eine spätere Aufnahme desselben Profils laden. Bedingungen und Begründung werden auch mit dem Termin gespeichert."/>
+                  <TextBox Text="{Binding ReferenceConditionsText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Bedingungen, z. B. betriebswarm, ebene Strecke"/>
+                  <TextBox Text="{Binding ReferenceReasonText,Mode=TwoWay}" MaxLength="240" PlaceholderText="Woran war die Fahrt unauffällig?"/>
+                  <WrapPanel><Button Content="Als Referenz speichern …" Click="SaveReferenceDrive" Margin="0,0,8,6"/><Button Content="Mit Referenz vergleichen …" Click="CompareReferenceDrive"/></WrapPanel>
+                  <TextBlock TextWrapping="Wrap" Text="{Binding ReferenceStatus}"/>
+                </StackPanel>
+              </Expander>
               <WrapPanel><Button Content="Diagnosebericht speichern …" Click="SaveVisitReport_Click" Background="#1463C6" Foreground="White" FontWeight="SemiBold" Padding="14,9" CornerRadius="6" Margin="0,0,8,6"/><Button Content="Kurzbericht kopieren" Click="CopyVisitSummary_Click" Padding="14,9" Margin="0,0,8,6" ToolTip.Tip="Das Wichtigste dieses Termins als Text für Nachricht oder E-Mail"/></WrapPanel>
               <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>
           <local:StandSessionView/>
           <local:SupplyReplayView/>
-          <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavLive}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+          <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavLive}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Messwertaufzeichnung"/><WrapPanel><Button Classes="jump" Content="Live-Werte messen" Tag="JumpLive" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Batterietest" Tag="JumpBattery" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Diagramme" Tag="JumpCharts" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Auswertung" Tag="JumpAnalysis" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Thermostat" Tag="JumpThermostat" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel><TextBlock FontWeight="Bold" Text="{Binding TelemetrySource}" TextWrapping="Wrap"/>
           <Border Classes="panel">
             <StackPanel Spacing="10">
@@ -750,7 +837,7 @@
           <Border Classes="panel">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" x:Name="JumpAnalysis" Text="Automatische Auswertung"/>
-              <ItemsControl ItemsSource="{Binding LiveFindings}">
+              <ItemsControl ItemsSource="{Binding Analysis.LiveFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -764,10 +851,11 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Analysis.PressureQuality}"/>
+              <TextBlock Text="{Binding Analysis.LiveAnalysisLimits}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>
-          <Border Classes="panel" BorderBrush="{Binding ThermostatAccent}" BorderThickness="3,0,0,0">
+          <Border Classes="panel" BorderBrush="{Binding Analysis.ThermostatAccent}" BorderThickness="3,0,0,0">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" x:Name="JumpThermostat" Text="Thermostat-Prüfung"/>
               <TextBlock TextWrapping="Wrap" Classes="muted" Text="Prüft, ob der Motor richtig warm wird und warm bleibt. Auto mindestens 6 Stunden stehen lassen und zuerst den Fehlerspeicher lesen. Standtest: 30 Minuten Leerlauf, Heizung und Gebläse aus. Fahrtest: kalt starten und 25 Minuten fahren, am besten Landstraße oder Autobahn. Er zeigt am deutlichsten, ob der Motor bei Fahrt abkühlt."/>
@@ -782,11 +870,11 @@
                 <Button Content="Beispiel: Thermostat in Ordnung" Command="{Binding ThermostatSimulateOkCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
                 <Button Content="Beispiel: Thermostat hängt offen" Command="{Binding ThermostatSimulateOpenCommand}" IsEnabled="{Binding HardwareIdle}" Margin="0,0,10,6"/>
               </WrapPanel>
-              <TextBlock Text="{Binding ThermostatHeadline}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Foreground="{Binding ThermostatAccent}"/>
-              <TextBlock Text="{Binding ThermostatExplanation}" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding ThermostatMilestones}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding Analysis.ThermostatHeadline}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" Foreground="{Binding Analysis.ThermostatAccent}"/>
+              <TextBlock Text="{Binding Analysis.ThermostatExplanation}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Analysis.ThermostatMilestones}" TextWrapping="Wrap" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding ThermostatInputInfo}" TextWrapping="Wrap" Classes="muted"/>
-              <ItemsControl ItemsSource="{Binding ThermostatFindings}">
+              <ItemsControl ItemsSource="{Binding Analysis.ThermostatFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <Border BorderBrush="#33506E" BorderThickness="0,0,0,1" Padding="0,6">
@@ -801,12 +889,12 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock FontWeight="Bold" Text="Was jetzt zu tun ist"/>
-              <ItemsControl ItemsSource="{Binding ThermostatRemedies}">
+              <ItemsControl ItemsSource="{Binding Analysis.ThermostatRemedies}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate><TextBlock TextWrapping="Wrap" Margin="0,2"><Run Text="•  "/><Run Text="{Binding}"/></TextBlock></DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
+              <TextBlock Text="{Binding Analysis.ThermostatLimits}" TextWrapping="Wrap" Classes="muted"/>
               <TextBlock Classes="h2" Text="Vorher/Nachher vergleichen" Margin="0,8,0,0"/>
               <TextBlock TextWrapping="Wrap" Text="Zum Beispiel vor und nach dem Thermostattausch: die aktuelle Messung wird mit einer früher gespeicherten Messung (JSON) verglichen. Am besten beide Male gleich messen (Standtest oder Fahrtest, ähnliche Außentemperatur)."/>
               <WrapPanel>
@@ -837,21 +925,33 @@
           <TextBox Text="{Binding PresetPath,Mode=TwoWay}" PlaceholderText="Favoriten-Dateipfad"/><WrapPanel><Button Margin="0,0,8,6" Content="Ansicht speichern (überschreiben)" Command="{Binding SavePresetCommand}"/><Button Margin="0,0,8,6" Content="Ansicht laden" Command="{Binding RestorePresetCommand}"/></WrapPanel><TextBlock Text="{Binding PresetStatus}" TextWrapping="Wrap" Classes="muted"/></StackPanel></Border>
           <ItemsControl ItemsSource="{Binding LatestValues}"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="*,110,80,140" Margin="4,4"><TextBlock Text="{Binding Label}"/><TextBlock Grid.Column="1" Text="{Binding Value, StringFormat='{}{0:F2}', TargetNullValue='–'}"/><TextBlock Grid.Column="2" Text="{Binding Unit}"/><TextBlock Grid.Column="3" Text="{Binding Quality}" Classes="muted"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBox Text="{Binding TelemetryPath,Mode=TwoWay}" PlaceholderText="JSON-Dateipfad"/><WrapPanel><Button Margin="0,0,8,6" Content="JSON speichern" Command="{Binding LiveSaveCommand}"/><Button Margin="0,0,8,6" Content="JSON öffnen" Command="{Binding LiveLoadCommand}"/><Button Margin="0,0,8,6" Content="CSV exportieren" Command="{Binding LiveCsvCommand}"/></WrapPanel><Button Content="Gesamte Aufzeichnung auswerten" Command="{Binding ReviewCommand}"/><TextBlock Text="{Binding ReviewText}" TextWrapping="Wrap"/><TextBlock Text="Experimentelle Standard-OBD-Momentaufnahmen können im Hardware-Tab erfasst oder hier importiert werden. Keine laufende Fahrzeugverbindung." TextWrapping="Wrap" Classes="muted"/></StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavPlans}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavPlans}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Diagnoseassistent"/><TextBlock Text="Q5 8R · Prüfpläne, keine automatische Fahrzeugabfrage" Classes="muted" TextWrapping="Wrap"/>
           <ComboBox ItemsSource="{Binding Plans}" SelectedIndex="{Binding PlanIndex,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Title}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox>
           <Border Classes="panel"><TextBlock Text="{Binding PlanDescription}" TextWrapping="Wrap"/></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="OBD-DTC-Nutzdaten offline dekodieren"/><TextBlock Text="Nur positive Mode-03-CAN-Nutzdaten (43, Anzahl, DTC-Paare), ohne CAN-/ISO-TP-Header oder Padding. Keine Fahrzeugverbindung." TextWrapping="Wrap"/><TextBox Text="{Binding DtcHex,Mode=TwoWay}" PlaceholderText="Beispiel: 43 02 04 20 01 33"/><Button Content="Dekodieren" Command="{Binding DecodeDtcCommand}"/><TextBlock Text="{Binding DtcResult}" TextWrapping="Wrap"/></StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavCompare}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavCompare}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <local:GraMonitorView/>
           <TextBlock Classes="h2" Text="Manueller Signalvergleich"/><TextBlock Text="Manuelle Daten, nicht verifiziert. Nur zum ECU-Stand passende, normalisierte Signale (aktiv=1). Leere Felder oder ? = unbekannt. Spalten: Prüfschritt; Steuergerät; vorher; während; nachher." TextWrapping="Wrap"/>
           <TextBox Text="{Binding SignalText,Mode=TwoWay}" AcceptsReturn="True" FontFamily="Consolas" MinHeight="300"/>
           <WrapPanel><Button Margin="0,0,8,6" Content="Auswerten" Command="{Binding SignalAnalyzeCommand}"/><Button Margin="0,0,8,6" Content="Leere Vorlage" Command="{Binding SignalResetCommand}"/></WrapPanel>
           <Border Classes="panel"><TextBlock Text="{Binding SignalResult}" TextWrapping="Wrap"/></Border><TextBox Text="{Binding HtmlPath,Mode=TwoWay}" PlaceholderText="HTML-Dateipfad"/><Button Content="Auswertung als HTML speichern" Command="{Binding SignalHtmlCommand}"/>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavUds}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavUds}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="UDS · Steuergeräte und Tempomat"/>
           <TextBlock Text="Offline · Keine Fahrzeugverbindung. Motorroute und Audi-Signalzuordnung sind noch offen." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8">
@@ -908,8 +1008,12 @@
             <Button Content="Manuelle Antwort auswerten" Command="{Binding UdsOfflineCommand}"/>
           </StackPanel></Border>
           <TextBox Text="{Binding UdsResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="280" FontFamily="Consolas"/>
-        <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Lokale Messwertdefinitionen und UDS-Traces"/><TextBlock Text="Dateien nur offline validieren. ECU-Fingerprint, Herkunft und Skalierung sind Pflicht; keine OEM-Adresse wird für Live-Anfragen freigegeben." TextWrapping="Wrap"/><TextBox Text="{Binding DefinitionPath,Mode=TwoWay}" PlaceholderText="Definitions-JSON"/><WrapPanel><Button Content="Definitionskatalog prüfen" Command="{Binding DefinitionInspectCommand}" Margin="0,0,8,6"/><Button Content="ECU-Profile anzeigen" Command="{Binding DefinitionProfilesCommand}"/></WrapPanel><TextBox Text="{Binding TracePath,Mode=TwoWay}" PlaceholderText="UDS-Trace-JSON"/><Button Content="Trace auswerten" Command="{Binding TraceInspectCommand}"/><TextBox Text="{Binding OfflineResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"/></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavHistory}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Lokale Messwertdefinitionen und UDS-Traces"/><TextBlock Text="Dateien nur offline validieren. ECU-Fingerprint, Herkunft und Skalierung sind Pflicht; keine OEM-Adresse wird für Live-Anfragen freigegeben." TextWrapping="Wrap"/><TextBox Text="{Binding DefinitionPath,Mode=TwoWay}" PlaceholderText="Definitions-JSON"/><WrapPanel><Button Content="Definitionskatalog prüfen" Command="{Binding DefinitionInspectCommand}" Margin="0,0,8,6"/><Button Content="ECU-Profile anzeigen" Command="{Binding DefinitionProfilesCommand}"/></WrapPanel><TextBox Text="{Binding TracePath,Mode=TwoWay}" PlaceholderText="UDS-Trace-JSON"/><Button Content="Trace auswerten" Command="{Binding TraceInspectCommand}"/><TextBox Text="{Binding OfflineResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"/></StackPanel></Border></StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavHistory}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Fahrzeughistorie"/>
           <TextBlock Text="Alles zu einem Fahrzeug an einem Ort: Verlauf der Fahrzeugdaten über mehrere Besuche, Fahrzeugprofile, archivierte Messungen und Wartungen. Alles bleibt lokal auf diesem PC." TextWrapping="Wrap"/><WrapPanel><Button Classes="jump" Content="Wartungsplan" Tag="JumpService" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Chronik" Tag="JumpTimeline" Click="Jump_Click" Margin="0,0,6,6"/><Button Classes="jump" Content="Fahrzeugprofile" Tag="JumpProfiles" Click="Jump_Click" Margin="0,0,6,6"/></WrapPanel>
           <TextBlock Text="{Binding HistoryDatabasePath}" Classes="muted" TextWrapping="Wrap"/>
@@ -985,10 +1089,16 @@
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8">
             <TextBlock Classes="h2" x:Name="JumpTimeline" Text="Chronik dieses Fahrzeugs"/>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <TextBox Text="{Binding TimelineModule,Mode=TwoWay}" PlaceholderText="Modul oder Adapter"/>
+              <TextBox Grid.Column="1" Text="{Binding TimelineSource,Mode=TwoWay}" PlaceholderText="Quelle"/>
+              <TextBox Grid.Column="2" Text="{Binding TimelineVisit,Mode=TwoWay}" PlaceholderText="Termin-ID aus dem Bericht"/>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Mit Termin-ID erscheinen die passenden Sitzungen der laufenden App. Ohne ID erscheint der gespeicherte Verlauf. Der HTML-Export enthält den gesamten gespeicherten Verlauf des gewählten Profils."/>
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Alles, was zu diesem Profil gespeichert ist, neueste zuerst: Fahrzeugdaten, Fehlerspeicher, Batterietests, Wartungsnotizen und archivierte Sitzungen."/>
             <WrapPanel><Button Content="Chronik aktualisieren" Command="{Binding TimelineRefreshCommand}" Margin="0,0,8,6"/><Button Classes="primary" Content="Fahrzeugakte speichern (HTML)" Click="SaveVehicleFile_Click" Margin="0,0,8,6"/></WrapPanel>
             <TextBlock Text="{Binding VehicleDossierStatus}" TextWrapping="Wrap" IsVisible="{Binding VehicleDossierStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Text="Noch nichts gespeichert. Jede echte Lesung erscheint hier automatisch." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
+            <TextBlock Text="Keine passenden Einträge. Filter und Profil prüfen." IsVisible="{Binding !HasTimeline}" Classes="muted"/>
             <ItemsControl ItemsSource="{Binding TimelineRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -1003,7 +1113,7 @@
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" x:Name="JumpProfiles" Text="Fahrzeugprofile"/>
             <Button Content="Profile / Historie laden" Command="{Binding HistoryRefreshCommand}"/>
-            <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><StackPanel Spacing="2"><TextBlock Text="{Binding Display}"/><TextBlock Classes="muted" Text="{Binding Id}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <ComboBox IsEnabled="{Binding HardwareIdle}" ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle,Mode=TwoWay}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate><StackPanel Spacing="2"><TextBlock Text="{Binding Display}"/><TextBlock Classes="muted" Text="{Binding Id}"/></StackPanel></DataTemplate></ComboBox.ItemTemplate></ComboBox>
             <TextBlock Classes="muted" Text="Neues Profil: Name, Modell, Motor mit Hubraum (z. B. 2.0 TDI), Modelljahr, Getriebe" TextWrapping="Wrap"/>
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
               <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,12,6"/><TextBox Grid.Column="1" Text="{Binding VehicleLabel,Mode=TwoWay}" PlaceholderText="Profilname" Margin="0,0,0,6"/>
@@ -1048,8 +1158,12 @@
           </StackPanel></Border>
           <TextBox Text="{Binding HistoryResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180"/>
           <StackPanel Spacing="8"><TextBlock Text="Private Datenbanksicherung" Classes="h2"/><TextBlock Text="Unverschlüsselt; nicht teilen. Vor Löschungen wird eine private Sicherung angelegt. Wiederherstellung ausschließlich in eine neue Datei, keine automatische Umschaltung." TextWrapping="Wrap"/><TextBox Text="{Binding BackupPath,Mode=TwoWay}" PlaceholderText="Neue Backup-Datei / vorhandenes Backup prüfen"/><WrapPanel><Button Margin="0,0,8,6" Content="Backup erstellen" Command="{Binding HistoryBackupCommand}"/><Button Margin="0,0,8,6" Content="Backup prüfen" Command="{Binding HistoryVerifyBackupCommand}"/></WrapPanel><TextBox Text="{Binding RestorePath,Mode=TwoWay}" PlaceholderText="Neue Datenbank für Wiederherstellung"/><Button Content="In neue Datei wiederherstellen" Command="{Binding HistoryRestoreCommand}"/></StackPanel>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavAdaptive}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavAdaptive}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Adaptive Diagnose · lokal"/>
           <TextBlock Text="Offline-Auswertung. Keine Hardwarebefehle, keine automatische Vermischung von Quellen. Nach neuen Daten erneut auswerten." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Tempomat / GRA"/>
@@ -1065,8 +1179,12 @@
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="muted" Text="Quelle der letzten Auswertung"/><TextBlock Text="{Binding AgentSource}" TextWrapping="Wrap"/><TextBlock Classes="h2" Text="Nächster sinnvoller Prüfschritt"/><TextBlock Text="{Binding AgentNext}" TextWrapping="Wrap"/></StackPanel></Border>
           <TextBox Text="{Binding AgentResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="280" FontFamily="Consolas"/>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavProtocols}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavProtocols}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Protokolle · Standard-OBD · Freeze Frame"/>
           <Expander Header="Standard-OBD: Monitorstatus und Fehlergruppen (offline)" IsExpanded="False"><StackPanel Spacing="8" Margin="0,8,0,0">
             <TextBlock Text="Nur vollständige ISO-TP-Anwendungsnutzdaten ohne CAN-ID und Padding; gleicher Antwortgeber, vergleichbarer Zeitpunkt. Leere Eingabe = nicht erfasst. Kein Senden, keine AU-Bewertung." TextWrapping="Wrap"/>
@@ -1085,8 +1203,12 @@
             <TextBox Text="{Binding LegacyInput,Mode=TwoWay}" PlaceholderText="Hex-Nutzdaten" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100"/>
             <Button Content="Offline auswerten" Command="{Binding LegacyDecodeCommand}"/>
             <TextBox Text="{Binding LegacyResult,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="240" FontFamily="Consolas"/>
-          </StackPanel></Border></StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavDigital}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+          </StackPanel></Border></StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavDigital}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Digitale Signalprüfung"/><TextBlock Text="Manuelle Stichproben oder lokale Offline-Dateien. Kein ECU-Zugriff. Zustände vor, während und nach der Betätigung erfassen." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="Prüfung vorbereiten"/><TextBlock Classes="muted" Text="Neue Prüfung, Beispiel oder Import ersetzen die aktuelle Ansicht. Vorher bei Bedarf lokal speichern." TextWrapping="Wrap"/>
@@ -1105,8 +1227,12 @@
             <ItemsControl ItemsSource="{Binding DigitalTracks}"><ItemsControl.ItemTemplate><DataTemplate><WrapPanel Margin="0,3"><TextBlock Margin="0,0,14,0" Text="{Binding Channel,StringFormat='STG {0}'}"/><TextBlock Margin="0,0,14,0" Text="{Binding Available,StringFormat='Werte: {0}'}"/><TextBlock Margin="0,0,14,0" Text="{Binding Missing,StringFormat='Fehlend: {0}'}"/><TextBlock Margin="0,0,14,0" Text="{Binding ReportedUnsupported,StringFormat='Nicht unterstützt gemeldet: {0}'}"/><TextBlock Margin="0,0,14,0" Text="{Binding ObservedChanges,StringFormat='Wechsel: {0}'}"/><TextBlock Text="{Binding UncertainIntervals,StringFormat='Lücken: {0}'}"/></WrapPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             <TextBlock Classes="muted" Text="{Binding DigitalLimitation}" TextWrapping="Wrap"/>
           </StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavSettings}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavSettings}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="{Binding NavSettings}"/>
           <Border Classes="panel"><StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="{Binding SettingsTheme}"/>
@@ -1143,8 +1269,12 @@
             <Button Content="{Binding SettingsReset}" Command="{Binding ResetPreferencesCommand}" HorizontalAlignment="Left"/>
             <TextBlock Text="{Binding PreferenceStatus}" TextWrapping="Wrap"/>
           </StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavMeasurements}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavMeasurements}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Messwert-Workbench"/>
           <TextBlock Text="Lokale Aufzeichnung · bis zu vier synchronisierte Diagramme · keine Fahrzeugabfrage" TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8">
@@ -1207,8 +1337,12 @@
           </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           <TextBlock Classes="muted" Text="Punkte: gemessene Rahmen · orange Kreuze: fehlende Werte · orange Linien: Ereignisse oder manuelle Referenz. Eigene Y-Skala je Diagramm; keine Interpolation." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Ereignismarkierungen"/><TextBox Text="{Binding MeasurementNote,Mode=TwoWay}" PlaceholderText="Notiz an Cursor A" MaxLength="100"/><WrapPanel><Button Content="Markierung an A" Command="{Binding MeasurementAddMarkerCommand}" Margin="0,0,8,6"/><Button Content="Alle Markierungen entfernen" Command="{Binding MeasurementClearMarkersCommand}"/></WrapPanel><ItemsControl ItemsSource="{Binding MeasurementMarkerRows}"/></StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavFaultCase}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavFaultCase}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Werkstattbefund"/>
           <TextBlock Text="Standard-OBD · Offline-Auswertung · kein vollständiger Steuergerätescan" TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8">
@@ -1219,8 +1353,12 @@
             <TextBlock Text="{Binding FaultCaseStatus}" TextWrapping="Wrap"/>
           </StackPanel></Border>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Befund und nächste Prüfungen"/><TextBlock Text="{Binding FaultCaseSummary}" TextWrapping="Wrap"/></StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavDossier}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavDossier}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Diagnoseakte"/>
           <TextBlock Text="Private, adaptive Fallakte. Jede Übernahme ist ausdrücklich manuell; kein bestätigter Fahrzeugbezug oder automatischer Hardwarezugriff." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8">
@@ -1351,8 +1489,12 @@
             </Expander>
             <TextBlock Text="{Binding DossierDiff}" TextWrapping="Wrap"/>
           </StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
-        <TabItem Header="{Binding NavVirtualLab}" IsVisible="{Binding ExpertMode}"><ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
+        <TabItem Header="{Binding NavVirtualLab}" IsVisible="{Binding ExpertMode}">
+          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate>
+          <ScrollViewer><StackPanel Margin="12,16,6,6" Spacing="12">
           <TextBlock Classes="h1" Text="Virtuelles ECU-Labor"/>
           <TextBlock Text="SIMULATION · Testet ausschließlich den vorhandenen Offline-UDS-Decoder. Keine CAN-Adresse, kein Treiber und keine Freigabe für echte Diagnose." TextWrapping="Wrap"/>
           <Border Classes="panel"><StackPanel Spacing="8">
@@ -1381,9 +1523,12 @@
             <CheckBox IsChecked="{Binding TelemetryLabConfirmed,Mode=TwoWay}" Content="Zielansicht ersetzen (vorher ggf. speichern)"/>
             <WrapPanel><Button Content="Messwert-Workbench öffnen" Command="{Binding TelemetryLabMeasurementCommand}" Margin="0,0,8,6"/><Button Content="Simulierte Diagnoseakte öffnen" Command="{Binding TelemetryLabDossierCommand}" Margin="0,0,8,6"/></WrapPanel>
           </StackPanel></Border>
-        </StackPanel></ScrollViewer></TabItem>
+        </StackPanel></ScrollViewer>
+          </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
+        </TabItem>
       </TabControl>
     </Grid>
-    <Border Grid.Row="2" Background="#17283D" Padding="16,9"><Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Foreground="#D4E1F1" Text="{Binding ShellFooter}" TextTrimming="CharacterEllipsis"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellHardwareBusy}" IsVisible="{Binding HardwareBusy}"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"><Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellSafety}" FontSize="12" VerticalAlignment="Center"/><TextBlock Foreground="#A8BBD3" Text="{Binding ShellVersion}" VerticalAlignment="Center"/></StackPanel></Grid></Border>
+    <Border Grid.Row="2" Background="#17283D" Padding="16,9"><Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Foreground="#D4E1F1" Text="{Binding ShellFooter}" TextTrimming="CharacterEllipsis"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellHardwareBusy}" IsVisible="{Binding HardwareBusy}"/>
+      <TextBlock Foreground="#FFD68B" Text="{Binding VisitSaveWarning}" TextWrapping="Wrap" IsVisible="{Binding VisitSaveWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"><Button Content="Abbrechen" Command="{Binding CancelHardwareCommand}" IsVisible="{Binding HardwareBusy}" IsEnabled="{Binding CanCancelHardware}"/><TextBlock Foreground="#FFD68B" Text="{Binding ShellSafety}" FontSize="12" VerticalAlignment="Center"/><TextBlock Foreground="#A8BBD3" Text="{Binding ShellVersion}" VerticalAlignment="Center"/></StackPanel></Grid></Border>
   </Grid>
 </Window>

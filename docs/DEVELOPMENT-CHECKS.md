@@ -2,6 +2,21 @@
 
 Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the following in the repository root. The first restore needs the packages or a populated NuGet cache. No step requires a driver, adapter or car.
 
+## Windows x64 startup
+
+After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The local build is separate from preview packaging and distribution. The regular Release build remains available for coverage.
+
+Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal for initial layout and rendering. It restores Normal at the first application idle callback after loading, with a five-second timer as a fallback. It leaves other priority settings unchanged.
+
+For a source-aware launch, use `.\start.ps1`. It checks the source, project and central build files against the local build stamp. When the optimized build is absent or out of date, the launcher uses the original SDK command. Repeat preparation after an SDK update. To measure just the executable, without a new build or the launcher, run the following in PowerShell on an interactive Windows desktop.
+
+```powershell
+.\tools\measure-startup.ps1 -Runs 5
+.\tools\measure-startup.ps1 -RegularBuild -Runs 5
+```
+
+[The timing script](../tools/measure-startup.ps1) launches a new process with a separate empty profile for each sample. It measures elapsed time to a responsive native window and to discovery of eight default tabs via Windows UI Automation. It verifies that the startup priority has been released, then requires a normal exit and empty standard error. Results include process creation, window initialization and the automation query. Disk and OS caches are retained between runs. Run on an idle machine for comparisons. The timings do not cover a populated database, recovered visits or the first use of a deferred page. Startup is a local performance measurement and has no timing gate in shared CI.
+
 ## Quick regression test
 
 ```powershell
@@ -31,14 +46,45 @@ Use the [Windows checklist](WINDOWS-KLICKTEST.md) to check scaling, keyboard nav
 
 ## Measuring coverage
 
-Use PowerShell 7 after the Release build. Run this separately from other builds and tests. Coverlet instruments the assemblies in the two test output folders and restores them on exit.
+Use PowerShell 7 after the Release build. Run this separately from other builds and tests. Coverlet instruments the assemblies in the two test output folders and restores them on exit. The script requires a completion message from both suites. If a test host terminates early, check the corresponding log for the first failure and repeat the full run after fixing it. An LCOV file alone does not establish that both suites completed.
 
 ```powershell
 dotnet tool restore
 ./tools/check-coverage.ps1
 ```
 
-The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
+The [local tool manifest](../dotnet-tools.json) pins [Coverlet Console](https://www.nuget.org/packages/coverlet.console) for development only. It is MIT-licensed and stays outside the distributed app. The script combines the two runs and reports line and branch coverage of Core, Desktop, History and J2534. Coverlet can count branches in the totals without listing each one in LCOV. The local `checks.json` is the intermediate result. Use the merged `coverage.json` in the same directory for branch locations by method, including the desktop fixtures. Both JSON files contain local paths and stay out of version control and CI uploads. The LCOV file in `artifacts/coverage/<run>/coverage.info` uses repository-relative paths. Only this file, the synthetic benchmark and the dependency inventory are retained as development artifacts for seven days. The counts exclude separate CLI runs. Coverage measures executed code, not diagnostic accuracy or vehicle compatibility.
+
+## Additional offline checks
+
+The desktop suite uses actual Avalonia controls and an isolated picker for file selection. It reads synthetic examples and writes into a temporary profile. It exercises cancellations, failed imports, text escaping, backup recovery and refusal to overwrite files. The coverage run also starts separate processes for the visit stages. They include abrupt exits after a confirmed save and after reopening a previous visit, plus confirmation and dismissal of the recovery offer. Two further processes preview archived visit versions, reject a concurrent update, restore an older version, resume automatic saves and recover the previous evidence after restart. The UI tests also compare two archived revisions, switch selections quickly and verify that the active visit remains untouched. CLI checks cover version lists, summaries, comparisons with and without details, explicit confirmation and conflicts.
+
+Run these commands after the Release build and tool restore. Use separate runs because Coverlet temporarily instruments assemblies on disk.
+
+```powershell
+py -3.12 -B tools/check_cli_boundaries.py
+pwsh -NoProfile -File ./tools/check-cli-coverage.ps1
+py -3.12 -B tools/test_distribution.py
+py -3.12 -B tools/check_source_history.py
+```
+
+The [CLI coverage script](../tools/check-cli-coverage.ps1) reports only the managed CLI assembly in `artifacts/coverage/<run>/cli.info`. It runs the CLI examples, process contract tests and Windows offline validation. The validation option `-NoBuild` reuses the instrumented build and retains all test cases. The regular validation command still restores and builds. The [history scanner](../tools/check_source_history.py) needs a full local clone. It checks reachable Git objects and historical file names, including deleted files. It reports object identifiers and categories without printing matched data. It cannot determine authorship or review uncommitted files.
+
+For a reviewed Windows candidate with its original sidecar, draft notes, unpacked directory and local package cache, generate a separate, file-complete inventory. Supply the trusted ZIP digest and a fresh output path outside the package.
+
+```powershell
+py -3.12 -B tools/distribution_sbom.py $archive $expectedSha256 $output
+```
+
+The sidecar augments the embedded SBOM with hashes of the documentation, licenses and SBOM itself. It preserves the native linkage limitations. It does not modify the candidate or publish an asset.
+
+## What the offline branch tests cover
+
+The desktop smoke suite uses a test implementation of `IDesktopWorker` to check approvals, cancellation, driver and port mismatches, malformed responses, and loss of a confirmed close. It creates a zero-byte marker in the temporary profile. The test implementation never starts it. The application constructor still selects the production client. The response fixtures run on Windows.
+
+`EngineSessionChecks` feeds the existing fixed session sequence through the real receive loop using synthetic delivery envelopes and a virtual clock. It verifies request order, the single-write rule, pending and late replies, and stops on incomplete bitmaps. These tests do not load a driver or establish a vehicle route. The offline checks also validate archived input, missing samples, report provenance, comparison thresholds and consistency between SQLite metadata and payloads.
+
+For a combined local result, use the four-module LCOV report and the separate CLI LCOV report from the same CLI sources. Sum the covered and total counts before dividing. Keep generated branches and native integration paths in the denominator. The files identify uncovered locations, but they do not establish which branches require physical hardware.
 
 ## Before packaging
 

@@ -4,6 +4,9 @@ internal static class UrgencyConsumptionChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var urgent = DtcUrgency.For("P0217");
+        check(DtcUrgency.Text("P0217").Contains(urgent.Label) && DtcUrgency.Text("P0217").Contains(urgent.Advice),
+            "The plain-text warning includes the urgency and the action");
         check(DtcUrgency.For("P0217").Level == UrgencyLevel.Stop && DtcUrgency.For("P0524").Level == UrgencyLevel.Stop, "Overheating and oil pressure: stop");
         check(DtcUrgency.For("P0300").Level == UrgencyLevel.Soon && DtcUrgency.For("P0299").Level == UrgencyLevel.Soon && DtcUrgency.For("P0101").Level == UrgencyLevel.Soon, "Misfire, boost, MAF: soon");
         check(DtcUrgency.For("P0420").Level == UrgencyLevel.Emission && DtcUrgency.For("P0401").Level == UrgencyLevel.Emission, "Catalyst and EGR flow: emission test");

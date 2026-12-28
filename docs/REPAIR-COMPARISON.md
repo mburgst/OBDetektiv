@@ -16,5 +16,10 @@ dotnet run --project src/OBDetektiv.Cli -- investigation case-events.json
 dotnet run --project src/OBDetektiv.Cli -- dossier html case-events.json case-events.html
 ```
 
-## Grenzen
-Je Regel werden bekannte, unbekannte, passende Rahmen, große Zeitlücken und Beobachtungsspannen angegeben. Ausreichende Gelegenheit bedeutet mindestens einen Abschnitt bekannter Rahmen, der die Mindestspanne und Mindeststichprobenzahl der Regel erfüllt. Es ist keine Aussage über vergleichbare Last, Temperatur, Messrate oder Fahrbedingungen. `insufficient-observation` bzw. `incomplete-data` haben Vorrang. `not-observed-later` bedeutet nur, dass die Regel in der späteren Aufnahme kein Ereignis erkannt hat. Prozentwerte sind Anteile bekannter Stichproben, keine Zeitanteile. Ereignisanzahlen können bei ungleicher Aufnahmedauer nicht direkt als Verbesserung bewertet werden. Keine automatische Fahrfreigabe. Daten und Dateien vor Weitergabe prüfen. Die bestehende Obergrenze von 3600 Rahmen pro Aufnahme gilt weiter. Kein vollständiger GUI- oder Hardwaretest.
+## Betriebsbedingungen und Grenzen
+
+Die Auswertung nennt bekannte, unbekannte und passende Rahmen, große Lücken und Beobachtungsspannen. Die früheste Auswertezeit, Mindestzahl, Mindestdauer und größte erlaubte Lücke kommen aus der jeweiligen Regel. Fehlende Werte und große Lücken trennen die Beobachtungen. Die Statuswerte `insufficient-observation` und `incomplete-data` haben Vorrang.
+
+Bei Regeln wie „niedrige Kühlmitteltemperatur während der Fahrt“ müssen die späteren Werte auch die erforderliche Fahrzeugbewegung abdecken. Die Nachprüfung nutzt Last, Drehzahl und Geschwindigkeit als Kontext, wenn die Regel weitere Messgrößen enthält. Liegen für das frühere Ereignis Lastwerte vor, wird jedes beobachtete Zehn-Prozentpunkte-Band getrennt geprüft. Bei fehlender Gelegenheit bleibt der Befund mit `insufficient-conditions` offen. Fehlende Lastwerte in der gesamten früheren Aufnahme erlauben nur die Aussage, dass die Regel in der späteren Aufnahme kein Ereignis erkannt hat. Der Lastvergleich bleibt dann ausdrücklich offen.
+
+`not-observed-later` ist kein Reparaturnachweis. Prozentwerte beschreiben bekannte Stichproben. Bei ungleicher Dauer oder Abtastung ist eine kleinere Zahl von Ereignissen allein keine Verbesserung. Es gelten weiterhin höchstens 3.600 Rahmen je Aufnahme. Weitere Beispiele stehen unter [Termine und Nachprüfung](TERMINE-UND-NACHPRUEFUNG.md).

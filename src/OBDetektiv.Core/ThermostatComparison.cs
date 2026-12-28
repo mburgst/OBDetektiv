@@ -35,27 +35,40 @@ public static class ThermostatComparison
         var caveats = new List<string>();
         bool sim(TelemetryRecording r) => r.Source is "simulation" or ElmLive.SimulationSource;
         if (sim(before) || sim(after)) caveats.Insert(0, "SIMULATION · mindestens eine Messung ist erfunden.");
-        if (before.Frames[0].CapturedAt >= after.Frames[0].CapturedAt)
-            caveats.Add("Die „Nachher“-Messung ist nicht jünger als die „Vorher“-Messung. Reihenfolge prüfen.");
-        bool droveA = Drove(before), droveB = Drove(after);
-        if (droveA != droveB) caveats.Add("Eine Messung ist ein Standtest, die andere eine Fahrt. Warmlaufzeiten sind dann nur grob vergleichbar.");
+        var blockers = new List<string>();
+        if (before.Source != after.Source) blockers.Add("Die Datenquellen unterscheiden sich.");
+        if (before.Vehicle != after.Vehicle) blockers.Add("Die Fahrzeugbezeichnungen unterscheiden sich.");
+        if (before.Frames[^1].CapturedAt >= after.Frames[0].CapturedAt)
+            blockers.Add("Reihenfolge prüfen. Die zweite Messung muss nach Ende der ersten beginnen.");
+        bool? droveA = Drove(before), droveB = Drove(after);
+        if (droveA is null || droveB is null) blockers.Add("Ohne Geschwindigkeit ist die Messart unklar.");
+        else if (droveA != droveB) blockers.Add("Eine Messung ist ein Standtest, die andere eine Fahrt.");
         double? ambA = beforeConditions?.AmbientC ?? Ambient(before), ambB = afterConditions?.AmbientC ?? Ambient(after);
         if (ambA is { } x && ambB is { } y && Math.Abs(x - y) >= AmbientDifferenceC)
-            caveats.Add($"Außentemperatur unterschiedlich ({N(x)} °C gegenüber {N(y)} °C). Bei Kälte dauert der Warmlauf länger.");
+            blockers.Add($"Außentemperatur unterschiedlich ({N(x)} °C gegenüber {N(y)} °C).");
+        if (ambA is null || ambB is null) caveats.Add("Die Außentemperatur ist nicht für beide Messungen bekannt.");
+        if (a.Verdict is ThermostatVerdict.SensorSuspected or ThermostatVerdict.Overheating ||
+            b.Verdict is ThermostatVerdict.SensorSuspected or ThermostatVerdict.Overheating)
+            blockers.Add("Geber- oder Überhitzungshinweis zuerst separat klären.");
+        if (a.Verdict == ThermostatVerdict.NotAssessable || b.Verdict == ThermostatVerdict.NotAssessable)
+            blockers.Add("Mindestens eine Messung reicht für die Thermostat-Prüfung nicht aus.");
+        caveats.AddRange(blockers);
+        caveats.Add("Die Fahrzeugbezeichnung bestätigt die Identität nicht. Ein Unterschied belegt keine Reparatur.");
+        bool comparable = blockers.Count == 0;
 
         var rows = new List<ThermostatCompareRow>();
         foreach (var target in ThermostatAnalysis.Targets)
         {
             var ma = a.Milestones.FirstOrDefault(m => m.TargetC == target)?.Minutes;
             var mb = b.Milestones.FirstOrDefault(m => m.TargetC == target)?.Minutes;
-            rows.Add(new($"{target:0} °C erreicht nach", Min(ma), Min(mb), Delta(ma, mb)));
+            rows.Add(new($"{target:0} °C erreicht nach", Min(ma), Min(mb), comparable ? Delta(ma, mb) : "—"));
         }
         double? settleA = Settled(before), settleB = Settled(after);
         rows.Add(new("Temperatur am Ende", Temp(settleA), Temp(settleB),
-            settleA is { } sa && settleB is { } sb ? (sb - sa >= 0 ? "+" : "−") + N(Math.Abs(sb - sa)) + " °C" : "—"));
-        rows.Add(new("Ergebnis", a.VerdictText, b.VerdictText, a.Verdict == b.Verdict ? "gleich" : "geändert"));
+            comparable && settleA is { } sa && settleB is { } sb ? (sb - sa >= 0 ? "+" : "−") + N(Math.Abs(sb - sa)) + " °C" : "—"));
+        rows.Add(new("Ergebnis", a.VerdictText, b.VerdictText, !comparable ? "—" : a.Verdict == b.Verdict ? "gleich" : "geändert"));
 
-        var change = Decide(a, b, settleA, settleB);
+        var change = comparable ? Decide(a, b, settleA, settleB) : ThermostatChange.NotComparable;
         string headline = change switch
         {
             ThermostatChange.Improved => "Besser als vorher: der Motor wird jetzt schneller oder vollständig warm.",
@@ -66,20 +79,19 @@ public static class ThermostatComparison
         string explanation = change switch
         {
             ThermostatChange.Improved when b.Verdict == ThermostatVerdict.NoFinding =>
-                "Die neue Messung zeigt keinen Hinweis mehr auf einen Thermostatfehler. Nach einem Tausch ist das das erwartete Bild. Die Anzeige im Kombiinstrument sollte jetzt auch bei Fahrt bei etwa 90 stehen bleiben; ein Fahrtest bestätigt das.",
+                "Die neue Messung zeigt keinen Hinweis mehr auf einen Thermostatfehler. Ob die Anzeige bei Fahrt auf 90 bleibt, lässt sich daraus allein nicht ableiten.",
             ThermostatChange.Improved => "Der Warmlauf ist deutlich besser, aber die neue Messung ist noch nicht ganz unauffällig. Einzelbefunde unten ansehen.",
             ThermostatChange.Worse => "Die neue Messung ist ungünstiger als die alte. Bedingungen vergleichen (Außentemperatur, Heizung, Stand oder Fahrt) und Kühlmittelstand prüfen.",
             ThermostatChange.Unchanged when b.Verdict is ThermostatVerdict.StuckOpenSuspected =>
                 "Der Motor wird weiterhin nicht richtig warm. War der Tausch schon, kommen falsches Thermostat (Öffnungstemperatur), Luft im Kühlsystem oder der Temperaturgeber in Frage.",
             ThermostatChange.Unchanged => "Beide Messungen zeigen dasselbe Bild.",
-            _ => "Mindestens eine Messung reicht für die Thermostat-Prüfung nicht aus (Kaltstart und genügend lange Messung nötig)."
+            _ => string.Join(" ", blockers)
         };
         return new(change, headline, explanation, a, b, rows, caveats);
     }
 
     private static ThermostatChange Decide(ThermostatResult a, ThermostatResult b, double? settleA, double? settleB)
     {
-        if (a.Verdict == ThermostatVerdict.NotAssessable || b.Verdict == ThermostatVerdict.NotAssessable) return ThermostatChange.NotComparable;
         int rank(ThermostatVerdict v) => v switch
         {
             ThermostatVerdict.NoFinding => 0, ThermostatVerdict.Borderline => 1, _ => 2
@@ -91,7 +103,7 @@ public static class ThermostatComparison
         double? warmB = b.Milestones.FirstOrDefault(m => m.TargetC == ThermostatAnalysis.WarmC)?.Minutes;
         if (warmA is null && warmB is not null) return ThermostatChange.Improved;
         if (warmA is not null && warmB is null) return ThermostatChange.Worse;
-        if (warmA is { } wa && warmB is { } wb)
+        if (warmA is > 0 and { } wa && warmB is > 0 and { } wb)
         {
             if (wb <= wa * (1 - FasterShare)) return ThermostatChange.Improved;
             if (wb >= wa * (1 + FasterShare)) return ThermostatChange.Worse;
@@ -113,7 +125,17 @@ public static class ThermostatComparison
         return tail[tail.Length / 2];
     }
 
-    private static bool Drove(TelemetryRecording r) => r.Frames.Any(f => f.Values.FirstOrDefault(v => v.Id == "speed")?.Value is > 30);
+    private static bool? Drove(TelemetryRecording recording)
+    {
+        bool missing = false;
+        foreach (var frame in recording.Frames)
+        {
+            double? speed = frame.Values.FirstOrDefault(v => v.Id == "speed")?.Value;
+            if (speed > 0) return true;
+            if (speed is null) missing = true;
+        }
+        return missing ? null : false;
+    }
 
     private static double? Ambient(TelemetryRecording r) =>
         r.Frames.Select(f => f.Values.FirstOrDefault(v => v.Id == "ambient")?.Value).OfType<double>().DefaultIfEmpty(double.NaN).First() is var x && double.IsFinite(x) ? x : null;

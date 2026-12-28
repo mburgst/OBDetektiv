@@ -24,6 +24,25 @@ internal static class FreezeFrameStoryChecks
         var cold = FreezeFrameStory.Read(Snap("P0300", ("coolant", 12), ("iat", 10), ("rpm", 900), ("speed", 0)))!;
         check(cold.Temperature == EngineTemperatureState.Cold && cold.Notes.Any(n => n.Contains("kurz nach dem Start")) && cold.Reproduce.Contains("Kaltstart"), "Cold-start misfire");
 
+        foreach (var (shortTrim, longTrim, strong) in new[] { (-10, -10, true), (-10, -9, false), (5, 5, false) })
+        {
+            var idle = FreezeFrameStory.Read(Snap("P0172", ("rpm", 800), ("stft1", shortTrim), ("ltft1", longTrim)))!;
+            var moving = FreezeFrameStory.Read(Snap("P0172", ("speed", 50), ("stft1", shortTrim), ("ltft1", longTrim)))!;
+            check(idle.Operation == OperatingState.Idle && moving.Operation == OperatingState.PartLoad &&
+                new[] { idle, moving }.All(story => story.Notes.Any(n => n.Contains("abgemagert")) == strong &&
+                    !story.Notes.Any(n => n.Contains("Falschluft") || n.Contains("Anfettung unter Last"))),
+                $"Trim direction and threshold stay distinct at {shortTrim + longTrim} percent");
+        }
+        var missingTrim = FreezeFrameStory.Read(Snap("P0171", ("stft1", 25)))!;
+        check(!missingTrim.Notes.Any(n => n.Contains("Gemischkorrektur zusammen")),
+            "Missing long-term trim cannot be replaced with zero");
+        foreach (var (coolant, intake, close) in new[] { (12, 17, true), (12, 18, false), (85, 85, false) })
+        {
+            var story = FreezeFrameStory.Read(Snap("P0300", ("coolant", coolant), ("iat", intake)))!;
+            check(story.Notes.Any(n => n.Contains("kurz nach dem Start")) == close,
+                $"Cold-start context at coolant {coolant} and intake {intake}");
+        }
+
         var unknown = FreezeFrameStory.Read(Snap("P1234", ("load", 50)))!;
         check(unknown.Temperature == EngineTemperatureState.Unknown && unknown.Operation == OperatingState.Unknown && unknown.Notes.Count == 0 && unknown.CheckId == null,
             "Missing values are not guessed, manufacturer code gets no check");

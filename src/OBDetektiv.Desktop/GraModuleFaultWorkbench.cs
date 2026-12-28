@@ -107,7 +107,7 @@ public partial class MainWindow
     }
 
     private void RevealGraModules() =>
-        Dispatcher.UIThread.Post(() => GraModulePanel.BringIntoView(), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => FaultsPage.Section("GraModulePanel")?.BringIntoView(), DispatcherPriority.Loaded);
 
     private void ClearGraModules_Click(object? sender, RoutedEventArgs e)
         => (DataContext as MainViewModel)?.ClearGraModules();

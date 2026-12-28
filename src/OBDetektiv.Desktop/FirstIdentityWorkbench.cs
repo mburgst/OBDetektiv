@@ -171,7 +171,7 @@ public sealed partial class MainViewModel
             var path=WorkerPath;
             SetFirstId($"SIMULATION · Gateway 19 · {arch} · Worker wird geprüft …");
             HardwareOperationInfo=FirstIdStatus;
-            var r=await GatewayRehearsal.RunAsync(path,arch,"ok",HardwareToken);
+            var r=await _worker.RehearseGatewayAsync(path,arch,HardwareToken);
             if (HardwareToken.IsCancellationRequested)
             {
                 SetFirstId("SIMULATION · Abgebrochen. Kein Ergebnis übernommen.");

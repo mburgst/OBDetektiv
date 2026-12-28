@@ -10,9 +10,13 @@ public static class VehicleDataAnalysis
     private static double? V(VehicleDataSnapshot s, string key) => s.Values.FirstOrDefault(v => v.Key == key)?.Value;
 
     // One-line summary in the style of a used-car check: what is conspicuous, what to ask about.
-    public static (FindingLevel Level, string Text) UsedCarVerdict(VehicleDataSnapshot s)
+    public static (FindingLevel Level, string Text) UsedCarVerdict(VehicleDataSnapshot s) => VerdictFrom(Analyze(s));
+
+    internal static (FindingLevel Level, string Text) VerdictFrom(IReadOnlyList<LiveFinding> findings)
     {
-        var f = Analyze(s).Where(x => x.Area != "Steuergerät").ToArray();
+        var f = findings.Where(x => x.Area != "Steuergerät").ToArray();
+        if (f.All(x => x.Level == FindingLevel.NotAssessable))
+            return (FindingLevel.NotAssessable, "Gebrauchtwagen-Check ohne auswertbare Fahrzeugdaten.");
         var bad = f.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area).ToArray();
         var ask = f.Where(x => x.Level == FindingLevel.Notice).Select(x => x.Area).ToArray();
         if (bad.Length > 0) return (FindingLevel.Abnormal, "Gebrauchtwagen-Check: auffällig – " + string.Join(", ", bad) + (ask.Length > 0 ? "; nachfragen: " + string.Join(", ", ask) : "") + ".");

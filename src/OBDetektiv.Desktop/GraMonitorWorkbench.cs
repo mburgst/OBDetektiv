@@ -52,7 +52,9 @@ public sealed partial class MainViewModel
     private MonitorTrack? _selectedTrack;
     private (GraCapture Capture, DefinitionCatalog Catalog)? _singleInput;
     private int _cycleDemo, _cycleReport;
-    private bool _attentionOnly, _confirmCycle;
+    private bool _attentionOnly;
+    // Each confirmation belongs to just one draft, even if a later edit is confirmed again.
+    internal object? CycleConfirmation { get; private set; }
     private string _cycleA="",_cycleB="",_cycleId="",_cycleVoltage="",_cycleFileStatus="";
     public string[] CycleExamples { get; }=GraCycleLab.Cases.Select(c=>c.Label).ToArray();
     public string[] CycleReports { get; }=["GRA unbekannt","GRA funktionierte","GRA ausgefallen"];
@@ -62,7 +64,16 @@ public sealed partial class MainViewModel
     public int CycleReport { get=>_cycleReport; set { _cycleReport=value; Notify(); ConfirmCycle=false; } }
     public string CycleId { get=>_cycleId; set { _cycleId=value; Notify(); ConfirmCycle=false; } }
     public string CycleVoltage { get=>_cycleVoltage; set { _cycleVoltage=value; Notify(); ConfirmCycle=false; } }
-    public bool ConfirmCycle { get=>_confirmCycle; set { _confirmCycle=value; Notify(); CycleFileStatus=""; } }
+    public bool ConfirmCycle
+    {
+        get => CycleConfirmation != null;
+        set
+        {
+            CycleConfirmation = value ? CycleConfirmation ?? new object() : null;
+            Notify();
+            CycleFileStatus="";
+        }
+    }
     public string CycleFileStatus { get=>_cycleFileStatus; set { _cycleFileStatus=value; Notify(); } }
     public bool CanPackCycle=>_singleInput!=null;
     public string CycleTarget=>_singleInput?.Capture.Source=="simulation"?"Simulation ohne Profil":HistoryReferenceTarget;
@@ -100,6 +111,8 @@ public sealed partial class MainViewModel
             try
             {
                 var a=GraCycles.Load(CycleA);
+                if (a.Context.VehicleProfileId is { } profile && profile != HistoryVehicle?.Id)
+                    throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
                 if(string.IsNullOrWhiteSpace(CycleB))
                 {
                     var review=GraCycles.Review(a);
@@ -117,6 +130,19 @@ public sealed partial class MainViewModel
         string reported=ctx.ReportedCruise switch {"working"=>"funktionierte","failed"=>"ausgefallen",_=>"unbekannt"};
         string supply=ctx.SupplyVolts is decimal value?value+" V":"Spannung offen";
         return $"{slot}   {ctx.CycleId}   ·   {utc??"Zeit unbekannt"}   ·   {supply}   ·   GRA {reported}";
+    }
+
+    public string SeriesSummary { get; private set; } = "";
+    public bool HasSeries => SeriesSummary.Length > 0;
+    internal void ShowCycleSeries(string[] paths)
+    {
+        ClearMonitor("Zyklusserie · erster vollständiger, zugeordneter Zyklus je Signal als Vergleichsbasis.");
+        var series = GraCycleSeries.Load(paths);
+        if (series.ProfileId != null && series.ProfileId != HistoryVehicle?.Id)
+            throw new InvalidDataException("Das passende Fahrzeugprofil auswählen.");
+        SeriesSummary = series.Summary;
+        Notify(nameof(SeriesSummary));
+        Notify(nameof(HasSeries));
     }
 
     private void ShowPair(GraCycleComparison result)
@@ -141,6 +167,10 @@ public sealed partial class MainViewModel
     private void SetMonitor(string source,string status,string context,string next,string evidence,
         IEnumerable<GraComparisonRow> rows,GraCycleComparison? comparison,(GraCapture,DefinitionCatalog)? input)
     {
+        SeriesSummary = "";
+        Notify(nameof(SeriesSummary));
+        Notify(nameof(HasSeries));
+        SetNextInvestigation(comparison?.Investigation);
         _singleInput=input;
         CycleId=""; CycleVoltage=""; CycleReport=0;
         MonitorComparison=comparison;

@@ -97,6 +97,16 @@ internal static class TripChecks
         var tg = TripSummary.Build(gap)!;
         check(tg.Gaps == 1 && tg.DistanceKm < t.DistanceKm && TripSummary.Finding(gap)!.Meaning.Contains("Lücke"), "Trip: gaps skipped and named");
         check(TripSummary.Build(frames.Select(f => F((int)(f.CapturedAt - t0).TotalSeconds, 0, null, 70)).ToList()) is null, "Trip: standstill recording has no trip");
+        var sparse = Enumerable.Range(0, 13).Select(i => F(i * 10, 60, i < 6 ? 3 : 9, 90)).ToList();
+        var dense = sparse.Concat(Enumerable.Range(0, 5).Select(i => F(i * 10 + 5, 60, 3, 90))).OrderBy(x => x.CapturedAt).ToList();
+        var a = TripSummary.Build(sparse)!;
+        var b = TripSummary.Build(dense)!;
+        check(Math.Abs(a.Driving.PerHundred!.Value - b.Driving.PerHundred!.Value) < 1e-8 && b.Driving.Seconds == 120,
+            "Fuel: doubling the sample rate in one segment does not bias the result");
+        check(t.Driving.PerHundred < t.Total.PerHundred && tg.Total.Seconds == 499,
+            "Fuel: idle fuel only counts towards total and a 101 second gap is excluded");
+        var missing = TripSummary.Build(sparse.Select((f,i) => i == 6 ? F(60, 60, null, 90) : f).ToArray())!;
+        check(missing.Total.Seconds == 100 && missing.Driving.Intervals == 10, "Fuel: missing value excludes both adjacent intervals");
         var finding = TripSummary.Finding(frames)!;
         check(finding.Area == "Fahrtübersicht" && finding.Observation.Contains("Autobahn 60 %") && finding.Observation.Contains("l/100 km"), "Trip: plain-language finding");
     }
@@ -210,5 +220,16 @@ internal static class KeyOnChecks
         check(K(Rec(running, running)) is null, "Key on: no finding without engine-off frames");
         var noBaro = new Dictionary<string, double?>(ok) { ["baro"] = null };
         check(K(Rec(noBaro)) is { } nb && nb.Observation.Contains("PID 33 fehlt"), "Key on: missing barometric pressure is named");
+        var mapOnly = new Dictionary<string, double?> { ["rpm"] = 0, ["speed"] = 0, ["map"] = 115 };
+        var baroOnly = new Dictionary<string, double?> { ["rpm"] = 0, ["speed"] = 0, ["baro"] = 97 };
+        check(K(Rec(mapOnly))?.Level == FindingLevel.NotAssessable, "Key on: one pressure alone cannot establish agreement");
+        check(K(Rec(mapOnly, baroOnly))?.Level == FindingLevel.NotAssessable, "Key on: separate frames cannot manufacture a pressure pair");
+        check(K(Rec(mapOnly, ok))?.Level == FindingLevel.Normal, "Key on: a lone outlier never changes the paired pressure comparison");
+        check(K(Rec(map, new(map) { ["map"] = 79 }))?.Level == FindingLevel.Abnormal, "Key on: opposite pressure deviations cannot cancel");
+        check(K(Rec(new Dictionary<string, double?>(ok) { ["speed"] = null })) is null, "Key on: missing speed does not establish standstill");
+        var shortRun = new Dictionary<string, double?>(running) { ["voltage"] = 14 };
+        foreach (var recording in new[] { Rec(shortRun), Rec(shortRun, shortRun) })
+            check(LiveAnalysis.Analyze(recording).Findings.Single(f => f.Area == "Bordnetz / Batterie").Level == FindingLevel.NotAssessable,
+                "Voltage: too few running samples and no engine-off sample are not assessable");
     }
 }

@@ -3,9 +3,18 @@ using System.Text;
 using System.Text.Json;
 namespace OBDetektiv.Core;
 
-public record Measurement(string Id, string Label, string Unit, double? Value, string Quality, string? Raw = null);
+public record Measurement(string Id, string Label, string Unit, double? Value, string Quality, string? Raw = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ReceivedUtc { get; init; }
+}
 public record TelemetryFrame(DateTimeOffset CapturedAt, IReadOnlyList<Measurement> Values);
-public record TelemetryRecording(string Schema, string Source, string Vehicle, IReadOnlyList<TelemetryFrame> Frames);
+public sealed record RecordingStop(string Metric, string Reason);
+public record TelemetryRecording(string Schema, string Source, string Vehicle, IReadOnlyList<TelemetryFrame> Frames)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RecordingStop? Stop { get; init; }
+}
 public static class ObdMode01
 {
     public record Pid(byte Id, string Key, string Label, string Unit, int Bytes);
@@ -14,15 +23,18 @@ public static class ObdMode01
         new(0x0B,"map","Saugrohrdruck absolut","kPa",1), new(0x0C,"rpm","Drehzahl","1/min",2),
         new(0x0D,"speed","Geschwindigkeit","km/h",1), new(0x0F,"iat","Ansaugluft","°C",1),
         new(0x10,"maf","Luftmasse","g/s",2), new(0x42,"voltage","Steuergerätespannung","V",2) });
-    // Optional values of the extended ELM live set (mixture, oil, rail, EGR, ambient). Only ELM live recordings may carry them.
+    // Optional values for extended ELM recordings and mapped external measurements.
     public static IReadOnlyList<Pid> Extra { get; } = Array.AsReadOnly(new Pid[] {
         new(0x06,"stft1","Kurzzeit-Gemischkorrektur Bank 1","%",1), new(0x07,"ltft1","Langzeit-Gemischkorrektur Bank 1","%",1),
         new(0x08,"stft2","Kurzzeit-Gemischkorrektur Bank 2","%",1), new(0x09,"ltft2","Langzeit-Gemischkorrektur Bank 2","%",1),
         new(0x23,"rail","Raildruck","bar",2), new(0x2C,"egr-cmd","AGR Sollwert","%",1), new(0x2D,"egr-error","AGR Abweichung","%",1),
         new(0x33,"baro","Luftdruck","kPa",1), new(0x46,"ambient","Außentemperatur","°C",1), new(0x5C,"oil","Motoröl","°C",1),
         new(0x5E,"fuel-rate","Kraftstoffverbrauch","l/h",2) });
-    public static IReadOnlyList<Pid> Live(bool extended) => extended ? Pids.Concat(Extra).ToArray() : Pids;
-    public static Pid? Find(string key) => Pids.Concat(Extra).SingleOrDefault(p => p.Key == key);
+    private static readonly IReadOnlyList<Pid> Extended = Array.AsReadOnly(Pids.Concat(Extra).ToArray());
+    private static readonly Dictionary<string, Pid> ByKey = Extended.ToDictionary(p => p.Key, StringComparer.Ordinal);
+
+    public static IReadOnlyList<Pid> Live(bool extended) => extended ? Extended : Pids;
+    public static Pid? Find(string? key) => key is null ? null : ByKey.GetValueOrDefault(key);
     public static bool Supports(byte page, ReadOnlySpan<byte> response, byte pid)
     {
         if(page%32!=0 || response.Length!=6 || response[0]!=0x41 || response[1]!=page) throw new InvalidDataException("Ungültige PID-Bitmap.");
@@ -91,17 +103,85 @@ public static class Telemetry
             var t=stamp.GetString();if(t is null||!(t.EndsWith('Z')||(t.Length>=6&&(t[^6] is '+' or '-')&&t[^3]==':')))throw new InvalidDataException("Messzeit mit expliziter Zeitzone erforderlich.");
             if(!frame.TryGetProperty("values",out var values)||values.ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Messwerte fehlen.");
             if(values.GetArrayLength()<ObdMode01.Pids.Count||values.GetArrayLength()>ObdMode01.Pids.Count+ObdMode01.Extra.Count)throw new InvalidDataException("Ungültige Anzahl Messwerte.");
-            foreach(var value in values.EnumerateArray())if(value.ValueKind!=JsonValueKind.Object||!value.TryGetProperty("value",out _))throw new InvalidDataException("Messwertfeld fehlt; unbekannte Werte ausdrücklich als null angeben.");
+            foreach (var value in values.EnumerateArray())
+            {
+                if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("value", out _))
+                    throw new InvalidDataException("Messwertfeld fehlt. Unbekannte Werte ausdrücklich als null angeben.");
+                if (value.TryGetProperty("receivedUtc", out var received) && received.ValueKind != JsonValueKind.Null &&
+                    (received.ValueKind != JsonValueKind.String || received.GetString() is not { } iso ||
+                    !(iso.EndsWith('Z') || iso.EndsWith("+00:00", StringComparison.Ordinal))))
+                    throw new InvalidDataException("Antwortzeit in UTC erforderlich.");
+            }
         }
     }
+    internal static bool SupportsExtended(string source) =>
+        source is ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source;
+
     public static void Validate(TelemetryRecording r)
     {
-        if(r.Schema!="autodiag.telemetry.v1"||r.Source is not ("simulation" or "obd-mode01-experimental" or ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source)||r.Frames is null||r.Frames.Count<1||r.Frames.Count>MaxFrames||string.IsNullOrWhiteSpace(r.Vehicle))throw new InvalidDataException("Unbekannte oder ungültige Aufzeichnung.");
-        DateTimeOffset previous=DateTimeOffset.MinValue;
-        foreach(var f in r.Frames){if(f is null||f.CapturedAt<previous||f.Values is null||f.Values.Count<ObdMode01.Pids.Count||f.Values.Any(v=>v is null)||f.Values.Select(v=>v.Id).Distinct().Count()!=f.Values.Count||ObdMode01.Pids.Any(p=>f.Values.All(v=>v.Id!=p.Key))||
-            (f.Values.Count>ObdMode01.Pids.Count&&r.Source is not (ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source)))throw new InvalidDataException("Ungültiger Messrahmen.");previous=f.CapturedAt;
-            foreach(var v in f.Values){var p=ObdMode01.Find(v.Id);if(p is null||p.Unit!=v.Unit||p.Label!=v.Label||(v.Value is double n&&!double.IsFinite(n))||(r.Source=="simulation"?v.Quality!="synthetic"||v.Value is null:r.Source==ExternalMeasurements.Source ? v.Raw is not null||v.Quality is not ("external-unverified" or "external-missing")||(v.Quality=="external-unverified")!=(v.Value is not null) : v.Quality is not ("ok" or "unsupported" or "no-response" or "invalid-response")||(v.Quality=="ok")!=(v.Value is not null)))throw new InvalidDataException("Ungültige Messwertqualität oder Quelle.");}}
+        if (r.Schema != "autodiag.telemetry.v1" || string.IsNullOrWhiteSpace(r.Vehicle) ||
+            r.Source is not ("simulation" or "obd-mode01-experimental" or ElmLive.Source or ElmLive.SimulationSource or ExternalMeasurements.Source) ||
+            r.Frames is null || r.Frames.Count is < 1 or > MaxFrames)
+            throw new InvalidDataException("Unbekannte oder ungültige Aufzeichnung.");
+
+        if (r.Stop is { } stop && (r.Source is not (ElmLive.Source or ElmLive.SimulationSource) ||
+            ObdMode01.Find(stop.Metric) == null || stop.Reason is not ("interrupted" or "deadline" or "timeout" or
+                "incomplete" or "invalid" or "unsupported" or "no-data" or "missing" or "pending" or "rejected")))
+            throw new InvalidDataException("Ungültiger Abbruchgrund der Messung.");
+        bool extended = SupportsExtended(r.Source);
+        int maxValues = ObdMode01.Live(extended).Count;
+        var seen = new HashSet<string>(maxValues, StringComparer.Ordinal);
+        var previous = DateTimeOffset.MinValue;
+        foreach (var frame in r.Frames)
+        {
+            if (frame is null || frame.CapturedAt < previous || frame.Values is null ||
+                frame.Values.Count < ObdMode01.Pids.Count || frame.Values.Count > maxValues)
+                throw new InvalidDataException("Ungültiger Messrahmen.");
+            seen.Clear();
+            foreach (var value in frame.Values)
+            {
+                if (value is null || !seen.Add(value.Id))
+                    throw new InvalidDataException("Ungültiger Messrahmen.");
+                if (value.ReceivedUtc is { } time && (time.Offset != TimeSpan.Zero || time < previous ||
+                    time > frame.CapturedAt || value.Value == null || r.Source != ElmLive.Source))
+                    throw new InvalidDataException("Antwortzeit passt nicht zur Quelle oder zum Messrahmen.");
+                var pid = ObdMode01.Find(value.Id);
+                if (pid is null || pid.Unit != value.Unit || pid.Label != value.Label ||
+                    value.Value is double number && !double.IsFinite(number) || !ValidQuality(r.Source, value))
+                    throw new InvalidDataException("Ungültige Messwertqualität oder Quelle.");
+            }
+            previous = frame.CapturedAt;
+            foreach (var required in ObdMode01.Pids)
+                if (!seen.Contains(required.Key)) throw new InvalidDataException("Ungültiger Messrahmen.");
+        }
     }
+
+    private static bool ValidQuality(string source, Measurement value) => source switch
+    {
+        "simulation" => value is { Quality: "synthetic", Value: not null },
+        ExternalMeasurements.Source => value.Raw is null && value is
+            { Quality: "external-unverified", Value: not null } or { Quality: "external-missing", Value: null },
+        _ => value is { Quality: "ok", Value: not null } or
+            { Quality: "unsupported" or "no-response" or "invalid-response", Value: null }
+    };
+    public static void SaveNew(TelemetryRecording recording, string path)
+    {
+        Validate(recording);
+        DiagnosticDossier.SaveNewText(path, ReportJson.Serialize(recording));
+    }
+
+    public static void ExportCsv(TelemetryRecording recording, string path)
+    {
+        Validate(recording);
+        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var writer = new StreamWriter(file, new UTF8Encoding(true));
+        writer.WriteLine("source;timestamp;id;unit;value;quality;receivedUtc");
+        foreach (var frame in recording.Frames)
+            foreach (var value in frame.Values)
+                writer.WriteLine(string.Join(';', recording.Source, frame.CapturedAt.ToString("O"), value.Id, value.Unit,
+                    value.Value?.ToString(CultureInfo.InvariantCulture) ?? "", value.Quality, value.ReceivedUtc?.ToString("O") ?? ""));
+    }
+
     public static void Save(TelemetryRecording r,string path){Validate(r);File.WriteAllText(path,ReportJson.Serialize(r));}
     public static void Csv(TelemetryRecording r,string path)
     {

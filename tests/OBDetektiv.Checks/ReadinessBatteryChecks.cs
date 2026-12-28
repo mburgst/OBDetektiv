@@ -13,6 +13,10 @@ internal static class ReadinessBatteryChecks
         check(mil.Level == FindingLevel.Abnormal && mil.Inspection.Contains("Motorkontrollleuchte ist an"), "Warning lamp fails the pre-check");
         var none = ReadinessGuide.Build(ElmDataLab.Run("diesel").Result.Data! with { Readiness = null });
         check(none.Level == FindingLevel.NotAssessable, "No readiness, no verdict");
+        check(cleared.Open.All(o => cleared.Text.Contains($"{o.Monitor}: {o.Condition}")) &&
+            cleared.DrivePlan.Select((step, index) => $"{index + 1}. {step}").All(cleared.Text.Contains) &&
+            !none.Text.Contains("Fahrprogramm") && none.Text.Contains(none.Inspection),
+            "Only known incomplete monitors produce a numbered plan and specific conditions");
         var petrol = ElmDataLab.Run("diesel").Result.Data!;
         var evap = petrol with { Readiness = petrol.Readiness! with { IgnitionType = "spark", Monitors = [new("evap", "Tankentlüftung", true, true, "incomplete"), new("catalyst", "Katalysator", true, true, "incomplete")] } };
         var pg = ReadinessGuide.Build(evap);

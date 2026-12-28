@@ -23,14 +23,7 @@ public static class FreezeFrameStory
         double? V(string key) => s.FreezeFrame.FirstOrDefault(v => v.Key == key)?.Value;
         double? coolant = V("coolant"), rpm = V("rpm"), speed = V("speed"), load = V("load"), stft = V("stft1"), ltft = V("ltft1"), map = V("map"), iat = V("iat");
 
-        var temp = coolant switch
-        {
-            null => EngineTemperatureState.Unknown,
-            < 60 => EngineTemperatureState.Cold,
-            < 80 => EngineTemperatureState.WarmingUp,
-            <= 105 => EngineTemperatureState.Warm,
-            _ => EngineTemperatureState.Hot
-        };
+        var temp = OperatingConditions.Temperature(coolant);
         var op = Operation(rpm, speed, load);
 
         var situation = new List<string>();
@@ -104,13 +97,7 @@ public static class FreezeFrameStory
         if (rpm is null && speed is null) return OperatingState.Unknown;
         if (rpm is 0) return OperatingState.Standstill;
         if (speed is null or < 3) return rpm is not null ? OperatingState.Idle : OperatingState.Unknown;
-        return load switch
-        {
-            null => OperatingState.PartLoad,
-            < 30 => OperatingState.LowLoad,
-            < 70 => OperatingState.PartLoad,
-            _ => OperatingState.HighLoad
-        };
+        return load is { } value ? OperatingConditions.LoadBand(value) : OperatingState.PartLoad;
     }
 
     private static IEnumerable<string> ReproduceParts(EngineTemperatureState t, OperatingState o, double? speed)

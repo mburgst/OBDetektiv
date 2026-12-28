@@ -3,7 +3,7 @@ namespace OBDetektiv.Core;
 public record MeasurementMarker(int Frame,string Label);
 public record MeasurementSelection(int First,int Last,int CursorA,int CursorB,
     IReadOnlyList<string> Metrics,double? ManualReference=null,IReadOnlyList<MeasurementMarker>? Markers=null);
-public record CursorReading(int Frame,DateTimeOffset CapturedAt,double? Value,string Quality);
+public record CursorReading(int Frame,DateTimeOffset CapturedAt,double? Value,string Quality,DateTimeOffset? ReceivedUtc = null);
 public record MeasurementTrack(string Id,string Label,string Unit,SeriesStatistics Statistics,
     CursorReading A,CursorReading B,double? Delta,double? ManualReference,double? ReferenceDeviationA,double? ReferenceDeviationB);
 public record MeasurementReview(string Schema,string Source,int TotalFrames,int First,int Last,
@@ -63,7 +63,7 @@ public static class MeasurementWorkbench
         if(markers.Length>MaxMarkers||markers.Any(m=>m is null||m.Frame<0||m.Frame>=n||string.IsNullOrWhiteSpace(m.Label)||m.Label.Length>100||m.Label.Any(char.IsControl)))
             throw new InvalidDataException("Ungültige Ereignismarkierung.");
         var window=recording.Frames.Skip(selection.First).Take(selection.Last-selection.First+1).ToArray();
-        CursorReading Read(int i,string id){var frame=recording.Frames[i];var v=frame.Values.Single(v=>v.Id==id);return new(i,frame.CapturedAt,v.Value,v.Quality);}
+        CursorReading Read(int i,string id){var frame=recording.Frames[i];var v=frame.Values.Single(v=>v.Id==id);return new(i,frame.CapturedAt,v.Value,v.Quality,v.ReceivedUtc);}
         var tracks=new List<MeasurementTrack>(selection.Metrics.Count);
         foreach(var id in selection.Metrics)
         {

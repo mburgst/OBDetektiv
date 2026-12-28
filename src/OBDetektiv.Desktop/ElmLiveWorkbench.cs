@@ -111,6 +111,7 @@ public sealed partial class MainViewModel
         var selected = SelectedElmPort!;
         var plan = CurrentElmLivePlan;
         bool drive = _elmLiveDrive;
+        PrepareVisit(VisitOrigin.Experimental);
         ResetElmSelection(); // Each live attempt consumes binding and consent.
         NotifyElmLive();
         BeginHardware();
@@ -124,7 +125,7 @@ public sealed partial class MainViewModel
             if (!OperatingSystem.IsWindows() || arch == null)
                 throw new IOException("Windows-Worker fehlt. Bitte das vollständige Windows-Paket verwenden.");
             var path = Path.Combine(WorkerRoot, "probe-" + arch, "OBDetektiv.Cli.exe");
-            await WorkerCompatibility.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true, requireElmLiveExtended: plan.Extended);
+            await _worker.CheckAsync(path, arch, HardwareToken, requireElm: true, requireElmLive: true, requireElmLiveExtended: plan.Extended);
             string[] request = ["_elm-live-worker", selected.Port, "--internal-worker", selected.Binding,
                 plan.Samples.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 plan.IntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -147,8 +148,9 @@ public sealed partial class MainViewModel
         finally { EndHardware(); NotifyElmLive(); }
     }
 
-    private void ShowElmLive(ElmLiveResult result, string? label)
+    private void ShowElmLive(ElmLiveResult result, string? label, IReadOnlyList<string>? scenarioCodes = null)
     {
+        if (label != null) PrepareVisit(VisitOrigin.Example);
         _elmLiveResult = result;
         Notify(nameof(ElmLiveSupport));
         string volts = result.SecondVoltage is { } v ? $" Versorgung {SupplyReplay.Voltage(v)}." : "";
@@ -156,6 +158,7 @@ public sealed partial class MainViewModel
         {
             _timer.Stop();
             _recording = recording;
+            ActiveVisit.ScenarioCodes = scenarioCodes;
             _replaying = false;
             UpdateTelemetry();
             TelemetryStatus = label ?? $"Live-Messung über ELM327 · {recording.Frames.Count} Messungen · Fahrzeugidentität nicht geprüft.";

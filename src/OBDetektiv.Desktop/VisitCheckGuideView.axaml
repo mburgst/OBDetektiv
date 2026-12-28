@@ -1,0 +1,154 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:OBDetektiv.Core"
+             xmlns:local="using:OBDetektiv.Desktop"
+             x:Class="OBDetektiv.Desktop.VisitCheckGuideView" x:DataType="local:VisitCheckGuide" x:CompileBindings="True">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="core:MeasurementControl" x:DataType="core:MeasurementControl">
+      <Border Padding="10" Background="#2048B9B0" CornerRadius="6">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Kontrollmessung empfohlen" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Instruction}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <StackPanel Spacing="10">
+    <Expander Header="{Binding ProfileSummary}" IsVisible="{Binding HasProfile}" HorizontalAlignment="Stretch">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding ProfileDetails}" TextWrapping="Wrap"/>
+        <TextBlock Text="Bei gleichem Nutzen haben Belege unter 30 Tagen Vorrang vor 30 bis 89 Tage alten Belegen. Innerhalb dieser Gruppen zählen wiederholte Messungen stärker. Lückenhafte oder ältere Belege geben keinen Vorrang. Deine Auswahl und dein Zeitlimit gelten weiterhin."
+                   Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Expander>
+    <Border IsVisible="{Binding HasCounterchecks}" Padding="12" Background="#20E9A43A" CornerRadius="6">
+      <StackPanel Spacing="6">
+        <Expander Header="{Binding SettingsSummary}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="6">
+            <WrapPanel>
+              <TextBlock Text="Zeit je Gegenprobe" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <ComboBox ItemsSource="{Binding Settings.Limits}" SelectedItem="{Binding Settings.Limit, Mode=TwoWay}"
+                        AutomationProperties.Name="Zeit je Gegenprobe" MinWidth="155"/>
+            </WrapPanel>
+            <TextBlock Text="Geschätzte Prüfzeit mit vorhandenen Daten. Fahrt und Wartezeit kommen gegebenenfalls hinzu."
+                       TextWrapping="Wrap" Classes="muted"/>
+            <TextBlock Text="Welche Messquellen darf der Prüfplan berücksichtigen?" FontWeight="SemiBold"/>
+            <ItemsControl ItemsSource="{Binding Settings.Sources}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:CountercheckSourceChoice">
+                  <CheckBox Content="{Binding Label}" IsChecked="{Binding Available, Mode=TwoWay}" Margin="0,0,18,0"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding Settings.Scope}" Classes="muted" TextWrapping="Wrap"/>
+            <Button Content="Standardwerte wiederherstellen" Command="{Binding Settings.ResetCommand}"/>
+          </StackPanel>
+        </Expander>
+        <StackPanel IsVisible="{Binding Settings.HasError}" Spacing="6">
+          <TextBlock Text="{Binding Settings.Error}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+          <Button Content="Speichern erneut versuchen" Command="{Binding Settings.RetryCommand}"/>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Text="{Binding CountercheckHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="1" Text="{Binding CountercheckPosition}" Classes="muted"/>
+        </Grid>
+        <ContentControl Content="{Binding Countercheck}" HorizontalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="core:ManeuverCountercheck">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Step}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <TextBlock Text="{Binding Effort}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap" Classes="muted"/>
+        <ContentControl Content="{Binding CountercheckControl}" HorizontalContentAlignment="Stretch"/>
+        <WrapPanel>
+          <Button Content="Gegenprobe öffnen" Command="{Binding CountercheckCommand}" CommandParameter="open"
+                  IsEnabled="{Binding CanOpenCountercheck}" Margin="0,0,8,0"/>
+          <Button Content="Weitere Gegenprobe" Command="{Binding CountercheckCommand}" CommandParameter="next"
+                  IsVisible="{Binding HasOtherCounterchecks}" Margin="0,0,8,0"/>
+          <Button Content="Zur Empfehlung" Command="{Binding CountercheckCommand}" CommandParameter="recommended"
+                  IsVisible="{Binding BrowsingAlternatives}"/>
+        </WrapPanel>
+        <TextBlock Text="Schließe zunächst die laufende Eingabe ab oder leere den Entwurf." Classes="muted"
+                   IsVisible="{Binding !CanOpenCountercheck}" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+    <Border Padding="14" Background="#2453CDBB" CornerRadius="6">
+      <StackPanel Spacing="7">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
+          <ProgressBar Grid.Column="1" Height="6" VerticalAlignment="Center"
+                       Maximum="{Binding Plan.Total}" Value="{Binding Plan.Completed.Count}"
+                       AutomationProperties.Name="Erfasste Prüfergebnisse"/>
+        </Grid>
+        <TextBlock Text="{Binding Recommendation.Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Recommendation.Step}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Recommendation.Reason}" TextWrapping="Wrap" Classes="muted"/>
+        <StackPanel IsVisible="{Binding HasStep}" Spacing="5">
+          <TextBlock Text="So ordnest du das Ergebnis ein" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding Interpretation}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <StackPanel IsVisible="{Binding Reviewing}" Spacing="5">
+      <TextBlock Text="{Binding Effort}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap"/>
+      <TextBlock Text="Du prüfst ein vorhandenes Ergebnis. Erst beim Aktualisieren ersetzt du es und die zugehörige Notiz."
+                 TextWrapping="Wrap" Classes="muted"/>
+      <Button Content="Ohne Änderung zurück zum Prüfplan" Command="{Binding CountercheckCommand}"
+              CommandParameter="return" IsEnabled="{Binding CanNavigate}"/>
+    </StackPanel>
+    <StackPanel IsVisible="{Binding HasStep}" Spacing="7">
+      <Border IsVisible="{Binding HasSuggestion}" Padding="12" Background="#187D9BCD" CornerRadius="6">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding SuggestionLabel}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SuggestionReason}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding SuggestionEvidence}" Classes="muted" TextWrapping="Wrap"/>
+          <WrapPanel>
+            <Button Content="Vorschlag übernehmen" Command="{Binding UseSuggestionCommand}" IsEnabled="{Binding CanUseSuggestion}" Margin="0,0,10,0"/>
+            <TextBlock Text="{Binding SuggestionHint}" Classes="muted"
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <StackPanel IsVisible="{Binding HasFurtherCheck}" Spacing="3">
+        <TextBlock Text="Weitere Gegenprobe" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding FurtherCheck}" TextWrapping="Wrap"/>
+      </StackPanel>
+      <TextBlock Text="{Binding CaptureHistory}" IsVisible="{Binding HasCaptureHistory}" Classes="muted" TextWrapping="Wrap"/>
+      <ContentControl Content="{Binding CaptureControl}" HorizontalContentAlignment="Stretch"/>
+      <ContentControl Content="{Binding Capture}" IsVisible="{Binding HasCapture}" HorizontalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate><local:VisitMeasurementCaptureView/></DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <TextBlock Text="Dein Prüfergebnis · manuell, ungeprüft" FontWeight="SemiBold"/>
+      <TextBox Text="{Binding Note,Mode=TwoWay}" MaxLength="400" PlaceholderText="Optionale Notiz zu diesem Schritt"
+               AutomationProperties.Name="Notiz im Prüfplan"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <ComboBox ItemsSource="{Binding Answers}" SelectedItem="{Binding SelectedAnswer,Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" PlaceholderText="Ergebnis auswählen"
+                  AutomationProperties.Name="Ergebnis im Prüfplan"/>
+        <Button Grid.Column="1" Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}"
+                IsEnabled="{Binding CanSubmit}" Classes="stepbtn"/>
+      </Grid>
+    </StackPanel>
+    <StackPanel IsVisible="{Binding HasPreview}" Spacing="4">
+      <TextBlock Text="Danach · vorläufige Reihenfolge" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel IsVisible="{Binding HasResults}" Spacing="4">
+      <TextBlock Text="Bisherige Ergebnisse · manuell, ungeprüft" FontWeight="SemiBold"/>
+      <TextBlock Text="{Binding Results}" TextWrapping="Wrap"/>
+      <TextBlock Text="Zum Korrigieren oder Zurücksetzen zurück zur Ursachenliste." TextWrapping="Wrap" Classes="muted"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
