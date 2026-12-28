@@ -8,7 +8,7 @@ public sealed record ElmDataTrial(string Scenario, ElmDataResult Result, string[
 // planner, decoder and supervisor; they describe no real vehicle.
 public static class ElmDataLab
 {
-    private sealed record Scenario(string Id, string Description, string Expected);
+    internal sealed record Scenario(string Id, string Description, string Expected);
     private static readonly Scenario[] Cases = [
         new("diesel", "Diesel ohne Fehler: alle Prüfungen fertig, Bordprüfungen bestanden, Kennungen lesbar", "ok"),
         new("recently-cleared", "Fehlerspeicher vor 12 km gelöscht, Prüfungen unvollständig", "ok"),
@@ -23,19 +23,26 @@ public static class ElmDataLab
 
     public static IEnumerable<(string Id, string Description)> Scenarios => Cases.Select(c => (c.Id, c.Description));
 
+    internal static Scenario FindScenario(string name) => Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter Fahrzeugdaten-Test.");
+
     public static ElmDataTrial Run(string name)
     {
-        var scenario = Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter Fahrzeugdaten-Test.");
+        var scenario = FindScenario(name);
         var link = new Link(scenario.Id);
         var trace = ElmVehicleData.Run(link, "DEMO", true);
         var result = ElmVehicleData.Review(trace, true);
-        bool passed = link.Closed == 1 && result.State == scenario.Expected &&
-            link.Commands.Where(c => !c.StartsWith("AT", StringComparison.Ordinal)).All(c => c == "0100" || ElmVehicleData.Allowed(c)) &&
-            !link.Commands.Contains("0902") && (result.Data == null || result.Data.Source == ElmVehicleData.SimulationSource);
+        var passed = Matches(scenario, result, link.Commands, link.Closed);
         return new(name, result, link.Commands.ToArray(), passed);
     }
 
-    private static string Bitmap(byte page, params int[] ids)
+    internal static bool Matches(Scenario scenario, ElmDataResult result, IReadOnlyList<string> commands, int closed)
+    {
+        return closed == 1 && result.State == scenario.Expected &&
+            commands.Where(c => !c.StartsWith("AT", StringComparison.Ordinal)).All(c => c == "0100" || ElmVehicleData.Allowed(c)) &&
+            !commands.Contains("0902") && (result.Data == null || result.Data.Source == ElmVehicleData.SimulationSource);
+    }
+
+    internal static string Bitmap(byte page, params int[] ids)
     {
         var b = new byte[4];
         foreach (var id in ids) if (id > page && id <= page + 32) b[(id - page - 1) / 8] |= (byte)(0x80 >> ((id - page - 1) % 8));
@@ -57,7 +64,7 @@ public static class ElmDataLab
 
     private static string Ascii(string s, int len) => Convert.ToHexString(Encoding.ASCII.GetBytes(s.PadRight(len, '\0')[..len]));
 
-    private sealed class Link(string id) : IElmDataLink
+    internal sealed class Link(string id) : IElmDataLink
     {
         private Queue<byte> _bytes = new();
         public List<string> Commands { get; } = [];
@@ -87,7 +94,7 @@ public static class ElmDataLab
             if (response.Length > 0) _bytes = new Queue<byte>(Encoding.ASCII.GetBytes(command + "\r\n" + response + "\r\r>"));
         }
 
-        private string? Answer(string c)
+        internal string? Answer(string c)
         {
             bool minimal = id == "minimal";
             int[] p0 = minimal ? [0x01, 0x04, 0x05, 0x0C, 0x0D, 0x0F] : [0x01, 0x02, 0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x1C, 0x1F, 0x20];

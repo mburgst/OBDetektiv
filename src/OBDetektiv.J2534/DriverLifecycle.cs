@@ -51,6 +51,12 @@ public static class VirtualLifecycleLab
     public static LifecycleResult Run(string id)
     {
         var c=Cases.SingleOrDefault(x=>x.Id==id)??throw new ArgumentException("Unbekanntes Lifecycle-Szenario.");
+        return Rehearse(c);
+    }
+
+    internal static LifecycleResult Rehearse(LifecycleCase c)
+    {
+        string id=c.Id;
         var stages=new List<string>();var fail=id.Split('+');int errors=0;
         void Step(string name){stages.Add(name);if(fail.Contains(name))throw new IOException(name);}
         try{_ = DriverLifecycle.Run(()=>{Step("open");return 0u;},_=>Step("close"),_=>Step("voltage"),_=>{Step("connect");return 0u;},_=>Step("disconnect"),_=>Step("filter"),_=>{Step("exchange");return true;});}

@@ -18,12 +18,16 @@ public sealed record Tp20AbiResult(string Address,string Scenario,string Archite
 // No DLL discovery, vendor symbols, serial interface or native library loading.
 public static class Tp20NativeLab
 {
-    private sealed class Fixture(string address,string scenario)
+    internal sealed class Fixture(string address,string scenario)
     {
         internal readonly Tp20Frame[] Frames=Gd101Tp20Lab.LongSample(address).Frames;
         internal readonly List<string> Calls=[];
         internal int Index,Time,Sent,Received,VoltageCount,FilterCount,ActiveId;
         internal bool Is(string fault)=>scenario==fault;
+        internal void RequireComplete()
+        {
+            if (Index!=Frames.Length || ActiveId!=0) throw new IOException("incomplete-fixture");
+        }
         internal int Step(string step)
         {
             Calls.Add(step);
@@ -51,24 +55,33 @@ public static class Tp20NativeLab
             "filter" or "switch" or "stop-filter" or "write" or "write-count" or "read" or "read-count" or
             "timeout" or "late" or "wrong-id" or "echo" or "iso" or "setup" or "sequence" or "ack" or "cleanup"))
             throw new ArgumentException("Unbekannter TP-ABI-Testfall.");
-        if (current!=null) throw new InvalidOperationException("Verschachtelter Test.");
+
         var f=new Fixture(address,scenario);
         var session=new Tp20CanSession(Functions,()=>f.Time);
         Tp20Observation? observation=null;
         string[] errors=[];
-        current=f;
-        try
+        WithFixture(f, () =>
         {
-            var capture=session.Rehearse(address);
-            if (f.Index!=f.Frames.Length || f.ActiveId!=0) throw new IOException("incomplete-fixture");
-            observation=Tp20Observation.Inspect(capture);
-        }
-        catch (IOException ex) { errors=[ex.Message]; }
-        catch (AggregateException ex) { errors=ex.Flatten().InnerExceptions.Select(e=>e.Message).ToArray(); }
-        finally { current=null; }
+            try
+            {
+                var capture=session.Rehearse(address);
+                f.RequireComplete();
+                observation=Tp20Observation.Inspect(capture);
+            }
+            catch (IOException ex) { errors=[ex.Message]; }
+            catch (AggregateException ex) { errors=ex.Flatten().InnerExceptions.Select(e=>e.Message).ToArray(); }
+        });
         frames=session.RecordedFrames;
         return new(address,scenario,RuntimeInformation.ProcessArchitecture.ToString(),Marshal.SizeOf<Msg>(),
             f.Calls.ToArray(),session.Supply.ToArray(),f.Sent,f.Received,session.Closed,errors,observation);
+    }
+
+    internal static void WithFixture(Fixture fixture, Action operation)
+    {
+        if (current!=null) throw new InvalidOperationException("Verschachtelter Test.");
+        current=fixture;
+        try { operation(); }
+        finally { current=null; }
     }
 
     // Only blittable callback arguments. Inspect byte offsets independently from the managed Msg layout.

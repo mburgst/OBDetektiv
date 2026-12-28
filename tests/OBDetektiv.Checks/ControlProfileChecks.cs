@@ -64,6 +64,7 @@ internal static class ControlProfileChecks
         Add(Pair(100));
         var old = Save(Review(head), "measurement");
         var pair = Plan(old).CaptureFor("measurement")!;
+        ControlBoundaryChecks.Verify(pair, head, now, check);
         check(pair.PressureControl && ManeuverCaptureReview.Manual(pair, "100", "100", "Test").Reassessment == null,
             "An unverified manual pair cannot confirm acquisition");
         foreach (var invalid in new[] { Pair(1, null), Pair(1, 1), Pair(1, moving: true), Pair(-1), Pair(91),
@@ -74,6 +75,12 @@ internal static class ControlProfileChecks
             { Complete: true, Reassessment: null } mixedPair && mixedPair.Summary.Contains("Lücken"),
             "A valid pair embedded in intermittent readings cannot certify the source");
         var valid = Pair(5);
+        try
+        {
+            store.SetManeuverCheck(head.Id, profile, false, old.ReviewId!, index + 1, "measurement", null, control: valid);
+            check(false, "Cannot clear a decision and add a control simultaneously");
+        }
+        catch (InvalidDataException) { check(true, "Reset refuses an attached control"); }
         var preview = ManeuverCaptureReview.Inspect(old, index + 1, valid, "measurement");
         check(preview is { Reassessment: { Before: MeasurementReliability.Unknown, After: MeasurementReliability.Single }, Suggestion.Source: "recording-capture" } &&
             HistoryBackup.Verify(store.DatabasePath).SchemaVersion == 5 && Review(head).ReviewId == old.ReviewId,
@@ -97,6 +104,9 @@ internal static class ControlProfileChecks
         check(HistoryBackup.Copy(store.DatabasePath, copy).SchemaVersion == 7 &&
             new HistoryStore(copy).ReviewVisitManeuvers(head.Id, profile).DetectedSources!.Any(s => s.FromControl),
             "The validated schema 7 backup includes profile controls");
+        ControlBoundaryChecks.DamagedCopy(copy, head, check);
+        check(!ProfileMeasurements.HasGap(new(now, now, 1, now, ["map", "baro"], true), rows[0].Recording!.Value),
+            "An unrequested pressure channel is not a failed control");
 
         Add(Series(1, now.AddDays(-8)));
         Add(Series(1, now.AddDays(-6), gap: true));
@@ -120,5 +130,13 @@ internal static class ControlProfileChecks
         check(Conditions() is { Preferred: false, Reliability: MeasurementReliability.Inconsistent } &&
             Plan(Review(head)).CaptureFor("conditions")!.Control?.ChannelIds is ["baro"],
             "A later failure reopens the exact control even after recovery");
+        var pending = Plan(Review(head)).CaptureFor("conditions")!;
+        var gap = Conditions().LastGap!.Value;
+        var evidence = new ControlEvidence(gap, gap, 1, gap, pending.Channels.Select(c => c.Id).ToArray(), false);
+        check(Review(head).Findings[index].Measurements!.Preview(pending, evidence) == null,
+            "The exact time of a failed channel cannot be its own recovery");
+        Add(Series(0, now.AddDays(-1), gap: true));
+        check(Conditions().LastGap > gap && Conditions().Reliability == MeasurementReliability.Inconsistent,
+            "The latest of two failures remains decisive independent of input order");
     }
 }

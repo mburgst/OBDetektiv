@@ -246,6 +246,11 @@ internal static partial class OfflineWorkflows
         Run(vm.ElmSimulateCommand);
         Click("OpenElm", Export("SaveElm"));
         check(vm.HasElmArchive, "dialog-elm-archive", vm.ElmArchiveStatus);
+        var archivePath = vm.ElmArchivePath;
+        var archiveStatus = vm.ElmArchiveStatus;
+        Click("OpenElm");
+        check(vm.HasElmArchive && vm.ElmArchivePath == archivePath && vm.ElmArchiveStatus == archiveStatus,
+            "cancel-keeps-elm-archive", vm.ElmArchiveStatus);
         Export("SaveElmSheet", "html");
         NonLocal("SaveElm",()=>vm.ElmFileStatus);
         NonLocal("SaveElmSheet",()=>vm.ElmArchiveStatus);
@@ -428,13 +433,20 @@ internal static partial class OfflineWorkflows
         try
         {
             void Invoke(Control view, string handler, string? tag, params string[] files)
+                => InvokeThen(view, handler, tag, files, null);
+            void InvokeThen(Control view, string handler, string? tag, string[] files, Action? afterClick)
             {
                 if (host.Content != view) host.Content = view;
                 SmokeApp.Picker.Select(files);
                 var method = view.GetType().GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)
                     ?? throw new MissingMethodException(handler);
                 var action = method.CreateDelegate<EventHandler<RoutedEventArgs>>(view);
-                Dispatch(() => action(new Button { Tag = tag }, new RoutedEventArgs(Button.ClickEvent)));
+                Dispatch(() =>
+                {
+                    action(new Button { Tag = tag, Content = tag }, new RoutedEventArgs(Button.ClickEvent));
+                    // The picker completes inline. Model an edit before the UI processes the save result.
+                    afterClick?.Invoke();
+                });
                 SmokeApp.Picker.Select();
             }
             void Sheet(Control view, string handler)
@@ -457,6 +469,8 @@ internal static partial class OfflineWorkflows
             var log = new StandSessionView();
             Invoke(log,"PickLogFile","supply",TestPicker.NonLocalItem);
             check(!vm.HasLogDraft && vm.LogStatus.Contains("Lokale Datei"),"reject-unmapped-log",vm.LogStatus);
+            Invoke(log,"PickLogFile",null);
+            check(!vm.HasLogDraft && !vm.LogConfirmed, "cancel-untitled-log-dialog", vm.LogStatus);
             Invoke(log,"PickLogFile","supply");
             Invoke(log,"PickLogFile","supply",voltage);
             Invoke(log,"PickLogFile","gra",voltage);
@@ -489,12 +503,28 @@ internal static partial class OfflineWorkflows
             vm.LogNote="synthetic note";
             Run(vm.LogPreviewCommand);
             vm.LogConfirmed=true;
+            var previousLog = Path.Combine(dir, "previous-log.json");
+            InvokeThen(log, "SaveLog", null, [previousLog], () =>
+            {
+                vm.LogName = "offline";
+                vm.LogNote = "next draft";
+                Run(vm.LogPreviewCommand);
+                vm.LogConfirmed = true;
+            });
+            check(StandSessions.Load(previousLog).Note == "synthetic note" && vm.LogConfirmed &&
+                vm.LogDraft?.Note == "next draft", "completed-log-save-keeps-new-draft", vm.LogStatus);
+            vm.LogNote="synthetic note";
+            Run(vm.LogPreviewCommand);
+            vm.LogConfirmed=true;
             var saved = Path.Combine(dir, "private-log.json");
             Invoke(log, "SaveLog", null, saved);
             check(vm.HasLogReview && !vm.LogConfirmed && StandSessions.Load(saved).Note == "synthetic note",
                 "stand-file-roundtrip", vm.LogStatus);
 
             var cycles = new GraMonitorView();
+            var previousSlots = (vm.CycleA, vm.CycleB);
+            Invoke(cycles, "PickCycle", null);
+            check((vm.CycleA, vm.CycleB) == previousSlots, "cancel-untagged-cycle", vm.CycleFileStatus);
             Invoke(cycles,"PickCycle","B",TestPicker.NonLocalItem);
             check(vm.CycleFileStatus.Contains("Lokale Datei"),"reject-unmapped-cycle",vm.CycleFileStatus);
             Invoke(cycles,"PickSeries",null,TestPicker.NonLocalItem);
@@ -566,6 +596,16 @@ internal static partial class OfflineWorkflows
             try { Invoke(cycles, "SaveCycle", null, detachedPath); }
             finally { cycles.DataContext = vm; }
             check(!File.Exists(detachedPath) && vm.ConfirmCycle, "detached-cycle-keeps-approval-in-original-model",vm.CycleFileStatus);
+            var previousCycle = Path.Combine(dir, "previous-cycle.json");
+            InvokeThen(cycles, "SaveCycle", null, [previousCycle], () =>
+            {
+                vm.CycleVoltage = "12.4";
+                vm.ConfirmCycle = true;
+            });
+            check(vm.ConfirmCycle && vm.CycleVoltage == "12.4" && GraCycles.Load(previousCycle).Context.SupplyVolts == 12.5m,
+                "completed-cycle-save-keeps-new-approval", vm.CycleFileStatus);
+            vm.CycleVoltage = "12,5";
+            vm.ConfirmCycle = true;
             var target = Path.Combine(dir, "cycle.json");
             Invoke(cycles, "SaveCycle", null, target);
             check(!vm.ConfirmCycle && GraCycles.Load(target).Context.SupplyVolts == 12.5m,

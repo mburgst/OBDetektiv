@@ -12,7 +12,7 @@ public static class ElmFaultLab
     // Count is the position of the scripted reply. Sent is the expected number of commands
     // (default: Count when the reply stops the run, otherwise the full sequence).
     // Pending/Permanent are the expected states of 07 and 0A ("-" = not sent).
-    private sealed record Scenario(string Id,string At,int Count,string Reply,string Expected,string[]? Codes=null,
+    internal sealed record Scenario(string Id,string At,int Count,string Reply,string Expected,string[]? Codes=null,
         int Sent=0,string Pending="ok",string Permanent="ok",string[]? PendingCodes=null);
     private static readonly Scenario[] Cases=[
         new("stored","03",15,"7E8 06 43 02 01 33 04 20 00","ok",["P0133","P0420"]),
@@ -59,12 +59,20 @@ public static class ElmFaultLab
     ];
 
     public static IEnumerable<string> Names=>Cases.Select(c=>c.Id);
+    internal static Scenario FindScenario(string name) => Cases.SingleOrDefault(x=>x.Id==name)??throw new ArgumentException("Unbekannter ELM-Fehlerspeichertest.");
+
     public static ElmFaultTrial Run(string name)
     {
-        var scenario=Cases.SingleOrDefault(x=>x.Id==name)??throw new ArgumentException("Unbekannter ELM-Fehlerspeichertest.");
+        var scenario = FindScenario(name);
         var link=new Link(scenario);
         var trace=ElmFaults.Run(link,"DEMO",true);
         var result=ElmFaults.Review(trace,true);
+        var passed = Matches(scenario, result, link.Commands, link.Closed);
+        return new(name,result,link.Commands.ToArray(),passed);
+    }
+
+    internal static bool Matches(Scenario scenario, ElmFaultResult result, IReadOnlyList<string> commands, int closed)
+    {
         int sent=scenario.Sent>0?scenario.Sent:scenario.Expected is "ok" or "close-failed"?Full:scenario.Count;
         var extra=result.Additional??[];
         bool Mode(string command,string expected,string[]? codes)
@@ -78,11 +86,10 @@ public static class ElmFaultLab
             sent<16?extra.Length==0:
             Mode("07",scenario.Pending,scenario.PendingCodes) &&
             Mode("0A",scenario.Permanent,scenario.Id=="permanent-codes"?["P0420"]:null);
-        bool passed=link.Closed==1 && link.Commands.SequenceEqual(Sequence.Split(' ').Take(sent)) &&
+        return closed==1 && commands.SequenceEqual(Sequence.Split(' ').Take(sent)) &&
             result.State==scenario.Expected && result.CapturedUtc==null && modes &&
             (scenario.Codes==null?result.Report==null:
                 result.Report is {Source:"simulation"} report && report.Codes.SequenceEqual(scenario.Codes));
-        return new(name,result,link.Commands.ToArray(),passed);
     }
 
     private sealed class Link(Scenario scenario):IElmFaultLink

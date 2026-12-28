@@ -22,6 +22,39 @@ internal static class Gd101SandboxChecks
             new("PassThruWriteMsgs","virtual-executable-target",0x26120),
             new("PassThruReadMsgs","virtual-executable-target",0x26030)];
         var match=legacy with {ProbeExports=new("read",probe),CanExports=new("read",can)};
+        var registration = new Driver(match.DriverId, "sample", "", "Registry32", "04.04",
+            match.RegisteredLibraryPath!, true, "x86");
+        var bound = Drivers.RequireProbeInspection(registration,match,match.Sha256,match.RegisteredLibraryPath);
+        Test(bound.Sha256==match.Sha256 && Drivers.RequiresVerifiedLoad(match,true) &&
+             Drivers.RequiresVerifiedLoad(legacy,false), "binding and loader policy for the two operations");
+        void Reject(Action operation, string reason)
+        {
+            try { operation(); Test(false, reason); }
+            catch (InvalidOperationException) { Test(true, reason); }
+        }
+        Reject(() => Drivers.RequiresVerifiedLoad(legacy,true), "four targets do not qualify a channel");
+        Reject(() => Drivers.RequireProbeInspection(registration,match,null,null), "hash and path required");
+        Reject(() => Drivers.RequireProbeInspection(registration,match,match.Sha256,null), "path required alongside hash");
+        Test(!DriverInspection.Summary(match with { CanExports=new("read",can[..5]) }).Contains("Roh-CAN"),
+            "partial CAN metadata is not described as six checks");
+
+        const int image = 0x100000;
+        var addresses = probe.Select(e=>(e.Name,e.Rva)).Concat(can.Select(e=>(e.Name,e.Rva)))
+            .ToDictionary(e=>e.Name,e=>(nint)(image+e.Rva!.Value));
+        foreach (bool channel in new[] {false,true})
+        {
+            var seen = new HashSet<nint>();
+            Gd101LoaderReview.VerifyTargets(image,channel,name=>addresses[name],seen.Add);
+            Test(seen.Count==(channel?10:4), "resolved exact unique targets " + channel);
+        }
+        foreach (string name in addresses.Keys)
+        {
+            foreach (nint? replacement in new nint?[]{null, addresses[name]+1})
+                Reject(() => Gd101LoaderReview.VerifyTargets(image,true,
+                    key=>key==name ? replacement : addresses[key], _=>true), "missing or displaced " + name);
+            Reject(() => Gd101LoaderReview.VerifyTargets(image,true,
+                key=>addresses[key], address=>address!=addresses[name]), "invalid target region " + name);
+        }
         var file=match with {Source="offline-driver-file",RegisteredLibraryPath=null,DriverId="",
             LoaderEvidence=null,MatchesProcess=false,Candidate=false,Api="unregistered"};
         var confirmed = match with { MatchesExpectedSha256 = true };
