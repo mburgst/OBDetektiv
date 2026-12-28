@@ -4,7 +4,7 @@ Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the fo
 
 ## Windows x64 startup
 
-After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
+After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
 
 Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal for initial layout and rendering. It restores Normal at the first application idle callback after loading, with a five-second timer as a fallback. It leaves other priority settings unchanged.
 
