@@ -5,6 +5,14 @@ internal static partial class OfflineWorkflows
 {
     private static void OfflinePresentationEdges(MainViewModel vm, string dir, Action<bool, string, string> check)
     {
+        var originalSummary = vm.DossierRecheckSummary;
+        Run(vm.DossierRefreshRecheckCommand);
+        check(!vm.DossierRecheckAvailable && vm.DossierRecheckSummary == originalSummary,
+            "refresh-without-baseline-is-inert", vm.DossierRecheckSummary);
+        vm.RouteTracePath = Path.Combine(dir, "no-route.json");
+        Run(vm.SaveRouteTraceCommand);
+        check(vm.RouteTraceStatus.Contains("Keine abgeschlossene") && !File.Exists(vm.RouteTracePath),
+            "no-route-trace-without-completed-request", vm.RouteTraceStatus);
         Run(vm.DismissVisitRecoveryCommand);
         check(!vm.ShowVisitRecovery, "dismiss-before-recovery-startup", vm.VisitRecoveryError);
         vm.Page = 0;

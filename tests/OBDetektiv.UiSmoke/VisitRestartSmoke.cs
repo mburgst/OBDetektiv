@@ -78,11 +78,7 @@ internal static class VisitRestartSmoke
         var store = new HistoryStore(HistoryStore.DefaultPath);
         if (!restart)
         {
-            var profile = store.AddVehicle("Demo", "Test", "Unknown", 2010, "Unknown");
-            var visit = new VisitSnapshot(Guid.NewGuid(), profile.Id, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
-                "Demo", "", "", "", "", null, "", null, null, null, null);
-            for (int i = 0; i < 3; i++)
-                store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), MeasurementCaptureChecks.Recording(i, true)) }, i);
+            var visit = CreateProfileSeries(store, out var profile);
             var report = store.ReviewVisitManeuvers(visit.Id, profile.Id);
             int number = report.Findings.Select(f => f.MetricId).ToList().IndexOf("map") + 1;
             foreach (var cause in new[] { "air-path", "measurement" })
@@ -124,7 +120,7 @@ internal static class VisitRestartSmoke
             Check(sources.All(b => b.IsChecked == (b.DataContext is CountercheckSourceChoice { Source: CountercheckSource.Pressure })) &&
                 guide.Plan.RecommendedCountercheckId == "measurement" && guide.Countercheck?.Priority == 1,
                 "the saved subset and recommendation are active on first display after restart");
-            CheckResourceConflicts(review, store, vm.HistoryVehicle!.Id, guide.Settings);
+            CheckResourceConflicts(Path.ChangeExtension(marker, "conflict.db"));
             return;
         }
 
@@ -139,9 +135,25 @@ internal static class VisitRestartSmoke
             "the new preferences update the recommendation before the immediate window close");
     }
 
-    private static void CheckResourceConflicts(VisitRecurrencesViewModel review, HistoryStore store,
-        string profile, VisitCountercheckSettings original)
+    private static VisitSnapshot CreateProfileSeries(HistoryStore store, out VehicleProfile profile)
     {
+        profile = store.AddVehicle("Demo", "Test", "Unknown", 2010, "Unknown");
+        var visit = new VisitSnapshot(Guid.NewGuid(), profile.Id, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
+            "Demo", "", "", "", "", null, "", null, null, null, null);
+        for (int i = 0; i < 3; i++)
+            store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), MeasurementCaptureChecks.Recording(i, true)) }, i);
+        return visit;
+    }
+
+    private static void CheckResourceConflicts(string database)
+    {
+        // The CLI subsequently verifies the original GUI selection. Conflicts use a separate database.
+        var store = new HistoryStore(database);
+        var visit = CreateProfileSeries(store, out var vehicle);
+        string profile = vehicle.Id;
+        var review = new VisitRecurrencesViewModel(store, store.LoadVisit(visit.Id, profile).Index);
+        WaitUntil(() => review.HasFindings, "isolated recurrence loaded");
+        var original = review.Guide!.Settings;
         // Another window changed the budget. Reload the current visit without waiting for the
         // intermediate profile query, which must not overwrite the latest view.
         store.SaveCountercheckResources(profile, new(12), original.Resources);
@@ -167,6 +179,7 @@ internal static class VisitRestartSmoke
         WaitUntil(() => review.SettingsSaved.IsCompleted, "retry after restoring expected settings");
         Check(!settings.HasError && settings.Resources == new CountercheckResources(),
             "a resolved conflict saves the pending reset");
+        review.Close();
     }
 
     private static void Create(MainViewModel vm, string marker)
@@ -816,6 +829,8 @@ internal static class VisitRestartSmoke
             // Simulate an out-of-date profile picker without changing the saved vehicle or its visit.
             var cached = (IList<VehicleProfile>)vm.HistoryVehicles;
             cached.Remove(profile);
+            Check(vm.VisitRecoveryDetails.Contains("Profil nicht verfügbar"),
+                "stale picker does not invent a vehicle name for the interrupted session");
             vm.RestoreVisitCommand.Execute(null);
             WaitUntil(() => !vm.VisitStorageBusy, "stale recovery profile");
             Check(vm.VisitRecoveryError.Contains("Fahrzeugprofil fehlt") && vm.HistoryVehicle == null &&

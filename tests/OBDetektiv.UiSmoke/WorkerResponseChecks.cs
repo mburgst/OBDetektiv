@@ -855,6 +855,9 @@ internal static partial class OfflineWorkflows
             check(!vm.LogConfirmed && !vm.HasLogDraft && vm.LogStatus.Contains("erneut prüfen"),
                 "changed-series-revokes-approval", vm.LogStatus);
             check(vm.LogSnapshotSummary.Contains("Kopie bleibt unverändert"),"clear-keeps-frozen-series",vm.LogSnapshotSummary);
+            var frozen = vm.LogSnapshotSummary;
+            Run(vm.ClearSupplyCommand);
+            check(!vm.HasLogDraft && vm.LogSnapshotSummary == frozen, "second-clear-preserves-frozen-series", vm.LogStatus);
             Run(vm.RemoveSeriesCommand);
             check(!vm.HasLogSnapshot && vm.LogSnapshotSummary=="","remove-frozen-series",vm.LogSnapshotSummary);
             int requests=SmokeApp.Picker.Requests;

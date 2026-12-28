@@ -72,6 +72,11 @@ internal static partial class OfflineWorkflows
         tick();
         check(!vm.HasLiveTiles && vm.MetricSummary=="Keine Messwerte", "tick-empty",vm.FrameCount);
         var initial = Telemetry.MakeDemo(1);
+        // A stored timestamp equal to the initial clock value is not a running schedule.
+        var historical = initial with { Frames = [initial.Frames[0] with { CapturedAt = DateTimeOffset.MinValue }] };
+        Telemetry.Validate(historical);
+        vm.ActiveVisit.Recording = historical;
+        check(!vm.SamplingInfo.Contains("Demo-Zielintervall"), "no-schedule-for-historical-frame", vm.SamplingInfo);
         vm.ActiveVisit.Recording = initial;
         tick();
         check(vm.CurrentRecording == initial, "queued-tick-without-schedule-is-inert", vm.FrameCount);
@@ -81,7 +86,7 @@ internal static partial class OfflineWorkflows
         try
         {
             var first = vm.VisibleFrames.Single().CapturedAt;
-            tick();
+            vm.AdvanceTelemetry(period - 1, TimeSpan.Zero);
             check(vm.VisibleFrames.Count == 1, "early-tick-cannot-duplicate-initial-frame", vm.FrameCount);
             Thread.Sleep(period * 2 + 20);
             tick();
@@ -102,6 +107,19 @@ internal static partial class OfflineWorkflows
             }
             finally { vm.LiveStopCommand.Execute(null); }
         }
+        vm.LiveStartCommand.Execute(null);
+        try
+        {
+            var start = vm.VisibleFrames.Single().CapturedAt;
+            vm.AdvanceTelemetry(86_400_000, TimeSpan.Zero);
+            check(vm.VisibleFrames.Count == 2 && vm.VisibleFrames[^1].CapturedAt == start.AddDays(1),
+                "one-day-delay-creates-only-one-sample", vm.FrameCount);
+            var prior = vm.CurrentRecording;
+            vm.AdvanceTelemetry(86_400_001, TimeSpan.Zero);
+            check(vm.CurrentRecording == prior && vm.TelemetryStatus.Contains("langer Unterbrechung"),
+                "beyond-one-day-stops-without-sampling", vm.TelemetryStatus);
+        }
+        finally { vm.LiveStopCommand.Execute(null); }
         var demo = Telemetry.MakeDemo(3);
         var t = demo.Frames[0].CapturedAt;
         Telemetry.SaveNew(demo with { Frames = demo.Frames.Select((f,i)=>f with

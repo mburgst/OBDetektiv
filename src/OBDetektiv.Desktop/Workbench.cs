@@ -91,11 +91,46 @@ public sealed partial class MainViewModel
         LiveReplayCommand=new ActionCommand(_=>{if(_recording is null)return;_timer.Stop();_captureClock.Stop();_timer.Interval=TimeSpan.FromSeconds(1);_replaying=true;_replayIndex=1;UpdateTelemetry();TelemetryStatus="Replay · Originalzeit (Anzeige aktualisiert mit 1 Hz).";_replayClock.Restart();_timer.Start();});
         ProbeCommand=new ActionCommand(async _=>await RunProbe());
     }
-    private void TickTelemetry(){
-        if(_recording is null){_timer.Stop();return;}
-        if(_replaying){var elapsed=_replayClock.Elapsed;var first=_recording.Frames[0].CapturedAt;while(_replayIndex<_recording.Frames.Count&&_recording.Frames[_replayIndex].CapturedAt-first<=elapsed)_replayIndex++;if(_replayIndex>=_recording.Frames.Count){_timer.Stop();_replayClock.Stop();TelemetryStatus="Replay abgeschlossen.";}}
-        else{if(_recording.Source!="simulation"||_recording.Frames.Count>=Telemetry.MaxFrames){_timer.Stop();_captureClock.Stop();TelemetryStatus="Aufzeichnung beendet (Limit erreicht).";return;}
-            var elapsed=_captureClock.ElapsedMilliseconds;if(elapsed>24*60*60*1000L){_timer.Stop();_captureClock.Stop();TelemetryStatus="Demo-Aufzeichnung nach langer Unterbrechung beendet.";return;}if(_captureSchedule is null||!_captureSchedule.TrySample(elapsed))return;var next=Telemetry.DemoFrame(elapsed/1000.0,_activeCold) with{CapturedAt=_captureStart.AddMilliseconds(elapsed)};_recording=_recording with{Frames=_recording.Frames.Append(next).ToArray()};Notify(nameof(SamplingInfo));}
+    private void TickTelemetry() => AdvanceTelemetry(_captureClock.ElapsedMilliseconds, _replayClock.Elapsed);
+
+    internal void AdvanceTelemetry(long captureElapsedMs, TimeSpan replayElapsed)
+    {
+        if (_recording is null) { _timer.Stop(); return; }
+        if (_replaying)
+        {
+            var first = _recording.Frames[0].CapturedAt;
+            while (_replayIndex < _recording.Frames.Count &&
+                _recording.Frames[_replayIndex].CapturedAt - first <= replayElapsed)
+                _replayIndex++;
+            if (_replayIndex >= _recording.Frames.Count)
+            {
+                _timer.Stop();
+                _replayClock.Stop();
+                TelemetryStatus = "Replay abgeschlossen.";
+            }
+        }
+        else
+        {
+            if (_recording.Source != "simulation" || _recording.Frames.Count >= Telemetry.MaxFrames)
+            {
+                _timer.Stop();
+                _captureClock.Stop();
+                TelemetryStatus = "Aufzeichnung beendet (Limit erreicht).";
+                return;
+            }
+            if (captureElapsedMs > TimeSpan.MillisecondsPerDay)
+            {
+                _timer.Stop();
+                _captureClock.Stop();
+                TelemetryStatus = "Demo-Aufzeichnung nach langer Unterbrechung beendet.";
+                return;
+            }
+            if (_captureSchedule is null || !_captureSchedule.TrySample(captureElapsedMs)) return;
+            var next = Telemetry.DemoFrame(captureElapsedMs / 1000.0, _activeCold) with
+            { CapturedAt = _captureStart.AddMilliseconds(captureElapsedMs) };
+            _recording = _recording with { Frames = _recording.Frames.Append(next).ToArray() };
+            Notify(nameof(SamplingInfo));
+        }
         UpdateTelemetry();
     }
     private void FileAction(Func<string> action){try{TelemetryStatus=action();}catch(Exception ex){TelemetryStatus="Fehler: "+ex.Message;}}

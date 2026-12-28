@@ -66,6 +66,15 @@ internal static class MeasurementCaptureChecks
             opened = review;
         }
         void NoSave(VisitCheckGuide _) => throw new Exception("Navigation cannot submit a decision");
+        var partialHistory = report with { DetectedSources = [], UnreadableProfileVersions = 2 };
+        var mapNumber = report.Findings.Select(f => f.MetricId).ToList().IndexOf("map") + 1;
+        var map = new VisitCheckGuide(partialHistory, mapNumber, NoSave, Navigate);
+        var rail = new VisitCheckGuide(partialHistory, number, NoSave, Navigate);
+        check(map.ProfileDetails!.Contains("unlesbare Speicherstände · 2") &&
+            map.CaptureHistory!.Contains("noch offen") && rail.CaptureHistory!.Contains("manuell bestätigen"),
+            "partial-profile-distinguishes-missing-channels-from-manual-evidence");
+        var done = new VisitCheckGuide(finished with { DetectedSources = [] }, 1, NoSave, Navigate);
+        check(!done.HasCaptureHistory && done.HasProfile, "no-history-prompt-without-an-open-capture");
         var guide = new VisitCheckGuide(finished, 1, NoSave, Navigate);
         var first = guide.Countercheck;
         guide.CountercheckCommand.Execute(null);
