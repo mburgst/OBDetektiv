@@ -60,7 +60,7 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
         Stage.Prepare => "1 von 3 · Messung vorbereiten",
         Stage.Enter => "2 von 3 · Gegenprobe erfassen",
         Stage.Review => "3 von 3 · Angaben prüfen",
-        _ => "Gezielte Messung vorgeschlagen"
+        _ => Plan.Control == null ? "Gezielte Messung vorgeschlagen" : "Messauftrag"
     };
     public string FirstLabel => Label(Plan.FirstLabel);
     public string SecondLabel => Label(Plan.SecondLabel);
@@ -112,7 +112,8 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
         try
         {
             if (await pick() is not { } path) return;
-            Show(await Task.Run(() => ManeuverCaptureReview.Inspect(_report, _number, Telemetry.Load(path), Plan.CauseId)));
+            Show(await Task.Run(() => ManeuverCaptureReview.InspectRecording(
+                _report, _report.Findings[_number - 1], Telemetry.Load(path), Plan)));
         }
         catch (Exception ex) { Message = "Messreihe nicht übernommen · " + ex.Message; }
         finally

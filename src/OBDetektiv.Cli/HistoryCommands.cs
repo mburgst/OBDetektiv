@@ -39,7 +39,7 @@ internal static class HistoryCommands
                 ManeuverCaptureReview.Manual(plan, args[next + 4], args[next + 5], args[next + 6]),
             _ => throw new ArgumentException(CaptureSyntax)
         };
-        return new { report.ReviewId, number, plan.CauseId, review };
+        return new { report.ReviewId, number, plan.CauseId, plan.Control, review };
     }
 
     private static object RecordCheck(HistoryStore store, List<string> args)

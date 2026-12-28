@@ -14,7 +14,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
 
     private ManeuverCaptureReview? _accepted;
     private bool _usingSuggestion;
-    private readonly RecurringManeuverFinding _finding;
+    private readonly ManeuverRecurrence _report;
+    private readonly int _number;
+    private RecurringManeuverFinding Finding => _report.Findings[_number - 1];
     private int _countercheckIndex;
     private readonly ManeuverCountercheck? _review;
 
@@ -22,8 +24,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         Action<VisitCheckGuide, ManeuverCountercheck?> navigate, ManeuverCountercheck? review = null,
         VisitCountercheckSettings? settings = null)
     {
-        _finding = report.Findings[number - 1];
-        Settings = settings ?? new(ApplyResources, _finding.Resources);
+        _report = report;
+        _number = number;
+        Settings = settings ?? new(ApplyResources, Finding.Resources);
         Plan = PlanFor(Settings.Resources);
         _review = review;
         if (report.DetectedSources is { } sources)
@@ -33,17 +36,11 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             ProfileDetails = string.Join("\n", examples.Prepend($"{VisitSnapshot.OriginText(report.Origin)} · {report.Source}"));
             if (report.UnreadableProfileVersions > 0)
                 ProfileDetails += $"\nÜbersprungene unlesbare Speicherstände · {report.UnreadableProfileVersions}";
-            if (review == null && Plan.Capture != null)
-                CaptureHistory = DescribeHistory(Plan.CaptureObservation, CountercheckEffort.Estimate(Plan.Capture).Source);
         }
-        if ((review == null ? Plan.Capture : review.Capture) is { } plan)
-        {
-            Capture = new(plan, report, number, ApplyObservation);
-            Capture.PropertyChanged += (_, _) => RefreshSuggestion();
-        }
-        Recommendation = review == null ? _finding.Recommendation
+        UpdateCapture();
+        Recommendation = review == null ? Finding.Recommendation
             : new(review.CauseId, review.Title, review.Step, review.Reason);
-        Current = _finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
+        Current = Finding.Hypotheses.SingleOrDefault(h => h.Id == Recommendation.CauseId);
         Note = Current?.Result?.Note ?? "";
         CountercheckCommand = new ActionCommand(action =>
         {
@@ -73,11 +70,12 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public VisitCountercheckSettings Settings { get; }
     public string SettingsSummary => Settings.Summary;
 
-    private ManeuverCheckPlan PlanFor(CountercheckResources resources) => (_finding with { Resources = resources }).Plan;
+    private ManeuverCheckPlan PlanFor(CountercheckResources resources) => (Finding with { Resources = resources }).Plan;
 
     internal void ApplyResources(CountercheckResources resources)
     {
         Plan = PlanFor(resources);
+        UpdateCapture();
         PropertyChanged?.Invoke(this, new(nameof(Plan)));
         PropertyChanged?.Invoke(this, new(nameof(SettingsSummary)));
         ShowCountercheck(0);
@@ -101,7 +99,8 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
     public string? ProfileSummary { get; }
     public string? ProfileDetails { get; }
     public bool HasProfile => ProfileSummary != null;
-    public string? CaptureHistory { get; }
+    public string? CaptureHistory => HasProfile && !Reviewing && Plan.Capture != null
+        ? DescribeHistory(Plan.CaptureObservation, CountercheckEffort.Estimate(Plan.Capture).Source) : null;
     public bool HasCaptureHistory => CaptureHistory != null;
 
     private static string Location(MeasurementObservation observation)
@@ -146,6 +145,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             return history.Length == 0 ? label : $"{label}\n{history}";
         }
     }
+    public MeasurementControl? CountercheckControl => Countercheck?.Capture?.Control;
     public string CountercheckPosition
     {
         get
@@ -173,6 +173,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         _countercheckIndex = index;
         PropertyChanged?.Invoke(this, new(nameof(Countercheck)));
         PropertyChanged?.Invoke(this, new(nameof(CountercheckHeading)));
+        PropertyChanged?.Invoke(this, new(nameof(CountercheckControl)));
         PropertyChanged?.Invoke(this, new(nameof(CountercheckPosition)));
         PropertyChanged?.Invoke(this, new(nameof(Benefit)));
         PropertyChanged?.Invoke(this, new(nameof(Effort)));
@@ -197,9 +198,9 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             if (Capture?.Reviewing == true) return Capture.FurtherCheck ?? "";
             if (Current != null && SelectedAnswer is { Outcome: var choice })
             {
-                if (choice == CheckOutcome.Inconclusive) return ManeuverCountercheck.StepFor(Current.Id, _finding.Label);
+                if (choice == CheckOutcome.Inconclusive) return ManeuverCountercheck.StepFor(Current.Id, Finding.Label);
                 if (Suggestion is { Outcome: not CheckOutcome.Inconclusive } proposed && choice != proposed.Outcome)
-                    return "Deine Auswahl widerspricht dem Messvorschlag. " + ManeuverCountercheck.StepFor(Current.Id, _finding.Label);
+                    return "Deine Auswahl widerspricht dem Messvorschlag. " + ManeuverCountercheck.StepFor(Current.Id, Finding.Label);
             }
             if (_accepted != null) return _accepted.FurtherCheck ?? "";
             return Reviewing ? "" : Plan.FurtherCheck ?? "";
@@ -218,8 +219,34 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         : "Aus den Aufnahmen abgeleitet. Vor dem Speichern prüfen.";
     public ICommand UseSuggestionCommand { get; }
     public ICommand SubmitCommand { get; }
-    public VisitMeasurementCapture? Capture { get; }
+    public VisitMeasurementCapture? Capture { get; private set; }
     public bool HasCapture => Capture != null;
+    public MeasurementControl? CaptureControl => _accepted == null && Capture?.Reviewing != true
+        ? Capture?.Plan.Control : null;
+
+    private void UpdateCapture()
+    {
+        // Changing the filters must not replace an in-progress acquisition.
+        var plan = Reviewing ? _review!.Capture : Plan.Capture;
+        if (Capture?.Active == true) return;
+        if ((Capture?.Plan.Kind, Capture?.Plan.Control?.Trigger) == (plan?.Kind, plan?.Control?.Trigger)) return;
+
+        if (Capture != null) Capture.PropertyChanged -= CaptureChanged;
+        Capture = plan == null ? null : new(plan, _report, _number, ApplyObservation);
+        if (Capture != null) Capture.PropertyChanged += CaptureChanged;
+        PropertyChanged?.Invoke(this, new(nameof(Capture)));
+        PropertyChanged?.Invoke(this, new(nameof(HasCapture)));
+        PropertyChanged?.Invoke(this, new(nameof(CaptureHistory)));
+        PropertyChanged?.Invoke(this, new(nameof(HasCaptureHistory)));
+        PropertyChanged?.Invoke(this, new(nameof(CaptureControl)));
+    }
+
+    private void CaptureChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        UpdateCapture();
+        RefreshSuggestion();
+    }
+
     public string Note
     {
         get;
@@ -257,6 +284,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new(nameof(CanOpenCountercheck)));
         PropertyChanged?.Invoke(this, new(nameof(CanNavigate)));
         PropertyChanged?.Invoke(this, new(nameof(HasSuggestion)));
+        PropertyChanged?.Invoke(this, new(nameof(CaptureControl)));
         RefreshFurtherCheck();
         PropertyChanged?.Invoke(this, new(nameof(Suggestion)));
         PropertyChanged?.Invoke(this, new(nameof(SuggestionLabel)));

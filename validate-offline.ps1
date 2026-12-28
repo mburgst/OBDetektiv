@@ -214,6 +214,27 @@ if ($pressure[0].assessment.level -ne 'abnormal' -or $pressure[0].assessment.thr
 Invoke-OfflineCheck 'visit-maneuver-zero' ($cli + $compareVisit + @('1','3','--maneuvers','0')) 1
 Invoke-OfflineCheck 'visit-maneuver-range' ($cli + $compareVisit + @('1','3','--maneuvers','2')) 1
 Invoke-OfflineCheck 'visit-maneuver-mode' ($cli + $compareVisit + @('1','3','--align','utc','--maneuvers')) 1
+# The complete historical comparison can request an optional control without changing the decision.
+$controlDb = Join-Path $visitRoot 'control.db'
+$controlProfile, $controlVisit, $controlNumber = Get-Content -LiteralPath (Join-Path $visitRoot 'control.ids')
+$controlList = $cli + @('history','visit-recurrences',$controlProfile,$controlVisit,$controlNumber,'--db',$controlDb)
+Invoke-OfflineCheck 'control-plan' $controlList
+$controlReport = Read-Utf8File (Join-Path $logDir 'control-plan.stdout.txt') | ConvertFrom-Json
+$plan = $controlReport.finding.plan
+if ($plan.capture.control.trigger -ne 'historical' -or 'baro' -notin $plan.capture.control.channelIds -or
+    $plan.suggestion.outcome -ne 'supports' -or $plan.completed.Count -ne 0) { throw 'Missing historical control task.' }
+Invoke-OfflineCheck 'control-limited' ($controlList + @('--minutes','5'))
+$limited = Read-Utf8File (Join-Path $logDir 'control-limited.stdout.txt') | ConvertFrom-Json
+if ($null -ne $limited.finding.plan.capture -or $limited.reviewId -ne $controlReport.reviewId) { throw 'Control ignored time limit.' }
+$controlTask = $cli + @('history','visit-capture',$controlProfile,$controlVisit,$controlNumber,'air-path',$controlReport.reviewId,'--db',$controlDb,'--recording')
+foreach ($sample in 'current','capture') {
+    Invoke-OfflineCheck "control-$sample" ($controlTask + @(Join-Path $visitRoot "$sample.json"))
+    $reply = Read-Utf8File (Join-Path $logDir "control-$sample.stdout.txt") | ConvertFrom-Json
+    if (!$reply.review.complete -or $reply.control.trigger -ne 'historical' -or
+        ($reply.review.summary -match 'keine aktuelle Kontrolle') -ne ($sample -eq 'capture')) {
+        throw 'Control review must distinguish historical evidence from a current recording.'
+    }
+}
 # Review a separate synthetic recording and a pressure pair. Neither path writes a manual outcome.
 $taskDb = Join-Path $visitRoot 'capture.db'
 $taskId = Read-Utf8File (Join-Path $visitRoot 'capture.id')

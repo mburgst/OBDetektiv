@@ -54,6 +54,13 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
         if ((causeId == null ? check.Capture : check.CaptureFor(causeId)) is not { Kind: ManeuverCaptureKind.Recording } plan)
             throw new InvalidOperationException("Der aktuelle Prüfschritt erwartet keine Messreihe.");
 
+        return InspectRecording(report, finding, recording, plan);
+    }
+
+    // The guide can have a different time budget from the original report. Review the selected task.
+    internal static ManeuverCaptureReview InspectRecording(ManeuverRecurrence report, RecurringManeuverFinding finding,
+        TelemetryRecording recording, ManeuverCapturePlan plan)
+    {
         Telemetry.Validate(recording);
         if (recording.Source != report.Source || recording.Vehicle != report.RecordedVehicle)
             return new(false, "Messquelle oder Fahrzeugangabe passt nicht zum Vergleich.");
@@ -86,6 +93,12 @@ public sealed record ManeuverCaptureReview(bool Complete, string Summary, string
 
         string source = $"{VisitSnapshot.OriginText(report.Origin)} · {recording.Source}";
         var lines = new List<string> { source };
+        if (plan.Control != null && plan.Observation is { } observation)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (start <= observation.CapturedAt || end > now || (now - start).Days >= MeasurementObservation.WindowDays)
+                lines.Add("Diese Aufnahme belegt keine aktuelle Kontrolle. Wähle dafür eine neuere Messreihe mit gültiger Messzeit.");
+        }
         var notes = new List<string> { $"Gegenprobe · {source}" };
         var measurements = new List<ManeuverMeasurements>();
         foreach (var (label, section) in tasks)

@@ -234,6 +234,18 @@ Maßgeblich ist die Aufnahmezeit des letzten passenden Messrahmens. Das Datum ei
 
 Die Zeitgrenzen sind Annahmen für die Planung. Die Wiederholbarkeit beschreibt, wie regelmäßig die benötigten Kanäle gemeinsam erfasst wurden. Sie belegt weder die Genauigkeit eines Sensors noch die heutige Verfügbarkeit.
 
+#### Kontrollmessung im Prüfplan
+
+**Kontrollmessung empfohlen** erscheint beim aktuellen Prüfschritt oder bei einer Gegenprobe, wenn der letzte vollständige Beleg mindestens 90 Tage alt ist oder die benötigten Kanäle lückenhaft sind. Die Quelle muss ausgewählt sein und die geschätzte Prüfzeit ins Budget passen. Ein einzelner neuerer Beleg ohne Lücken oder ein bisher unbekannter Kanal löst keine Kontrollmessung aus.
+
+- **Alter Beleg** · Prüfe alle genannten Werte zusammen in einer aktuellen, separaten Aufnahme. Der bisherige Ergebnisvorschlag bleibt sichtbar.
+- **Lücken** · Der Hinweis hebt die betroffenen Kanäle hervor, zum Beispiel den Umgebungsdruck in kPa. Für den Vergleich brauchst du weiterhin alle angeforderten Werte im passenden Fahrmanöver.
+- **Druckpaar** · Verwende bei stehendem Fahrzeug und Motor ein aktuelles Paar aus absolutem Saugrohrdruck und Umgebungsdruck. Beide Antwortzeiten müssen bekannt und identisch sein. Manuelle Angaben bleiben ungeprüft.
+
+Wähle bei einer Gegenprobe zuerst **Gegenprobe öffnen**. **Messung vorbereiten** führt dich durch die Erfassung. Du kannst im Vergleich auch ältere Aufnahmen prüfen. Die Vorschau weist auf ungeeignete Messzeiten für eine aktuelle Kontrolle hin. Die App startet keine Abfrage. Beachte die Hinweise zur Quelle und frage nicht unterstützte Werte nicht erneut ab.
+
+Die Übernahme ergänzt den Entwurf. Das Ergebnis speicherst du selbst. Für die spätere Profilerkennung zählt eine als Messreihe gespeicherte Aufnahme. Eine Notiz oder ein manuelles Wertepaar aktualisiert den Beleg nicht.
+
 **Wie viel Zeit hast du und welche Daten liegen vor?**
 
 Öffne **Zeit und Messquellen**. Wähle die Zeit **je Gegenprobe** und entferne Häkchen bei Messquellen, die du nicht nutzen kannst. Vor der ersten Änderung sind alle Quellen zugelassen und es gibt kein Zeitlimit. Eine ausgewählte Quelle bestätigt noch keine geeigneten Messwerte.

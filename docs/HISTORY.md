@@ -113,6 +113,16 @@ Each observation includes the following planning information, computed once per 
 - `recordingsInWindow` counts the largest set of non-overlapping recordings with a matching frame less than 90 days old. Each recording contributes at most once. `reliability` is `repeated`, `single` or `unknown` for two or more, one or zero such recordings. It becomes `inconsistent` when the window includes both a match and an incomplete attempt for the required combination. Absent channels and missing external values are not attempts.
 - `preferred` indicates that the history can break a diagnostic tie. Manual exclusions and the time budget still apply. The counts concern repeatability of acquisition and say nothing about sensor calibration or the probability of a fault.
 
+### Targeted control measurements
+
+For an eligible step or countercheck, `finding.plan.capture.control` or `finding.plan.counterchecks[].capture.control` explains when to check the source again. The same optional `control` object accompanies a `visit-capture` review. It contains `trigger`, `channelIds`, `reason` and `instruction`.
+
+- `historical` targets the entire required set when the last complete frame is at least 90 days old. Even a conclusive comparison can offer this optional check.
+- `inconsistent` highlights individual channels that failed in the observation window. The full capture requirements still apply. Pressure checks target both `map` and `baro` with identical documented response times at zero vehicle and engine speed.
+- Unknown sources, isolated valid measurements without gaps in the window and deferred checks do not trigger a control. The original observation and diagnostic ranking remain available.
+
+A recording from before or at the last complete observation, a recording at least 90 days old or one ending in the future carries a caution in the review summary. It remains available for historical comparison. Only stored recordings contribute to future profile observations. Reviewing a file or entering a manual pair never updates the profile or submits a result.
+
 ### Countercheck preferences per vehicle (schema 6)
 
 ```text

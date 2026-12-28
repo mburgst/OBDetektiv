@@ -10,6 +10,7 @@ public sealed record MeasurementObservation(CountercheckSource Source, Guid Visi
     // Planning thresholds in elapsed days. They are not a calibration interval or a probability.
     public const int RecentDays = 30, WindowDays = 90;
     public int AgeDays { get; internal init; }
+    internal IReadOnlyList<string> IncompleteChannels { get; init; } = [];
     public int RecordingsInWindow { get; internal init; }
     public MeasurementReliability Reliability { get; internal init; } = MeasurementReliability.Unknown;
     public MeasurementRecency Recency => AgeDays switch
@@ -90,7 +91,7 @@ internal sealed class ProfileMeasurements
         MeasurementObservation? latest = null;
         DateTimeOffset? lastEnd = null;
         int recordings = 0;
-        bool gaps = false;
+        int gaps = 0;
         // Earliest finishing interval first gives the maximum number of disjoint recordings.
         // Copies, notes-only edits and restored versions cannot increase this count.
         foreach (var series in _series.OrderBy(s => s.End))
@@ -102,7 +103,7 @@ internal sealed class ProfileMeasurements
                 int age = (_asOf - sample.Time).Days;
                 if ((channels.Valid & required) != required)
                 {
-                    gaps |= age < MeasurementObservation.WindowDays;
+                    if (age < MeasurementObservation.WindowDays) gaps |= required & ~channels.Valid;
                     continue;
                 }
                 observed |= age < MeasurementObservation.WindowDays;
@@ -117,11 +118,12 @@ internal sealed class ProfileMeasurements
         if (latest == null) return null;
         return latest with
         {
+            IncompleteChannels = gaps == 0 ? [] : Bits.Where(p => (gaps & p.Value) != 0).Select(p => p.Key).ToArray(),
             RecordingsInWindow = recordings,
             Reliability = recordings switch
             {
                 0 => MeasurementReliability.Unknown,
-                _ when gaps => MeasurementReliability.Inconsistent,
+                _ when gaps != 0 => MeasurementReliability.Inconsistent,
                 1 => MeasurementReliability.Single,
                 _ => MeasurementReliability.Repeated
             }

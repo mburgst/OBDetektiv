@@ -39,7 +39,11 @@ internal sealed class ManeuverCheckEvaluation
         string evidence = $"{finding.Hits.Count} Treffer gegenüber der ersten Aufnahme\n" +
             test._signals.Evidence + test._control;
         var capture = countercheck || outcome == Inconclusive ? test.Capture(cause, countercheck) : null;
-        return (new(cause, outcome, reason, evidence), capture);
+        // A complete comparison can still use a fresh control. Keep its original suggestion intact.
+        bool optional = capture == null;
+        if (optional && !countercheck && finding.Measurements != null)
+            capture = test.Capture(cause, countercheck: true);
+        return (new(cause, outcome, reason, evidence), capture?.ForProfile(finding, optional));
     }
 
     // Judge this countercheck on its own. Only the reference check asks whether it agrees with earlier hits.

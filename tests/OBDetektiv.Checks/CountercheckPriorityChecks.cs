@@ -91,7 +91,7 @@ internal static class CountercheckPriorityChecks
         var equal = complete.Hypotheses.Single(h => h.Id == "conditions");
         var alternatives = Decide(complete with { Hypotheses = [equal, equal with { Id = "measurement" }] },
             ("conditions", Inconclusive), ("measurement", Inconclusive));
-        MeasurementRankingChecks.Verify(alternatives, check);
+        MeasurementRankingChecks.Verify(alternatives, complete, check);
         var peers = alternatives.Plan;
         check(peers.Counterchecks[0].Benefit.Impact == peers.Counterchecks[1].Benefit.Impact &&
             peers.RecommendedCountercheckId == "measurement" && peers.Counterchecks[1].Priority == 2,

@@ -1712,3 +1712,20 @@ Der Release-Build mit Warnungen als Fehlern und alle 227 Prozessprüfungen liefe
 | Gesamt | 21.269 / 21.700 | 98,01 % | 23.789 / 24.789 | 95,97 % | 1.000 |
 
 Die Zuordnung der ursprünglichen 544 Kandidaten bleibt bei 323 beobachteten und 221 weiterhin offenen Zweigen. Die neue Messung enthält zusätzlich die später ergänzte Profillogik. Alle Ergebnisse sind lokal und ersetzen weder den manuellen Klicktest noch die Erprobung am Fahrzeug.
+
+## 28.12.2026 · Gezielte Kontrollmessung im Prüfplan
+
+**Verhalten** · Bei zugeordneten Terminen nutzen der aktuelle Schritt und die Gegenproben die vorhandene Kanalbewertung. Ab 90 vollen Tagen schlägt der Plan die gemeinsame Kontrolle des vollständigen Satzes vor. Bei gemischter Verfügbarkeit innerhalb des Zeitfensters nennt er die Kanäle mit ungültigen oder ausgebliebenen Antworten. Für das Druckpaar zählen beide Absolutdruckwerte, der Stillstand und identische, dokumentierte Antwortzeiten. Ein fehlender Beleg und ein einzelner lückenloser neuerer Beleg lösen keine Kontrolle aus.
+
+**Umsetzung** · Desktop und CLI teilen sich den Messauftrag, den Grund und die Kanal-IDs. Zeitbudget und abgewählte Quellen bleiben wirksam. Die Erfassung behält ihren Entwurf bei einer Filteränderung. Die Dateivorschau kennzeichnet ungeeignete Messzeiten für die aktuelle Kontrolle und lässt den historischen Vergleich zu. Die Übernahme bestätigt keine Messquelle und speichert keine Entscheidung. Das Datenbankschema und die Rangfolge der Ursachen bleiben unverändert.
+
+### Prüfung unter Windows mit .NET SDK 10.0.116
+
+- `dotnet --info`, `pwsh -NoProfile -File ./tools/check-nuget.ps1` für sieben Projekte und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2 -v:minimal -p:UseSharedCompilation=false` erfolgreich. Der Build meldete keine Warnungen und keine Fehler.
+- `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` erfolgreich mit 231 Prozessprüfungen einschließlich aller 13 Neustartphasen. 7.741 C#-Prüfungen und 2.583 UI-Prüfungen bestanden. Der CLI-Test prüft den vollständigen Altbestand, ein zu kurzes Zeitbudget sowie eine aktuelle und eine historische Vergleichsdatei.
+- Separater Lauf von `ManeuverRecurrenceChecks.Run` mit Coverlet und 857 Prüfungen. In `MeasurementControl.cs` 18 von 18 Zeilen und 14 von 14 Verzweigungen erreicht. In `ProfileMeasurements.cs` 90 von 90 Zeilen und 84 von 84 Verzweigungen erreicht. Die Werte beziehen sich nur auf diese Dateien.
+- Zusätzliche lokale Simulation mit sieben CLI-Vergleichen für 3, 29, 30, 89, 90 und 120 Tage sowie eine Lücke beim Umgebungsdruck. Ein temporärer C#-Test prüfte 3.072 Kombinationen aus sechs synthetischen Fällen, 64 Quellenauswahlen und acht Zeitbudgets. Er berücksichtigte auch fehlende Antwortzeiten sowie eine Differenz von 1 ms beim Druckpaar. Die gerenderte Avalonia-Ansicht zeigt den betroffenen Kanal samt Einheit auf der Gegenprobe und nach dem Öffnen im ersten Erfassungsschritt.
+- `pwsh -NoProfile -File ./start.ps1 -Prepare` und `pwsh -NoProfile -File ./tools/measure-startup.ps1 -Runs 3 -Verbose` mit leeren Testprofilen. Beim ersten Durchgang unter hoher Auslastung lag die Navigation nach 8.826 ms außerhalb des Fünf-Sekunden-Ziels. Die weiteren Starts brauchten 4.115 und 3.754 ms. Nach Abschluss der Offline-Prüfung erneut 5.078, 4.770 und 3.333 ms. Alle sechs Prozesse endeten regulär, das Zeitziel wurde in vier Fällen erreicht.
+- `python -B tools/verify_source.py`, `python -B tools/check_docs.py` und `git diff --check` erfolgreich.
+
+**Offen** · Windows-Klicktest 12aa und 12ab von Hand sowie die Prüfung der Zeitfenster und der Messbedingungen an unabhängigen Fahrzeugaufnahmen. Nur lokale synthetische Daten, kein Treiber- oder Fahrzeugzugriff und keine Veröffentlichung.

@@ -8,10 +8,21 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
     IReadOnlyList<ManeuverCaptureChannel> Channels, string FirstLabel = "", string SecondLabel = "", string Unit = "")
 {
     internal static readonly IReadOnlyList<string> RecordingContext = ["speed", "rpm", "load", "coolant"];
+    internal MeasurementObservation? Observation { get; init; }
+    public MeasurementControl? Control { get; init; }
     internal string? FurtherCheck { get; init; }
     internal ManeuverPairCheck? PairCheck { get; init; }
     public bool Extended => Kind == ManeuverCaptureKind.Recording &&
         Channels.Any(c => ObdMode01.Extra.Any(p => p.Key == c.Id));
+
+    internal ManeuverCapturePlan? ForProfile(RecurringManeuverFinding finding, bool optional)
+    {
+        var observation = finding.Measurements?.Find(this);
+        var control = observation != null && finding.Resources.Defer(CountercheckEffort.Estimate(this)) == null
+            ? MeasurementControl.For(this, observation) : null;
+        if (optional && control == null) return null;
+        return observation == null ? this : this with { Observation = observation, Control = control };
+    }
 
     internal ManeuverCapturePlan Independent(string reason) => this with
     {

@@ -33,7 +33,7 @@ public sealed record ManeuverCheckPlan(
         {
             Suggestion = evaluation.Suggestion,
             Capture = evaluation.Capture,
-            CaptureObservation = finding.Measurements?.Find(evaluation.Capture),
+            CaptureObservation = evaluation.Capture?.Observation,
             Counterchecks = ManeuverCountercheck.For(finding),
             FurtherCheck = next != null && evaluation.Suggestion?.Outcome == CheckOutcome.Inconclusive &&
                 (evaluation.Capture == null || finding.Conflicting)

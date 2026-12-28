@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 using OBDetektiv.History;
@@ -280,9 +283,85 @@ internal static class MeasurementCaptureChecks
             "bound-profile-surfaces-error-recovery-and-refreshes-both-reset-controls-once");
     }
 
+    internal static (ManeuverRecurrence Report, int Number) ControlVisit(string root)
+    {
+        var store = new HistoryStore(Path.Combine(root, "control.db"));
+        var profile = store.AddVehicle("Demo", "Test", "Unknown", 2010, "Unknown");
+        var visit = new VisitSnapshot(Guid.NewGuid(), profile.Id, DateTimeOffset.UnixEpoch, VisitOrigin.Example,
+            "Demo", "", "", "", "", null, "", null, null, null, null);
+        for (int i = 0; i < 3; i++)
+            store.SaveVisit(visit with { Recording = new(Guid.NewGuid(), Recording(i, true)) }, i);
+        var report = store.ReviewVisitManeuvers(visit.Id, profile.Id);
+        int number = report.Findings.Select(f => f.MetricId).ToList().IndexOf("map") + 1;
+        File.WriteAllLines(Path.Combine(root, "control.ids"), [profile.Id, visit.Id.ToString("N"), number.ToString()]);
+        Telemetry.SaveNew(Recording(4, true, DateTimeOffset.UtcNow.AddDays(-1)), Path.Combine(root, "current.json"));
+        return (report, number);
+    }
+
+    private static void ControlMeasurement(string root, Action<bool, string> check)
+    {
+        var (report, number) = ControlVisit(root);
+        var finding = report.Findings[number - 1];
+        var guide = new VisitCheckGuide(report, number,
+            _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
+        var view = new VisitCheckGuideView { DataContext = guide };
+        var window = new Window { Content = view };
+        bool Visible(string text)
+        {
+            Dispatcher.UIThread.RunJobs();
+            return view.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+        }
+        try
+        {
+            window.Show();
+            const string label = "Kontrollmessung empfohlen";
+            check(guide.CaptureControl is { Trigger: MeasurementControlTrigger.Historical } task &&
+                Visible(label) && Visible(task.Instruction) && guide.Suggestion?.Outcome == CheckOutcome.Supports,
+                "control-shows-exact-task-alongside-original-suggestion");
+            guide.Settings.Limit = new(5);
+            check(!Visible(label) && !guide.HasCapture && !guide.HasCaptureHistory, "control-hidden-when-over-budget");
+            guide.Settings.ResetCommand.Execute(null);
+            var draft = guide.Capture!;
+            draft.NavigateCommand.Execute("begin");
+            draft.NavigateCommand.Execute("enter");
+            guide.Settings.Limit = new(5);
+            check(guide.Capture == draft && draft.Entering, "control-filter-change-preserves-active-draft");
+            draft.NavigateCommand.Execute("cancel");
+            check(!guide.HasCapture && guide.Note == "", "control-cancel-applies-pending-limit");
+            guide.Settings.ResetCommand.Execute(null);
+            draft = guide.Capture!;
+            draft.NavigateCommand.Execute("begin");
+            draft.NavigateCommand.Execute("enter");
+            var read = draft.OpenRecordingAsync(() => Task.FromResult<string?>(Path.Combine(root, "current.json")));
+            VisitRestartSmoke.WaitUntil(() => read.IsCompleted, "control file review");
+            read.GetAwaiter().GetResult();
+            check(draft.Reviewing && !Visible(label) && !draft.Preview.Contains("keine aktuelle Kontrolle"),
+                "control-reviewed-by-existing-wizard");
+            draft.NavigateCommand.Execute("append");
+            check(!Visible(label) && guide.Note.Contains("map=140kPa") && guide.SelectedAnswer == null &&
+                guide.Plan.Completed.Count == 0 && guide.Suggestion?.Source == "recording-capture",
+                "control-acceptance-keeps-decision-explicit");
+            guide.Note = "";
+            check(Visible(label) && guide.Suggestion == finding.Plan.Suggestion, "control-removing-note-restores-prompt");
+
+            var answered = finding.Hypotheses.Select(h => h.Id == "air-path"
+                ? h.WithResult(new(CheckOutcome.Inconclusive, "", DateTimeOffset.UnixEpoch)) : h).ToArray();
+            var updated = report with { Findings = [finding with { Hypotheses = answered }] };
+            var review = new VisitCheckGuide(updated, 1, _ => { }, (_, _) => { });
+            view.DataContext = review;
+            check(review.CountercheckControl is { } control && Visible(control.Instruction),
+                "control-on-countercheck-card");
+            var opened = new VisitCheckGuide(updated, 1, _ => { }, (_, _) => { }, review.Countercheck);
+            check(opened.CaptureControl == review.CountercheckControl && opened.Reviewing && opened.SelectedAnswer == null,
+                "control-follows-selected-countercheck");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void Verify(string root, Action<bool, string> check)
     {
         ProfilePreferences(check);
+        ControlMeasurement(root, check);
         var report = Create(root);
         int Number(string id) => report.Findings.Select(f => f.MetricId).ToList().IndexOf(id) + 1;
         CountercheckNavigation(report, Number("rail"), check);

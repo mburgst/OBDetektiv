@@ -47,7 +47,7 @@ public sealed record ManeuverCountercheck(string CauseId, CountercheckTrigger Tr
             var effort = CountercheckEffort.Estimate(capture);
             checks.Add(new(cause.Id, trigger.Value, cause.Title, reason, StepFor(cause.Id, finding.Label),
                 cause.Interpretation, capture, CountercheckBenefit.Assess(finding, cause, capture),
-                effort, finding.Resources.Defer(effort)) { Observation = finding.Measurements?.Find(capture) });
+                effort, finding.Resources.Defer(effort)) { Observation = capture?.Observation });
         }
         // Tied checks share a priority. The stable cause ID selects one reproducible starting point.
         return checks.GroupBy(c => c.Order).OrderBy(g => g.Key)
