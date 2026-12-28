@@ -419,6 +419,27 @@ internal static class MeasurementCaptureChecks
                 vm.Guide.Plan.Completed.Single().Outcome == CheckOutcome.Inconclusive &&
                 store.LoadVisit(head.Id, ids[0]).Index == head, "control-submit-reassesses-source-independently-of-answer");
             vm.Close();
+
+            // Add an older gap after the control has already been saved. The guide
+            // counts acquisitions following the gap, independently of insertion order.
+            string HistoryAfter(TelemetryRecording data)
+            {
+                var other = new VisitSnapshot(Guid.NewGuid(), ids[0], data.Frames[0].CapturedAt,
+                    VisitOrigin.Example, "Demo", "", "", "", "", null, "", null, null, null, null)
+                    { Recording = new(Guid.NewGuid(), data) };
+                store.SaveVisit(other, 0);
+                var reopened = store.ReviewVisitManeuvers(head.Id, ids[0]);
+                return new VisitCheckGuide(reopened, number, _ => { }, (_, _) => { }).ProfileDetails!;
+            }
+            var missing = Recording(0, true, now.AddDays(-2));
+            missing = missing with { Frames = missing.Frames.Select(frame => frame with
+            {
+                Values = frame.Values.Select(m => m.Id == "rpm" ? m with { Value = null, Quality = "no-response" } : m).ToArray()
+            }).ToArray() };
+            check(HistoryAfter(missing).Contains("1 Aufnahme seit der letzten Lücke"),
+                "profile-counts-one-control-after-gap");
+            check(HistoryAfter(Recording(0, true, now.AddHours(-2))).Contains("2 getrennte Aufnahmen seit der letzten Lücke"),
+                "profile-counts-two-independent-recordings-after-gap");
         }
         finally { window.Close(); }
     }

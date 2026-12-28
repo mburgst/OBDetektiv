@@ -35,7 +35,7 @@ internal static class ControlProfileChecks
             return series with { Frames = [new(t, values)] };
         }
 
-        VisitIndex Create(string owner, string vehicle = "Demo")
+        VisitIndex Create(string? owner, string vehicle = "Demo")
         {
             var visit = rows[0] with { Id = Guid.NewGuid(), ProfileId = owner, Origin = VisitOrigin.Import, Vehicle = vehicle };
             VisitIndex head = null!;
@@ -64,6 +64,18 @@ internal static class ControlProfileChecks
         Add(Pair(100));
         var old = Save(Review(head), "measurement");
         var pair = Plan(old).CaptureFor("measurement")!;
+        var unknown = ManeuverCheckEvaluation.For(old.Findings[index], "unknown", countercheck: true);
+        check(unknown.Suggestion.Outcome == CheckOutcome.Inconclusive && unknown.Capture == null,
+            "An unsupported countercheck cannot invent a capture plan");
+        var newer = new ProfileMeasurements(now);
+        newer.Observe(1, rows[0] with { Recording = new(Guid.NewGuid(), Pair(1)) });
+        var previous = pair.Observation!.CapturedAt;
+        var earlier = new ControlEvidence(previous, previous, 1, previous, ["map", "baro"], true);
+        var middle = now.AddDays(-3);
+        check(newer.Preview(pair, earlier) == null &&
+            newer.Preview(pair, earlier with { Start = middle, End = middle, CapturedAt = middle }) == null &&
+            newer.Find(pair) is { FromControl: false, RecordingsInWindow: 1 },
+            "A stale pressure plan cannot replace a newer independent measurement");
         ControlBoundaryChecks.Verify(pair, head, now, check);
         check(pair.PressureControl && ManeuverCaptureReview.Manual(pair, "100", "100", "Test").Reassessment == null,
             "An unverified manual pair cannot confirm acquisition");
@@ -138,5 +150,16 @@ internal static class ControlProfileChecks
         Add(Series(0, now.AddDays(-1), gap: true));
         check(Conditions().LastGap > gap && Conditions().Reliability == MeasurementReliability.Inconsistent,
             "The latest of two failures remains decisive independent of input order");
+
+        var detached = Create(null);
+        var noProfile = store.SetManeuverCheck(detached.Id, null, false, Review(detached).ReviewId!,
+            index + 1, "conditions", CheckOutcome.Inconclusive);
+        check(Plan(noProfile).CaptureFor("conditions") is { AcceptsRecording: true },
+            "A comparison without a profile still allows a recording");
+        Reject(() => store.SetManeuverCheck(detached.Id, null, false, noProfile.ReviewId!, index + 1,
+            "conditions", CheckOutcome.Inconclusive, control: current),
+            "An unassigned visit cannot store a profile control");
+        check(Review(detached).ReviewId == noProfile.ReviewId,
+            "An unassigned control leaves the original decision unchanged");
     }
 }
