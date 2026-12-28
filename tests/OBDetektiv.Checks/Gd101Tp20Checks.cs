@@ -72,6 +72,19 @@ internal static class Gd101Tp20Checks
         Stop(s with { Voltage=11.79m },"voltage-out-of-range");
         Stop(s with { Voltage=15.51m },"voltage-out-of-range");
         Stop(Change(0,"19 C0 00 10 60 03 01"),"invalid-setup");
+        foreach (var request in new[] { "59 C0 00 10 60 08 01", "59 C0 00 10 60 03 00", "59 C0 00 11 60 03 01",
+            "59 C1 00 10 60 03 01", "59 C0 01 10 60 03 01", "59 C0 00 10" })
+            Stop(Change(0,request),"invalid-setup");
+        foreach (var reply in new[] { "00 D0 60 02 40 07 01", "00 D0 60 08 40 07 01", "00 D1 60 03 40 07 01",
+            "01 D0 60 03 40 07 01", "00 D0 60 03" })
+            Stop(Change(1,reply),"invalid-setup");
+        foreach (var parameters in new[] { "A1 04 8A FF 0A FF", "A0 10 8A FF 0A FF", "A0 04 8A 00 0A FF",
+            "A0 04 8A FF 0A 00", "A0 04 8A FF C1 FF", "A0 04 8A" })
+            Stop(Change(2,parameters),"parameters");
+        Stop(Change(4,"11 00 02 1A 89"),"wrong-command");
+        Stop(Change(4,"10 01 02 1A 89"),"wrong-command");
+        Stop(Change(4,"10 00 01 1A 89"),"wrong-command");
+        Stop(Change(9,"A3"),"disconnect-failed");
         Stop(Change(1,id:0x219),"wrong-channel");
         Stop(Change(1,"00 D6 00 00 00 00 01"),"setup-rejected");
         Stop(Change(1,"00 D0 60 03 60 03 01"),"invalid-setup");

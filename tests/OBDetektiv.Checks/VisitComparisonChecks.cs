@@ -14,6 +14,30 @@ internal static class VisitComparisonChecks
             null,"",null,null,null,null);
         var full=empty with { Faults=new(capture,fault), Recording=new(capture,series), Battery=new(capture,battery),
             Data=new(capture,snapshot), ScenarioCodes=["P0128"] };
+        void BadSelection(Action read, string message)
+        {
+            try { read(); check(false, message); }
+            catch (ArgumentException) { check(true, message); }
+        }
+        BadSelection(() => VisitComparison.Inspect(empty, full, (VisitTimeBasis)999), "Reject unknown alignment basis");
+        var differences = VisitComparison.Inspect(empty, full).SeriesDetails;
+        BadSelection(() => differences.Page(0), "Detail pages start at one");
+        BadSelection(() => differences.Page(differences.Page(1).PageCount + 1), "No page after final differences");
+        BadSelection(() => differences.Page(1, "unknown"), "Unknown group is not an empty series");
+        foreach (var group in differences.Groups)
+        {
+            var page = differences.Page(1, group);
+            check(page.Total > 0 && page.Rows.All(row => (row.Field.StartsWith(group + " · ") ||
+                row.Field.Contains(" · " + group + " (")) && row.Before != row.After) &&
+                differences.Page(1, group, true).Total == 0, "One-sided additions stay unpaired: " + group);
+        }
+        var failed = ElmDataLab.Run("mode06-fail").Result.Data!;
+        var withTests = empty with { Data = new(capture, failed) };
+        var rows = VisitComparison.Inspect(empty, withTests).SeriesDetails.Page(1, "Bordtests").Rows;
+        check(rows.Any(x => x.After.Contains("nicht bestanden")) && rows.Any(x => x.After.Contains("Ergebnis offen")),
+            "Detailed monitor results distinguish failed tests from counters without verdict");
+        var byIndex = VisitComparison.Inspect(full, full, VisitTimeBasis.Position);
+        check(byIndex.Summary.Count == 0 && byIndex.SeriesDetails.Count == 0, "Position comparison of same battery and recording");
         void Reversible(VisitSnapshot a,VisitSnapshot b,string reason)
         {
             var added=VisitComparison.Compare(a,b);

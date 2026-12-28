@@ -10,6 +10,8 @@ internal static partial class OfflineWorkflows
         catch(ArgumentNullException ex) { check(ex.ParamName=="worker","reject-missing-worker",ex.Message); }
         Run(vm.ResetPreferencesCommand);
         var defaults=vm.Preferences;
+        vm.ThemeIndex=2;
+        check(vm.ThemeIndex==2 && vm.Preferences.Theme=="system","follow-system-theme",vm.PreferenceStatus);
         Run(vm.ResetPreferencesCommand);
         vm.ThemeIndex=-1;
         vm.ThemeIndex=3;
@@ -40,6 +42,7 @@ internal static partial class OfflineWorkflows
         int page=vm.Page;
         foreach(object? target in new object?[]{null,"unknown",-1,Int32.MaxValue,page}) Run(vm.NavigateCommand,target);
         check(vm.Page==page,"ignore-broken-navigation-target",vm.Page.ToString());
+        vm.ExpertMode=vm.ExpertMode;
         vm.ExpertMode=false;
         Run(vm.NavigateCommand,"8");
         check(vm.ExpertMode && vm.Page==8,"expert-navigation-opens-mode",vm.ExpertModeText);

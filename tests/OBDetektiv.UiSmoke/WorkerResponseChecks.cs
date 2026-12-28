@@ -538,6 +538,9 @@ internal static partial class OfflineWorkflows
                 vm.ElmFaultsSimulateCommand.Execute(null);
                 check(vm.ElmExample==original && vm.SelectedElmPort is null && vm.ElmFaultSnapshot==null,
                     "busy-blocks-adapter-demo",vm.ElmStatus);
+                vm.ElmArchiveStatus="pending";
+                vm.ReviewElmCommand.Execute(null);
+                check(vm.ElmArchiveStatus=="pending","busy-does-not-replace-archive-review",vm.ElmArchiveStatus);
                 var options=(vm.ElmLiveSamples,vm.ElmLiveInterval,vm.ElmLiveDrive);
                 vm.ApplyDtcCheck("thermostat-stand");
                 vm.SelectedDriver=null;
