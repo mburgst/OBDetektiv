@@ -5,6 +5,8 @@ internal static class AdaptiveChecks
     internal static void Run(Action<bool, string> check)
     {
         var drive = ElmLiveLab.Run("drive-boost-ok").Result.Recording!;
+        var noMap = drive.Frames[0] with { Values=drive.Frames[0].Values.Where(v=>v.Id!="map").ToArray() };
+        check(ObservationCoverage.TimedPressureOffset(noMap)==null, "No pressure offset without a MAP sample");
         var legacy = ObservationCoverage.Pressure(drive, true);
         check(legacy.Pairs >= 3 && legacy.UnknownTiming == legacy.Pairs, "Legacy frames keep unknown PID timing");
         var timed = drive with

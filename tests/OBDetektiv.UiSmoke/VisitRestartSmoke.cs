@@ -123,6 +123,19 @@ internal static class VisitRestartSmoke
                 guide.Plan.RecommendedCountercheckId == "measurement" && guide.Countercheck?.Priority == 1,
                 "the saved subset and recommendation are active on first display after restart");
             CheckResourceConflicts(Path.ChangeExtension(marker, "conflict.db"));
+            // A second editor commits a different budget after the guide was opened.
+            // Closing a stale view must report the conflict and preserve the newer values.
+            var original = guide.Settings.Resources;
+            var competing = new CountercheckResources(12);
+            var vehicleId = vm.HistoryVehicle!.Id;
+            store.SaveCountercheckResources(vehicleId, competing, original);
+            guide.Settings.ResetCommand.Execute(null);
+            WaitUntil(() => review.SettingsSaved.IsCompleted, "close after a conflicting settings reset");
+            var error = review.SettingsError;
+            vm.CloseVisitVersionsCommand.Execute(null);
+            Check(!vm.ShowingVisitVersions && error.Length > 0 && vm.VisitStorageMessage == error,
+                "closing a review retains the settings conflict");
+            store.SaveCountercheckResources(vehicleId, original, competing);
             return;
         }
 
@@ -185,7 +198,24 @@ internal static class VisitRestartSmoke
         WaitUntil(() => review.SettingsSaved.IsCompleted, "retry after restoring expected settings");
         Check(!settings.HasError && settings.Resources == new CountercheckResources(),
             "a resolved conflict saves the pending reset");
-        review.Close();
+        var active = review.Guide!;
+        review.IsGuided = true;
+        active.SubmitCommand.Execute(null);
+        Check(!review.SavingCheck && review.Guide==active, "a queued submit without a decision is ignored");
+        active.SelectedAnswer = active.Answers.Single(a => a.Outcome == CheckOutcome.Inconclusive);
+        bool closedDuringSave = false;
+        review.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(review.SavingCheck) || !review.SavingCheck) return;
+            review.Close();
+            closedDuringSave = true;
+        };
+        active.SubmitCommand.Execute(null);
+        WaitUntil(() => !review.SavingCheck, "pending result after closing the review");
+        Check(closedDuringSave && review.Guide==active && active.Current!.Result==null &&
+            store.ReviewVisitManeuvers(visit.Id,profile).Findings.SelectMany(f=>f.Hypotheses)
+                .Any(h=>h.Result?.Outcome==CheckOutcome.Inconclusive),
+            "an accepted save completes without replacing a closed guide");
     }
 
     private static void Create(MainViewModel vm, string marker)
@@ -684,9 +714,21 @@ internal static class VisitRestartSmoke
         Check(review.Guide == retry && !review.SavingCheck && retry.SelectedAnswer == null &&
             retry.Current?.Result?.Outcome == CheckOutcome.Inconclusive,
             "late navigation and submit from the cancelled countercheck cannot replace the active draft");
+        review.IsGuided = false;
+        retry.CountercheckCommand.Execute("return");
+        Check(review.Guide==retry, "a queued return cannot navigate after pausing the guide");
+        review.IsGuided = true;
+        bool stayedDuringSave = false;
+        review.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(review.SavingCheck) || !review.SavingCheck || review.Guide!=retry) return;
+            retry.CountercheckCommand.Execute("return");
+            stayedDuringSave = review.Guide==retry;
+        };
         retry.SelectedAnswer = retry.Answers.Single(a => a.Outcome == CheckOutcome.Contradicts);
         retry.SubmitCommand.Execute(null);
         WaitUntil(() => !review.SavingCheck, "replace one result");
+        Check(stayedDuringSave, "a queued return cannot replace a countercheck during save");
         Dispatcher.UIThread.RunJobs();
         Check(!review.Guide!.Reviewing && review.Guide.Plan.Completed.Count == visited.Count &&
             review.Guide.Plan.Completed.Single(c => c.CauseId == "measurement").Outcome == CheckOutcome.Contradicts &&
@@ -837,8 +879,18 @@ internal static class VisitRestartSmoke
             cached.Remove(profile);
             Check(vm.VisitRecoveryDetails.Contains("Profil nicht verfügbar"),
                 "stale picker does not invent a vehicle name for the interrupted session");
+            bool dismissIgnored=false;
+            void DuringRestore(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName!=nameof(vm.VisitStorageBusy) || !vm.VisitStorageBusy) return;
+                vm.DismissVisitRecoveryCommand.Execute(null);
+                dismissIgnored=vm.ShowVisitRecovery;
+            }
+            vm.PropertyChanged += DuringRestore;
             vm.RestoreVisitCommand.Execute(null);
+            vm.PropertyChanged -= DuringRestore;
             WaitUntil(() => !vm.VisitStorageBusy, "stale recovery profile");
+            Check(dismissIgnored,"late dismissal during restore keeps the interrupted visit available");
             Check(vm.VisitRecoveryError.Contains("Fahrzeugprofil fehlt") && vm.HistoryVehicle == null &&
                 vm.ActiveVisit.Persisted == null && vm.ShowVisitRecovery, "missing profile cannot attach a visit");
             vm.HistoryRefreshCommand.Execute(null);

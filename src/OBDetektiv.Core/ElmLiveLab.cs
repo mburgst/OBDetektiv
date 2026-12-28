@@ -8,7 +8,7 @@ public sealed record ElmLiveTrial(string Scenario, ElmLiveResult Result, string[
 // decoder, stop rules and supervisor review run as with the real adapter.
 public static class ElmLiveLab
 {
-    private sealed record Scenario(string Id, string Description, string Expected, int Frames, int Samples = 5, int Interval = 1, bool Extended = false);
+    internal sealed record Scenario(string Id, string Description, string Expected, int Frames, int Samples = 5, int Interval = 1, bool Extended = false);
     private static readonly Scenario[] Cases = [
         new("warm-idle", "Warmer Motor im Leerlauf, alle Werte unterstützt", "ok", 5),
         new("cold-start", "Kaltstart: Kühlmittel steigt über 30 Messungen", "ok", 30, 30),
@@ -39,20 +39,27 @@ public static class ElmLiveLab
     public static IEnumerable<(string Id, string Description)> Scenarios => Cases.Select(c => (c.Id, c.Description));
     public static IEnumerable<string> Names => Cases.Select(c => c.Id);
 
+    internal static Scenario FindScenario(string name) => Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter ELM-Messwerttest.");
+
     public static ElmLiveTrial Run(string name)
     {
-        var scenario = Cases.SingleOrDefault(c => c.Id == name) ?? throw new ArgumentException("Unbekannter ELM-Messwerttest.");
+        var scenario = FindScenario(name);
         var link = new Link(scenario);
         var trace = ElmLive.Run(link, "DEMO", new(scenario.Samples, scenario.Interval, scenario.Extended), true);
         var result = ElmLive.Review(trace, true);
-        bool passed = link.Closed == 1 && result.State == scenario.Expected && result.CompleteSamples == scenario.Frames &&
-            (result.Recording == null || result.Recording.Source == ElmLive.SimulationSource) &&
-            link.Commands.Count(c => c == "0100") == 1 && link.Commands.All(c => c.StartsWith("AT") || c.StartsWith("01"));
+        var passed = Matches(scenario, result, link.Commands, link.Closed);
         return new(name, result, link.Commands.ToArray(), passed);
     }
 
+    internal static bool Matches(Scenario scenario, ElmLiveResult result, IReadOnlyList<string> commands, int closed)
+    {
+        return closed == 1 && result.State == scenario.Expected && result.CompleteSamples == scenario.Frames &&
+            (result.Recording == null || result.Recording.Source == ElmLive.SimulationSource) &&
+            commands.Count(c => c == "0100") == 1 && commands.All(c => c.StartsWith("AT") || c.StartsWith("01"));
+    }
+
     // Answers for a 2.0 TDI-like engine; values are invented and only exercise the decoder.
-    private sealed class Link(Scenario scenario) : IElmLiveLink
+    internal sealed class Link(Scenario scenario) : IElmLiveLink
     {
         private Queue<byte> _bytes = new();
         private int _sample = -1;
@@ -94,7 +101,7 @@ public static class ElmLiveLab
             if (response.Length > 0) _bytes = new Queue<byte>(Encoding.ASCII.GetBytes(command + "\r\n" + response + "\r\r>"));
         }
 
-        private string Value(string command)
+        internal string Value(string command)
         {
             if (scenario.Id == "drop-out" && _sample >= 2) return "NO DATA";
             if (scenario.Id == "timeout" && _sample >= 1) return "";

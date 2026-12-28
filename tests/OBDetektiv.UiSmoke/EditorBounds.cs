@@ -59,6 +59,21 @@ internal static partial class OfflineWorkflows
 
     private static void SignalPhaseEdges(MainViewModel vm,string dir,Action<bool,string,string> check)
     {
+        check(!MainViewModel.DigitalLimitReached(DigitalSignals.MaxMilliseconds,DigitalSignals.MaxSamples-1) &&
+            MainViewModel.DigitalLimitReached(1,DigitalSignals.MaxSamples),
+            "digital-sample-count-limit", "");
+        Run(vm.DigitalStartCommand);
+        vm.AddDigital("none",DigitalSignals.MaxMilliseconds);
+        var atLimit = vm.ExportDigital();
+        check(atLimit.Samples is [{ Milliseconds: DigitalSignals.MaxMilliseconds }] && vm.DigitalEditable,
+            "digital-endpoint-included", vm.DigitalStatus);
+        vm.AddDigital("none",DigitalSignals.MaxMilliseconds);
+        check(vm.DigitalStatus.Contains("doppelt") && ReferenceEquals(atLimit,vm.ExportDigital()) && vm.DigitalEditable,
+            "digital-duplicate-preserves-last-sample", vm.DigitalStatus);
+        vm.AddDigital("none",DigitalSignals.MaxMilliseconds+1);
+        check(vm.DigitalStatus.Contains("Aufzeichnungsgrenze") && !vm.DigitalEditable && ReferenceEquals(atLimit,vm.ExportDigital()),
+            "digital-limit-stops-without-adding", vm.DigitalStatus);
+
         foreach (var step in new[]{"on","off","resume","brake-pedal"})
         {
             int index=vm.DigitalStepOptions.ToList().IndexOf(step);

@@ -33,6 +33,18 @@ void Check(bool ok, string name, string detail = "")
 var sink = new BindingErrorSink();
 try
 {
+    // Exercise the alternate .NET host setting in this process only. The C# suite
+    // and restart processes use the default. No application runtime setting changes.
+    AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(10));
+    const string example = "TEST123456789ABCD";
+    string mixed = new string('A', 128) + " " + new string('7', 128);
+    Check(VinMask.Apply($"{mixed} [{example}] {example}") ==
+        $"{mixed} [{VinMask.Placeholder}] {VinMask.Placeholder}", "bounded-vin-pattern-mixed-input");
+    Check(!VinMask.Contains("X"+example) && !VinMask.Contains(example+"Y") &&
+        !VinMask.Contains("A1234567890") && !VinMask.Contains(new string('A',17)),
+        "bounded-vin-pattern-rejects-non-identifiers");
+    Check(ElmLab.Run("echo").Passed && ElmLab.Run("invalid").Passed,"bounded-elm-response-patterns");
+
     // Headless startup can construct the model before Avalonia has a theme provider.
     var early = new MainViewModel { ThemeIndex = 1 };
     early.ThemeCommand.Execute(null);
@@ -60,6 +72,7 @@ try
 
         var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
         Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
+Check(pages.All(p => p.Section("JumpLive")==null && p.Child==null), "section-lookup-keeps-unbuilt-pages-lazy");
         vm.ExpertMode = false; Pump();
         int simpleVisible = VisibleTabs(tabs);
         Check(simpleVisible == MainViewModel.PageCount - MainViewModel.ExpertPages.Count, "simple-view-tabs", simpleVisible.ToString());
@@ -132,6 +145,10 @@ try
         jump?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump();
         Check(jump != null && liveScroll != null && liveScroll.Offset.Y > before + 100, "jump-bar-scrolls", $"{before} -> {liveScroll?.Offset.Y}");
         var offset = liveScroll!.Offset;
+jump!.Tag = "UnknownSection";
+jump.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+jump.Tag = "JumpThermostat";
+Check(liveScroll.Offset==offset, "unknown-section-does-not-scroll");
         vm.Page = 0; Pump(); vm.Page = 6; Pump();
         Check(pages.Select(p => p.Child).SequenceEqual(originalViews) && liveScroll.Offset == offset, "keep-tab-instance-and-scroll");
         Check(vm.HasLiveTiles == (vm.VisibleFrames.Count > 0) && vm.LiveTileRows.Count == vm.LatestValues.Count, "live-tiles", vm.LiveTileRows.Count.ToString());

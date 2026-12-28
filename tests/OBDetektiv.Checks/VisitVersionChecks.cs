@@ -18,11 +18,8 @@ internal static class VisitVersionChecks
         return false;
     }
 
-    internal static void Upgrade(string root, VisitSnapshot empty, Action<bool, string> check)
+    private static void CreateLegacyTables(SqliteCommand sql)
     {
-        var path = Path.Combine(root, "legacy-visit.db");
-        using var connection = Open(path);
-        using var sql = connection.CreateCommand();
         foreach (var script in new[] { "schema.sql", "schema-v1-to-v2.sql", "schema-v2-to-v3.sql" })
         {
             using var stream = typeof(HistoryStore).Assembly.GetManifestResourceStream("OBDetektiv.History." + script)!;
@@ -30,6 +27,67 @@ internal static class VisitVersionChecks
             sql.CommandText = reader.ReadToEnd();
             sql.ExecuteNonQuery();
         }
+    }
+
+    internal static void LegacyProfile(string path, VisitSnapshot[] recordings, Action<bool,string> check)
+    {
+        check(!HistorySchema.IsSupported(0) && !HistorySchema.IsSupported(-1) && HistorySchema.IsSupported(1),
+            "An unversioned database is not an original history");
+        var profile = Guid.NewGuid().ToString("N");
+        using var connection = Open(path);
+        using var sql = connection.CreateCommand();
+        CreateLegacyTables(sql);
+        sql.CommandText = "INSERT INTO vehicles VALUES($profile,'A','Demo','unknown',2010,'unknown',$time)";
+        sql.Parameters.AddWithValue("$profile", profile);
+        sql.Parameters.AddWithValue("$time", DateTimeOffset.UnixEpoch.ToString("O"));
+        sql.ExecuteNonQuery();
+        Guid id = default;
+        for (int i=0; i<recordings.Length; i++)
+        {
+            id = Guid.NewGuid();
+            var visit = recordings[i] with { Id=id, ProfileId=profile, Origin=VisitOrigin.Import };
+            sql.CommandText = "INSERT INTO visits VALUES($id,$profile,$time,$saved,1,'Import',$label,$bytes)";
+            sql.Parameters.Clear();
+            sql.Parameters.AddWithValue("$id", id.ToString("N"));
+            sql.Parameters.AddWithValue("$profile", profile);
+            sql.Parameters.AddWithValue("$time", visit.Started.ToUniversalTime().ToString("O"));
+            sql.Parameters.AddWithValue("$saved", visit.Started.AddMinutes(i).ToUniversalTime().ToString("O"));
+            sql.Parameters.AddWithValue("$label", visit.Vehicle);
+            sql.Parameters.AddWithValue("$bytes", VisitCodec.Encode(visit));
+            sql.ExecuteNonQuery();
+        }
+        var store = new HistoryStore(path);
+        var report = store.ReviewVisitManeuvers(id,profile,acrossProfile:true);
+        check(report is { Findings.Count:2, Recordings.Count:3, DetectedSources.Count:1 } &&
+            HistoryBackup.Verify(path).SchemaVersion==3, "Legacy profile review reads heads without creating an archive");
+        check(!store.DeleteVisit(id,null,1) && store.DeleteVisit(id,profile,1) && store.Visits(profile).Count==2,
+            "The assigned visit can only be deleted from its own profile");
+
+        // Deliberately violate a CHECK on this disposable database only, then reopen normally.
+        sql.Parameters.Clear();
+        sql.CommandText = "PRAGMA ignore_check_constraints=ON";
+        sql.ExecuteNonQuery();
+        sql.CommandText = "UPDATE vehicles SET model_year=1800";
+        check(sql.ExecuteNonQuery()==1, "Deliberately damaged one synthetic row");
+        sql.CommandText = "PRAGMA ignore_check_constraints=OFF";
+        sql.ExecuteNonQuery();
+        sql.CommandText = "SELECT model_year FROM vehicles";
+        check(Convert.ToInt32(sql.ExecuteScalar())==1800,"Synthetic year is outside the SQL constraint");
+        var copy = path+".rejected";
+        check(Rejected(() => HistoryBackup.Copy(path, copy)) && !File.Exists(copy),
+            "A failed integrity check does not publish an invalid copy");
+        try { HistoryBackup.Verify(path); check(false,"damaged history accepted"); }
+        catch (InvalidDataException ex) { check(ex.Message.Contains("Integritätsprüfung"),"integrity failure blocks a backup"); }
+        sql.CommandText = "SELECT model_year FROM vehicles";
+        check(Convert.ToInt32(sql.ExecuteScalar())==1800,"Verification does not repair or change the source");
+    }
+
+    internal static void Upgrade(string root, VisitSnapshot empty, Action<bool, string> check)
+    {
+        var path = Path.Combine(root, "legacy-visit.db");
+        using var connection = Open(path);
+        using var sql = connection.CreateCommand();
+        CreateLegacyTables(sql);
         sql.CommandText = "INSERT INTO visits VALUES($id,NULL,$time,$time,7,'Empty','',$bytes)";
         sql.Parameters.AddWithValue("$id", empty.Id.ToString("N"));
         sql.Parameters.AddWithValue("$time", empty.Started.ToUniversalTime().ToString("O"));

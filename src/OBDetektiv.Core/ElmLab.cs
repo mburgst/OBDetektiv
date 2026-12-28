@@ -29,16 +29,22 @@ public static class ElmLab
         var scenario = Scenarios.SingleOrDefault(x => x.Id == id) ?? throw new ArgumentException("Unbekanntes ELM-Szenario.");
         var link = new VirtualLink(scenario);
         var reading = Elm327.Run(link, "DEMO", true);
+        var passed = Matches(scenario, reading, link.Commands, link.CloseCount);
+        return new(id, reading, link.Commands, passed);
+    }
+
+    internal static bool Matches(ElmScenario scenario, ElmReading reading, IReadOnlyList<string> commands, int closed)
+    {
+        string id = scenario.Id;
         string[] expected = id switch
         {
             "pending" or "busy" => [],
             "silent" or "partial" => ["ATI"],
             _ => ["ATI", "ATRV"]
         };
-        bool passed = reading.State == scenario.Expected && reading.Closed == (id is not ("busy" or "close"))
-            && link.Commands.SequenceEqual(expected) && link.CloseCount == (id == "busy" ? 0 : 1)
+        return reading.State == scenario.Expected && reading.Closed == (id is not ("busy" or "close"))
+            && commands.SequenceEqual(expected) && closed == (id == "busy" ? 0 : 1)
             && reading.Stop == (id is not ("normal" or "echo"));
-        return new(id, reading, link.Commands, passed);
     }
 
     private sealed class VirtualLink(ElmScenario scenario) : IElmLink

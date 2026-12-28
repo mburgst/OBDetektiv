@@ -114,6 +114,29 @@ internal static class MeasurementCaptureChecks
         guide.CountercheckCommand.Execute("open");
         check(visits == 1 && opened == first, "countercheck-open-dispatches-selected-cause");
         var pair = guide.Plan.Counterchecks.Single(c => c.CauseId == "rail-control");
+        var recent = DateTimeOffset.UtcNow.AddHours(-12);
+        var visit = new VisitSnapshot(Guid.NewGuid(), "guide", recent.AddDays(-2), VisitOrigin.Example,
+            "Demo", "", "", "", "", null, "", null, null, null, null);
+        VisitSnapshot Series(TelemetryRecording data) => visit with { Recording = new(Guid.NewGuid(), data) };
+        var yesterday = Series(Recording(0,false,recent.AddDays(-1)));
+        var today = Series(Recording(0,false,recent));
+        var single = ManeuverRecurrence.Analyze(today,false,0,[(1,today)]);
+        var current = new VisitCheckGuide(finished with { DetectedSources=single.DetectedSources }, 1, NoSave, Navigate, pair);
+        check(current.ProfileDetails!.Contains("unter einem Tag alt · eine Aufnahme") && !current.HasCaptureHistory,
+            "a single recent observation is historical context, not a new countercheck");
+        var incomplete = Recording(1,false,recent);
+        incomplete = incomplete with { Frames=incomplete.Frames.Select(frame=>frame with
+            { Values=frame.Values.Select(m=>m.Id=="rpm" ? m with { Value=null, Quality="no-response" } : m).ToArray() }).ToArray() };
+        var gap = ManeuverRecurrence.Analyze(yesterday,false,0,[(1,yesterday),(2,Series(incomplete))]);
+        var old = new VisitCheckGuide(finished with { DetectedSources=gap.DetectedSources }, 1, NoSave, Navigate, pair);
+        check(old.ProfileDetails!.Contains("1 Tag alt · lückenhaft · kein Vorrang"),
+            "an incomplete follow-up prevents preferring the older observation");
+
+        var pending = new VisitCheckGuide(report, number, NoSave, Navigate, pair);
+        var stale = new VisitCheckGuide(finished, 1, NoSave, Navigate, pair with { CauseId="unknown" });
+        check(pending.Current?.Result==null && stale.Current==null && pending.Heading==stale.Heading &&
+            !stale.HasStep && !stale.CanSubmit, "an unavailable or unanswered cause has no previous decision");
+
         var review = new VisitCheckGuide(finished, 1, NoSave, Navigate, pair);
         check(review.Reviewing && !review.HasSuggestion && !review.HasFurtherCheck && review.Note == "Original note" &&
             !review.CanSubmit, "countercheck-keeps-note-without-copying-prior-choice");
@@ -224,7 +247,7 @@ internal static class MeasurementCaptureChecks
         var unavailable = new VisitCheckGuide(empty, 1, NoSave, (_, _) => { });
         unavailable.Settings.Limit = new(5);
         check(unavailable.SettingsSummary.Contains("Bis 5 Min.") &&
-            unavailable.Countercheck is { Capture: null, Effort.Minutes: null } &&
+            unavailable.Countercheck is { Capture: null, Effort.Minutes: null } && unavailable.CountercheckControl == null &&
             unavailable.Effort.StartsWith("Keine Erfassung") && !unavailable.Effort.Contains("Min.") &&
             unavailable.Benefit.Contains("Abschnittswerte") && unavailable.Plan.RecommendedCountercheckId == null,
             "unavailable-capture-never-displays-a-zero-minute-estimate");
@@ -302,6 +325,19 @@ internal static class MeasurementCaptureChecks
     {
         var (report, number) = ControlVisit(root);
         var finding = report.Findings[number - 1];
+        var now = DateTimeOffset.UtcNow;
+        foreach (var (start, warning) in new[]
+        {
+            (DateTimeOffset.UnixEpoch.AddDays(-1),true),
+            (now.AddDays(-MeasurementObservation.WindowDays),true),
+            (now.AddDays(-MeasurementObservation.WindowDays).AddHours(1),false),
+            (now.AddHours(1),true)
+        })
+        {
+            var inspected = ManeuverCaptureReview.Inspect(report,number,Recording(4,true,start.AddMinutes(-4)));
+            check(inspected.Complete && inspected.Summary.Contains("keine aktuelle Kontrolle")==warning,
+                "control-time-window-"+start.ToString("O"));
+        }
         var guide = new VisitCheckGuide(report, number,
             _ => throw new Exception("Unexpected save"), (_, _) => throw new Exception("Unexpected navigation"));
         var view = new VisitCheckGuideView { DataContext = guide };

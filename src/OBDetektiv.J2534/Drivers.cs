@@ -18,24 +18,41 @@ public static class Drivers
     public static IReadOnlyList<Driver> Discover()
     {
         if(!OperatingSystem.IsWindows()) return [];
+        return ListRegistrations(Environment.Is64BitOperatingSystem, ReadRegistrations);
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static IReadOnlyList<Driver> ListRegistrations(bool is64Bit,
+        Func<RegistryView, string, IEnumerable<Driver>> read)
+    {
         var result=new List<Driver>();
-        foreach(var view in Environment.Is64BitOperatingSystem ? new[]{RegistryView.Registry32,RegistryView.Registry64} : new[]{RegistryView.Registry32})
+        foreach(var view in is64Bit ? new[]{RegistryView.Registry32,RegistryView.Registry64} : new[]{RegistryView.Registry32})
         foreach(var api in new[]{"04.04","05.00"})
-        {
-            using var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
-            using var key=root.OpenSubKey("SOFTWARE\\PassThruSupport."+api);
-            if(key is null) continue;
-            foreach(var name in key.GetSubKeyNames())
-            {
-                using var item=key.OpenSubKey(name);
-                if(item is null) continue;
-                string Get(string n)=>item.GetValue(n)?.ToString()??"";
-                var path=Environment.ExpandEnvironmentVariables(Get("FunctionLibrary")).Trim().Trim('"');
-                var exists=File.Exists(path);
-                result.Add(new($"{view}:{api}:{name}",Get("Name") is {Length:>0} label?label:name,Get("Vendor"),view.ToString(),api,path,exists,exists?PeArchitecture(path):"unbekannt"));
-            }
-        }
+            result.AddRange(read(view, api));
         return result;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static IEnumerable<Driver> ReadRegistrations(RegistryView view, string api)
+    {
+        using var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
+        using var key=root.OpenSubKey("SOFTWARE\\PassThruSupport."+api);
+        if(key is null) yield break;
+        foreach(var name in key.GetSubKeyNames())
+        {
+            using var item=key.OpenSubKey(name);
+            if(item is null) continue;
+            yield return Registration(view, api, name, keyName => item.GetValue(keyName));
+        }
+    }
+
+    internal static Driver Registration(RegistryView view, string api, string name, Func<string,object?> read)
+    {
+        string Get(string key) => read(key)?.ToString() ?? "";
+        var path = Environment.ExpandEnvironmentVariables(Get("FunctionLibrary")).Trim().Trim('"');
+        var exists = File.Exists(path);
+        return new($"{view}:{api}:{name}", Get("Name") is {Length:>0} label ? label : name,
+            Get("Vendor"), view.ToString(), api, path, exists, exists ? PeArchitecture(path) : "unbekannt");
     }
     public static string PeArchitecture(string path)
     {
@@ -50,7 +67,7 @@ public static class Drivers
     }
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Open(IntPtr name,out uint device);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Close(uint device);
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int ReadVersion(uint device,IntPtr firmware,IntPtr dll,IntPtr api);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] internal delegate int ReadVersion(uint device,IntPtr firmware,IntPtr dll,IntPtr api);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Ioctl(uint device,uint command,IntPtr input,out uint value);
     // Only READ_VBATT is permitted here; no CAN channel or ECU access.
     public static ProbeResult Probe(string id)=>Probe(id,null,null);
@@ -59,11 +76,7 @@ public static class Drivers
     {
         ProbeDriverBinding.ValidateExpectation(expectedSha256,expectedLibraryPath);
         if(!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("J2534-Probe benötigt Windows.");
-        var driver=Discover().SingleOrDefault(x=>x.Id==id) ?? throw new ArgumentException("Treiber-ID nicht gefunden.");
-        if(driver.Api!="04.04") throw new NotSupportedException("Nur J2534 04.04 wird in dieser Version geöffnet.");
-        if(!driver.FileExists || !Path.IsPathFullyQualified(driver.LibraryPath)) throw new FileNotFoundException("Registrierte Treiber-DLL fehlt oder Pfad ist relativ.");
-        var arch=RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
-        if(driver.Architecture!=arch) throw new InvalidOperationException($"DLL: {driver.Architecture}; Prozess: {arch}. CLI in passender Architektur veröffentlichen.");
+        var driver = SelectProbeDriver(Discover(), id, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
         // Serialize access even across separately started local processes.
         using var mutex=new Mutex(false,OBDetektiv.Core.AppPaths.AdapterMutex);
         bool held=false;
@@ -73,11 +86,7 @@ public static class Drivers
             // Hold the checked file open for reading across the subsequent native load.
             using var checkedFile=File.OpenRead(driver.LibraryPath);
             var inspection=DriverInspection.InspectOpened(driver,checkedFile);
-            if(!inspection.ProbeCandidate)throw new InvalidOperationException("Statische DLL-Prüfung für die Adapterprobe nicht bestanden. "+DriverInspection.Summary(inspection));
-            var binding=ProbeDriverBinding.FromInspection(driver,inspection);
-            binding.RequireExpected(expectedSha256,expectedLibraryPath);
-            if (inspection.LoaderEvidence is not null && (expectedSha256 is null || expectedLibraryPath is null))
-                throw new InvalidOperationException("GD101 V2.3 benötigt SHA-256 und DLL-Pfad aus der registrierten Treiberprüfung.");
+            var binding = RequireProbeInspection(driver, inspection, expectedSha256, expectedLibraryPath);
             var lib = LoadInspected(driver,inspection,checkChannel:false);
             try {
                 T Export<T>(string name) where T:Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(lib,name));
@@ -93,20 +102,46 @@ public static class Drivers
             } finally {NativeLibrary.Free(lib);}
         } finally {if(held) mutex.ReleaseMutex();}
     }
+    internal static Driver SelectProbeDriver(IEnumerable<Driver> registrations, string id, string arch)
+    {
+        var driver=registrations.SingleOrDefault(x=>x.Id==id) ?? throw new ArgumentException("Treiber-ID nicht gefunden.");
+        if(driver.Api!="04.04") throw new NotSupportedException("Nur J2534 04.04 wird in dieser Version geöffnet.");
+        if(!driver.FileExists || !Path.IsPathFullyQualified(driver.LibraryPath)) throw new FileNotFoundException("Registrierte Treiber-DLL fehlt oder Pfad ist relativ.");
+        if(driver.Architecture!=arch) throw new InvalidOperationException($"DLL: {driver.Architecture}; Prozess: {arch}. CLI in passender Architektur veröffentlichen.");
+        return driver;
+    }
+
+    internal static ProbeDriverBinding RequireProbeInspection(Driver driver, DriverInspectionResult inspection,
+        string? expectedSha256, string? expectedLibraryPath)
+    {
+        if(!inspection.ProbeCandidate)throw new InvalidOperationException("Statische DLL-Prüfung für die Adapterprobe nicht bestanden. "+DriverInspection.Summary(inspection));
+        var binding=ProbeDriverBinding.FromInspection(driver,inspection);
+        binding.RequireExpected(expectedSha256,expectedLibraryPath);
+        if (inspection.LoaderEvidence is not null && (expectedSha256 is null || expectedLibraryPath is null))
+            throw new InvalidOperationException("GD101 V2.3 benötigt SHA-256 und DLL-Pfad aus der registrierten Treiberprüfung.");
+        return binding;
+    }
+
+    internal static bool RequiresVerifiedLoad(DriverInspectionResult inspection, bool checkChannel)
+    {
+        if (inspection.LoaderEvidence != Gd101LoaderReview.Evidence) return false;
+        if (checkChannel && inspection.SandboxObservation is null)
+            throw new InvalidOperationException("GD101 V2.3 · Dateibefund stimmt nicht mit den zehn geprüften Exporten überein.");
+        return true;
+    }
+
     // Both callers keep the inspected file open through the entire native operation.
     internal static nint LoadInspected(Driver driver,DriverInspectionResult inspection,bool checkChannel)
     {
-        if (inspection.LoaderEvidence != Gd101LoaderReview.Evidence)
+        if (!RequiresVerifiedLoad(inspection,checkChannel))
             return NativeLibrary.Load(driver.LibraryPath);
-        if (checkChannel && inspection.SandboxObservation is null)
-            throw new InvalidOperationException("GD101 V2.3 · Dateibefund stimmt nicht mit den zehn geprüften Exporten überein.");
         var image = NativeLibrary.Load(driver.LibraryPath,typeof(Drivers).Assembly,
             DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);
         try { Gd101LoaderReview.VerifyLoadedImage(image,checkChannel); return image; }
         catch { NativeLibrary.Free(image); throw; }
     }
 
-    private static ProbeVersionReading ReadNativeVersions(ReadVersion version,uint device)
+    internal static ProbeVersionReading ReadNativeVersions(ReadVersion version,uint device)
     {
         var firmware=Marshal.AllocHGlobal(256);var dll=IntPtr.Zero;var api=IntPtr.Zero;
         try

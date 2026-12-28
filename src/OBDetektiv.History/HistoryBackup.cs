@@ -15,7 +15,53 @@ public static class HistoryBackup
         var c=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Mode=mode,Pooling=false,ForeignKeys=true,DefaultTimeout=5}.ToString());
         try{c.Open();return c;}catch{c.Dispose();throw;}
     }
-    private static BackupInspection Inspect(SqliteConnection c)
+    // SQLite 3.55 skips CHECK expressions during integrity_check on a read-only
+    // connection. Keep Verify read-only and use the same schema and snapshot.
+    // Mirror the CHECKs from schema.sql through schema-v5-to-v6.sql. SQL NULL
+    // is permitted by CHECK, e.g. for mileage, restored_from and minutes.
+    private static void CheckStoredValues(SqliteCommand command, int version)
+    {
+        void Require(string sql)
+        {
+            command.CommandText = sql;
+            if (command.ExecuteScalar() != null)
+                throw new InvalidDataException("SQLite-Integritätsprüfung fehlgeschlagen.");
+        }
+
+        Require("SELECT 1 FROM vehicles WHERE model_year NOT BETWEEN 1900 AND 2100 LIMIT 1");
+        Require(version < HistorySchema.WithReferences
+            ? "SELECT 1 FROM entries WHERE mileage_km<0 OR kind NOT IN ('telemetry','cruise','faults','maintenance') LIMIT 1"
+            : "SELECT 1 FROM entries WHERE mileage_km<0 OR kind NOT IN ('telemetry','cruise','faults','maintenance','reference-scan') LIMIT 1");
+        if (version < HistorySchema.WithVisits) return;
+        Require("""
+            SELECT 1 FROM visits WHERE revision<=0 OR origin NOT IN ('Empty','Example','Experimental','Import')
+                OR length(payload) NOT BETWEEN 1 AND 16777216 LIMIT 1
+            """);
+        if (version < HistorySchema.WithVisitVersions) return;
+        Require("""
+            SELECT 1 FROM visits WHERE restored_from<=0 OR restored_from>=revision
+            UNION ALL
+            SELECT 1 FROM visit_versions WHERE revision<=0 OR origin NOT IN ('Empty','Example','Experimental','Import')
+                OR restored_from<=0 OR restored_from>=revision OR size NOT BETWEEN 1 AND 16777216
+                OR length(digest)<>32 OR length(blocks) NOT BETWEEN 32 AND 16416 OR length(blocks)%32<>0
+            UNION ALL
+            SELECT 1 FROM visit_blocks WHERE length(digest)<>32 OR length(data) NOT BETWEEN 1 AND 32768
+            LIMIT 1
+            """);
+        if (version < HistorySchema.WithManeuverChecks) return;
+        Require("""
+            SELECT 1 FROM maneuver_checks WHERE length(basis)<>64 OR first_frame<=0 OR length(metric) NOT BETWEEN 1 AND 32
+                OR higher NOT IN (0,1) OR length(cause) NOT BETWEEN 1 AND 64 OR length(note)>400
+                OR outcome NOT IN ('Supports','Contradicts','Inconclusive') LIMIT 1
+            """);
+        if (version < HistorySchema.WithCountercheckSettings) return;
+        Require("""
+            SELECT 1 FROM countercheck_settings
+            WHERE (minutes IS NOT NULL AND (typeof(minutes)<>'integer' OR minutes NOT BETWEEN 1 AND 1440))
+                OR typeof(sources)<>'integer' OR sources NOT BETWEEN 0 AND 63 LIMIT 1
+            """);
+    }
+    private static BackupInspection Inspect(SqliteConnection c, bool readOnly)
     {
         using var transaction=c.BeginTransaction(deferred:true);
         int version=HistorySchema.Version(c,transaction);
@@ -24,12 +70,13 @@ public static class HistoryBackup
         cmd.Transaction=transaction;
         cmd.CommandText="PRAGMA integrity_check";using(var r=cmd.ExecuteReader()){if(!r.Read()||r.GetString(0)!="ok"||r.Read())throw new InvalidDataException("SQLite-Integritätsprüfung fehlgeschlagen.");}
         cmd.CommandText="PRAGMA foreign_key_check";using(var r=cmd.ExecuteReader()){if(r.Read())throw new InvalidDataException("Fremdschlüsselprüfung fehlgeschlagen.");}
+        if (readOnly) CheckStoredValues(cmd,version);
         transaction.Commit();
         return new(version,"ok","private-unencrypted; structural validation only");
     }
     public static BackupInspection Verify(string path)
     {
-        using var c=Open(Path.GetFullPath(path),SqliteOpenMode.ReadOnly);return Inspect(c);
+        using var c=Open(Path.GetFullPath(path),SqliteOpenMode.ReadOnly);return Inspect(c, readOnly:true);
     }
     public static BackupReceipt Copy(string source,string destination)
     {
@@ -44,7 +91,7 @@ public static class HistoryBackup
         try{
             int version;
             using(var src=Open(source,SqliteOpenMode.ReadOnly))using(var dst=Open(temp,SqliteOpenMode.ReadWrite)){
-                src.BackupDatabase(dst);version=Inspect(dst).SchemaVersion;
+                src.BackupDatabase(dst);version=Inspect(dst, readOnly:false).SchemaVersion;
                 // Ensure the copy is self-contained before closing and renaming.
                 using var cmd=dst.CreateCommand();cmd.CommandText="PRAGMA journal_mode=DELETE";
                 if(!string.Equals(Convert.ToString(cmd.ExecuteScalar()),"delete",StringComparison.OrdinalIgnoreCase))throw new IOException("Backup konnte nicht in Einzeldatei-Modus gebracht werden.");
