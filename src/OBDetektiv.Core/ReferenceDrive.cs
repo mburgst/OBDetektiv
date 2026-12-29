@@ -71,7 +71,7 @@ public sealed record ReferenceDrive(string Schema, string Profile, string Condit
             using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 12 });
             if (!json.RootElement.TryGetProperty("recording", out var entry)) throw new InvalidDataException("Aufnahme fehlt.");
             Telemetry.ValidateJsonShape(entry);
-            var drive = json.Deserialize<ReferenceDrive>(Options) ?? throw new InvalidDataException("Leere Referenz.");
+            var drive = json.RootElement.DeserializeRequired<ReferenceDrive>(Options, "Leere Referenz.");
             drive.Validate();
             return drive;
         }

@@ -109,9 +109,8 @@ public static class LiveAnalysis
         if (off.Length == 0) return null;
         var obs = new List<string>(); var bad = new List<string>(); var notice = new List<string>();
         // Compare only within a frame. Opposite errors in different frames must not cancel.
-        var pairs = off.Where(ObservationCoverage.PressurePair).Select(f => (Map: Value(f, "map"), Baro: Opt(f, "baro")))
-            .Where(p => p.Map.HasValue && p.Baro.HasValue)
-            .Select(p => (Map: p.Map!.Value, Baro: p.Baro!.Value)).ToArray();
+        var pairs = off.Select(ObservationCoverage.PairedPressures)
+            .Where(p => p.HasValue).Select(p => p!.Value).ToArray();
         if (pairs.Length > 0)
         {
             double d = pairs.Average(p => Math.Abs(p.Map - p.Baro));
@@ -390,8 +389,8 @@ public static class LiveAnalysis
     private static LiveFinding Boost(IReadOnlyList<TelemetryFrame> frames, EngineKind engine, bool? turbo)
     {
         const string area = "Ladedruck unter Last";
-        var load = frames.Where(ObservationCoverage.HighLoad).Where(ObservationCoverage.PressurePair)
-            .Select(f => Value(f, "map")!.Value - Opt(f, "baro")!.Value).ToArray();
+        var load = frames.Where(ObservationCoverage.HighLoad).Select(ObservationCoverage.PairedPressures)
+            .Where(p => p.HasValue).Select(p => p!.Value.Map - p.Value.Baro).ToArray();
         if (load.Length < 3)
             return new(area, FindingLevel.NotAssessable, $"{load.Length} gemeinsame Druckpaare unter hoher Last.",
                 "Mindestens drei gemeinsame Messrahmen mit MAP und Luftdruck, Last ab 80 %, ab 1800 1/min und Fahrt erforderlich.",

@@ -12,21 +12,21 @@ public sealed record ObservationCoverage(string Source, string Question, int Eli
     internal static bool HighLoad(TelemetryFrame f) => Value(f, "load") >= 80 && Value(f, "rpm") >= 1800 && Value(f, "speed") > 0;
 
     // Legacy files only document frame membership. Never synthesize a PID response time.
-    internal static bool PressurePair(TelemetryFrame frame)
+    internal static (double Map, double Baro, DateTimeOffset? Time)? PairedPressures(TelemetryFrame frame)
     {
         var map = frame.Values.FirstOrDefault(v => v.Id == "map");
         var baro = frame.Values.FirstOrDefault(v => v.Id == "baro");
-        return map?.Value != null && baro?.Value != null && map.ReceivedUtc == baro.ReceivedUtc;
+        if (map?.Value is double pressure && baro?.Value is double reference && map.ReceivedUtc == baro.ReceivedUtc)
+            return (pressure, reference, map.ReceivedUtc);
+        return null;
     }
 
     internal static double? TimedPressureOffset(TelemetryFrame frame)
     {
-        var map = frame.Values.FirstOrDefault(m => m.Id == "map");
-        if (map?.ReceivedUtc == null || !PressurePair(frame) ||
-            map.Value is not double pressure || !ManeuverDiagnostics.InRange("map", pressure) ||
-            Value(frame, "baro") is not double baro || !ManeuverDiagnostics.InRange("baro", baro))
+        if (PairedPressures(frame) is not { Time: not null } pair ||
+            !ManeuverDiagnostics.InRange("map", pair.Map) || !ManeuverDiagnostics.InRange("baro", pair.Baro))
             return null;
-        return pressure - baro;
+        return pair.Map - pair.Baro;
     }
 
     public static ObservationCoverage Pressure(TelemetryRecording recording, bool driving)
@@ -52,7 +52,7 @@ public sealed record ObservationCoverage(string Source, string Question, int Eli
             var baro = f.Values.FirstOrDefault(v => v.Id == "baro");
             if (map?.Value == null || baro?.Value == null) continue;
             if (map.ReceivedUtc == null || baro.ReceivedUtc == null) unknown++;
-            if (!PressurePair(f))
+            if (map.ReceivedUtc != baro.ReceivedUtc)
             {
                 if (map.ReceivedUtc.HasValue && baro.ReceivedUtc.HasValue) different++;
                 continue;

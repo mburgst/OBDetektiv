@@ -20,6 +20,9 @@ public static class ElmBatteryTest
     public static bool ValidSeconds(int s) => s is >= MinSeconds and <= MaxSeconds;
     public static int WorkerSeconds(int s) => s + 30;
 
+    // Include both the initial sample and the deadline. Run validates the duration first.
+    internal static int SampleCount(int seconds) => Math.Min(MaxSamples, seconds * 1000 / IntervalMs + 1);
+
     public static ElmBatteryTrace Read(IElmLink link, ElmPort selected, int seconds)
     {
         if (!selected.Valid()) throw new ArgumentException("Ungültiger GD101-Anschluss.");
@@ -33,10 +36,10 @@ public static class ElmBatteryTest
         var adapter = Elm327.Run(link, port, simulation, () =>
         {
             long start = link.Milliseconds;
-            for (int i = 0; i < MaxSamples; i++)
+            int count = SampleCount(seconds);
+            for (int i = 0; i < count; i++)
             {
                 long due = start + (long)i * IntervalMs;
-                if (due - start > seconds * 1000L) break;
                 while (link.Milliseconds < due) link.Wait();
                 var bytes = new List<byte>();
                 string outcome;
@@ -151,13 +154,13 @@ public static class ElmBatteryTest
                     : new("Startspannung", FindingLevel.Abnormal, $"Tiefster Wert beim Anlassen {N(min)} V.", "Die Spannung bricht beim Anlassen stark ein. Typisch für eine schwache Batterie, seltener für schlechte Kontakte oder einen Anlasser mit hohem Strom.", "Batterie in der Werkstatt testen lassen, Polklemmen und Masseband prüfen."));
 
         if (cranked)
-            list.Add(charge is null
+            list.Add(charge is not { } charging
                 ? new("Ladespannung", FindingLevel.NotAssessable, "Zu wenige Werte nach dem Start.", "—", "Test länger laufen lassen (30 s oder mehr).")
-                : charge is >= 13.2 and <= 14.9
-                    ? new("Ladespannung", FindingLevel.Normal, $"{N(charge.Value)} V nach dem Start.", "Die Lichtmaschine lädt.", "—")
-                    : charge < 13.2
-                        ? new("Ladespannung", FindingLevel.Abnormal, $"{N(charge.Value)} V nach dem Start.", "Unter etwa 13,2 V wird die Batterie kaum geladen. Manche Fahrzeuge mit Energiemanagement senken die Ladespannung kurzzeitig ab.", "Mit Live-Messung im Leerlauf über einige Minuten prüfen. Bleibt es so, Lichtmaschine und Riemen prüfen lassen.")
-                        : new("Ladespannung", FindingLevel.Abnormal, $"{N(charge.Value)} V nach dem Start.", "Über etwa 14,9 V: mögliche Überladung.", "Laderegler prüfen lassen."));
+                : charging is >= 13.2 and <= 14.9
+                    ? new("Ladespannung", FindingLevel.Normal, $"{N(charging)} V nach dem Start.", "Die Lichtmaschine lädt.", "—")
+                    : charging < 13.2
+                        ? new("Ladespannung", FindingLevel.Abnormal, $"{N(charging)} V nach dem Start.", "Unter etwa 13,2 V wird die Batterie kaum geladen. Manche Fahrzeuge mit Energiemanagement senken die Ladespannung kurzzeitig ab.", "Mit Live-Messung im Leerlauf über einige Minuten prüfen. Bleibt es so, Lichtmaschine und Riemen prüfen lassen.")
+                        : new("Ladespannung", FindingLevel.Abnormal, $"{N(charging)} V nach dem Start.", "Über etwa 14,9 V: mögliche Überladung.", "Laderegler prüfen lassen."));
         return list;
     }
 

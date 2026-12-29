@@ -48,7 +48,7 @@ public static class MeasurementWorkbench
             if(!names.Add(property.Name)||property.Name is not ("first" or "last" or "cursorA" or "cursorB" or "metrics" or "manualReference" or "markers"))
                 throw new InvalidDataException("Unbekanntes oder doppeltes Auswahlfeld.");
         if(!new[]{"first","last","cursorA","cursorB","metrics"}.All(names.Contains))throw new InvalidDataException("Pflichtfelder der Auswahl fehlen.");
-        return System.Text.Json.JsonSerializer.Deserialize<MeasurementSelection>(root.GetRawText(),ReportJson.Options)??throw new InvalidDataException("Leere Auswahl.");
+        return root.DeserializeRequired<MeasurementSelection>(ReportJson.Options, "Leere Auswahl.");
     }
     public static MeasurementReview Review(TelemetryRecording recording,MeasurementSelection selection)
     {

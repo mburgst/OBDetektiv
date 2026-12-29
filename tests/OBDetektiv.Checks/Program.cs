@@ -21,6 +21,12 @@ if(args.Length==1&&args[0]=="--worker-fixture-journal")
 }
 if(args.Length==1&&args[0]=="--worker-fixture-hang"){Thread.Sleep(10000);return;}
 if(args.Length==1&&args[0]=="--worker-fixture-large"){Console.Write(new string('x',2*1024*1024+1));return;}
+
+// Status, journal and timeout fixtures must not JIT the entire suite in every child process.
+RunOfflineChecks(args);
+
+static void RunOfflineChecks(string[] args)
+{
 void Assert(bool condition,string message){if(!condition)throw new Exception(message);Console.WriteLine("PASS: "+message);}
 // Set the root before the first access. Test children inherit it from this process.
 using var checkProfile = new CheckProfile();
@@ -35,17 +41,21 @@ VisitIntegrityChecks.Run(Assert);
 AssessmentTextChecks.Run(Assert);
 TripAndProfileChecks.Run(Assert);
 OfflineReportBoundaryChecks.Run(Assert);
+OfflineImportContractChecks.Run(Assert);
 VisitEvidenceChecks.Run(Assert);
 BindingEvidenceChecks.Run(Assert);
 ObservationBoundaryChecks.Run(Assert);
+OfflineMeasurementContractChecks.Run(Assert);
 ElmLinkChecks.Run(Assert);
 ArchiveEdgeChecks.Run(Assert);
 ContractEdgeChecks.Run(Assert);
 OfflineProtocolChecks.Run(Assert);
+OfflineIdentityContractChecks.Run(Assert);
 AnalysisBoundaryChecks.Run(Assert);
 GraEvidenceLimits.Run(Assert);
 EngineSessionChecks.Run(Assert);
 OfflineFrameChecks.Run(Assert);
+OfflineConditionChecks.Run(Assert);
 StoredEvidenceChecks.Run(Assert);
 ReportIntegrityChecks.Run(Assert);
 SnapshotAssessmentChecks.Run(Assert);
@@ -1292,7 +1302,7 @@ using(var cancelled20=new CancellationTokenSource()){
 var testExe20=Environment.ProcessPath??throw new InvalidOperationException("Test process path unavailable");
 var statusTest=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireEcuBinding:true).GetAwaiter().GetResult();
 Assert(statusTest is {Compatible:true,Mode:"J2534",Source:"offline-worker-status",ElapsedMs:>=0,TimeoutSeconds:10},
-    "Fresh status-only test child is compatible without adapter access");
+    $"Fresh status-only test child is compatible without adapter access ({statusTest.State}, {statusTest.ElapsedMs} ms)");
 WorkerCompatibility.CheckAsync(testExe20,"x86",requireEcuBinding:true).GetAwaiter().GetResult();
 Assert(true,"Successful status-only child passes the compatibility gate");
 var elmMismatch=WorkerCompatibility.InspectAsync(testExe20,"x86",CancellationToken.None,requireElm:true).GetAwaiter().GetResult();
@@ -2029,6 +2039,7 @@ Console.WriteLine("Dossier definition matching checks passed.");
 
 OfflineBoundaryChecks.Run(Assert, Reject);
 Console.WriteLine("OBDetektiv.Checks completed.");
+}
 
 file sealed class CheckProfile : IDisposable
 {

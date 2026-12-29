@@ -19,7 +19,7 @@ public sealed class VisitAnalysisViewModel
         Result = VisitAnalysis.Evaluate(input);
         if (input.Recording is { } recording)
             PressureQuality = ObservationCoverage.Pressure(recording, recording.Frames.Any(f => f.Values.Any(v => v.Id == "speed" && v.Value > 0))).Summary;
-        if (input is { Recording: { } later, Data: { FreezeFrameDtc: not null } snapshot } && FreezeFrameStory.Read(snapshot) != null)
+        if (input.Recording is { } later && input.Data is { FreezeFrameDtc: not null } snapshot && FreezeFrameStory.Read(snapshot) != null)
             FreezeCoverage = input.DataMatchRecording ? OperatingConditions.FreezeFrame(snapshot, later).Summary
                 : "Vergleich offen · Freeze Frame und Messung stammen aus verschiedenen Sitzungen.";
         if (Result.VehicleData is { } findings && input.Data is { } data)
@@ -48,7 +48,8 @@ public sealed class VisitAnalysisViewModel
     public string LiveAnalysisLimits => Result.Live is { } live ? string.Join("\n", live.Limits) : "Noch keine Messung geladen.";
     public IReadOnlyList<LiveFinding> VehicleDataFindings { get; } = [];
     public string VehicleDataVerdict => _verdict.Text ?? "";
-    public IBrush VehicleDataAccent => _verdict.Level switch
+    public IBrush VehicleDataAccent => VehicleAccent(_verdict.Level);
+    internal static IBrush VehicleAccent(FindingLevel level) => level switch
     {
         FindingLevel.Abnormal => Brushes.DarkOrange, FindingLevel.Notice => Brushes.Goldenrod,
         FindingLevel.Normal => Brushes.SeaGreen, _ => Brushes.SlateGray
@@ -57,7 +58,7 @@ public sealed class VisitAnalysisViewModel
     public string ThermostatHeadline => Thermostat?.Headline ?? "Noch keine Messung";
     public string ThermostatExplanation => Thermostat is { } t ? t.Explanation
         : "Thermostat-Test einstellen, kalt starten und im Leerlauf messen. Die Bewertung erscheint hier automatisch.";
-    public string ThermostatMilestones => Thermostat is { Milestones.Count: > 0 } t ? "Warmlauf: " + t.MilestoneText : "";
+    public string ThermostatMilestones => Thermostat is { } t && t.Milestones.Count > 0 ? "Warmlauf: " + t.MilestoneText : "";
     public IReadOnlyList<LiveFinding> ThermostatFindings => Thermostat?.Findings ?? [];
     public IReadOnlyList<string> ThermostatRemedies => Thermostat?.Remedies ?? ThermostatAnalysis.Remedies(ThermostatVerdict.NotAssessable);
     public string ThermostatLimits => Thermostat is { } t ? string.Join("\n", t.Limits) : "";

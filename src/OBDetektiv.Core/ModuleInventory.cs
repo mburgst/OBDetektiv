@@ -35,7 +35,7 @@ public static class ModuleInventory
             var root=doc.RootElement;Check(root);
             if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("capturedAt",out var stamp)||stamp.ValueKind!=JsonValueKind.String)throw new InvalidDataException("Erfassungszeit fehlt.");
             var t=stamp.GetString();if(t is null||!(t.EndsWith('Z')||(t.Length>=6&&(t[^6] is '+' or '-')&&t[^3]==':')))throw new InvalidDataException("Explizite Zeitzone erforderlich.");
-            var capture = root.Deserialize<InventoryCapture>(Strict) ?? throw new InvalidDataException("Leeres Inventar.");
+            var capture = root.DeserializeRequired<InventoryCapture>(Strict, "Leeres Inventar.");
             _ = Review(capture);return capture;
         }catch(JsonException ex){throw new InvalidDataException("Ungültiges Inventar-JSON.",ex);}
     }

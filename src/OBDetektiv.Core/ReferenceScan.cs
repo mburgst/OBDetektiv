@@ -73,7 +73,7 @@ public static class ReferenceScans
             var root=doc.RootElement;
             if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("capturedAt",out var time)||time.ValueKind!=JsonValueKind.String)throw new InvalidDataException("Erfassungszeit fehlt.");
             var t=time.GetString();if(t is null||!(t.EndsWith('Z')||(t.Length>=6&&(t[^6] is '+' or '-')&&t[^3]==':')))throw new InvalidDataException("Explizite Zeitzone erforderlich.");
-            var c=root.Deserialize<ReferenceScanCapture>(Strict)??throw new InvalidDataException("Leerer Referenzscan.");Validate(c);return c;
+            var c=root.DeserializeRequired<ReferenceScanCapture>(Strict, "Leerer Referenzscan.");Validate(c);return c;
         }catch(JsonException ex){throw new InvalidDataException("Ungültiges Referenzscan-JSON.",ex);}
     }
     public static ReferenceScanCapture Load(string path)=>Parse(ReadText(path));

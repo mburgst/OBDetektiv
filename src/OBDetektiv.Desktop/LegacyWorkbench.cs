@@ -25,11 +25,19 @@ public sealed partial class MainViewModel
     public string LegacyResult { get => _legacyResult; private set { _legacyResult=value;Notify(); } }
     public ICommand LegacyDecodeCommand { get; private set; } = null!;
     private void InvalidateLegacy()=>LegacyResult="Eingabe geändert; bitte erneut auswerten.";
+    internal static object DecodeLegacy(int mode, string id, string frame, string input) => mode switch {
+        0 => KwpOffline.Decode("local", Convert.ToByte(id, 16), input),
+        1 => KwpOffline.Decode("identity", Convert.ToByte(id, 16), input),
+        2 => Tp20Offline.Decode(input),
+        3 => FreezeFrameOffline.Decode(Convert.ToByte(id, 16), Convert.ToByte(frame, 16), input),
+        _ => throw new InvalidOperationException("Modus unbekannt")
+    };
+
     private void InitializeLegacy(){
       StandardReviewCommand=new ActionCommand(_=>{
         try{
             var r=StandardObdReview.Analyze(StandardReadiness,StandardConfirmed,StandardPending,StandardPermanent);
-            static string Membership(bool? value)=>value is true?"gemeldet":value is false?"nicht in Antwort":"unbekannt";
+            static string Membership(bool? value)=>value is { } reported ? reported ? "gemeldet" : "nicht in Antwort" : "unbekannt";
             StandardReviewText=$"OFFLINE / NICHT VERIFIZIERT\nReadiness: {r.ReadinessState} {r.ReadinessDetail}\n"+
                 (r.Readiness is {} m?$"Zündungsart: {m.IgnitionType} · MIL angefordert: {m.MilRequested} · DTC-Anzahl: {m.ReportedDtcCount}\n"+string.Join("\n",m.Monitors.Select(x=>$"{x.Name}: {x.State}"))+"\n"+string.Join("\n",m.Notes)+"\n":"")+
                 "\n"+string.Join("\n",r.Groups.Select(g=>$"Mode {g.Mode}: {g.State} {g.Detail}"))+"\n\n"+
@@ -38,14 +46,7 @@ public sealed partial class MainViewModel
       });
       LegacyDecodeCommand=new ActionCommand(_=>{
         try {
-            object result = LegacyMode switch {
-                0 => KwpOffline.Decode("local",Convert.ToByte(LegacyId,16),LegacyInput),
-                1 => KwpOffline.Decode("identity",Convert.ToByte(LegacyId,16),LegacyInput),
-                2 => Tp20Offline.Decode(LegacyInput),
-                3 => FreezeFrameOffline.Decode(Convert.ToByte(LegacyId,16),Convert.ToByte(LegacyFrame,16),LegacyInput),
-                _ => throw new InvalidOperationException("Modus unbekannt")
-            };
-            LegacyResult=ReportJson.Serialize(result);
+            LegacyResult=ReportJson.Serialize(DecodeLegacy(LegacyMode, LegacyId, LegacyFrame, LegacyInput));
         } catch(Exception ex) { LegacyResult="Keine gültige Auswertung: "+ex.Message; }
     });
     }

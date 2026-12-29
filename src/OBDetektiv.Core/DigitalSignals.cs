@@ -75,7 +75,7 @@ public static class DigitalSignals
                 !(text.EndsWith('Z')||text.EndsWith("+00:00",StringComparison.Ordinal))||!time.TryGetDateTimeOffset(out _))
                 throw new InvalidDataException("Eingabezeit muss als ISO-Zeit mit explizitem UTC-Bezug vorliegen.");
         }
-        var c=doc.RootElement.Deserialize<DigitalCapture>(ReportJson.Options)??throw new InvalidDataException("Signaldatei leer.");
+        var c=doc.RootElement.DeserializeRequired<DigitalCapture>(ReportJson.Options, "Signaldatei leer.");
         Validate(c);return !normalizeSource||c.Source=="simulation"?c:c with{Source="offline-unverified"};
     }
     public static DigitalCapture Load(string path)

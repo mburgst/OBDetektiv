@@ -8,6 +8,14 @@ internal static class CliOutcome
 {
     internal static int Lab(bool matchesExpectation) => matchesExpectation ? 0 : 1;
 
+    internal static string ProcessPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) ? path : throw new InvalidOperationException("Prozesspfad fehlt.");
+
+    internal static void RequireArguments(string[] args, int count, string syntax)
+    {
+        if (args.Length != count) throw new ArgumentException(syntax);
+    }
+
     internal static object Vehicle(ElmDataResult result) => new
     {
         result,

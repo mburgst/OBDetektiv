@@ -95,7 +95,7 @@ public static class VisitReport
         }
         if (input.History is { } hist) { var hs = VehicleHistory.Summary(hist); h.Append(Li(Css(hs.Level), hs.Text)); }
         if (thermo is { } t) h.Append(Li(Css(t.Verdict), "Thermostat: " + t.Headline + "."));
-        if (input.Battery is { Findings.Count: > 0 } bt)
+        if (input.Battery is { } bt && bt.Findings.Count > 0)
             h.Append(bt.Findings.Any(x => x.Level == FindingLevel.Abnormal) ? Li("bad", "Batterie/Start auffällig: " + string.Join(", ", bt.Findings.Where(x => x.Level == FindingLevel.Abnormal).Select(x => x.Area)) + ".")
                 : Li(bt.Findings.Any(x => x.Level == FindingLevel.Notice) ? "warn" : "ok", "Batterie/Start: " + string.Join("; ", bt.Findings.Select(x => x.Observation))));
         if (live is { } l)
@@ -261,6 +261,8 @@ public static class VisitReport
     // Coolant (left axis) and engine speed (right axis) over time; gaps stay gaps.
     // For drives: coolant on a zoomed scale next to the speed, so a drop at motorway speed (heat lost
     // through the radiator) stands out. Empty when the recording has no driving part.
+    internal static bool ValidAxis(double steps) => steps is > 0 and <= 32;
+
     public static string DriveChart(TelemetryRecording r)
     {
         static double? V(TelemetryFrame f, string k) => f.Values.FirstOrDefault(x => x.Id == k)?.Value;
@@ -273,7 +275,7 @@ public static class VisitReport
         // Imported measurements can be finite but outside any useful plot scale. Bound the SVG work
         // independently of input magnitude and avoid incrementing a floating point value indefinitely.
         double coolantSteps = (cMax - cMin) / 10, speedSteps = sMax / sStep;
-        if (coolantSteps is not (> 0 and <= 32) || speedSteps is not (> 0 and <= 32)) return "";
+        if (!ValidAxis(coolantSteps) || !ValidAxis(speedSteps)) return "";
         const int W = 820, H = 220, L = 46, R = 52, T = 14, B = 30;
         var t0 = r.Frames[0].CapturedAt;
         double span = Math.Max(1.0 / 60, (r.Frames[^1].CapturedAt - t0).TotalMinutes);
@@ -312,7 +314,7 @@ public static class VisitReport
         return s.ToString();
     }
 
-    private static string Chart(TelemetryRecording r)
+    internal static string Chart(TelemetryRecording r)
     {
         const int W = 820, H = 240, L = 46, R = 52, T = 14, B = 30;
         var t0 = r.Frames[0].CapturedAt;

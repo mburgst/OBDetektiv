@@ -150,8 +150,8 @@ internal sealed class ProfileMeasurements
                 {
                     if (age < MeasurementObservation.WindowDays)
                     {
-                        if (lastControl == null || sample.Time >= lastControl) gaps |= required & ~channels.Valid;
-                        if (lastGap == null || sample.Time > lastGap) lastGap = sample.Time;
+                        if (lastControl is not { } control || sample.Time >= control) gaps |= required & ~channels.Valid;
+                        if (lastGap is not { } previousGap || sample.Time > previousGap) lastGap = sample.Time;
                     }
                     continue;
                 }
@@ -168,8 +168,8 @@ internal sealed class ProfileMeasurements
         // Keep the full window count, but never use pre-gap recordings to establish repeatability.
         matches.Sort((a, b) => a.End.CompareTo(b.End));
         int recordings = CountDisjoint(matches);
-        int? recovered = lastControl > lastGap
-            ? CountDisjoint(matches.Where(s => s.Start > lastGap)) : null;
+        int? recovered = lastGap is { } gap && lastControl > gap
+            ? CountDisjoint(matches.Where(s => s.Start > gap)) : null;
         return latest with
         {
             LastGap = lastGap,

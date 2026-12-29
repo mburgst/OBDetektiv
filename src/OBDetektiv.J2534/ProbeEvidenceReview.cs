@@ -124,7 +124,7 @@ public static class ProbeEvidenceReview
             ?"probe-phases-returned":"incomplete-probe";
     }
 
-    private static string NextCheck(SavedProbeObservation? result,SavedProbeJournal? journal)
+    internal static string NextCheck(SavedProbeObservation? result,SavedProbeJournal? journal)
     {
         if(journal?.Association=="id-mismatch")return "Journal-ID und Dateiname weichen ab. Passendes Protokoll suchen und beide Dateien getrennt beurteilen.";
         if(result is not null&&journal?.Association=="unlinked")return "Zuordnung des Journals ist offen. Herkunft der Dateien klären und die gespeicherte Adapterantwort separat prüfen.";
@@ -169,7 +169,7 @@ public static class ProbeEvidenceReview
         };
         var events=journal.Review.Events;
         string time=events.Count==0?"":$"\nOriginalzeit {events[0].Utc:O} → {events[^1].Utc:O}";
-        string intervals=journal.Timeline is {Phases.Length:>0} t
+        string intervals=journal.Timeline is { } t && t.Phases.Length>0
             ?"\nUTC-Abstände inkl. Protokollierung · keine reine Treiberlaufzeit\n"+t.Summary:"";
         return $"Worker-Journal · {state} · {association}{intervals}{time}\n"+WorkerJournalReview.Summary(journal.Review);
     }

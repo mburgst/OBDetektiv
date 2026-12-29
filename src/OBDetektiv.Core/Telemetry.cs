@@ -94,7 +94,7 @@ public static class Telemetry
             }
             var root=doc.RootElement;Check(root);
             ValidateJsonShape(root);
-            var r=root.Deserialize<TelemetryRecording>(StrictRecordingOptions)??throw new InvalidDataException("Leere Aufzeichnung.");Validate(r);return r;
+            var r=root.DeserializeRequired<TelemetryRecording>(StrictRecordingOptions, "Leere Aufzeichnung.");Validate(r);return r;
         }catch(JsonException ex){throw new InvalidDataException("Ungültiges Aufzeichnungs-JSON.",ex);}
     }
     internal static void ValidateJsonShape(JsonElement root)

@@ -229,7 +229,15 @@ internal static class HistoryCommands
         // Optional DB override is explicit and applies only to history commands.
         var a=args.ToList();var index=a.IndexOf("--db");string db=HistoryStore.DefaultPath;
         if(index>=0){if(index+1>=a.Count)throw new ArgumentException("--db PATH");db=a[index+1];a.RemoveRange(index,2);}
-        DateTimeOffset? captured=null;var captureIndex=a.IndexOf("--captured");if(captureIndex>=0){if(a.Count<2||a[1]!="import"||captureIndex+1>=a.Count)throw new ArgumentException("--captured ISO nur bei history import");captured=HistoryStore.ParseCapture(a[captureIndex+1]);a.RemoveRange(captureIndex,2);}
+        DateTimeOffset? captured = null;
+        int captureIndex = a.IndexOf("--captured");
+        if (captureIndex >= 0)
+        {
+            if (captureIndex + 1 >= a.Count || a[1] != "import")
+                throw new ArgumentException("--captured ISO nur bei history import");
+            captured = HistoryStore.ParseCapture(a[captureIndex + 1]);
+            a.RemoveRange(captureIndex, 2);
+        }
         var store=new HistoryStore(db);
         void Count(int n){if(a.Count!=n)throw new ArgumentException("history help zeigt die Syntax.");}
         int? Km(int i)=>a.Count>i?int.Parse(a[i],CultureInfo.InvariantCulture):null;

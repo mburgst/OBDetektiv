@@ -145,7 +145,7 @@ public sealed partial class MainViewModel
     public string ThermostatCompareHeadline => _thermostatCompare is { } c ? c.ChangeText + " · " + c.Headline : _thermostatCompareStatus;
     public string ThermostatCompareExplanation => _thermostatCompare?.Explanation ?? "";
     public IReadOnlyList<ThermostatCompareRow> ThermostatCompareRows => _thermostatCompare?.Rows ?? [];
-    public string ThermostatCompareCaveats => _thermostatCompare is { Caveats.Count: > 0 } c ? string.Join("\n", c.Caveats) : "";
+    public string ThermostatCompareCaveats => _thermostatCompare is { } c ? string.Join("\n", c.Caveats) : "";
     public bool ThermostatCompareVisible => _thermostatCompare is not null;
 
     internal void ShowThermostatComparison(TelemetryRecording before, TelemetryRecording after)

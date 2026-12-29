@@ -68,7 +68,7 @@ public static class GraRecording
         return Convert.FromHexString(hex);
     }
 
-    private static string Rejection(UdsReply r) => r.Kind switch
+    internal static string Rejection(UdsReply r) => r.Kind switch
     {
         UdsReplyKind.Pending => "pending",
         UdsReplyKind.Negative when r.NegativeCode is 0x11 or 0x12 => "unsupported",
@@ -198,10 +198,15 @@ public static class GraRecording
 
     private static string Prefix(SignalDefinition d) => string.Concat(d.ResponsePrefixHex.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
 
-    private static bool SameBit(SignalDefinition a, SignalDefinition b)
+    internal static bool SameBit(SignalDefinition a, SignalDefinition b)
     {
-        static int Index(SignalDefinition d) => d.Offset + (d.ByteOrder == "little" ? d.Bit!.Value / 8 : d.Width - 1 - d.Bit!.Value / 8);
-        return Index(a) == Index(b) && a.Bit % 8 == b.Bit % 8 && Prefix(a) == Prefix(b);
+        static (int Index, int Bit) Position(SignalDefinition d)
+        {
+            int bit = d.Bit ?? throw new InvalidDataException("Bitdefinition erforderlich.");
+            int index = d.ByteOrder == "little" ? bit / 8 : d.Width - 1 - bit / 8;
+            return (d.Offset + index, bit % 8);
+        }
+        return Position(a) == Position(b) && Prefix(a) == Prefix(b);
     }
 
     private static string Next(GraIdentity? engine, List<GraTrack> rows, string brake, string[] differences)

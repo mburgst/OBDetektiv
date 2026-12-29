@@ -44,7 +44,7 @@ public sealed partial class MainViewModel
 
     public IReadOnlyList<LiveFinding> BatteryFindings => Battery?.Findings ?? [];
     public IReadOnlyList<double> BatteryCurve => Battery?.Points.Select(p => p.Volts).ToArray() ?? [];
-    public string BatterySummary => Battery is { Points.Count: > 0 } b
+    public string BatterySummary => Battery is { } b && b.Points.Count > 0
         ? $"{b.Points.Count} Werte · min {b.Points.Min(p => p.Volts).ToString("0.00", German)} V · max {b.Points.Max(p => p.Volts).ToString("0.00", German)} V" : "";
 
     private void ReloadBattery()

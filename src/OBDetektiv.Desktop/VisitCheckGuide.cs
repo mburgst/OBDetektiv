@@ -125,7 +125,7 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
             $"Termin {observation.VisitId.ToString("N")[..8]} · {origin} {observation.Revision} · Rahmen {observation.Frame}";
     }
 
-    private static string DescribeHistory(MeasurementObservation? observation, CountercheckSource source) =>
+    internal static string DescribeHistory(MeasurementObservation? observation, CountercheckSource source) =>
         observation != null ? $"Benötigte Messwerte gemeinsam aufgezeichnet · {Location(observation)}" : source switch
         {
             CountercheckSource.Basic or CountercheckSource.Extended or CountercheckSource.Pressure =>

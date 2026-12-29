@@ -42,7 +42,7 @@ public static class Gd101Identity
                 (stamp.ValueKind != JsonValueKind.String || stamp.GetString() is not {} t ||
                 !(t.EndsWith('Z') || (t.Length >= 6 && t[^6] is '+' or '-' && t[^3] == ':'))))
                 throw new InvalidDataException("Aufnahmebeginn mit Zeitzone fehlt.");
-            return root.Deserialize<T>(Strict) ?? throw new InvalidDataException("Aufnahme fehlt.");
+            return root.DeserializeRequired<T>(Strict, "Aufnahme fehlt.");
         }
         catch (JsonException ex) { throw new InvalidDataException("Ungültige GD101-Identitätsaufnahme.", ex); }
     }
@@ -133,12 +133,18 @@ public static class Gd101Identity
             throw new Stop("setup","Adapter bestätigt die Einstellung nicht eindeutig.");
     }
 
+    internal static bool CompletePrompt(string body) => body.Length > 0 && body.IndexOf('>') == body.Length - 1;
+
+    internal static string AdapterCommand(ElmRequest request) => request switch {
+        ElmRequest.Identify => "ATI", ElmRequest.ReadVoltage => "ATRV", _ => throw new InvalidOperationException()
+    };
+
     private static IdObservation ReadField(Transcript link,string id,UdsReadOperation operation,string field)
     {
         string command = Convert.ToHexString(UdsRead.Request(operation));
         var raw = link.Read(command,4096);
         string body = Encoding.ASCII.GetString(raw.ToArray()).Trim();
-        if (body.Length == 0 || body.IndexOf('>') != body.Length - 1)
+        if (!CompletePrompt(body))
             throw new Stop("invalid-prompt","Abschlusszeichen fehlt oder ist mehrdeutig.");
         var lines = body[..^1].Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length > 0 && lines[0].Equals(command,StringComparison.OrdinalIgnoreCase)) lines = lines[1..];
@@ -153,7 +159,7 @@ public static class Gd101Identity
                 UdsReplyKind.Unrelated => "unrelated", _ => "invalid"
             }, $"{field} · " + (reply.Kind == UdsReplyKind.Pending ? "Zwischenantwort ohne Abschluss." : reply.Detail));
         var identity = UdsEvidence.Identity(reply.Hex);
-        if (identity.PrintableAscii is not { Length: > 0 and <= 80 } value || value.Trim() != value)
+        if (UdsEvidence.ExactIdentity(identity.PrintableAscii) is not { } value)
             throw new Stop("invalid-identity",$"{field} · Kodierung der Antwort ungeklärt.");
         return new(field,reply.Hex,value,link.ReplyMs);
     }
@@ -174,9 +180,7 @@ public static class Gd101Identity
         public void Close() { if (!capture.Closed) throw new IOException(); }
         public void Wait() => Milliseconds += 10;
         public int ReadAvailableByte() => bytes.TryDequeue(out var b) ? b : -1;
-        public void Send(ElmRequest request) => Match(request switch {
-            ElmRequest.Identify => "ATI", ElmRequest.ReadVoltage => "ATRV", _ => throw new InvalidOperationException()
-        });
+        public void Send(ElmRequest request) => Match(AdapterCommand(request));
         private void Match(string expected)
         {
             if (Matched.Count == capture.Exchanges.Length)

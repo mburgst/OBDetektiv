@@ -283,9 +283,15 @@ public sealed partial class MainViewModel
         var result = ElmFaultLab.Run("multi").Result;
         PrepareVisit(VisitOrigin.Example);
         RealFaultText = "SIMULATION · erfundene Antwort mit vier gespeicherten Codes, nur zum Ausprobieren der Anzeige." +
-            string.Concat(result.Report!.Codes.Select(c => "\n" + DtcCatalog.Text(c) + " – " + DtcCatalog.Describe(c).Hint));
+            CodeDetails(result.Report!);
         ShowElm(result.Trace.Adapter, RealFaultText, result);
     }
+
+    private static string CodeDetails(ObdFaultReport report) =>
+        string.Concat(report.Codes.Select(c => "\n" + DtcCatalog.Text(c) + " – " + DtcCatalog.Describe(c).Hint));
+
+    internal static string FaultDetails(string message, ObdFaultReport report, ElmFaultMode[]? additional) =>
+        message + CodeDetails(report) + string.Concat((additional ?? []).Select(m => "\n" + ElmFaults.Describe(m)));
 
     private void ShowElmFaults(ElmPort selected,ElmFaultResult result)
     {
@@ -310,8 +316,7 @@ public sealed partial class MainViewModel
         _lastFaultReport=result.Report;
         _lastFaultCaptured=result.CapturedUtc!.Value;
         FaultQuery="";
-        RealFaultText=result.Message+string.Concat(result.Report.Codes.Select(c=>"\n"+DtcCatalog.Text(c)+" – "+DtcCatalog.Describe(c).Hint))+
-            string.Concat((result.Additional??[]).Select(m=>"\n"+ElmFaults.Describe(m)));
+        RealFaultText=FaultDetails(result.Message, result.Report, result.Additional);
         ShowElm(adapter,RealFaultText+" Kein vollständiger Fahrzeugscan.",result);
         RememberFaults(result,false);
         if(Page==4)Page=3;

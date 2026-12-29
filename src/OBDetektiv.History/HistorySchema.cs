@@ -72,14 +72,19 @@ internal static class HistorySchema
         return rows.ToArray();
     }
 
-    private static void ExecuteResource(SqliteConnection connection,SqliteTransaction? transaction,string file)
+    internal static string ReadResource(string file)
     {
         using var stream=typeof(HistorySchema).Assembly.GetManifestResourceStream("OBDetektiv.History."+file)
             ??throw new InvalidOperationException("Datenbankschema fehlt.");
         using var reader=new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    private static void ExecuteResource(SqliteConnection connection,SqliteTransaction? transaction,string file)
+    {
         using var command=connection.CreateCommand();
         command.Transaction=transaction;
-        command.CommandText=reader.ReadToEnd();
+        command.CommandText=ReadResource(file);
         command.ExecuteNonQuery();
     }
 }

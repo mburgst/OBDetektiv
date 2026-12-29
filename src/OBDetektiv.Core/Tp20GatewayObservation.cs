@@ -32,7 +32,8 @@ public sealed record Tp20GatewayObservation(string Source,string VehicleAlias,Da
         static (string,Tp20Pair[]) Result(string state,params Tp20Pair[] pairs)=>(state,pairs);
         if (kwp.Outcome!="positive-option-unverified") return Result(kwp.Outcome);
         var payload=Convert.FromHexString(kwp.Raw);
-        if (payload.Length!=152 || payload is not [0x5A,0x9F,0x91,..,0xFF]) return Result("unsupported-format");
+        if (payload.Length!=152 || payload[0]!=0x5A || payload[1]!=0x9F || payload[2]!=0x91 || payload[^1]!=0xFF)
+            return Result("unsupported-format");
 
         var labels=new HashSet<byte>();
         var candidates=new HashSet<byte>();

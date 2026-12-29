@@ -37,10 +37,19 @@ public static class Drivers
     {
         using var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
         using var key=root.OpenSubKey("SOFTWARE\\PassThruSupport."+api);
-        return ReadEntries(key?.GetSubKeyNames(), name =>
+        return ReadRegistrationTree(view, api, key, parent => parent.GetSubKeyNames(),
+            (parent, name) => parent.OpenSubKey(name), (child, field) => child.GetValue(field));
+    }
+
+    // Only the opened child belongs to this reader. The caller owns the root.
+    internal static IReadOnlyList<Driver> ReadRegistrationTree<TKey>(RegistryView view, string api, TKey? parent,
+        Func<TKey,string[]> names, Func<TKey,string,TKey?> open, Func<TKey,string,object?> value)
+        where TKey : class, IDisposable
+    {
+        return ReadEntries(parent is null ? null : names(parent), name =>
         {
-            using var item = key!.OpenSubKey(name);
-            return item is null ? null : Registration(view, api, name, keyName => item.GetValue(keyName));
+            using var item = open(parent!, name);
+            return item is null ? null : Registration(view, api, name, field => value(item, field));
         });
     }
 
@@ -61,7 +70,8 @@ public static class Drivers
         string Get(string key) => read(key)?.ToString() ?? "";
         var path = Environment.ExpandEnvironmentVariables(Get("FunctionLibrary")).Trim().Trim('"');
         var exists = File.Exists(path);
-        return new($"{view}:{api}:{name}", Get("Name") is {Length:>0} label ? label : name,
+        string label = Get("Name");
+        return new($"{view}:{api}:{name}", label.Length > 0 ? label : name,
             Get("Vendor"), view.ToString(), api, path, exists, exists ? PeArchitecture(path) : "unbekannt");
     }
     public static string PeArchitecture(string path)

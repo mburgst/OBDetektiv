@@ -73,8 +73,8 @@ public static class AdaptiveDiagnosis
         foreach(var s in report.Results)
         {
             var expected=s.Id=="off"?(true,false):(false,true);
-            var state=s.Observation is Observation.Missing or Observation.NotTested||s.Before is null||s.During is null?EvidenceState.Missing:
-                (s.Before.Value,s.During.Value)==expected?EvidenceState.Expected:s.Before==s.During?EvidenceState.Unchanged:EvidenceState.Unexpected;
+            var state=s.Observation is Observation.Missing or Observation.NotTested||s.Before is not { } before||s.During is not { } during?EvidenceState.Missing:
+                (before,during)==expected?EvidenceState.Expected:before==during?EvidenceState.Unchanged:EvidenceState.Unexpected;
             facts.Add(new(s.Id,state,"Synthetischer Vorher-/Während-Wert"));
             if(state==EvidenceState.Missing)Add(advice,"demo-collect-"+s.Id,AdviceKind.Collect,50,"Demo-Schritt ohne vollständige Daten","Synthetischen Prüfschritt ergänzen.",s.Id);
             else if(state!=EvidenceState.Expected)Add(advice,"demo-verify-"+s.Id,AdviceKind.Verify,10,"Synthetische Abweichung","Im Simulationsmodus Signaldefinition und Prüfschritt nachvollziehen.",s.Id);
@@ -102,9 +102,9 @@ public static class AdaptiveDiagnosis
         {
             if(context=="unknown")Add(advice,"cold-context",AdviceKind.Clarify,40,"Kaltstart und Umgebung nicht durch Datenformat bestätigt","Standzeit, Außentemperatur, Heizung, Last und Betriebsbedingungen dokumentieren.","context","coolant","iat","rpm");
             var t=review.Metrics.Single(x=>x.Key=="coolant");
-            if(review.DurationSeconds>0&&t.First is double start&&t.Last is double end&&t.Available>=2)
+            if(RecordingReview.TemperatureChange(t, review.DurationSeconds) is { } delta)
             {
-                var delta=end-start;facts.Add(new("coolant-delta",EvidenceState.Observed,$"Ende minus Anfang: {delta.ToString("0.##",CultureInfo.InvariantCulture)} °C"));
+                facts.Add(new("coolant-delta",EvidenceState.Observed,$"Ende minus Anfang: {delta.ToString("0.##",CultureInfo.InvariantCulture)} °C"));
                 if(context=="cold-start"&&delta<=0)Add(advice,"warmup-no-rise",AdviceKind.Verify,35,"Im als Kaltstart beschriebenen Verlauf kein Nettoanstieg","Dauer, Motorlauf, Umgebung und Sensorplausibilität überprüfen; kurze oder unterbrochene Aufzeichnung kann dies erklären.","context","coolant-delta","rpm");
                 if(context=="warm-engine"&&delta<0)Add(advice,"warm-drop",AdviceKind.Verify,35,"Im als warm beschriebenen Verlauf fällt der Endwert unter den Anfangswert","Temperaturverlauf mit Last, Heizung und Betriebszustand vergleichen; Messrauschen oder Abkühlung sind möglich. Keine Thermostatdiagnose allein daraus.","context","coolant-delta","load");
             }

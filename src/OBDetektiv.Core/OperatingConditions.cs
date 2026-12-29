@@ -117,6 +117,14 @@ public static class OperatingConditions
         return results.ToArray();
     }
 
+    internal static ConditionBand? FreezeBand(IReadOnlyList<DataValue> frame, string key, int tolerance)
+    {
+        if (ObdMode01.Find(key) is not { } pid) return null;
+        var values = frame.Where(v => v.Key == key).ToArray();
+        if (values.Length != 1 || values[0].Value is not double value || values[0].Unit != pid.Unit) return null;
+        return new(key, value - tolerance, value + tolerance, pid.Unit);
+    }
+
     public static ConditionCoverage FreezeFrame(VehicleDataSnapshot snapshot, TelemetryRecording later)
     {
         Telemetry.Validate(later);
@@ -127,9 +135,7 @@ public static class OperatingConditions
         var bands = new List<ConditionBand>();
         foreach (var (key, tolerance) in new[] { ("load", 5), ("speed", 10), ("rpm", 250), ("coolant", 5) })
         {
-            var values = snapshot.FreezeFrame.Where(v => v.Key == key).ToArray();
-            if (values is not [{ Value: { } value } item] || item.Unit != ObdMode01.Find(key)?.Unit) continue;
-            bands.Add(new(key, value - tolerance, value + tolerance, item.Unit));
+            if (FreezeBand(snapshot.FreezeFrame, key, tolerance) is { } band) bands.Add(band);
         }
         return Assess(later.Frames, bands.ToArray(), 0, 3, 1, TripSummary.MaxGapSeconds,
             $"{story.Code} · {story.Situation} Nur gespeicherte Bedingungen, Fahrzeugzuordnung ungeprüft");
