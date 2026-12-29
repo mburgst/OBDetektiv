@@ -47,23 +47,24 @@ public sealed partial class MainViewModel
     public string BatterySummary => Battery is { } b && b.Points.Count > 0
         ? $"{b.Points.Count} Werte · min {b.Points.Min(p => p.Volts).ToString("0.00", German)} V · max {b.Points.Max(p => p.Volts).ToString("0.00", German)} V" : "";
 
-    private void ReloadBattery()
+    private IReadOnlyList<BatteryRecord> ReloadBattery()
     {
         _batteryHistory = [];
+        IReadOnlyList<BatteryRecord> saved = [];
         try
         {
-            var saved = BatteryHistory.Load(BatteryHistoryPath());
+            saved = BatteryHistory.Load(BatteryHistoryPath());
             _batteryHistory = saved.Count > 0 ? BatteryHistory.Analyze(saved) : [];
             _batteryHistoryStatus = saved.Count == 0 ? "Noch kein Starttest gespeichert." : $"{saved.Count} Starttest(s) im lokalen Verlauf.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { _batteryHistoryStatus = "Batterie-Verlauf nicht lesbar · " + ex.Message; }
         Notify(nameof(BatteryHistoryFindings));
         Notify(nameof(BatteryHistoryStatus));
+        return saved;
     }
 
     private void InitializeBattery()
     {
-        ReloadBattery();
         BatteryCommand = new ActionCommand(async _ => await RunBattery());
         BatterySimulateCommand = new ActionCommand(_ =>
         {

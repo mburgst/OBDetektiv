@@ -4,6 +4,7 @@
 param(
     [ValidateRange(1,20)][int]$Runs=5,
     [switch]$UnderLoad,
+    [switch]$MeasurePaging,
     [ValidateRange(64,1024)][int]$WorkingSetMiB,
     [Parameter(ParameterSetName='Local')][switch]$RegularBuild,
     [Parameter(Mandatory, ParameterSetName='Package')][string]$PreviewFolder
@@ -13,6 +14,9 @@ if ($env:OS -ne 'Windows_NT') { throw 'Windows UI Automation required.' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 if (($UnderLoad -or $WorkingSetMiB) -and -not ('StartupLoad' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'StartupLoad.cs')
+}
+if ($MeasurePaging -and -not ('StartupPaging' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'StartupPaging.cs')
 }
 $root = Split-Path $PSScriptRoot
 $folder = Join-Path $root 'artifacts\desktop-local\win-x64'
@@ -32,6 +36,7 @@ $times = @()
 $windows = @()
 $cpu = @()
 $load = $null
+$paging = if ($MeasurePaging) { [StartupPaging]::new() }
 try {
     for ($i=1; $i -le $Runs; $i++) {
         $path = Join-Path ([IO.Path]::GetTempPath()) ('OBDetektiv-start-' + [guid]::NewGuid().ToString('N'))
@@ -41,11 +46,14 @@ try {
         if ($UnderLoad) {
             $load = [StartupLoad]::new()
             Start-Sleep -Seconds 2
-            $load.BeginSample()
         }
+        if ($paging) { $available = $paging.BeginSample() }
+        if ($load) { $load.BeginSample() }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $proc = Start-Process -FilePath $exe -WorkingDirectory $test.FullName -WindowStyle Hidden -PassThru -RedirectStandardError $errors
         $launchMs = $clock.ElapsedMilliseconds
+        $readyMs = $null
+        $failed = $false
         try {
             if ($WorkingSetMiB) { [StartupLoad]::LimitWorkingSet($proc, $WorkingSetMiB) }
             do {
@@ -55,7 +63,8 @@ try {
             } until (($proc.MainWindowHandle -ne 0 -and $proc.Responding) -or $clock.Elapsed.TotalSeconds -gt 45)
             if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive native window' }
             $windowMs = $clock.ElapsedMilliseconds
-            Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $($proc.CPU) s"
+            $cpuAtWindow = [Math]::Round($proc.TotalProcessorTime.TotalMilliseconds)
+            Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $cpuAtWindow ms"
             $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
             if ($window.Current.ProcessId -ne $proc.Id) { throw 'Unexpected process id' }
             do {
@@ -67,8 +76,9 @@ try {
                 Start-Sleep -Milliseconds 50
             } while ($true)
             $readyMs = $clock.ElapsedMilliseconds
+            if ($load) { $busy = $load.EndSample() }
+            if ($paging) { $paging.EndSample($proc) }
             if ($load) {
-                $busy = $load.EndSample()
                 $load.Dispose()
                 $load = $null
                 $cpu += $busy
@@ -88,10 +98,22 @@ try {
             } until ($clock.Elapsed.TotalSeconds -gt 10)
             Write-Verbose "Run $i priority $priority, CPU $($proc.CPU) s"
             if ($priority -eq 'AboveNormal') { throw 'Startup priority was not restored' }
+        } catch {
+            $failed = $true
+            Write-Verbose "Run $i failed after $($clock.ElapsedMilliseconds) ms, launch call $launchMs ms."
+            if ($paging -and $null -eq $readyMs -and !$proc.HasExited) {
+                try {
+                    $paging.EndSample($proc)
+                    Write-Verbose "At failure: $available MiB initially available, $($paging.ProcessFaults) process faults, $($paging.PageReads) system reads, $($paging.PagesIn) pages in, $($paging.PagesOut) pages out."
+                } catch { Write-Verbose "Paging sample unavailable: $_" }
+            }
+            throw
         } finally {
+            if ($load) { $load.Dispose(); $load = $null }
             if (!$proc.HasExited -and (!$proc.CloseMainWindow() -or !$proc.WaitForExit(45000))) {
                 if (!$proc.HasExited -and $proc.Path -eq $exe) { $proc.Kill(); $proc.WaitForExit() }
-                throw 'No normal close of the isolated smoke process'
+                if (!$failed) { throw 'No normal close of the isolated smoke process' }
+                Write-Verbose 'No normal close of the isolated smoke process'
             }
         }
         $proc.Refresh()
@@ -106,13 +128,21 @@ try {
         $times += $readyMs
         $windows += $windowMs
         $sample = [pscustomobject]@{ Run=$i; LaunchMs=$launchMs; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
+            WindowCpuMs=$cpuAtWindow; WindowToNavigationMs=($readyMs - $windowMs)
             ResidentMiB=$resident; PeakResidentMiB=$peak; PrivateMiB=$privateMiB
             WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
         if ($UnderLoad) { $sample | Add-Member NoteProperty CpuPercent $busy }
+        if ($paging) {
+            $sample | Add-Member -NotePropertyMembers @{
+                AvailableMiB=$available; ProcessPageFaults=$paging.ProcessFaults
+                SystemPagesIn=$paging.PagesIn; SystemPagesOut=$paging.PagesOut; SystemPageReads=$paging.PageReads
+            }
+        }
         $sample
     }
 } finally {
     if ($load) { $load.Dispose() }
+    if ($paging) { $paging.Dispose() }
     $env:OBDETEKTIV_DATA_ROOT = $previous
 }
 $sorted = @($windows | Sort-Object)

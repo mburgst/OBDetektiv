@@ -256,6 +256,9 @@ internal static class VisitRestartSmoke
     private static void Resume(MainViewModel vm, Guid id, bool verify)
     {
         Check(vm.HistoryVehicle == null && vm.SavedVisits.Single().ProfileId == null, "unassigned index on startup");
+        Check(vm.HistoryVehicles.Count == 1 && vm.HistoryEntries.Count == 0 &&
+            vm.SelectedSavedVisit == vm.SavedVisits.Single() && vm.CanOpenSavedVisit,
+            "startup has profiles and the unassigned visit without selecting a vehicle");
         Execute(vm, vm.OpenSavedVisitCommand);
         Check(vm.VisitNotes == "Letzte Eingabe vor dem Schließen", "unassigned notes flushed on close");
         vm.HistoryVehicle = vm.HistoryVehicles.Single();

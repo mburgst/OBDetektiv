@@ -14,7 +14,6 @@ public sealed partial class MainViewModel
     private IReadOnlyList<ServiceRow> _serviceRows = [];
     private string _serviceStatus = "", _serviceKm = "";
     private int? _odometerFromReading;
-    private IReadOnlyList<TimelineRow> _timeline = [];
     private IReadOnlyList<string> _garageLines = [];
     internal Func<string?, string> ServicePlanPath { get; set; } = ServicePlan.PathFor;
     private string? _serviceProfile;
@@ -26,8 +25,6 @@ public sealed partial class MainViewModel
     public string ServiceKmHint => _odometerFromReading is { } km
         ? $"Aus der letzten Fahrzeugdaten-Lesung: {km.ToString("#,0", GarageDe)} km. Du kannst den Wert überschreiben."
         : "Das Steuergerät hat keinen Kilometerstand geliefert (PID A6 bieten viele Fahrzeuge nicht an). Bitte vom Tacho eintragen.";
-    public IReadOnlyList<TimelineRow> TimelineRows { get => _timeline; private set { _timeline = value; Notify(); Notify(nameof(HasTimeline)); } }
-    public bool HasTimeline => _timeline.Count > 0;
     public string GarageTitle => HistoryVehicle is { } p ? p.Display : "Noch kein Fahrzeugprofil gewählt";
     public string GarageSubtitle => HistoryVehicle is { } p ? $"{p.Engine} · {p.Transmission}".Trim(' ', '·') : "Unter Fahrzeughistorie ein Profil anlegen oder wählen. Dann werden Lesungen, Verlauf und Wartung je Fahrzeug getrennt.";
     public IReadOnlyList<string> GarageLines { get => _garageLines; private set { _garageLines = value; Notify(); } }
@@ -44,16 +41,24 @@ public sealed partial class MainViewModel
         ServiceAddCommand = new ActionCommand(_ => { ServiceDirty = true; ServiceRows = [.. ServiceRows, new ServiceRow(this) { Name = "Neuer Eintrag" }]; RefreshServiceStates(); });
         ServiceRemoveCommand = new ActionCommand(p => { if (p is ServiceRow r) { ServiceDirty = true; ServiceRows = ServiceRows.Where(x => x != r).ToArray(); RefreshServiceStates(); ServiceStatus = "Entfernt. Zum Übernehmen speichern."; } });
         TimelineRefreshCommand = new ActionCommand(_ => RefreshGarage());
-        RefreshGarage();
+        // Both views start with the same battery readings. Subsequent refreshes read the current profile.
+        RefreshGarage(ReloadBattery());
     }
 
     // Reloads everything for the selected profile: mileage, maintenance plan, timeline and the overview card.
     internal void RefreshGarage()
     {
-        IReadOnlyList<VehicleDataSnapshot> readings = []; IReadOnlyList<FaultReading> faults = []; IReadOnlyList<BatteryRecord> battery = [];
+        IReadOnlyList<BatteryRecord> battery = [];
+        try { battery = BatteryHistory.Load(BatteryHistoryPath()); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        RefreshGarage(battery);
+    }
+
+    private void RefreshGarage(IReadOnlyList<BatteryRecord> battery)
+    {
+        IReadOnlyList<VehicleDataSnapshot> readings = [];
+        IReadOnlyList<FaultReading> faults = [];
         try { readings = VehicleHistoryStoreFactory().LoadAll().Readings; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
         try { faults = FaultHistoryStoreFactory().LoadAll().Readings; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
-        try { battery = BatteryHistory.Load(BatteryHistoryPath()); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
         _odometerFromReading = readings.Select(r => VehicleHistory.Row(r).Odometer).LastOrDefault(o => o is not null) is { } od ? (int)Math.Round(od) : null;
         _serviceKm = _odometerFromReading?.ToString(CultureInfo.InvariantCulture) ?? "";
         Notify(nameof(ServiceKm)); Notify(nameof(ServiceKmHint));

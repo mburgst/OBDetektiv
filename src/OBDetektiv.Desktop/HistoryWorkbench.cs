@@ -104,10 +104,31 @@ public sealed partial class MainViewModel
         catch(Exception ex){HistoryResult="Fehler: "+ex.Message;}
     }
     private void RefreshEntries(){try{HistoryEntry=null;HistoryAfter=null;ConfirmHistoryDelete=false;ConfirmHistoryReference=false;Notify(nameof(HistoryReferenceTarget));HistoryEntries=HistoryVehicle is null?[]:_history.Entries(HistoryVehicle.Id);}catch(Exception ex){HistoryEntries=[];HistoryResult="Fehler: "+ex.Message;}}
+    private void LoadInitialHistory()
+    {
+        if (!File.Exists(_history.DatabasePath)) return;
+        // No profile is selected at launch. Reassigning null here would reload
+        // the entire garage a second time and reset the active visit's UI.
+        HistoryAction(() =>
+        {
+            LoadProfiles();
+            RefreshSavedVisits();
+            return HistoryCounts();
+        });
+    }
+
+    private object HistoryCounts() => new { profiles = HistoryVehicles.Count, entries = HistoryEntries.Count };
+
     private void ReloadHistory(string? selected = null)
     {
         if (HardwareBusy) return;
         var id = selected ?? HistoryVehicle?.Id;
+        LoadProfiles();
+        HistoryVehicle = HistoryVehicles.FirstOrDefault(x => x.Id == id);
+    }
+
+    private void LoadProfiles()
+    {
         _refreshingProfiles = true;
         try { HistoryVehicles = _history.Vehicles(); }
         catch (Exception ex)
@@ -116,14 +137,13 @@ public sealed partial class MainViewModel
             throw;
         }
         finally { _refreshingProfiles = false; }
-        HistoryVehicle = HistoryVehicles.FirstOrDefault(x => x.Id == id);
     }
     private HistoryItem Added(HistoryItem item){RefreshEntries();HistoryEntry=HistoryEntries.FirstOrDefault(x=>x.Id==item.Id);return item;}
     private void InitializeHistory(){
         HistoryBackupCommand=new ActionCommand(_=>HistoryAction(()=>HistoryBackup.Copy(_history.DatabasePath,BackupPath)));
         HistoryVerifyBackupCommand=new ActionCommand(_=>HistoryAction(()=>HistoryBackup.Verify(BackupPath)));
         HistoryRestoreCommand=new ActionCommand(_=>HistoryAction(()=>HistoryBackup.Copy(BackupPath,RestorePath)));
-        HistoryRefreshCommand=new ActionCommand(_=>HistoryAction(()=>{ReloadHistory();return new{profiles=HistoryVehicles.Count,entries=HistoryEntries.Count};}));
+        HistoryRefreshCommand = new ActionCommand(_ => HistoryAction(() => { ReloadHistory(); return HistoryCounts(); }));
         HistoryAddVehicleCommand=new ActionCommand(_=>HistoryAction(()=>{var p=_history.AddVehicle(VehicleLabel,VehicleModel,VehicleEngine,int.Parse(VehicleYear),VehicleTransmission);ReloadHistory(p.Id);return p;}));
         HistorySaveTelemetryCommand=new ActionCommand(_=>HistoryAction(()=>Added(_history.Add(VehicleId(),"telemetry",ReportJson.Serialize(_recording??throw new InvalidOperationException("Keine Messwerte.")),HistoryTitle,Mileage()))));
         HistorySaveCruiseCommand=new ActionCommand(_=>HistoryAction(()=>Added(_history.Add(VehicleId(),"cruise",ReportJson.Serialize(_session.Report()),HistoryTitle,Mileage()))));

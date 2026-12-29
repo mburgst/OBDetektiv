@@ -96,7 +96,7 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
         InitializeCorrelation();
         InitializeTelemetryLab();
         InitializeRecorder();
-        if (File.Exists(_history.DatabasePath)) HistoryRefreshCommand.Execute(null);
+        LoadInitialHistory();
     }
     private void Reset(){_session=new((Scenario)ScenarioIndex);Update();}
     private void Update(){foreach(var n in new[]{nameof(Progress),nameof(ProgressText),nameof(CurrentInstruction),nameof(Rows),nameof(Findings),nameof(Faults),nameof(FaultSummary),nameof(FilteredFaults),nameof(FaultFilterStatus),nameof(AssessmentText)})Notify(n);RefreshReport();}
