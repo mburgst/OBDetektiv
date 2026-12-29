@@ -109,6 +109,37 @@ internal static partial class OfflineWorkflows
         }
     }
 
+    internal static void EarlyNavigation(Action<bool, string> check)
+    {
+        var window = new MainWindow();
+        try
+        {
+            var tabs = window.FindControl<TabControl>("Pages")!;
+            var details = window.FindControl<DeferredPage>("OverviewDetails")!;
+            var vm = (MainViewModel)window.DataContext!;
+            bool beforeDetails = false;
+            window.Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                var visible = tabs.Items.OfType<TabItem>().Where(tab => tab.IsEffectivelyVisible).ToArray();
+                beforeDetails = details.Child is null && visible.Length == 8 &&
+                    visible.All(tab => tab.IsEffectivelyEnabled && tab.Bounds.Width > 0 && tab.Bounds.Height > 0);
+                tabs.SelectedIndex = 5; // Report
+            }, DispatcherPriority.Input);
+
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            check(beforeDetails && vm.Page == 5 && tabs.SelectedIndex == 5,
+                "startup-can-navigate-before-overview-details");
+            check(details.Child is null, "startup-leaving-overview-skips-detached-content");
+            tabs.SelectedIndex = 0;
+            Dispatcher.UIThread.RunJobs();
+            check(details.Child is { IsEffectivelyVisible: true } &&
+                details.GetVisualDescendants().OfType<Button>().Any(b => b.Tag as string == "JumpService"),
+                "startup-return-to-overview-builds-service-action");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void MeasurementPicker(ManeuverRecurrence report, int number, string path,
         Action<bool, string> check)
     {
