@@ -12,40 +12,69 @@ internal static class Program
     public static void Main(string[] args) =>
         RunWithStartupPriority(() => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args));
 
-    internal static void RunWithStartupPriority(Action start)
+    internal static void RunWithStartupPriority(Action start, TimeSpan? processAge = null)
     {
         // Keep the first layout responsive when CPU-bound background jobs fill all cores.
         // Never change a priority chosen by the caller or touch a different process.
-        if (OperatingSystem.IsWindows() && TryChange(ProcessPriorityClass.Normal, ProcessPriorityClass.AboveNormal))
-            _raised = 1;
-        using var fallback = _raised == 1
-            ? new Timer(_ => EndStartup(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan)
-            : null;
-        try { start(); }
+        try
+        {
+            using var fallback = BeginStartup(processAge);
+            start();
+        }
         finally { EndStartup(); }
+    }
+
+    // Paging in the runtime can already use part of the five seconds before Main.
+    internal static TimeSpan RemainingBoost(TimeSpan processAge)
+    {
+        const long budget = 5 * TimeSpan.TicksPerSecond;
+        return TimeSpan.FromTicks(budget - Math.Clamp(processAge.Ticks, 0, budget));
+    }
+
+    private static Timer? BeginStartup(TimeSpan? processAge)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var remaining = TimeSpan.Zero;
+        TryChangePriority(self =>
+        {
+            if (self.PriorityClass != ProcessPriorityClass.Normal) return;
+            remaining = RemainingBoost(processAge ?? DateTime.UtcNow - self.StartTime.ToUniversalTime());
+            if (remaining == TimeSpan.Zero) return;
+            self.PriorityClass = ProcessPriorityClass.AboveNormal;
+            _raised = 1;
+        });
+        return _raised == 1 ? new Timer(_ => EndStartup(), null, remaining, Timeout.InfiniteTimeSpan) : null;
     }
 
     internal static void EndStartup()
     {
-        if (Interlocked.Exchange(ref _raised, 0) == 1)
-            TryChange(ProcessPriorityClass.AboveNormal, ProcessPriorityClass.Normal);
+        if (Interlocked.Exchange(ref _raised, 0) != 1) return;
+        TryChangePriority(self =>
+        {
+            if (self.PriorityClass == ProcessPriorityClass.AboveNormal)
+                self.PriorityClass = ProcessPriorityClass.Normal;
+        });
     }
 
-    private static bool TryChange(ProcessPriorityClass expected, ProcessPriorityClass next)
+    private static void TryChangePriority(Action<Process> action)
     {
         try
         {
             using var self = Process.GetCurrentProcess();
-            if (self.PriorityClass != expected) return false;
-            self.PriorityClass = next;
-            return true;
+            action(self);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException or UnauthorizedAccessException)
         {
             // A restricted process can still run the desktop at the OS-assigned priority.
-            return false;
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        // Avoid allocating the GPU context and its buffers when RAM is scarce.
+        if (OperatingSystem.IsWindows() && WindowsRendering.IsMemoryConstrained())
+            builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
+        return builder;
+    }
 }

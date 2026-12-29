@@ -4,13 +4,14 @@
 param(
     [ValidateRange(1,20)][int]$Runs=5,
     [switch]$UnderLoad,
+    [ValidateRange(64,1024)][int]$WorkingSetMiB,
     [Parameter(ParameterSetName='Local')][switch]$RegularBuild,
     [Parameter(Mandatory, ParameterSetName='Package')][string]$PreviewFolder
 )
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows UI Automation required.' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if ($UnderLoad -and -not ('StartupLoad' -as [type])) {
+if (($UnderLoad -or $WorkingSetMiB) -and -not ('StartupLoad' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'StartupLoad.cs')
 }
 $root = Split-Path $PSScriptRoot
@@ -46,6 +47,7 @@ try {
         $proc = Start-Process -FilePath $exe -WorkingDirectory $test.FullName -WindowStyle Hidden -PassThru -RedirectStandardError $errors
         $launchMs = $clock.ElapsedMilliseconds
         try {
+            if ($WorkingSetMiB) { [StartupLoad]::LimitWorkingSet($proc, $WorkingSetMiB) }
             do {
                 Start-Sleep -Milliseconds 40
                 $proc.Refresh()
@@ -72,6 +74,11 @@ try {
                 $cpu += $busy
                 Write-Verbose "Run $i system CPU $busy %"
             }
+            $proc.Refresh()
+            $resident = [Math]::Round($proc.WorkingSet64 / 1MB, 1)
+            $peak = [Math]::Round($proc.PeakWorkingSet64 / 1MB, 1)
+            $privateMiB = [Math]::Round($proc.PrivateMemorySize64 / 1MB, 1)
+            Write-Verbose "Run $i resident $resident MiB, peak $peak MiB, private $privateMiB MiB"
             Write-Verbose "Run $i navigation $readyMs ms"
             do {
                 $proc.Refresh()
@@ -99,6 +106,7 @@ try {
         $times += $readyMs
         $windows += $windowMs
         $sample = [pscustomobject]@{ Run=$i; LaunchMs=$launchMs; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
+            ResidentMiB=$resident; PeakResidentMiB=$peak; PrivateMiB=$privateMiB
             WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
         if ($UnderLoad) { $sample | Add-Member NoteProperty CpuPercent $busy }
         $sample

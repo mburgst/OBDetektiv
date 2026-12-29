@@ -6,7 +6,7 @@ Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the fo
 
 After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
 
-Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal. The first pointer release or key press restores Normal after the target control receives the event. A five-second timer and the exit path also restore Normal. The app leaves other priority settings unchanged.
+Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal. The first pointer release or key press restores Normal after the target control receives the event. The fallback timer uses the time left in the first five seconds since Windows created the process. A process that has already spent five seconds loading the runtime keeps its original priority. Timer execution can be delayed by the scheduler. The exit path also restores Normal. The app leaves other priority settings unchanged.
 
 For a source-aware launch, use `.\start.ps1`. It checks the source, project and central build files against the local build stamp. When the optimized build is absent or out of date, the launcher uses the original SDK command. Repeat preparation after an SDK update. To measure just the executable, without a new build or the launcher, run the following in PowerShell on an interactive Windows desktop.
 
@@ -20,6 +20,18 @@ To test the five-second target under CPU load, run `.\tools\measure-startup.ps1 
 For a trusted unpacked Windows preview, pass its directory with `-PreviewFolder`. The package workflow measures three direct launches after the launcher and simulation checks. It reports timings without enforcing a time limit of five seconds on shared runners. Compare the same type of build under similar system load. Check individual runs as well as the median and maximum.
 
 [The timing script](../tools/measure-startup.ps1) launches a new process with a separate empty profile for each sample. The three elapsed times share a single start point just before calling `Start-Process`. `LaunchMs` measures when that call returns, `WindowMs` when the native window responds and `NavigationMs` when Windows UI Automation finds the eight default tabs and confirms that the first is enabled. The launch call can overlap application initialization. The five-second test uses the full `NavigationMs` value. It verifies that the startup priority has been released, then requires a normal exit and empty standard error. Results include process creation, window initialization and the automation query. Disk and OS caches are retained between runs. Run on an idle machine for comparisons. The timings do not cover a populated database, recovered visits or the first use of a deferred page. Startup is a local performance measurement and has no timing gate in shared CI.
+
+### Startup with limited RAM
+
+On Windows the desktop chooses software rendering for the session if at most 2 GiB of physical memory are available or the process has a hard working set limit of 160 MiB or less. This avoids creating a GPU context and its buffers. Frequent redraws can take more CPU time. A soft working set target is ignored. If neither condition is known to apply, Avalonia selects its usual renderer. The application never changes the memory limit.
+
+```powershell
+.\tools\measure-startup.ps1 -UnderLoad -WorkingSetMiB 96 -Runs 20 -Verbose
+```
+
+The optional `-WorkingSetMiB` parameter accepts 64–1024 MiB. The test sets and verifies a hard working set maximum on the new desktop process immediately after launch. Windows can start executing code before the limit is applied. The limit lasts until process exit. Other applications keep their memory. This test exercises a restricted resident working set. System-wide memory pressure, paging delays and competing disk access can differ on a real machine.
+
+`ResidentMiB` and `PeakResidentMiB` report the current and peak working set sampled just after navigation is detected. `PrivateMiB` reports private committed memory, which can include nonresident pages. A transient peak can exceed the requested limit. The five-second test still uses the entire elapsed time, including the launch call, limit setup and Windows UI Automation.
 
 ## Quick regression test
 
