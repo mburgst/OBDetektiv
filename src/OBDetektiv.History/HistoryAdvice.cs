@@ -1,4 +1,3 @@
-using System.Text.Json;
 using OBDetektiv.Core;
 namespace OBDetektiv.History;
 
@@ -10,7 +9,7 @@ public static class HistoryAdvice
     public static HistoricalAdvice Review(HistoryStore store,string entryId,string topic)
     {
         var entry=store.Get(entryId);
-        T Read<T>() where T:class=>JsonSerializer.Deserialize<T>(entry.Payload,ReportJson.Options)??throw new InvalidDataException("Leere Sitzung.");
+        T Read<T>() where T:class => HistoryStore.Read<T>(entry.Payload);
         AgentReport result=(entry.Item.Kind,topic) switch
         {
             ("telemetry","coolant" or "battery")=>AdaptiveDiagnosis.TelemetryReview(topic,Read<TelemetryRecording>()),

@@ -249,25 +249,30 @@ public static class ElmVehicleData
             if (data is [0x7F, var s, var reason] && s == service)
                 return new(reason is 0x11 or 0x12 or 0x31 ? "unsupported" : reason == 0x78 ? "pending" : "rejected", $"Negative Antwort 7E8 · NRC {reason:X2}.");
             if (data.Length < 2 || data[0] != service + 0x40 || data[1] != id) return new("invalid", "Antwort gehört nicht zur Anfrage.");
-            bool ok = service switch
-            {
-                0x01 => IsBitmap(id) ? data.Length == 6 : ObdCatalog.Find(id) is { } pid && (pid.Raw ? data.Length is >= 3 and <= 64 : data.Length == pid.Bytes + 2),
-                0x02 => data.Length >= 3 && data[2] == 0 && (id == 0x00 ? data.Length == 7 : id == 0x02 ? data.Length == 5 : data.Length == ObdCatalog.Find(id)!.Bytes + 3),
-                0x06 => IsBitmap(id) ? data.Length == 6 : data.Length >= 10 && (data.Length - 1) % 9 == 0 && Enumerable.Range(0, (data.Length - 1) / 9).All(k => data[1 + 9 * k] == id),
-                0x09 => id switch
-                {
-                    0x00 => data.Length == 6,
-                    0x04 => data.Length >= 3 && data[2] is >= 1 and <= 16 && data.Length == 3 + 16 * data[2],
-                    0x06 => data.Length >= 3 && data[2] is >= 1 and <= 16 && data.Length == 3 + 4 * data[2],
-                    0x0A => data.Length == 23 && data[2] == 1,
-                    _ => false
-                },
-                _ => false
-            };
-            return ok ? new("ok", "", data) : new("invalid", "Falsche Länge oder Struktur der Antwort.");
+            return ValidPayload(service, id, data) ? new("ok", "", data)
+                : new("invalid", "Falsche Länge oder Struktur der Antwort.");
         }
         catch (InvalidDataException ex) { return new("invalid", ex.Message); }
     }
+
+    // Only check the response structure here. Allowed() still limits requests
+    // and Decode() checks the echoed service and identifier first.
+    internal static bool ValidPayload(byte service, byte id, byte[] data) =>
+        service switch
+        {
+            0x01 => IsBitmap(id) ? data.Length == 6 : ObdCatalog.Find(id) is { } pid && (pid.Raw ? data.Length is >= 3 and <= 64 : data.Length == pid.Bytes + 2),
+            0x02 => data.Length >= 3 && data[2] == 0 && (id == 0x00 ? data.Length == 7 : id == 0x02 ? data.Length == 5 : ObdCatalog.Find(id) is { } freeze && data.Length == freeze.Bytes + 3),
+            0x06 => IsBitmap(id) ? data.Length == 6 : data.Length >= 10 && (data.Length - 1) % 9 == 0 && Enumerable.Range(0, (data.Length - 1) / 9).All(k => data[1 + 9 * k] == id),
+            0x09 => id switch
+            {
+                0x00 => data.Length == 6,
+                0x04 => data.Length >= 3 && data[2] is >= 1 and <= 16 && data.Length == 3 + 16 * data[2],
+                0x06 => data.Length >= 3 && data[2] is >= 1 and <= 16 && data.Length == 3 + 4 * data[2],
+                0x0A => data.Length == 23 && data[2] == 1,
+                _ => false
+            },
+            _ => false
+        };
 
     // ---------- supervisor ----------
     public static ElmDataResult ReviewSimulation(ElmDataTrace trace) => Review(trace, true);
@@ -279,8 +284,7 @@ public static class ElmVehicleData
         DateTimeOffset? previous = a.VoltageUtc;
         void Time(ElmExchange item)
         {
-            if (item == null || (item.ReceivedUtc != null) != (!simulation && item.Outcome == "received") ||
-                item.ReceivedUtc is { } utc && (utc.Offset != TimeSpan.Zero || utc < previous))
+            if (item == null || !item.HasValidTime(simulation, previous))
                 throw new InvalidDataException("ELM-Reihenfolge oder Zeit widersprüchlich.");
             previous = item.ReceivedUtc ?? previous;
         }

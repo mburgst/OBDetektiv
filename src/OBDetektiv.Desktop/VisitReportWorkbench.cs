@@ -65,6 +65,9 @@ public sealed partial class MainViewModel
 
     private bool RecordingImported => _recording is not null && ActiveVisit.Origin == VisitOrigin.Import;
 
+    internal bool IsCurrentReport(VisitReportInput input, long edits) =>
+        input.Context?.Id == ActiveVisit.Id && edits == ActiveVisit.Edits;
+
     internal VisitReportInput VisitInput()
     {
         var engine = LiveEngine(_recording);
@@ -115,7 +118,7 @@ public partial class MainWindow
             if (file == null) return;
             var path = file.TryGetLocalPath() ?? throw new InvalidOperationException("Lokale Datei erforderlich.");
             OfflineEvidenceFiles.SaveHtml(path, html);
-            if (input.Context?.Id != vm.ActiveVisit.Id || edits != vm.ActiveVisit.Edits) return;
+            if (!vm.IsCurrentReport(input, edits)) return;
             vm.MarkVisitReportSaved();
             vm.VisitStatus = "Gespeichert: " + path + ". Mit Doppelklick im Browser öffnen; zum Drucken oder als PDF über das Druckmenü des Browsers.";
         }
@@ -189,7 +192,13 @@ public partial class MainWindow
             page.Section(name) is not { } target) return;
         // Put the section at the top of its page, not just somewhere into view.
         var scroll = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Avalonia.Controls.ScrollViewer>(target);
-        if (scroll?.Content is Avalonia.Visual content && Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(0, 0), content) is { } p)
+        ScrollToSection(scroll, target);
+    }
+
+    internal static void ScrollToSection(Avalonia.Controls.ScrollViewer? scroll, Avalonia.Controls.Control target)
+    {
+        if (scroll?.Content is Avalonia.Visual content &&
+            Avalonia.VisualExtensions.TranslatePoint(target, new Avalonia.Point(0, 0), content) is { } p)
             scroll.Offset = new Avalonia.Vector(scroll.Offset.X, Math.Max(0, p.Y - 8));
         else Avalonia.Controls.ControlExtensions.BringIntoView(target);
     }

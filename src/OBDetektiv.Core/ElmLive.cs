@@ -228,8 +228,7 @@ public static class ElmLive
         DateTimeOffset? previous = a.VoltageUtc;
         void Time(ElmExchange item)
         {
-            if (item == null || (item.ReceivedUtc != null) != (!simulation && item.Outcome == "received") ||
-                item.ReceivedUtc is { } utc && (utc.Offset != TimeSpan.Zero || utc < previous))
+            if (item == null || !item.HasValidTime(simulation, previous))
                 throw new InvalidDataException("ELM-Reihenfolge oder Zeit widersprüchlich.");
             previous = item.ReceivedUtc ?? previous;
         }

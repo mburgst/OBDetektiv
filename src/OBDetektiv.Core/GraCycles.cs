@@ -12,7 +12,12 @@ public sealed record GraCycle(string Schema, GraCycleContext Context, GraCapture
 public sealed record GraCycleInfo(GraCycleContext Context, string Revision, string? CapturedUtc,
     GraIdentity[] Identities, string BrakeComparison, string[] BrakeDifferences, string NextCheck);
 public sealed record GraComparisonRow(string Module, string Step, GraTrack? A, GraTrack? B,
-    string State, string? Reason, string[] ChangedPhases, string[] UnknownPhases);
+    string State, string? Reason, string[] ChangedPhases, string[] UnknownPhases)
+{
+    // Do not infer a comparison from the label alone if a report lost one side.
+    internal string ComparisonState => State is "same" or "changed" && (A is null || B is null)
+        ? "incomplete" : State;
+}
 public sealed record GraCycleComparison(string Schema, string Source, GraCycleInfo A, GraCycleInfo B,
     GraComparisonRow[] Rows, int Changed, int Same, int Incomplete, int Blocked, string NextCheck, string Limit)
 {

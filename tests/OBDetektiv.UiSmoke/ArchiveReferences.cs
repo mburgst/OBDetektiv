@@ -73,6 +73,14 @@ internal static partial class OfflineWorkflows
         var partial=MonitorTrack.From(row with {B=null,State="incomplete",ChangedPhases=["during"]});
         check(partial.Attention && partial.B.All(c=>c.Text=="–") && partial.Status=="Teildifferenz" &&
             partial.Detail.Contains("B · Spur fehlt"),"absent-second-track",partial.Detail);
+        // A stored comparison may have lost a track. A comparison label
+        // alone cannot establish that the missing side was as expected.
+        foreach (var state in new[] { "same", "single", "incomplete" })
+        {
+            var lost = MonitorTrack.From(row with { A=null, State=state, ChangedPhases=[] });
+            check(lost.Attention && (state == "single" || lost.Status == "Lücke") && lost.A.All(c => c.Text == "–") && lost.Detail.Contains("A · Spur fehlt"),
+                "missing-track-needs-attention-" + state, lost.Detail);
+        }
         var unusual=row.A! with {State="unchanged"};
         var same=MonitorTrack.From(row with {A=unusual,B=unusual,State="same",ChangedPhases=[]});
         check(same.Attention && same.Status=="gleich auffällig","unchanged-twice-still-abnormal",same.Detail);

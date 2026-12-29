@@ -192,7 +192,7 @@ public static class LiveAnalysis
         return new(area, FindingLevel.Normal, obs, "Öltemperatur unauffällig.", "—");
     }
 
-    private static LiveFinding DataQuality(IReadOnlyList<TelemetryFrame> frames)
+    internal static LiveFinding DataQuality(IReadOnlyList<TelemetryFrame> frames)
     {
         int total = frames.Sum(f => f.Values.Count);
         var missing = frames.SelectMany(f => f.Values).Where(v => v.Value is null).ToArray();

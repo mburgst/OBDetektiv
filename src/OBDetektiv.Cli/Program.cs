@@ -283,7 +283,7 @@ int Run(string[] args)
             break;
         case "battery-history":
             if(args is [_,"--example"]){Print(BatteryHistory.Analyze(BatteryHistory.Example()));}
-            else if(args is [_]||args is [_,_]){var bpath=args.Length==2?args[1]:BatteryHistory.DefaultPath;var recs=BatteryHistory.Load(bpath);Print(new{path=bpath,records=recs,findings=BatteryHistory.Analyze(recs)});}
+            else if(args.Length is 1 or 2){var bpath=args.Length==2?args[1]:BatteryHistory.DefaultPath;var recs=BatteryHistory.Load(bpath);Print(new{path=bpath,records=recs,findings=BatteryHistory.Analyze(recs)});}
             else throw new ArgumentException("battery-history [DATEI.json | --example]");
             break;
         case "vehicle-data-compare":
@@ -297,7 +297,7 @@ int Run(string[] args)
                 "_elm-data-worker", selected.Port, options: [selected.Binding,"--confirm-stationary-stable","--confirm-standard-read"]);
             var dataResult=ProbeWorker.RunAsync(dataExe,dataArgs,TimeSpan.FromSeconds(ElmVehicleData.WorkerSeconds),CancellationToken.None).GetAwaiter().GetResult();
             var vehicleData = ElmVehicleData.ParseWorker(WorkerProtocol.RequireSuccess(dataResult), selected);
-            Print(new{result=vehicleData,findings=vehicleData.Data is {} vd?VehicleDataAnalysis.Analyze(vd):null});
+            Print(CliOutcome.Vehicle(vehicleData));
             break;
         }
         case "_elm-data-worker":

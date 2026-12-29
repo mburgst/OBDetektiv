@@ -22,6 +22,11 @@ internal static class Gd101SandboxChecks
             new("PassThruWriteMsgs","virtual-executable-target",0x26120),
             new("PassThruReadMsgs","virtual-executable-target",0x26030)];
         var match=legacy with {ProbeExports=new("read",probe),CanExports=new("read",can)};
+        var bare = match with { LoaderEvidence = null };
+        Test(DriverInspection.LinkLoaderEvidence(bare).LoaderEvidence == Gd101LoaderReview.Evidence,
+            "exact synthetic registration links the previous observation");
+        Test(DriverInspection.LinkLoaderEvidence(match with { RegisteredLibraryPath = null }).LoaderEvidence == null,
+            "no inherited observation for a missing installation path");
         var registration = new Driver(match.DriverId, "sample", "", "Registry32", "04.04",
             match.RegisteredLibraryPath!, true, "x86");
         var bound = Drivers.RequireProbeInspection(registration,match,match.Sha256,match.RegisteredLibraryPath);

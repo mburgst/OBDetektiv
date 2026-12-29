@@ -60,7 +60,7 @@ public sealed record GraFollowUp(int Complete,int Planned,string FunctionContext
                 open.Add($"{signal} · Vergleich gesperrt. {row.Reason}.");
                 continue;
             }
-            if(row.State=="incomplete")
+            if(row.ComparisonState=="incomplete")
             {
                 void Gap(string slot,GraTrack? track)
                 {
@@ -75,7 +75,7 @@ public sealed record GraFollowUp(int Complete,int Planned,string FunctionContext
             else if(Targets.Contains(key))complete++;
             if(row.ChangedPhases.Length>0)
                 open.Add($"{signal} · Unterschied {Phases(row.ChangedPhases)}. Bedienung und Signalweg abgleichen.");
-            else if(row.State=="same" && row.A?.State!="expected")
+            else if(row.ComparisonState=="same" && row.A!.State!="expected")
                 open.Add($"{signal} · Beide Verläufe auffällig. Bedienfolge und Polarität prüfen.");
         }
         void BrakePair(string slot,GraReview review)

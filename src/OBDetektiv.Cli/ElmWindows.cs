@@ -22,23 +22,27 @@ internal static class ElmWindows
     {
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + UsbKey);
         using var map = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
-        return ElmDiscovery.Select(root is null ? null : root.GetSubKeyNames, map is null ? null : Mapped, Locate, Status, Read);
+        return ElmDiscovery.FromRegistry(root, map, new WindowsKeys(), Locate, Status);
 
-        static uint? Locate(string instance) =>
-            CM_Locate_DevNodeW(out uint node, instance, 0) == 0 ? node : null;
-        static (uint, uint)? Status(uint node) =>
-            CM_Get_DevNode_Status(out uint flags, out uint problem, node, 0) == 0 ? (flags, problem) : null;
-
-        (object? Port, object? Service) Read(string key)
+        static (uint, uint) Locate(string instance)
         {
-            using var device = root!.OpenSubKey(key);
-            using var parameters = device?.OpenSubKey("Device Parameters");
-            var port = parameters?.GetValue("PortName");
-            return (port, port is string ? device!.GetValue("Service") : null);
+            uint result = CM_Locate_DevNodeW(out uint node, instance, 0);
+            return (result, node);
         }
 
-        string[] Mapped(string port) => map!.GetValueNames()
-            .Where(n => string.Equals(map.GetValue(n) as string, port, StringComparison.OrdinalIgnoreCase)).ToArray();
+        static (uint, uint, uint) Status(uint node)
+        {
+            uint result = CM_Get_DevNode_Status(out uint flags, out uint problem, node, 0);
+            return (result, flags, problem);
+        }
+    }
+
+    private sealed class WindowsKeys : ElmDiscovery.IDeviceKeys<RegistryKey>
+    {
+        public string[] Children(RegistryKey key) => key.GetSubKeyNames();
+        public string[] Names(RegistryKey key) => key.GetValueNames();
+        public RegistryKey? Open(RegistryKey key, string name) => key.OpenSubKey(name);
+        public object? Value(RegistryKey key, string name) => key.GetValue(name);
     }
 
     public static ElmReading Probe(ElmPort selected)=>WithPort(selected,link=>Elm327.Probe(link,selected));

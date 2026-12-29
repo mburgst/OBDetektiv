@@ -195,8 +195,9 @@ public sealed class VisitComparison
     private static bool SameReading(Measurement value, Measurement? other, TimeSpan shift)
     {
         if (other == null) return false;
-        if (shift == TimeSpan.Zero || value.ReceivedUtc == null || other.ReceivedUtc == null) return value == other;
-        return other.ReceivedUtc - value.ReceivedUtc == shift && value with { ReceivedUtc = other.ReceivedUtc } == other;
+        if (shift == TimeSpan.Zero || value.ReceivedUtc is not { } before || other.ReceivedUtc is not { } after)
+            return value == other;
+        return after - before == shift && value with { ReceivedUtc = after } == other;
     }
 
     private void AddMeasurement(SamplePair pair, FrameTime earlier, FrameTime later, Measurement? before, Measurement? after)

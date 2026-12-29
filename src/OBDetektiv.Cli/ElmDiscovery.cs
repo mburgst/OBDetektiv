@@ -6,6 +6,38 @@ namespace OBDetektiv.Cli;
 // A disappearance during discovery must not produce a selectable port.
 internal static class ElmDiscovery
 {
+    internal interface IDeviceKeys<TKey> where TKey : class, IDisposable
+    {
+        string[] Children(TKey key);
+        string[] Names(TKey key);
+        TKey? Open(TKey key, string name);
+        object? Value(TKey key, string name);
+    }
+
+    // The caller owns the two roots. A node may disappear between any two reads.
+    internal static ElmPort[] FromRegistry<TKey>(TKey? root, TKey? map, IDeviceKeys<TKey> keys,
+        Func<string, (uint Result, uint Node)> locate, Func<uint, (uint Result, uint Flags, uint Problem)> status)
+        where TKey : class, IDisposable
+    {
+        if (root is null || map is null) return [];
+        return Select(() => keys.Children(root), Mapped, Locate, Status, Read);
+
+        uint? Locate(string instance) => locate(instance) is (0, var node) ? node : null;
+        (uint, uint)? Status(uint node) => status(node) is (0, var flags, var problem) ? (flags, problem) : null;
+
+        (object?, object?) Read(string key)
+        {
+            using var device = keys.Open(root, key);
+            if (device is null) return default;
+            using var parameters = keys.Open(device, "Device Parameters");
+            if (parameters is null || keys.Value(parameters, "PortName") is not string port) return default;
+            return (port, keys.Value(device, "Service"));
+        }
+
+        string[] Mapped(string port) => keys.Names(map)
+            .Where(n => string.Equals(keys.Value(map, n) as string, port, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
     internal static ElmPort[] Select(Func<string[]>? keys, Func<string, string[]>? mapped,
         Func<string, uint?> locate, Func<uint, (uint Flags, uint Problem)?> status,
         Func<string, (object? Port, object? Service)> read)
