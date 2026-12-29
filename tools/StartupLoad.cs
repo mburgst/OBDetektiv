@@ -9,6 +9,28 @@ public sealed class StartupLoad : IDisposable
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
 
+    private const uint HardMaximum = 0x4; // QUOTA_LIMITS_HARDWS_MAX_ENABLE
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessWorkingSetSizeEx(IntPtr process, UIntPtr min, UIntPtr max, uint flags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessWorkingSetSizeEx(IntPtr process, out UIntPtr min, out UIntPtr max, out uint flags);
+
+    // Only the newly launched desktop receives a limit. The setting dies with it.
+    public static void LimitWorkingSet(Process desktop, int mebibytes)
+    {
+        const uint mib = 1024 * 1024;
+        var limit = new UIntPtr(checked((uint)mebibytes * mib));
+        UIntPtr min, max;
+        uint flags;
+        if (!SetProcessWorkingSetSizeEx(desktop.Handle, new UIntPtr(mib), limit, HardMaximum) ||
+            !GetProcessWorkingSetSizeEx(desktop.Handle, out min, out max, out flags))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        if (max != limit || (flags & HardMaximum) == 0)
+            throw new InvalidOperationException("Windows did not apply the requested working set limit.");
+    }
+
     private const int TimeoutMs = 60000;
     private readonly Thread[] workers = new Thread[Environment.ProcessorCount];
     private readonly Stopwatch lifetime = Stopwatch.StartNew();

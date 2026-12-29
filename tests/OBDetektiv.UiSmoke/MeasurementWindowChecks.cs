@@ -21,11 +21,27 @@ internal static partial class OfflineWorkflows
             return self.PriorityClass;
         }
 
+        // Startup must also work if Windows reports only one of the memory constraints.
+        const ulong mib = 1024 * 1024;
+        check(!WindowsRendering.PreferSoftware(null, null), "startup-unknown-memory-keeps-default-renderer");
+        check(!WindowsRendering.PreferSoftware(2048 * mib + 1, 160 * mib + 1), "startup-enough-memory-keeps-default-renderer");
+        check(WindowsRendering.PreferSoftware(2048 * mib, null), "startup-low-physical-memory");
+        check(WindowsRendering.PreferSoftware(null, 160 * mib), "startup-hard-working-set-limit");
+        check(WindowsRendering.PreferSoftware(0, 512 * mib), "startup-no-physical-memory-left");
+        check(WindowsRendering.PreferSoftware(4096 * mib, 96 * mib), "startup-constrained-process-on-large-host");
+        check(!WindowsRendering.PreferSoftware(4096 * mib, null), "startup-no-hard-limit");
+
+        check(DesktopEntry.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
+            "startup-includes-runtime-loading");
+        check(DesktopEntry.RemainingBoost(TimeSpan.FromSeconds(5)) == TimeSpan.Zero, "startup-priority-deadline");
+        check(DesktopEntry.RemainingBoost(TimeSpan.MaxValue) == TimeSpan.Zero, "startup-priority-expired");
+        check(DesktopEntry.RemainingBoost(TimeSpan.MinValue) == TimeSpan.FromSeconds(5), "startup-clock-moved-back");
+
         var original = Priority();
         var failure = new InvalidOperationException("Synthetic failure before the first window");
         try
         {
-            DesktopEntry.RunWithStartupPriority(() => throw failure);
+            DesktopEntry.RunWithStartupPriority(() => throw failure, TimeSpan.Zero);
             check(false, "startup-error-not-propagated");
         }
         catch (InvalidOperationException ex) when (ReferenceEquals(ex, failure))
@@ -66,7 +82,7 @@ internal static partial class OfflineWorkflows
                     check(Priority() == alternate, "startup-respects-caller-priority");
                 DesktopEntry.EndStartup();
                 check(Priority() == alternate, "startup-restores-alternate-priority");
-            });
+            }, TimeSpan.Zero);
         }
         finally { host.PriorityClass = initial; }
         check(Priority() == original, "startup-test-restores-host-priority");
@@ -103,7 +119,7 @@ internal static partial class OfflineWorkflows
                     host.Refresh();
                     check(clicks == 1 && (original is null || host.PriorityClass == original),
                         keyboard ? "startup-first-key" : "startup-first-click");
-                });
+                }, TimeSpan.Zero);
             }
             finally { window.Close(); }
         }
