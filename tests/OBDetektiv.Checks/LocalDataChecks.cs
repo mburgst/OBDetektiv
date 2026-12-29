@@ -8,6 +8,10 @@ internal static class LocalDataChecks
         var old = System.Text.Encoding.UTF8.GetBytes("{\"schema\":\"autodiag.ui.v1\",\"theme\":\"dark\",\"language\":\"de\",\"width\":1180,\"height\":790,\"showCruise\":true,\"showHardware\":true,\"showHistory\":true}");
         var p = UiPreferenceStore.Parse(old);
         check(!p.ExpertMode && p.AutoSaveHistory, "Older preference files load with simple view and auto-save on");
+        var legacyText = System.Text.Encoding.UTF8.GetString(old);
+        var quotedSize = legacyText.Replace("1180", "\"1180\"");
+        check(UiPreferenceStore.Parse(System.Text.Encoding.UTF8.GetBytes(quotedSize)) == p,
+            "UI preferences retain web JSON number handling");
         var dirPrefs = Path.Combine(Path.GetTempPath(), "obd-pref-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -15,6 +19,13 @@ internal static class LocalDataChecks
             UiPreferenceStore.Save(pp, UiPreferences.Default with { ExpertMode = true, AutoSaveHistory = false });
             var back = UiPreferenceStore.Load(pp).Value;
             check(back.ExpertMode && !back.AutoSaveHistory, "Expert view and auto-save switch are remembered");
+            using var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(pp));
+            check(!saved.RootElement.GetProperty("autoSaveHistory").GetBoolean() &&
+                saved.RootElement.GetProperty("expertMode").GetBoolean(),
+                "Saved UI preferences keep the original camel-case keys");
+            File.WriteAllText(pp, legacyText.Replace("\"width\"", "\"Width\""));
+            check(UiPreferenceStore.Load(pp).Status == "invalid-or-unreadable",
+                "UI preference keys remain case-sensitive");
         }
         finally { if (Directory.Exists(dirPrefs)) Directory.Delete(dirPrefs, true); }
 

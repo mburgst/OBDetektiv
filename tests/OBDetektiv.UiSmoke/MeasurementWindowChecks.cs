@@ -23,29 +23,35 @@ internal static partial class OfflineWorkflows
 
         // Startup must also work if Windows reports only one of the memory constraints.
         const ulong mib = 1024 * 1024;
-        check(!WindowsRendering.PreferSoftware(null, null), "startup-unknown-memory-keeps-default-renderer");
-        check(!WindowsRendering.PreferSoftware(2048 * mib + 1, 160 * mib + 1), "startup-enough-memory-keeps-default-renderer");
-        check(WindowsRendering.PreferSoftware(2048 * mib, null), "startup-low-physical-memory");
-        check(WindowsRendering.PreferSoftware(null, 160 * mib), "startup-hard-working-set-limit");
-        check(WindowsRendering.PreferSoftware(0, 512 * mib), "startup-no-physical-memory-left");
-        check(WindowsRendering.PreferSoftware(4096 * mib, 96 * mib), "startup-constrained-process-on-large-host");
-        check(!WindowsRendering.PreferSoftware(4096 * mib, null), "startup-no-hard-limit");
-        check(!WindowsRendering.CheckLimits(false, 0, false, 0, 4), "startup-discard-failed-memory-queries");
-        check(!WindowsRendering.CheckLimits(true, 4096 * mib, true, 1, 2), "startup-ignore-soft-maximum");
-        check(WindowsRendering.CheckLimits(false, 0, true, 1, 5), "startup-hard-maximum-with-other-flags");
-        check(WindowsRendering.CheckLimits(true, 0, false, 0, 0), "startup-low-memory-without-process-info");
+        check(!WindowsStartup.PreferSoftware(null, null), "startup-unknown-memory-keeps-default-renderer");
+        check(!WindowsStartup.PreferSoftware(2048 * mib + 1, 160 * mib + 1), "startup-enough-memory-keeps-default-renderer");
+        check(WindowsStartup.PreferSoftware(2048 * mib, null), "startup-low-physical-memory");
+        check(WindowsStartup.PreferSoftware(null, 160 * mib), "startup-hard-working-set-limit");
+        check(WindowsStartup.PreferSoftware(0, 512 * mib), "startup-no-physical-memory-left");
+        check(WindowsStartup.PreferSoftware(4096 * mib, 96 * mib), "startup-constrained-process-on-large-host");
+        check(!WindowsStartup.PreferSoftware(4096 * mib, null), "startup-no-hard-limit");
+        check(!WindowsStartup.CheckLimits(false, 0, false, 0, 4), "startup-discard-failed-memory-queries");
+        check(!WindowsStartup.CheckLimits(true, 4096 * mib, true, 1, 2), "startup-ignore-soft-maximum");
+        check(WindowsStartup.CheckLimits(false, 0, true, 1, 5), "startup-hard-maximum-with-other-flags");
+        check(WindowsStartup.CheckLimits(true, 0, false, 0, 0), "startup-low-memory-without-process-info");
         // Configure the real platform builder without starting a second UI lifetime.
-        check(DesktopEntry.BuildAvaloniaApp().ApplicationType == typeof(App), "startup-configures-desktop-app");
+        var builder = DesktopEntry.BuildAvaloniaApp();
+        check(builder.ApplicationType == typeof(App), "startup-configures-desktop-app");
         check(DesktopEntry.ConfigureApp(true).ApplicationType == typeof(App) &&
             DesktopEntry.ConfigureApp(false).ApplicationType == typeof(App), "startup-both-renderer-configurations");
         check(DesktopEntry.BeginStartup(TimeSpan.Zero, windows: false) == null,
             "non-windows-startup-has-no-priority-timer");
+        if (OperatingSystem.IsWindows())
+        {
+            check(builder.WindowingSubsystemName == "Win32" && builder.RenderingSubsystemName == "Skia" &&
+                builder.TextShapingSubsystemName == "HarfBuzz", "startup-windows-configures-graphics-and-text");
+        }
 
-        check(DesktopEntry.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
+        check(WindowsStartup.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
             "startup-includes-runtime-loading");
-        check(DesktopEntry.RemainingBoost(TimeSpan.FromSeconds(5)) == TimeSpan.Zero, "startup-priority-deadline");
-        check(DesktopEntry.RemainingBoost(TimeSpan.MaxValue) == TimeSpan.Zero, "startup-priority-expired");
-        check(DesktopEntry.RemainingBoost(TimeSpan.MinValue) == TimeSpan.FromSeconds(5), "startup-clock-moved-back");
+        check(WindowsStartup.RemainingBoost(TimeSpan.FromSeconds(5)) == TimeSpan.Zero, "startup-priority-deadline");
+        check(WindowsStartup.RemainingBoost(TimeSpan.MaxValue) == TimeSpan.Zero, "startup-priority-expired");
+        check(WindowsStartup.RemainingBoost(TimeSpan.MinValue) == TimeSpan.FromSeconds(5), "startup-clock-moved-back");
 
         var original = Priority();
         var failure = new InvalidOperationException("Synthetic failure before the first window");

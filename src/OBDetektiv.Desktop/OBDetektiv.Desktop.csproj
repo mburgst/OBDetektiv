@@ -4,6 +4,10 @@
     <ApplicationIcon>Assets/OBDetektiv.ico</ApplicationIcon>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun>
   </PropertyGroup>
+  <ItemGroup Condition="'$(PublishReadyToRun)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <!-- Keep tier promotion out of pauses between cold Avalonia startup phases. -->
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="1000" />
+  </ItemGroup>
   <!-- The package audit compares third-party DLLs byte for byte with their NuGet archives. -->
   <Target Name="PreserveNuGetAssemblies" AfterTargets="ComputeResolvedFilesToPublishList"
           Condition="'$(PublishReadyToRun)' == 'true' and '$(PrecompileNuGetAssets)' != 'true'">
