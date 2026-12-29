@@ -33,6 +33,21 @@ The optional `-WorkingSetMiB` parameter accepts 64–1024 MiB. The test sets and
 
 `ResidentMiB` and `PeakResidentMiB` report the current and peak working set sampled just after navigation is detected. `PrivateMiB` reports private committed memory, which can include nonresident pages. A transient peak can exceed the requested limit. The five-second test still uses the entire elapsed time, including the launch call, limit setup and Windows UI Automation.
 
+### Cold start in Windows Sandbox
+
+On a Windows x64 test machine with Windows Sandbox, `wsb.exe`, PowerShell 7 and a stable .NET 10 x64 runtime installed, run the following from the repository root.
+
+```powershell
+.\start.ps1 -Prepare
+.\tools\measure-sandbox-startup.ps1 -Runs 2 -Verbose
+```
+
+Each invocation creates one fresh 2048 MiB guest. Count **only run 1** as a cold application launch. Further runs in that guest are controls with a new profile and potentially cached files. Invoke the script again for each independent guest. The host file cache is left intact. Record host load separately since a busy host can delay the guest.
+
+The script copies the local desktop, .NET runtime and timing tools from a read-only archive onto guest storage before starting the timer. Networking, clipboard sharing and virtual GPU support are disabled. The guest can write to a temporary results directory. A process-local RemoteSigned policy lets Windows PowerShell run the local test in the guest. The script prints the results, stops its own guest and removes its temporary files.
+
+The same [measurement](../tools/measure-startup.ps1) runs with `-UnderLoad -MeasurePaging` in the guest. There is no separate working set limit. Every sample must reach at least 99.5% measured guest CPU use and show navigation in strictly less than 5000 ms, including UI Automation. A setup timeout or an incomplete sample gives no passing result.
+
 ### Investigate slow Windows launches
 
 Run the following command on a desktop available for stress testing. Keep the first sample, including any failure. A first launch after a build can behave differently from a repeated launch of the same files. No system cache is flushed and the page file is left alone. Record whether the machine has just booted, which build is used and which other jobs are running.

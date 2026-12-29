@@ -9,7 +9,6 @@
     <Style Selector="Button.stepbtn:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#2A3F57"/><Setter Property="Foreground" Value="#9FB3C8"/></Style>
     <Style Selector="Button.jump"><Setter Property="Padding" Value="10,3"/><Setter Property="FontSize" Value="12"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/></Style>
     <Style Selector="Border.panel"><Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="16"/></Style>
-    <Style Selector="TabItem"><Setter Property="Width" Value="184"/><Setter Property="Padding" Value="12,4"/><Setter Property="FontSize" Value="13"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
   </Window.Styles>
   <Window.Resources>
     <ResourceDictionary>
@@ -24,8 +23,15 @@
     <Border Background="#17283D" Padding="22,15">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-          <Image Source="/Assets/OBDetektiv.png" Width="48" Height="48" VerticalAlignment="Center"
-                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <Grid Width="48" Height="48" VerticalAlignment="Center">
+            <local:DeferredPage x:Name="BrandMark" IsVisible="False">
+              <local:DeferredPage.PageTemplate>
+                <DataTemplate>
+                  <Image Source="/Assets/OBDetektiv.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                </DataTemplate>
+              </local:DeferredPage.PageTemplate>
+            </local:DeferredPage>
+          </Grid>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="OBDetektiv" FontSize="25" FontWeight="Bold" Foreground="#F3F7FD"/>
             <TextBlock Text="{Binding ShellSubtitle}" FontSize="11" Foreground="#A8BBD3"/>
@@ -73,6 +79,34 @@
         </local:DeferredPage>
       </StackPanel>
       <TabControl x:Name="Pages" Grid.Row="1" TabStripPlacement="Left" SelectedIndex="{Binding Page, Mode=TwoWay}" Margin="18,8,18,14">
+        <TabControl.Resources>
+          <!-- Fixed left strip. One presenter per header, including the selection marker. -->
+          <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem">
+            <Setter Property="Width" Value="184"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TabItemHeaderForegroundUnselected}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Template">
+              <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Header}"
+                                  Padding="9,4,4,4" HorizontalContentAlignment="Left" VerticalContentAlignment="Center"
+                                  Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+                                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="3,0,0,0"/>
+              </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+              <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+            </Style>
+            <Style Selector="^:selected">
+              <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+          </ControlTheme>
+        </TabControl.Resources>
         <TabControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Vertical"/></ItemsPanelTemplate>
         </TabControl.ItemsPanel>

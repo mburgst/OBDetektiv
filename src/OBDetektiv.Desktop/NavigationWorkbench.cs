@@ -7,11 +7,31 @@ public sealed partial class MainViewModel
 {
     private bool _launcherOpen;
     private string _navigationQuery="";
-    private NavigationChoice? _navigationSelected;
+    private sealed class NavigationResults(NavigationChoice[] choices)
+    {
+        public IReadOnlyList<NavigationChoice> Choices { get; } = choices;
+        public NavigationChoice? Selected { get; set; } = choices.FirstOrDefault();
+    }
+
+    // The tabs have their own labels. Only the function finder needs the search catalog.
+    private NavigationResults? _navigationResults;
+    private NavigationResults SearchResults => _navigationResults ??= new(NavigationCatalog.Search(NavigationQuery)
+        .Select(p => new NavigationChoice(p.Index, English ? $"{p.GroupEn} · {p.NameEn}" : $"{p.GroupDe} · {p.NameDe}"))
+        .ToArray());
+
     public bool LauncherOpen{get=>_launcherOpen;set{if(_launcherOpen==value)return;_launcherOpen=value;Notify();}}
     public string NavigationQuery{get=>_navigationQuery;set{if(_navigationQuery==value)return;_navigationQuery=value??"";Notify();RefreshNavigation();}}
-    public IReadOnlyList<NavigationChoice> NavigationChoices{get;private set;}=[];
-    public NavigationChoice? NavigationSelected{get=>_navigationSelected;set{if(_navigationSelected==value)return;_navigationSelected=value;Notify();}}
+    public IReadOnlyList<NavigationChoice> NavigationChoices => SearchResults.Choices;
+    public NavigationChoice? NavigationSelected
+    {
+        get => SearchResults.Selected;
+        set
+        {
+            if (SearchResults.Selected == value) return;
+            SearchResults.Selected = value;
+            Notify();
+        }
+    }
     public string NavigationHint=>L("Funktionen suchen (auch nach GD101, GRA, CSV, Backup …)","Search functions (GD101, cruise, CSV, backup …)");
     public string NavigationButton=>L("Funktionssuche","Find function");
     public string NavigationGo=>L("Öffnen","Open");
@@ -51,11 +71,14 @@ public sealed partial class MainViewModel
             Page = choice.Index;
             LauncherOpen = false;
         });
-        RefreshNavigation();
     }
     private void RefreshNavigation()
     {
-        NavigationChoices=NavigationCatalog.Search(NavigationQuery).Select(p=>new NavigationChoice(p.Index,English?$"{p.GroupEn} · {p.NameEn}":$"{p.GroupDe} · {p.NameDe}")).ToArray();
-        Notify(nameof(NavigationChoices));NavigationSelected=NavigationChoices.FirstOrDefault();Notify(nameof(NavigationCount));
+        _navigationResults = null;
+        Notify(nameof(NavigationChoices));
+        // The bound ComboBox clears the old selection as it replaces its items.
+        if (_navigationResults is { } results) results.Selected = results.Choices.FirstOrDefault();
+        Notify(nameof(NavigationSelected));
+        Notify(nameof(NavigationCount));
     }
 }
