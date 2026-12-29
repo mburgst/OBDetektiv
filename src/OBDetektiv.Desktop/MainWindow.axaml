@@ -124,54 +124,62 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <Border Classes="panel">
-              <StackPanel Spacing="8">
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" Command="{Binding NavigateCommand}" CommandParameter="8" Content="Tempomat prüfen …"/>
-                  <TextBlock VerticalAlignment="Center" Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
-                  <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !HasNextReview}" Text="Für eine gezielte Prüfung eine Diagnoseakte oder zwei Zündzyklen auswerten. Im Signalmonitor gibt es ein SET-Beispiel."/>
-                </DockPanel>
-                <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
-                <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
-                <TextBlock Text="{Binding Analysis.FreezeCoverage}" TextWrapping="Wrap" IsVisible="{Binding Analysis.FreezeCoverage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Report.PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !Report.PictureHasItems}"/>
-                <ItemsControl ItemsSource="{Binding Report.PictureItems}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:CompileBindings="False">
-                      <Grid ColumnDefinitions="6,*" Margin="0,4">
-                        <Border Background="{Binding Color}" CornerRadius="3"/>
-                        <StackPanel Grid.Column="1" Spacing="2" Margin="10,2,0,2">
-                          <TextBlock FontWeight="Bold"><Run Text="{Binding Title}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
-                          <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                          <TextBlock Text="{Binding Next}" TextWrapping="Wrap" Classes="muted"/>
-                        </StackPanel>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding Report.PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jeder Punkt stammt aus der jeweiligen Prüfung (Grenzen dort). Keine Bauteildiagnose, sondern die Reihenfolge, in der du nachsehen solltest."/>
-              </StackPanel>
-            </Border>
-            <Grid ColumnDefinitions="*,*">
-              <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5">
-                <TextBlock Classes="muted" Text="Mein Fahrzeug"/>
-                <TextBlock Classes="h2" Text="{Binding GarageTitle}" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding GarageSubtitle}" TextWrapping="Wrap" Classes="muted"/>
-                <ItemsControl ItemsSource="{Binding GarageLines}"><ItemsControl.ItemTemplate><DataTemplate x:CompileBindings="False"><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                <Button Content="Fahrzeug und Chronik" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,4,0,0"/>
-              </StackPanel></Border>
-              <Border Grid.Column="1" Classes="panel"><StackPanel Spacing="5">
-                <TextBlock Classes="muted" Text="Wartung"/>
-                <ItemsControl ItemsSource="{Binding GarageServiceLines}"><ItemsControl.ItemTemplate><DataTemplate x:CompileBindings="False"><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                <Button Content="Wartungsplan" Tag="JumpService" Click="OpenService_Click" Margin="0,4,0,0"/>
-              </StackPanel></Border>
-            </Grid>
-<Border Classes="panel" IsVisible="{Binding ShowCruiseCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavCruise}" /><TextBlock Text="{Binding ShellCruiseHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellDemoAction}" Command="{Binding NavigateCommand}" CommandParameter="2" Margin="0,0,8,6"/><Button Content="{Binding NavDigital}" Command="{Binding NavigateCommand}" CommandParameter="13" Margin="0,0,8,6"/><Button Content="{Binding NavAdaptive}" Command="{Binding NavigateCommand}" CommandParameter="11" Margin="0,0,8,6"/><Button Content="{Binding NavDossier}" Command="{Binding NavigateCommand}" CommandParameter="17" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
-<Border Classes="panel" IsVisible="{Binding ShowHardwareCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHardware}" /><TextBlock Text="{Binding ShellHardwareHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellHardwareAction}" Command="{Binding NavigateCommand}" CommandParameter="4" Margin="0,0,8,6"/><Button Content="{Binding NavModules}" Command="{Binding NavigateCommand}" CommandParameter="1" Margin="0,0,8,6"/><Button Content="{Binding NavProtocols}" Command="{Binding NavigateCommand}" CommandParameter="12" Margin="0,0,8,6"/><Button Content="{Binding NavVirtualLab}" Command="{Binding NavigateCommand}" CommandParameter="18" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
-<Border Classes="panel" IsVisible="{Binding ShowHistoryCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHistory}" /><TextBlock Text="{Binding ShellHistoryHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding NavHistory}" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,0,8,6"/><Button Content="{Binding NavLive}" Command="{Binding NavigateCommand}" CommandParameter="6" Margin="0,0,8,6"/><Button Content="{Binding NavReports}" Command="{Binding NavigateCommand}" CommandParameter="5" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
+            <local:DeferredPage x:Name="OverviewDetails" IsVisible="False">
+              <local:DeferredPage.PageTemplate>
+                <DataTemplate x:DataType="local:MainViewModel">
+                  <StackPanel Spacing="12">
+                    <Border Classes="panel">
+                      <StackPanel Spacing="8">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Command="{Binding NavigateCommand}" CommandParameter="8" Content="Tempomat prüfen …"/>
+                          <TextBlock VerticalAlignment="Center" Classes="h2" Text="Nächste Prüfung" IsVisible="{Binding HasNextReview}"/>
+                          <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !HasNextReview}" Text="Für eine gezielte Prüfung eine Diagnoseakte oder zwei Zündzyklen auswerten. Im Signalmonitor gibt es ein SET-Beispiel."/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding NextReviewText}" TextWrapping="Wrap" IsVisible="{Binding HasNextReview}"/>
+                        <TextBlock Classes="h2" Text="Gesamtbild dieses Termins"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding VisitHeading}"/>
+                        <TextBlock Text="{Binding Analysis.FreezeCoverage}" TextWrapping="Wrap" IsVisible="{Binding Analysis.FreezeCoverage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock FontWeight="SemiBold" FontSize="16" Text="{Binding Report.PictureHeadline}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Report.PictureEmptyText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding !Report.PictureHasItems}"/>
+                        <ItemsControl ItemsSource="{Binding Report.PictureItems}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:CompileBindings="False">
+                              <Grid ColumnDefinitions="6,*" Margin="0,4">
+                                <Border Background="{Binding Color}" CornerRadius="3"/>
+                                <StackPanel Grid.Column="1" Spacing="2" Margin="10,2,0,2">
+                                  <TextBlock FontWeight="Bold"><Run Text="{Binding Title}"/><Run Text="  ·  "/><Run Text="{Binding LevelText}"/></TextBlock>
+                                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                  <TextBlock Text="{Binding Next}" TextWrapping="Wrap" Classes="muted"/>
+                                </StackPanel>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Report.PictureCoverage}" TextWrapping="Wrap" Classes="muted"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Jeder Punkt stammt aus der jeweiligen Prüfung (Grenzen dort). Keine Bauteildiagnose, sondern die Reihenfolge, in der du nachsehen solltest."/>
+                      </StackPanel>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*">
+                      <Border Classes="panel" Margin="0,0,8,0"><StackPanel Spacing="5">
+                        <TextBlock Classes="muted" Text="Mein Fahrzeug"/>
+                        <TextBlock Classes="h2" Text="{Binding GarageTitle}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding GarageSubtitle}" TextWrapping="Wrap" Classes="muted"/>
+                        <ItemsControl ItemsSource="{Binding GarageLines}"><ItemsControl.ItemTemplate><DataTemplate x:CompileBindings="False"><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <Button Content="Fahrzeug und Chronik" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,4,0,0"/>
+                      </StackPanel></Border>
+                      <Border Grid.Column="1" Classes="panel"><StackPanel Spacing="5">
+                        <TextBlock Classes="muted" Text="Wartung"/>
+                        <ItemsControl ItemsSource="{Binding GarageServiceLines}"><ItemsControl.ItemTemplate><DataTemplate x:CompileBindings="False"><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <Button Content="Wartungsplan" Tag="JumpService" Click="OpenService_Click" Margin="0,4,0,0"/>
+                      </StackPanel></Border>
+                    </Grid>
+                    <Border Classes="panel" IsVisible="{Binding ShowCruiseCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavCruise}" /><TextBlock Text="{Binding ShellCruiseHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellDemoAction}" Command="{Binding NavigateCommand}" CommandParameter="2" Margin="0,0,8,6"/><Button Content="{Binding NavDigital}" Command="{Binding NavigateCommand}" CommandParameter="13" Margin="0,0,8,6"/><Button Content="{Binding NavAdaptive}" Command="{Binding NavigateCommand}" CommandParameter="11" Margin="0,0,8,6"/><Button Content="{Binding NavDossier}" Command="{Binding NavigateCommand}" CommandParameter="17" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
+                    <Border Classes="panel" IsVisible="{Binding ShowHardwareCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHardware}" /><TextBlock Text="{Binding ShellHardwareHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding ShellHardwareAction}" Command="{Binding NavigateCommand}" CommandParameter="4" Margin="0,0,8,6"/><Button Content="{Binding NavModules}" Command="{Binding NavigateCommand}" CommandParameter="1" Margin="0,0,8,6"/><Button Content="{Binding NavProtocols}" Command="{Binding NavigateCommand}" CommandParameter="12" Margin="0,0,8,6"/><Button Content="{Binding NavVirtualLab}" Command="{Binding NavigateCommand}" CommandParameter="18" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
+                    <Border Classes="panel" IsVisible="{Binding ShowHistoryCard}"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="{Binding NavHistory}" /><TextBlock Text="{Binding ShellHistoryHint}" TextWrapping="Wrap"/><WrapPanel><Button Content="{Binding NavHistory}" Command="{Binding NavigateCommand}" CommandParameter="10" Margin="0,0,8,6"/><Button Content="{Binding NavLive}" Command="{Binding NavigateCommand}" CommandParameter="6" Margin="0,0,8,6"/><Button Content="{Binding NavReports}" Command="{Binding NavigateCommand}" CommandParameter="5" Margin="0,0,8,6"/></WrapPanel></StackPanel></Border>
+                  </StackPanel>
+                </DataTemplate>
+              </local:DeferredPage.PageTemplate>
+            </local:DeferredPage>
           </StackPanel></ScrollViewer>
         </TabItem>
         <TabItem Header="{Binding NavModules}" IsVisible="{Binding ExpertMode}">

@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht nach v0.9.26
 
-- **Navigation bei hoher CPU-Last** · Die erhöhte Windows-Startpriorität bleibt bis zur ersten Bedienung oder bis zum Ablauf des Fünf-Sekunden-Timers aktiv. Der optionale [Lasttest](DEVELOPMENT-CHECKS.md#windows-x64-startup) misst die CPU-Auslastung während jedes Starts und prüft auch den langsamsten Lauf.
+- **Navigation bei hoher CPU-Last** · Die acht Standardreiter und die vier Diagnoseaktionen sind vor den Detailkarten der Übersicht bedienbar. Wer gleich die Seite wechselt, lädt die Karten erst bei der Rückkehr zur Übersicht. Die erhöhte Windows-Startpriorität bleibt bis zur ersten Bedienung oder bis zum Ablauf des Fünf-Sekunden-Timers aktiv. Der optionale [Lasttest](DEVELOPMENT-CHECKS.md#windows-x64-startup) misst die CPU-Auslastung während jedes Starts und prüft auch den langsamsten Lauf.
 
 - **Start unter Windows x64** · Die Navigation und die Übersicht verwenden kompilierte Datenbindungen. Die Funktionssuche und der Wiederherstellungshinweis entstehen erst beim Einblenden. Die Simulation des virtuellen Fahrzeugs und die JSON-Vorlagen werden erst beim ersten Zugriff berechnet. Auch die Windows-x64-Pakete enthalten jetzt vorkompilierten Desktop-Code.
 

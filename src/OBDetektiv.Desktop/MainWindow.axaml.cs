@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using OBDetektiv.Core;
 namespace OBDetektiv.Desktop;
 public partial class MainWindow:Window
@@ -13,6 +14,8 @@ public partial class MainWindow:Window
         Height = vm.Preferences.Height;
         DataContext = vm;
         Opened += (_, _) => vm.StartVisitRecovery();
+        // Keep navigation and the four main actions ahead of the longer overview.
+        Loaded += (_, _) => Dispatcher.UIThread.Post(() => OverviewDetails.IsVisible = true, DispatcherPriority.Background);
         Closing += OnWindowClosing;
         Closed += (_, _) => vm.EndVisitRecovery();
     }
