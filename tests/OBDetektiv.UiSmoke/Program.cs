@@ -130,14 +130,19 @@ try
         window.RevealGraModules();
         Pump();
         Check(pages.All(p => p.Child is null), "deferred-module-reveal-before-page-load-is-harmless");
-        var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages.Append(details)).ToArray();
+        var brand = window.FindControl<DeferredPage>("BrandMark")!;
+        var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages.Append(details).Append(brand)).ToArray();
         Check(panels.Length == 2 && panels.All(p => p.Child is null), "startup-skips-hidden-search-and-recovery");
         vm.ToggleLauncherCommand.Execute(null); Pump();
         var search = panels.Single(p => p.Child != null);
         var input = search.GetLogicalDescendants().OfType<TextBox>().Single();
+        Check(vm.NavigationChoices.Count > 0 && vm.NavigationSelected == vm.NavigationChoices[0],
+            "first-search-selects-first-function");
         vm.NavigationQuery = "GD101"; Pump();
         Check(input.IsEffectivelyVisible && input.Text == "GD101" && vm.NavigationChoices.Count > 0,
             "first-search-opens-with-working-bindings");
+        Check(vm.NavigationSelected == vm.NavigationChoices.FirstOrDefault() && vm.NavigationSelected?.Index == 4,
+            "first-search-selects-matching-adapter");
         vm.ToggleLauncherCommand.Execute(null); Pump();
         vm.ToggleLauncherCommand.Execute(null); Pump();
         Check(input.IsEffectivelyVisible && input.Text == "GD101" && panels.Count(p => p.Child != null) == 1,

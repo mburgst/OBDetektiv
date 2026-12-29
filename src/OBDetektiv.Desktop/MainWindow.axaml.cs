@@ -15,7 +15,11 @@ public partial class MainWindow:Window
         DataContext = vm;
         Opened += (_, _) => vm.StartVisitRecovery();
         // Keep navigation and the four main actions ahead of the longer overview.
-        Loaded += (_, _) => Dispatcher.UIThread.Post(() => OverviewDetails.IsVisible = true, DispatcherPriority.Background);
+        Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            OverviewDetails.IsVisible = true;
+            BrandMark.IsVisible = true;
+        }, DispatcherPriority.Background);
         Closing += OnWindowClosing;
         Closed += (_, _) => vm.EndVisitRecovery();
     }

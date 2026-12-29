@@ -71,7 +71,10 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp()
     {
-        var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+#if DEBUG
+        builder.LogToTrace();
+#endif
         // Avoid allocating the GPU context and its buffers when RAM is scarce.
         if (OperatingSystem.IsWindows() && WindowsRendering.IsMemoryConstrained())
             builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });

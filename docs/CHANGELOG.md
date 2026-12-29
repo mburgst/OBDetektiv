@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Navigation beim Start** · Die Reiter verwenden eine einfachere Vorlage. OBDetektiv lädt das Logo nach der ersten Eingabemöglichkeit und berechnet die Treffer der Funktionssuche erst bei Bedarf. Der neue [Sandbox-Test](DEVELOPMENT-CHECKS.md#cold-start-in-windows-sandbox) trennt den ersten Start von Wiederholungen im selben Gast. Das Fünf-Sekunden-Ziel ist dort weiterhin offen.
+
 - **Kaltstart unter Windows** · Bei vorhandener Datenbank lädt OBDetektiv die Chronik beim Start nur einmal. Die Übersicht und der Batterieverlauf verwenden denselben Speicherstand. Die Zeilen der Chronik werden beim Anzeigen formatiert, die Hilfsprogramme erst bei Bedarf gesucht. Der [Starttest](DEVELOPMENT-CHECKS.md#investigate-slow-windows-launches) erfasst auf Wunsch auch CPU-Zeit, Seitenfehler und die systemweite Ein- und Auslagerung von Speicherseiten.
 
 - **Start bei knappem RAM** · Unter Windows nutzt OBDetektiv bei höchstens 2 GiB verfügbarem physischem Speicher oder einem festen Arbeitsspeicherlimit bis 160 MiB für diesen Start die Softwaredarstellung. Die Frist für die erhöhte Startpriorität beginnt jetzt mit der Prozesserzeugung durch Windows. Der [Lasttest](DEVELOPMENT-CHECKS.md#startup-with-limited-ram) kann den Arbeitsspeicher des Testprozesses begrenzen und misst dessen Speicherbedarf.

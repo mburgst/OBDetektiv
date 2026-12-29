@@ -146,11 +146,16 @@ internal static partial class OfflineWorkflows
         {
             var tabs = window.FindControl<TabControl>("Pages")!;
             var details = window.FindControl<DeferredPage>("OverviewDetails")!;
+            var brand = window.FindControl<DeferredPage>("BrandMark")!;
             var vm = (MainViewModel)window.DataContext!;
             bool beforeDetails = false;
             window.Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
             {
                 var visible = tabs.Items.OfType<TabItem>().Where(tab => tab.IsEffectivelyVisible).ToArray();
+                check(brand.Child is null, "startup-navigation-before-logo");
+                check(visible.Length == 8 && visible.All(tab => tab.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(text => text.IsEffectivelyVisible && text.Text == tab.Header?.ToString())),
+                    "startup-displays-every-navigation-label");
                 beforeDetails = details.Child is null && visible.Length == 8 &&
                     visible.All(tab => tab.IsEffectivelyEnabled && tab.Bounds.Width > 0 && tab.Bounds.Height > 0);
                 tabs.SelectedIndex = 5; // Report
@@ -160,6 +165,10 @@ internal static partial class OfflineWorkflows
             Dispatcher.UIThread.RunJobs();
             check(beforeDetails && vm.Page == 5 && tabs.SelectedIndex == 5,
                 "startup-can-navigate-before-overview-details");
+            check(tabs.SelectedItem is TabItem { BorderBrush: Avalonia.Media.ISolidColorBrush { Color.A: > 0 } },
+                "startup-selected-header-has-visible-marker");
+            check(brand.Child is Image { Source: not null, IsEffectivelyVisible: true },
+                "startup-logo-loaded-after-navigation");
             check(details.Child is null, "startup-leaving-overview-skips-detached-content");
             tabs.SelectedIndex = 0;
             Dispatcher.UIThread.RunJobs();
