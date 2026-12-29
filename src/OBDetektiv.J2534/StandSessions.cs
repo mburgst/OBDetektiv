@@ -169,7 +169,7 @@ public static class StandSessions
                cycle.Context.CycleId!=session.CycleId || cycle.Context.ReportedCruise!=session.ReportedCruise)
                 throw new InvalidDataException("GRA-Quelle, Fahrzeugprofil, Zyklusname oder gemeldete Funktion weicht ab.");
         }
-        if(start!=null && Times(supply,gra).Any(t=>t<start))
+        if(start is { } ignition && Times(supply,gra).Any(t=>t<ignition))
             throw new InvalidDataException("Eine zugeordnete Messung liegt vor der angegebenen Zündzeit.");
         string revision=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(session,Options)));
         return new(session.CycleId,session.IgnitionUtc,session.LeverBefore,session.ReportedCruise,session.Stop,session.Note,supply,gra,revision)
@@ -179,19 +179,19 @@ public static class StandSessions
     public static StandSessionReview Review(StandSession first,StandSession? second=null)
     {
         var a=Inspect(first);
-        var b=second==null?null:Inspect(second);
+        StandObservation? b=null;
         GraCycleComparison? signals=null;
         var findings=new List<string>();
-        if(second!=null && b!=null)
+        if(second!=null)
         {
+            b=Inspect(second);
             if(first.Source!=second.Source || first.VehicleProfileId!=second.VehicleProfileId)
                 throw new InvalidDataException("Verschiedene Quellen oder Profile. Kein Vergleich.");
             if(string.Equals(a.CycleId,b.CycleId,StringComparison.OrdinalIgnoreCase) ||
                 a.IgnitionUtc!=null && a.IgnitionUtc==b.IgnitionUtc)
                 throw new InvalidDataException("Zwei unterschiedliche Zündzyklen erforderlich.");
-            var t1=Start(a.IgnitionUtc);
-            var t2=Start(b.IgnitionUtc);
-            if(t1<t2 && Times(a.Supply,a.Gra).Any(t=>t>=t2) || t2<t1 && Times(b.Supply,b.Gra).Any(t=>t>=t1))
+            if(Start(a.IgnitionUtc) is { } t1 && Start(b.IgnitionUtc) is { } t2 &&
+                (t1<t2 && Times(a.Supply,a.Gra).Any(t=>t>=t2) || t2<t1 && Times(b.Supply,b.Gra).Any(t=>t>=t1)))
                 throw new InvalidDataException("Eine Messung fällt bereits in den anderen Zündzyklus.");
             if(a.Supply is {} left && b.Supply is {} right)
             {

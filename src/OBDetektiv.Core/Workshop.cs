@@ -82,11 +82,18 @@ public record MetricStats(string Key,string Unit,int Available,int Total,double?
 public record TelemetryReview(string Source,double DurationSeconds,IReadOnlyList<MetricStats> Metrics,IReadOnlyList<string> Observations,IReadOnlyList<string> Limits);
 public static class RecordingReview
 {
+    internal static double? TemperatureChange(MetricStats coolant, double duration) =>
+        duration > 0 && coolant.First is double start && coolant.Last is double end && coolant.Available >= 2
+            ? end - start : null;
+
+    internal static bool SustainedCold(MetricStats coolant, MetricStats rpm, double duration) =>
+        duration >= 600 && coolant.Available == coolant.Total && coolant.Max is double max && max < 75 &&
+        rpm.Available == rpm.Total && rpm.Min is double minRpm && minRpm > 500;
+
     public static TelemetryReview Analyze(TelemetryRecording r){Telemetry.Validate(r);var metrics=ObdMode01.Pids.Select(p=>{var stats=TelemetryComparison.Describe(r.Frames,p.Key);return new MetricStats(p.Key,p.Unit,stats.Available,stats.Frames,stats.Minimum,stats.Maximum,r.Frames[0].Values.Single(v=>v.Id==p.Key).Value,r.Frames[^1].Values.Single(v=>v.Id==p.Key).Value);}).ToArray();var duration=(r.Frames[^1].CapturedAt-r.Frames[0].CapturedAt).TotalSeconds;var obs=new List<string>();var t=metrics.Single(m=>m.Key=="coolant");var rpm=metrics.Single(m=>m.Key=="rpm");
         obs.Add($"{r.Frames.Count} Rahmen über {duration:F1} s; {metrics.Sum(m=>m.Available)} / {metrics.Sum(m=>m.Total)} Werte verfügbar.");
         if(t.First is double first&&t.Last is double last&&duration>0)obs.Add($"Kühlmittel: {first:F1} → {last:F1} °C, Änderung {last-first:+0.0;-0.0;0.0} °C.");
-        if (duration >= 600 && t.Available == t.Total && t.Max is double max && max < 75 &&
-            rpm.Available == rpm.Total && rpm.Min is double minRpm && minRpm > 500)
+        if (SustainedCold(t, rpm, duration))
             obs.Add("In diesem mindestens zehnminütigen Ausschnitt bleibt die gemessene Kühlmitteltemperatur unter 75 °C bei durchgehend erfasster Drehzahl über 500/min. Kontext prüfen; kein Thermostatnachweis.");
         if(duration<600)obs.Add("Zeitfenster für belastbare Warmlaufaussage zu kurz; mindestens längere Aufzeichnung mit dokumentierten Bedingungen erforderlich.");
         if(metrics.Any(m=>m.Available<m.Total))obs.Add("Messwertlücken vorhanden; fehlend bedeutet nicht null oder fehlerfrei.");

@@ -27,7 +27,8 @@ public sealed partial class MainViewModel
     public bool DigitalColumnEnabled=>_digitalEditable&&!DigitalSignals.Pedal(_digitalCapture.Step);
     public string DigitalHeading=>$"{_digitalCapture.Step.ToUpperInvariant()} · {_digitalCapture.Source} · {_digitalCapture.Samples.Count} Stichproben";
     public string DigitalLaneText=>DigitalSignals.Pedal(_digitalCapture.Step)?"STG 01: obere Linie = aktiv, untere = inaktiv":"Obere Spur: STG 16 · untere Spur: STG 01 · je Spur oben = aktiv, unten = inaktiv";
-    public string DigitalTimeText=>_digitalView is null?"–":$"{_digitalView.Start/1000.0:F2} – {_digitalView.End/1000.0:F2} s · orange Linie = Phasenmarkierung · × = unbekannt · □ = nicht unterstützt gemeldet";
+    public string DigitalTimeText=>WindowTime(_digitalView);
+    internal static string WindowTime(DigitalWindow? window)=>window is null?"–":$"{window.Start/1000.0:F2} – {window.End/1000.0:F2} s · orange Linie = Phasenmarkierung · × = unbekannt · □ = nicht unterstützt gemeldet";
     public string DigitalMarkers=>DigitalSignals.PhaseSummary(_digitalReview);
     public string DigitalStatus{get=>_digitalStatus;private set{_digitalStatus=value;Notify();}}
     private int DigitalPhase=>_digitalCapture.Samples.Count(s=>s.Marker!="none");

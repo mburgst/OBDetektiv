@@ -40,7 +40,7 @@ public static class GraModuleFaults
                 throw new InvalidDataException("Referenzscan oder GRA-Modulbefund erwartet.");
             // Reuse the original timestamp, source and identity rules, including an explicit offset.
             var capture = ReferenceScans.Parse(reference.GetRawText());
-            var input = root.Deserialize<GraFaultCapture>(Strict) ?? throw new InvalidDataException("Aufnahme fehlt.");
+            var input = root.DeserializeRequired<GraFaultCapture>(Strict, "Aufnahme fehlt.");
             return Review(input with { Reference = capture });
         }
         catch (JsonException ex) { throw new InvalidDataException("Ungültiges JSON für GRA-Modulbefunde.", ex); }
@@ -111,7 +111,7 @@ public static class GraModuleFaults
             default: throw new InvalidDataException("Unbekannter Befundtyp.");
         }
 
-        if (module.Identity?.Protocol != "uds" || observation.Replies is not { } replies)
+        if (GraDirectRead.UdsIdentity(module) is null || observation.Replies is not { } replies)
             throw new InvalidDataException("UDS-Auswertung nur mit passender Protokollangabe und Antwortverlauf.");
         var trace = OfflineUdsTrace.Evaluate(UdsReadOperation.FaultStatus, new ScriptedReadTransport(replies));
         if (trace.Outcome == "deadline-exceeded") return Open("timeout", "Zeitlimit des Offline-Tests überschritten.");
@@ -120,10 +120,10 @@ public static class GraModuleFaults
             return Open("ambiguous", "Fremde oder zusätzliche Antwort. Zuordnung unklar.");
         if (trace.Outcome == "no-final-response") return replies.Count == 0
             ? Open("no-response", "Keine Antwort.") : Open("pending", "Nur Zwischenantwort, Abschluss fehlt.");
-        if (trace.Final?.Reply is { Kind: UdsReplyKind.Negative } rejected)
+        if (OfflineUdsTrace.Negative(trace) is { } rejected)
             return Open(rejected.NegativeCode is 0x11 or 0x12 ? "unsupported" : "negative",
                 $"NRC {rejected.NegativeCode:X2} · {rejected.Detail}");
-        if (trace.Outcome != "positive" || trace.Final?.Faults is not { } evidence)
+        if (OfflineUdsTrace.ConfirmedFaults(trace) is not { } evidence)
             return Open("invalid", "Antwort unvollständig oder ungültig.");
         if (evidence.StatusAvailabilityMask == "00" ||
             evidence.Records.Any(d => d.UnsupportedSetBits != "00" || d.SupportedSetFlags.Count == 0))

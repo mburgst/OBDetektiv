@@ -35,15 +35,7 @@ public static class FreezeFrameStory
             EngineTemperatureState.Hot => $"Motor sehr heiß ({N(coolant!.Value)} °C)",
             _ => "Motortemperatur nicht gespeichert"
         });
-        situation.Add(op switch
-        {
-            OperatingState.Standstill => "Motor aus oder im Stand ohne Drehzahl",
-            OperatingState.Idle => $"Leerlauf im Stand{(rpm is { } r ? $" ({N(r)} 1/min)" : "")}",
-            OperatingState.LowLoad => $"Fahrt mit wenig Last{Speed(speed)}",
-            OperatingState.PartLoad => $"Fahrt mit mittlerer Last{Speed(speed)}",
-            OperatingState.HighLoad => $"Fahrt unter hoher Last{Speed(speed)}",
-            _ => "Fahrzustand nicht gespeichert"
-        });
+        situation.Add(DescribeOperation(op, rpm, speed));
         if (load is { } l && op is not OperatingState.Unknown) situation.Add($"Motorlast {N(l)} %");
 
         var notes = new List<string>();
@@ -90,6 +82,16 @@ public static class FreezeFrameStory
         return new(code, temp, op, speed, string.Join(", ", situation) + ".", notes, reproduce, check?.Id);
     }
 
+    internal static string DescribeOperation(OperatingState op, double? rpm, double? speed) => op switch
+    {
+        OperatingState.Standstill => "Motor aus oder im Stand ohne Drehzahl",
+        OperatingState.Idle => $"Leerlauf im Stand{(rpm is { } r ? $" ({N(r)} 1/min)" : "")}",
+        OperatingState.LowLoad => $"Fahrt mit wenig Last{Speed(speed)}",
+        OperatingState.PartLoad => $"Fahrt mit mittlerer Last{Speed(speed)}",
+        OperatingState.HighLoad => $"Fahrt unter hoher Last{Speed(speed)}",
+        _ => "Fahrzustand nicht gespeichert"
+    };
+
     private static string Speed(double? speed) => speed is { } s ? $" ({N(s)} km/h)" : "";
 
     private static OperatingState Operation(double? rpm, double? speed, double? load)
@@ -100,7 +102,7 @@ public static class FreezeFrameStory
         return load is { } value ? OperatingConditions.LoadBand(value) : OperatingState.PartLoad;
     }
 
-    private static IEnumerable<string> ReproduceParts(EngineTemperatureState t, OperatingState o, double? speed)
+    internal static IEnumerable<string> ReproduceParts(EngineTemperatureState t, OperatingState o, double? speed)
     {
         yield return t switch
         {
@@ -119,7 +121,7 @@ public static class FreezeFrameStory
         };
     }
 
-    private static string Group(string code)
+    internal static string Group(string code)
     {
         if (code.Length != 5 || code[0] != 'P' || code[1] is not ('0' or '2')) return "";
         int n = int.Parse(code[1..], NumberStyles.HexNumber);

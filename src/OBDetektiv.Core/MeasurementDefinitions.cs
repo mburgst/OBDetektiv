@@ -43,7 +43,7 @@ public static class MeasurementDefinitions
                 Fields(item.GetProperty("ecu"),["module","partNumber","softwareVersion","protocol"]);
             }
             var options=new JsonSerializerOptions(ReportJson.Options){PropertyNameCaseInsensitive=false,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow};
-            var catalog=root.Deserialize<DefinitionCatalog>(options)??throw new InvalidDataException("Leere Definitionsdatei.");
+            var catalog=root.DeserializeRequired<DefinitionCatalog>(options, "Leere Definitionsdatei.");
             Validate(catalog);return catalog;
         }catch(JsonException ex){throw new InvalidDataException("Ungültiges Definitions-JSON.",ex);}
     }

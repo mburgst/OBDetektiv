@@ -88,9 +88,39 @@ internal static class OfflineDriverPolicyChecks
         MemoryRegions(check);
     }
 
+    private sealed class SyntheticKey : IDisposable
+    {
+        internal int Closes { get; private set; }
+        public void Dispose() => Closes++;
+    }
+
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static void RegistrationViews(string path, Action<bool,string> check)
     {
+        using var root = new SyntheticKey();
+        var children = new List<SyntheticKey>();
+        IReadOnlyList<Driver> ReadTree(SyntheticKey? key, bool fail) =>
+            Drivers.ReadRegistrationTree(RegistryView.Registry32, "04.04", key, _ => ["gone", "sample"],
+                (_, name) =>
+                {
+                    if (name == "gone") return null;
+                    var item = new SyntheticKey();
+                    children.Add(item);
+                    return item;
+                }, (_, field) => field switch
+                {
+                    "Name" => "Demo",
+                    "FunctionLibrary" => fail ? throw new IOException("fixture") : path,
+                    _ => null
+                });
+        check(ReadTree(null, false).Count == 0 && children.Count == 0, "missing registration tree needs no child");
+        check(ReadTree(root, false) is [{ Name: "Demo", Architecture: "x86" }] && children.Single().Closes == 1,
+            "a vanished registration does not hide a later entry");
+        try { ReadTree(root, true); check(false, "registration error ignored"); }
+        catch (IOException ex) { check(ex.Message == "fixture", "registration read error propagated"); }
+        check(children.Count == 2 && children.All(k => k.Closes == 1) && root.Closes == 0,
+            "registration handles closed once even on a failed field read");
+
         IEnumerable<Driver> Read(RegistryView view, string api)
         {
             yield return Drivers.Registration(view,api,"fallback",_ => null);

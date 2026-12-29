@@ -54,7 +54,7 @@ public sealed partial class MainViewModel
                     ? $"✓ Live-Messung mit {r.Frames.Count} Messungen" + (r.Source is "simulation" or ElmLive.SimulationSource ? " (SIMULATION)" : "") + " und Thermostat-Prüfung"
                     : "– Live-Messung: keine geladen",
                 VehicleData is { } vd ? "✓ Fahrzeugdaten" + (vd.Source == ElmVehicleData.SimulationSource ? " (SIMULATION)" : "") : "– Fahrzeugdaten: nicht gelesen",
-                Battery is { Findings.Count: > 0 } ? "✓ Batterie- und Starttest" : "– Batterie- und Starttest: nicht gemacht",
+                HasBatteryFindings(Battery) ? "✓ Batterie- und Starttest" : "– Batterie- und Starttest: nicht gemacht",
                 VehicleHistoryData is { } hi ? $"✓ Verlauf über {hi.Rows.Count} Lesung(en)" + (hi.Rows.Any(r => r.Simulated) ? " (SIMULATION)" : "") : "– Verlauf: nicht ausgewertet (Fehlerspeicher → Verlauf)",
                 ActiveVisit.Notes.Trim().Length > 0 ? "✓ Notizen" : "– Notizen: leer"
             };
@@ -133,6 +133,8 @@ public sealed record DtcCheckRow(string Id, string Title, string Why, string Set
 // Read fault codes as cards with urgency, and a plain-text note for the workshop.
 public sealed partial class MainViewModel
 {
+    internal static bool HasBatteryFindings(IBatteryObservation? battery) => battery != null && battery.Findings.Count > 0;
+
     private string _workshopCopyStatus = "";
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
     public string? WorkshopText() => ActiveVisit.Faults is { Sections: { } sections } faults
@@ -168,7 +170,8 @@ public sealed record FaultCardRow(string Title, string Status, string Urgency, s
 
 public partial class MainWindow
 {
-    private Func<string, Task>? ClipboardWriter => Clipboard is { } clipboard
+    private Func<string, Task>? ClipboardWriter => WriterFor(Clipboard);
+    internal static Func<string, Task>? WriterFor(Avalonia.Input.Platform.IClipboard? clipboard) => clipboard != null
         ? text => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text)
         : null;
 

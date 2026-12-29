@@ -20,10 +20,14 @@ public sealed partial class MainViewModel
     public ICommand AgentDemoCommand {get;private set;}=null!;
     public ICommand AgentTelemetryCommand {get;private set;}=null!;
     public ICommand AgentHistoryCommand {get;private set;}=null!;
+    internal static string Recommendation(AgentAdvice? next, bool historical) => next == null
+        ? "Keine weitere Empfehlung."
+        : (historical ? "Historisch: " : "") + next.Reason + "\n→ " + next.Action;
+
     private void AgentAction(Func<AgentReport> compute)
     {
         AgentNext="–";AgentSource="Keine gültige Auswertung";
-        try{var r=compute();AgentSource=r.Source;AgentNext=r.NextStep is {} n?n.Reason+"\n→ "+n.Action:"Keine weitere Empfehlung.";AgentResult=ReportJson.Serialize(r);}
+        try{var r=compute();AgentSource=r.Source;AgentNext=Recommendation(r.NextStep, false);AgentResult=ReportJson.Serialize(r);}
         catch(Exception ex){AgentResult="Fehler: "+ex.Message;}
     }
     private void InitializeAdaptive()
@@ -33,7 +37,7 @@ public sealed partial class MainViewModel
         AgentTelemetryCommand=new ActionCommand(_=>AgentAction(()=>AdaptiveDiagnosis.TelemetryReview(AgentTopic,_recording??throw new InvalidOperationException("Keine Aufzeichnung geladen."),AgentContext)));
         AgentHistoryCommand=new ActionCommand(_=>{
             AgentNext="–";AgentSource="Keine gültige Auswertung";
-            try{var r=HistoryAdvice.Review(_history,EntryId(),AgentTopic);AgentSource=$"Historisch · {r.Report.Source} · {r.CapturedAt:O}";AgentNext=r.Report.NextStep is {} n?"Historisch: "+n.Reason+"\n→ "+n.Action:"Keine weitere Empfehlung.";AgentResult=ReportJson.Serialize(r);}
+            try{var r=HistoryAdvice.Review(_history,EntryId(),AgentTopic);AgentSource=$"Historisch · {r.Report.Source} · {r.CapturedAt:O}";AgentNext=Recommendation(r.Report.NextStep, true);AgentResult=ReportJson.Serialize(r);}
             catch(Exception ex){AgentResult="Fehler: "+ex.Message;}
         });
     }

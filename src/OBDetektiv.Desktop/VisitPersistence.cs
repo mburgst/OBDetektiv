@@ -5,7 +5,15 @@ namespace OBDetektiv.Desktop;
 
 public sealed partial class MainViewModel
 {
-    private enum VisitOperation { Save, Open, Recover, Versions, RestoreVersion }
+    internal enum VisitOperation { Save, Open, Recover, Versions, RestoreVersion }
+
+    internal static string VisitFailure(VisitOperation operation) => operation switch
+    {
+        VisitOperation.Save => "Termin nicht gespeichert",
+        VisitOperation.Versions => "Versionshistorie nicht verfügbar",
+        VisitOperation.RestoreVersion => "Stand nicht wiederhergestellt",
+        _ => "Termin nicht geöffnet"
+    };
 
     private VisitSaveQueue _visitSaves = null!;
     private VisitVersionsViewModel? _versionHistory;
@@ -191,14 +199,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            string failure = operation switch
-            {
-                VisitOperation.Save => "Termin nicht gespeichert",
-                VisitOperation.Versions => "Versionshistorie nicht verfügbar",
-                VisitOperation.RestoreVersion => "Stand nicht wiederhergestellt",
-                _ => "Termin nicht geöffnet"
-            };
-            VisitStorageMessage = failure + " · " + ex.Message;
+            VisitStorageMessage = VisitFailure(operation) + " · " + ex.Message;
             if (operation == VisitOperation.Recover) VisitRecoveryError = VisitStorageMessage;
         }
         finally { VisitStorageBusy = false; }

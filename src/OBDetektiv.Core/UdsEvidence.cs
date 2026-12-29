@@ -6,6 +6,10 @@ public record UdsIdentityEvidence(string Source,string Identifier,string Name,st
 // Pure parsers: no transport, session changes or ECU addressing.
 public static class UdsEvidence
 {
+    // Do not trim or truncate an identifier before comparing it to the reference.
+    internal static string? ExactIdentity(string? text) =>
+        text is { Length: > 0 and <= 80 } && text == text.Trim() ? text : null;
+
     private static readonly string[] Flags=["testFailed","testFailedThisOperationCycle","pendingDtc","confirmedDtc","testNotCompletedSinceLastClear","testFailedSinceLastClear","testNotCompletedThisOperationCycle","warningIndicatorRequested"];
     private static readonly IReadOnlyDictionary<ushort,string> IdentityNames=new Dictionary<ushort,string>{{0xF187,"Manufacturer spare part number"},{0xF188,"Manufacturer ECU software number"},{0xF189,"Manufacturer ECU software version"}};
     private static byte[] Hex(string hex){if(hex.Length>16000)throw new InvalidDataException("UDS-Payload zu groß.");return Convert.FromHexString(string.Concat(hex.Where(c=>!char.IsWhiteSpace(c))));}

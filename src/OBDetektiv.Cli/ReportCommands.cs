@@ -57,8 +57,9 @@ internal static class ReportCommands
                 case "--codes" when codes == null && faultExample == null: codes = ParseCodes(Value()); break;
                 case "--no-codes" when codes == null && faultExample == null: codes = []; break;
                 case "--ambient":
-                    ambient = double.Parse(Value(), NumberStyles.Float, CultureInfo.InvariantCulture);
-                    if (ambient is not (>= -40 and <= 50)) throw new ArgumentException("Außentemperatur außerhalb des Bereichs.");
+                    double temperature = double.Parse(Value(), NumberStyles.Float, CultureInfo.InvariantCulture);
+                    if (temperature is not (>= -40 and <= 50)) throw new ArgumentException("Außentemperatur außerhalb des Bereichs.");
+                    ambient = temperature;
                     break;
                 case "--live" when visit: recording = Telemetry.Load(Value()); break;
                 case "--vehicle" when visit: vehicle = Value(); break;

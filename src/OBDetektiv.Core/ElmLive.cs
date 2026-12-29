@@ -78,8 +78,7 @@ public static class ElmLive
             }
             // Bitmap 00 was already read as the route check. Follow the documented chain only as far as needed.
             byte[] page0 = Payload(setup[^2])!;
-            bool needs20 = ObdMode01.Live(plan.Extended).Any(p => p.Id > 0x20);
-            if (needs20 && ObdMode01.Supports(0x00, page0, 0x20))
+            if (NeedsPage20(ObdMode01.Live(plan.Extended), page0))
             {
                 var p20 = Exchange(link, PidCommand(0x20), () => link.SendPid(0x20), simulation, false);
                 bitmaps.Add(p20);
@@ -206,6 +205,13 @@ public static class ElmLive
     private static byte[]? Payload(ElmExchange item) =>
         item.Command == "0100" ? DecodePid(item, 0x00).Payload : DecodePid(item, item.Command).Payload;
 
+    internal static bool NeedsPage20(IReadOnlyList<ObdMode01.Pid> pids, byte[] page0) =>
+        pids.Any(p => p.Id > 0x20) && ObdMode01.Supports(0x00, page0, 0x20);
+
+    internal static Measurement FrameValue(ObdMode01.Pid pid, IReadOnlyList<ObdMode01.Pid> supported,
+        IReadOnlyDictionary<string, Measurement> values) => values.TryGetValue(pid.Key, out var value)
+            ? value : ObdMode01.Missing(pid, supported.Contains(pid) ? "no-response" : "unsupported");
+
     internal static List<ObdMode01.Pid> SupportedPids(byte[] page0, byte[]?[] pages, bool extended)
     {
         byte[]? page20 = pages.FirstOrDefault(p => p is [_, 0x20, ..]);
@@ -261,7 +267,7 @@ public static class ElmLive
         byte[] page0 = Payload(trace.Setup[^2])!;
         var expected = new List<byte>();
         var livePids = ObdMode01.Live(trace.Plan.Extended);
-        if (livePids.Any(p => p.Id > 0x20) && ObdMode01.Supports(0x00, page0, 0x20)) expected.Add(0x20);
+        if (NeedsPage20(livePids, page0)) expected.Add(0x20);
         var pages = new List<byte[]?>();
         for (int i = 0; i < trace.Bitmaps.Length; i++)
         {
@@ -318,8 +324,7 @@ public static class ElmLive
             DateTimeOffset at = simulation
                 ? DateTimeOffset.UnixEpoch.AddSeconds((long)s * trace.Plan.IntervalSeconds)
                 : row[^1].ReceivedUtc!.Value;
-            frames.Add(new(at, livePids.Select(p => values.TryGetValue(p.Key, out var m) ? m
-                : ObdMode01.Missing(p, supported.Contains(p) ? "no-response" : "unsupported")).ToArray()));
+            frames.Add(new(at, livePids.Select(p => FrameValue(p, supported, values)).ToArray()));
         }
         if (state == "ok" && frames.Count != trace.Plan.Samples) throw new InvalidDataException("Messreihe vorzeitig beendet.");
         TelemetryRecording? recording = frames.Count == 0 ? null : new("autodiag.telemetry.v1",

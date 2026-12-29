@@ -18,7 +18,7 @@ public static class MeasurementWorkspaces
     {
         using var stream=File.OpenRead(path);if(stream.Length>16*1024*1024)throw new InvalidDataException("Workspace zu groß.");
         using var doc=JsonDocument.Parse(stream);ExternalMeasurements.CheckJson(doc.RootElement);
-        var w=doc.RootElement.Deserialize<SavedMeasurementWorkspace>(new JsonSerializerOptions(ReportJson.Options){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,PropertyNameCaseInsensitive=false})??throw new InvalidDataException("Workspace fehlt.");_=Review(w);return w;
+        var w=doc.RootElement.DeserializeRequired<SavedMeasurementWorkspace>(new JsonSerializerOptions(ReportJson.Options){UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow,PropertyNameCaseInsensitive=false}, "Workspace fehlt.");_=Review(w);return w;
     }
     public static void SaveNew(SavedMeasurementWorkspace w,string path)
     {

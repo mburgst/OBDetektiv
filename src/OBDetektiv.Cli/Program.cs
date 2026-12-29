@@ -69,7 +69,7 @@ int Run(string[] args)
             if(args.Length!=2 || args[1] is not ("j2534" or "elm"))
                 throw new ArgumentException("worker-check j2534|elm");
             string architecture=RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
-            var startup=WorkerCompatibility.InspectAsync(Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt."),
+            var startup=WorkerCompatibility.InspectAsync(CliOutcome.ProcessPath(Environment.ProcessPath),
                 architecture,CancellationToken.None,requireElm:args[1]=="elm",requireEcuBinding:args[1]=="j2534").GetAwaiter().GetResult();
             Print(startup);
             return startup.Compatible?0:1;
@@ -351,7 +351,7 @@ int Run(string[] args)
         }
             break;
         case "elm-ports":
-            if (args.Length != 1) throw new ArgumentException("elm-ports");
+            CliOutcome.RequireArguments(args, 1, "elm-ports");
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101-Erkennung benötigt Windows.");
             Print(ElmWindows.Discover());
             break;
@@ -439,7 +439,7 @@ int Run(string[] args)
             Console.CancelKeyPress+=handler;
             try
             {
-                var test=GatewayRehearsal.RunAsync(Environment.ProcessPath??throw new InvalidOperationException("Prozesspfad fehlt."),
+                var test=GatewayRehearsal.RunAsync(CliOutcome.ProcessPath(Environment.ProcessPath),
                     RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
                     args.Length==3 ? args[2] : "ok",cancelGateway.Token).GetAwaiter().GetResult();
                 Print(test);
@@ -548,7 +548,7 @@ int Run(string[] args)
         case "workshop-html": if(args.Length!=3)throw new ArgumentException("workshop-html SIGNAL-CSV OUTPUT.html");if(new FileInfo(args[1]).Length>64000)throw new InvalidDataException("Signalmatrix zu groß.");var evidence=SignalMatrix.Analyze(File.ReadAllText(args[1]));WorkshopHtml.Save(args[2],"Tempomat · manuelle Auswertung",evidence.Source,ReportJson.Serialize(evidence));Print(new{source=evidence.Source,path=args[2]});break;
         case "support-info": if(args.Length!=1)throw new ArgumentException("support-info");Print(new{schema="autodiag.support-info.v1",version=AppVersion.Value,platform=CliOutcome.Platform(RuntimeInformation.IsOSPlatform),architecture=RuntimeInformation.ProcessArchitecture.ToString(),nativeMessageSize=StandardObd.NativeMessageSize,operationalLogging=OperationalLog.Enabled,liveScope="experimental",privacy="review-before-sharing; no raw data or device identifiers"});break;
         case "driver-check":
-            if(args.Length!=2) throw new ArgumentException("driver-check DRIVER");
+            CliOutcome.RequireArguments(args, 2, "driver-check DRIVER");
             Print(DriverInspection.Inspect(CliOutcome.Driver(Drivers.Discover(), args[1])));
             break;
         case "driver-file-check":

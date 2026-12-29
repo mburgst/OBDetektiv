@@ -60,7 +60,8 @@ public static class Tp20GatewayTrace
                 target?.ToString("X2"),(target+0x200)?.ToString("X3"),pairs??[],part,version,comparison)
                 { TimingAvailable=!untimed };
 
-        if (c.Frames.Length==0 || DiagnosticHex.Parse(c.Frames[0].Hex,8) is not [>0,0xC0,..] setup)
+        var setup = c.Frames.Length == 0 ? Array.Empty<byte>() : DiagnosticHex.Parse(c.Frames[0].Hex, 8);
+        if (setup.Length < 2 || setup[0] == 0 || setup[1] != 0xC0)
             return Result("missing-setup","Kein vollständiger Kanalaufbau ab dem ersten Frame.");
         int dest=setup[0];
         KwpEvidence Read(byte option)

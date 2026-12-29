@@ -37,7 +37,7 @@ public static class FaultCases
             var stamp=date.GetString()!;
             if(!stamp.EndsWith("Z",StringComparison.Ordinal)&&!(stamp.Length>=6&&(stamp[^6]=='+'||stamp[^6]=='-')&&stamp[^3]==':'))throw new InvalidDataException("Erfassungszeit mit expliziter Zeitzone erforderlich.");
         }
-        var input=doc.RootElement.Deserialize<FaultCaseInput>(Strict)??throw new InvalidDataException("Leerer Befund.");
+        var input=doc.RootElement.DeserializeRequired<FaultCaseInput>(Strict, "Leerer Befund.");
         _=Review(input);return input;
     }
     public static FaultCaseInput Load(string path){using var stream=File.OpenRead(path);if(stream.Length>MaxInputBytes)throw new InvalidDataException("Befunddatei zu groß.");using var reader=new StreamReader(stream);return Parse(reader.ReadToEnd());}

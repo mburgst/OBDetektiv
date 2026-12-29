@@ -59,8 +59,8 @@ public static class ThermostatComparison
         var rows = new List<ThermostatCompareRow>();
         foreach (var target in ThermostatAnalysis.Targets)
         {
-            var ma = a.Milestones.FirstOrDefault(m => m.TargetC == target)?.Minutes;
-            var mb = b.Milestones.FirstOrDefault(m => m.TargetC == target)?.Minutes;
+            var ma = Minutes(a, target);
+            var mb = Minutes(b, target);
             rows.Add(new($"{target:0} °C erreicht nach", Min(ma), Min(mb), comparable ? Delta(ma, mb) : "—"));
         }
         double? settleA = Settled(before), settleB = Settled(after);
@@ -90,6 +90,9 @@ public static class ThermostatComparison
         return new(change, headline, explanation, a, b, rows, caveats);
     }
 
+    internal static double? Minutes(ThermostatResult result, double target) =>
+        result.Milestones.FirstOrDefault(m => m.TargetC == target)?.Minutes;
+
     private static ThermostatChange Decide(ThermostatResult a, ThermostatResult b, double? settleA, double? settleB)
     {
         int rank(ThermostatVerdict v) => v switch
@@ -99,8 +102,8 @@ public static class ThermostatComparison
         int ra = rank(a.Verdict), rb = rank(b.Verdict);
         if (rb < ra) return ThermostatChange.Improved;
         if (rb > ra) return ThermostatChange.Worse;
-        double? warmA = a.Milestones.FirstOrDefault(m => m.TargetC == ThermostatAnalysis.WarmC)?.Minutes;
-        double? warmB = b.Milestones.FirstOrDefault(m => m.TargetC == ThermostatAnalysis.WarmC)?.Minutes;
+        double? warmA = Minutes(a, ThermostatAnalysis.WarmC);
+        double? warmB = Minutes(b, ThermostatAnalysis.WarmC);
         if (warmA is null && warmB is not null) return ThermostatChange.Improved;
         if (warmA is not null && warmB is null) return ThermostatChange.Worse;
         if (warmA is > 0 and { } wa && warmB is > 0 and { } wb)
@@ -114,7 +117,7 @@ public static class ThermostatComparison
     }
 
     private static IEnumerable<double> Coolant(TelemetryRecording r) =>
-        r.Frames.Select(f => f.Values.FirstOrDefault(v => v.Id == "coolant")?.Value).OfType<double>().Where(v => v > ThermostatAnalysis.SensorOpenC);
+        r.Frames.Select(f => ObservationCoverage.Value(f, "coolant")).OfType<double>().Where(v => v > ThermostatAnalysis.SensorOpenC);
 
     // Temperature the engine settles at: median of the last quarter of the coolant values.
     private static double? Settled(TelemetryRecording r)
@@ -130,7 +133,7 @@ public static class ThermostatComparison
         bool missing = false;
         foreach (var frame in recording.Frames)
         {
-            double? speed = frame.Values.FirstOrDefault(v => v.Id == "speed")?.Value;
+            double? speed = ObservationCoverage.Value(frame, "speed");
             if (speed > 0) return true;
             if (speed is null) missing = true;
         }

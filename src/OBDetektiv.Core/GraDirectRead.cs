@@ -40,7 +40,7 @@ public static class GraDirectRead
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("reference", out var reference))
                 throw new InvalidDataException("Referenz der Direktabfrage fehlt.");
             var scan = ReferenceScans.Parse(reference.GetRawText());
-            var input = root.Deserialize<GraDirectCapture>(Strict) ?? throw new InvalidDataException("Aufnahme fehlt.");
+            var input = root.DeserializeRequired<GraDirectCapture>(Strict, "Aufnahme fehlt.");
             return Replay(input with { Reference = scan });
         }
         catch (JsonException ex) { throw new InvalidDataException("Ungültige Aufnahme der Direktabfrage.", ex); }
@@ -78,6 +78,12 @@ public static class GraDirectRead
     // frames must match the generated request. They are never used as commands.
     public static GraDirectReport Replay(GraDirectCapture c) => Execute(c, null);
 
+    internal static bool GatewayReady(ReferencePlanItem item) =>
+        item.State == "reference-response" && item.Identity?.State == "reported-complete";
+
+    internal static ReferenceIdentity? UdsIdentity(ReferencePlanItem item) =>
+        item.Identity?.Protocol == "uds" ? item.Identity : null;
+
     internal static GraDirectReport Execute(GraDirectCapture c, GraDirectLab.VirtualModule? simulated)
     {
         Validate(c);
@@ -88,13 +94,13 @@ public static class GraDirectRead
         GraDirectReport Finish(string outcome, string detail, GraModuleResult? faults = null) =>
             new("autodiag.gra-direct-report.v1", c.Reference, c.Address, c.Scope, c.RequestId, c.ResponseId,
                 outcome, detail, steps.ToArray(), c.Exchanges.Length - steps.Count, faults);
-        if (gateway.State != "reference-response" || gateway.Identity?.State != "reported-complete" ||
+        if (!GatewayReady(gateway) ||
             c.Reference.Modules.Single(m => m.Address == "19").Installation != "reported-present")
             return Finish("gateway-open", "Identität und Verbauangabe des Gateways 19 zuerst klären.");
         if (target.State != "reference-response" ||
             c.Reference.Modules.Single(m => m.Address == c.Address).Installation != "reported-present")
             return Finish("target-open", "Verbau und Antwort des ausgewählten Moduls sind nicht eindeutig dokumentiert.");
-        if (target.Identity?.Protocol != "uds")
+        if (UdsIdentity(target) is not { } identity)
             return Finish("protocol-open", "UDS ist für dieses Modul nicht dokumentiert. Kein Wechsel auf ein anderes Protokoll.");
 
         foreach (var op in Sequence)
@@ -103,7 +109,7 @@ public static class GraDirectRead
             {
                 if (c.Scope == "identity")
                     return Finish("identity-only", "Identifikation abgeschlossen. Nur die beiden Identitätsfelder wurden ausgewertet.");
-                if (target.Identity.State != "reported-complete")
+                if (identity.State != "reported-complete")
                     return Finish("reference-incomplete", "Teilenummer oder Softwareversion zum Abgleich fehlt. Fehlerspeicher offen.");
             }
             if (steps.Count == c.Exchanges.Length)
@@ -147,13 +153,12 @@ public static class GraDirectRead
                 return Stop("ambiguous", "Falsches Identitätsfeld oder zusätzliche Antwort.");
             if (trace.Outcome == "no-final-response")
                 return replies.Length == 0 ? Stop("no-response", "Keine Antwort.") : Stop("pending", "Abschluss fehlt.");
-            if (trace.Final?.Reply is { Kind: UdsReplyKind.Negative } rejected)
+            if (OfflineUdsTrace.Negative(trace) is { } rejected)
                 return Stop(rejected.NegativeCode is 0x11 or 0x12 ? "unsupported" : "negative",
                     $"NRC {rejected.NegativeCode:X2} · {rejected.Detail}", at: at);
-            if (trace.Final?.Identity?.PrintableAscii is not { Length: > 0 and <= 80 } actual ||
-                actual != actual.Trim())
+            if (OfflineUdsTrace.IdentityText(trace) is not { } actual)
                 return Stop("invalid-identity", "Kein eindeutiger druckbarer Identitätswert.");
-            var expected = op == UdsReadOperation.PartNumber ? target.Identity.PartNumber : target.Identity.SoftwareVersion;
+            var expected = op == UdsReadOperation.PartNumber ? identity.PartNumber : identity.SoftwareVersion;
             if (expected is not null && actual != expected)
                 return Stop("identity-mismatch", $"Abweichung von der Referenz {expected}. Fehlerspeicher offen.", actual, at);
             Record(expected == null ? "observed" : "match", actual, at);
@@ -161,7 +166,7 @@ public static class GraDirectRead
         throw new InvalidOperationException("Unvollständige Lesefolge.");
     }
 
-    private static string Label(UdsReadOperation op) => op switch {
+    internal static string Label(UdsReadOperation op) => op switch {
         UdsReadOperation.PartNumber => "Teilenummer",
         UdsReadOperation.SoftwareVersion => "Softwareversion",
         UdsReadOperation.FaultStatus => "Fehlerspeicher",

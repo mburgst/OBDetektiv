@@ -15,6 +15,15 @@ public record TraceEvent(int ElapsedMs,UdsReply Reply);
 public record TraceResult(string Source,string Operation,string Outcome,IReadOnlyList<TraceEvent> Events,UdsReadResult? Final);
 public static class OfflineUdsTrace
 {
+    internal static UdsReply? Negative(TraceResult trace) =>
+        trace.Final?.Reply is { Kind: UdsReplyKind.Negative } rejected ? rejected : null;
+
+    internal static string? IdentityText(TraceResult trace) =>
+        UdsEvidence.ExactIdentity(trace.Final?.Identity?.PrintableAscii);
+
+    internal static UdsDtcEvidence? ConfirmedFaults(TraceResult trace) =>
+        trace.Outcome == "positive" ? trace.Final?.Faults : null;
+
     public static TraceResult Evaluate(UdsReadOperation operation,IOfflineReadTransport transport)
     {
         var input=transport.Receive(operation);if(input is null||input.Count>64)throw new InvalidDataException("Trace zu groß.");

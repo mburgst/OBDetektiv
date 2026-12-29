@@ -34,7 +34,7 @@ public static class ExternalMeasurements
     private static bool HasOffset(string t)=>t.EndsWith('Z')||t.Length>=6&&(t[^6]=='+'||t[^6]=='-')&&t[^3]==':';
     public static void Validate(CsvMapping m)
     {
-        if(m is null||m.Schema!="autodiag.csv-mapping.v1"||m.Separator is not (";" or "," or "\t")||m.DecimalSeparator is not ("." or ",")||m.TimeFormat is not ("iso-offset" or "elapsed-seconds")||string.IsNullOrWhiteSpace(m.TimeHeader)||m.TimeHeader.Length>200||m.Columns is null||m.Columns.Count<1||m.Columns.Count>ObdMode01.Pids.Count+ObdMode01.Extra.Count||m.TimeFormat=="elapsed-seconds"&&(m.Start is null||m.Start==default(DateTimeOffset)))throw new InvalidDataException("Ungültige CSV-Zuordnung.");
+        if(m is null||m.Schema!="autodiag.csv-mapping.v1"||m.Separator is not (";" or "," or "\t")||m.DecimalSeparator is not ("." or ",")||m.TimeFormat is not ("iso-offset" or "elapsed-seconds")||string.IsNullOrWhiteSpace(m.TimeHeader)||m.TimeHeader.Length>200||m.Columns is null||m.Columns.Count<1||m.Columns.Count>ObdMode01.Pids.Count+ObdMode01.Extra.Count||m.TimeFormat=="elapsed-seconds"&&(m.Start is not { } start||start==default))throw new InvalidDataException("Ungültige CSV-Zuordnung.");
         var headers=new HashSet<string>(StringComparer.Ordinal){m.TimeHeader};var keys=new HashSet<string>(StringComparer.Ordinal);
         foreach(var c in m.Columns)
         {

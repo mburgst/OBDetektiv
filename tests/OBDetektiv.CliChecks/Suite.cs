@@ -362,6 +362,18 @@ internal static class Suite
             (System.Runtime.InteropServices.OSPlatform.Linux,"Linux"), (System.Runtime.InteropServices.OSPlatform.OSX,"macOS"),
             (System.Runtime.InteropServices.OSPlatform.FreeBSD,"Other") })
             Check(CliOutcome.Platform(p => p == platform) == label, "support metadata " + label);
+        foreach (var missing in new string?[] { null, "", " " })
+            Reject<InvalidOperationException>(() => CliOutcome.ProcessPath(missing), "no child process without an executable path");
+        Check(CliOutcome.ProcessPath("demo path") == "demo path", "preserve spaces in an executable path");
+        // Validate arity only. Never invoke discovery or open a worker.
+        foreach (var (args, syntax) in new[] {
+            (new[] { "driver-check", "fixture" }, "driver-check DRIVER"), (new[] { "elm-ports" }, "elm-ports") })
+        {
+            CliOutcome.RequireArguments(args, args.Length, syntax);
+            foreach (var invalid in new string[][] { args[..^1], [..args,"unexpected"] })
+                Check(Reject<ArgumentException>(() => CliOutcome.RequireArguments(invalid, args.Length, syntax),
+                    "wrong argument count before discovery").Message == syntax, "show usage for " + args[0]);
+        }
         var driver = new Driver("id","test","","fixture","04.04","",false,"unknown");
         Check(CliOutcome.Driver([driver],"id") == driver, "driver selection by exact key");
         Reject<ArgumentException>(() => CliOutcome.Driver([driver],"ID"), "unknown registration");

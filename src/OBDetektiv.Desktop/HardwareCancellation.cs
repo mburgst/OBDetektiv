@@ -8,7 +8,7 @@ public sealed partial class MainViewModel
     private bool _hardwareLocked;
     public bool HardwareLocked=>_hardwareLocked;
     public bool CanCancelHardware=>HardwareBusy&&_hardwareCancellation is {IsCancellationRequested:false};
-    private CancellationToken HardwareToken=>_hardwareCancellation?.Token??throw new InvalidOperationException("Kein aktiver Hardwarevorgang.");
+    internal CancellationToken HardwareToken=>_hardwareCancellation?.Token??throw new InvalidOperationException("Kein aktiver Hardwarevorgang.");
     public ICommand CancelHardwareCommand{get;private set;}=null!;
     public ICommand LifecycleSuiteCommand{get;private set;}=null!;
     private string _hardwareOperationInfo="Kein aktiver Worker. Stage-Journal optional über OBDETEKTIV_OPERATION_LOG=1.";
@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
         });
     }
     private void BeginHardware(){_standStop=null;ResetStandDemo();_hardwareCancellation=new();HardwareOperationInfo="Worker läuft. Abbruch möglich; keine automatische Wiederholung.";HardwareBusy=true;}
-    private void EndHardware(){_hardwareCancellation?.Dispose();_hardwareCancellation=null;HardwareBusy=false;}
+    internal void EndHardware(){_hardwareCancellation?.Dispose();_hardwareCancellation=null;HardwareBusy=false;}
     public void RequestHardwareCancellation()
     {
         if(!CanCancelHardware)return;

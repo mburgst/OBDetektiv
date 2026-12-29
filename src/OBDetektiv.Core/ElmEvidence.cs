@@ -106,8 +106,8 @@ public sealed record ElmEvidence(string Source,string State,string? Identity,dec
             ElmReading.Live=>!ElmPort.ValidName(r.Port),
             _=>true
         })throw new InvalidDataException("Ungültige ELM-Quelle oder Anschlussangabe.");
-        if(r.IdentityUtc!=null && (r.Identity==null || r.IdentityUtc.Value.Offset!=TimeSpan.Zero || r.IdentityUtc==DateTimeOffset.MinValue) ||
-           r.VoltageUtc!=null && (r.Voltage==null || r.VoltageUtc.Value.Offset!=TimeSpan.Zero || r.VoltageUtc==DateTimeOffset.MinValue) ||
+        if(r.IdentityUtc is { } identityTime && (r.Identity==null || identityTime.Offset!=TimeSpan.Zero || identityTime==DateTimeOffset.MinValue) ||
+           r.VoltageUtc is { } voltageTime && (r.Voltage==null || voltageTime.Offset!=TimeSpan.Zero || voltageTime==DateTimeOffset.MinValue) ||
            r.VoltageUtc<r.IdentityUtc)throw new InvalidDataException("Widersprüchliche ELM-Zeitangaben.");
         var initial=Frame(r.InitialHex);
         var id=Frame(r.IdentityHex);

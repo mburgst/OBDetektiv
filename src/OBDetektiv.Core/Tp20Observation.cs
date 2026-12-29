@@ -20,8 +20,11 @@ public sealed record Tp20Observation(string Source, string VehicleAlias, DateTim
             string? service=null, string? part=null, string? version=null) =>
             new(c.Source,c.VehicleAlias,c.CapturedAt,c.Address,c.RouteEvidence,c.Destination,state,
                 target,answer,service,part,version,r);
-        if (c.Frames is not [{Direction:"tx",CanId:0x200} first,..] ||
-            DiagnosticHex.Parse(first.Hex,8) is not [>0,0xC0,0,0x10,_,<=7,1] setup)
+        if (c.Frames.Length == 0 || c.Frames[0].Direction != "tx" || c.Frames[0].CanId != 0x200)
+            return Result("missing-setup");
+        var setup = DiagnosticHex.Parse(c.Frames[0].Hex, 8);
+        if (setup.Length != 7 || setup[0] == 0 || setup[1] != 0xC0 || setup[2] != 0 || setup[3] != 0x10 ||
+            setup[5] > 7 || setup[6] != 1)
             return Result("missing-setup");
         if (c.Destination != null && c.Destination != setup[0]) return Result("destination-conflict");
         // Preserve the original declaration above. Never store this local inference as a route.
