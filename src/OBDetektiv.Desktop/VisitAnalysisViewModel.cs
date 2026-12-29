@@ -22,13 +22,18 @@ public sealed class VisitAnalysisViewModel
         if (input.Recording is { } later && input.Data is { FreezeFrameDtc: not null } snapshot && FreezeFrameStory.Read(snapshot) != null)
             FreezeCoverage = input.DataMatchRecording ? OperatingConditions.FreezeFrame(snapshot, later).Summary
                 : "Vergleich offen · Freeze Frame und Messung stammen aus verschiedenen Sitzungen.";
-        if (Result.VehicleData is { } findings && input.Data is { } data)
-        {
-            _verdict = VehicleDataAnalysis.VerdictFrom(findings);
-            VehicleDataFindings = profile != null && data.Source != ElmVehicleData.SimulationSource &&
-                VehicleProfileHints.ProfileMatch(profile.Label, profile.Engine + " " + profile.Model, data) is { } match
-                ? [match, .. findings] : findings;
-        }
+        (VehicleDataFindings, _verdict) = VehicleSummary(Result.VehicleData, input.Data, profile);
+    }
+
+    internal static (IReadOnlyList<LiveFinding> Findings, (FindingLevel Level, string Text) Verdict) VehicleSummary(
+        IReadOnlyList<LiveFinding>? findings, VehicleDataSnapshot? data, VehicleProfile? profile)
+    {
+        if (findings is null || data is null) return ([], default);
+        var verdict = VehicleDataAnalysis.VerdictFrom(findings);
+        if (profile != null && data.Source != ElmVehicleData.SimulationSource &&
+            VehicleProfileHints.ProfileMatch(profile.Label, profile.Engine + " " + profile.Model, data) is { } match)
+            return ([match, .. findings], verdict);
+        return (findings, verdict);
     }
 
     // Acquisitions replace immutable snapshots. A text edit, repaint or replay tick is not new evidence.

@@ -95,8 +95,9 @@ public static class OperatingConditions
         if (review.EventCount > 0 && context.Length > 0)
             results.Add(Assess(after.Frames, [], rule.EarliestSeconds, rule.MinimumFrames, rule.MinimumSpanSeconds,
                 rule.MaximumGapSeconds, "Betriebsbedingungen der Regel", context));
-        foreach (var e in events.Where(e => e.RuleId == rule.Id))
+        foreach (var e in events)
         {
+            if (e.RuleId != rule.Id) continue;
             var window = before.Frames.Skip(e.FirstFrame).Take(e.MatchingFrames).ToArray();
             var loads = window.Select(f => ObservationCoverage.Value(f, "load")).OfType<double>().ToArray();
             // The measured fault variable must never be its own opportunity criterion.

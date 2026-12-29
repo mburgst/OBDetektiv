@@ -46,36 +46,41 @@ public sealed partial class HistoryStore
             .OrderBy(v => v.SavedUtc).ThenBy(v => v.Revision).ThenBy(v => v.Id).ToArray();
         int unreadable = 0;
         var report = ManeuverRecurrence.Analyze(anchor.Snapshot, acrossProfile,
-            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize), Read(), cancellation, onRecording, ProfileHistory());
+            Math.Max(0, others.Length + 1 - ManeuverRecurrence.WindowSize),
+            SelectedRecordings(anchor, selected, cancellation), cancellation, onRecording,
+            OtherRecordings(anchor.Index, selected, cancellation, () => unreadable++));
         return (report with { UnreadableProfileVersions = unreadable }, anchor.Index);
+    }
 
-        IEnumerable<(long, VisitSnapshot)> ProfileHistory()
+    // Both streams are scoped to the loaded visit, including when a revision is read lazily.
+    internal IEnumerable<(long, VisitSnapshot)> OtherRecordings(VisitIndex anchor,
+        IReadOnlyList<VisitIndex> selected, CancellationToken cancellation, Action onUnreadable)
+    {
+        var used = selected.Select(v => (v.Id, v.Revision)).ToHashSet();
+        foreach (var index in ProfileWindow(anchor))
         {
-            var used = selected.Select(v => (v.Id, v.Revision)).ToHashSet();
-            foreach (var index in ProfileWindow(anchor.Index))
+            if (used.Contains((index.Id, index.Revision))) continue;
+            cancellation.ThrowIfCancellationRequested();
+            StoredVisit stored;
+            try { stored = LoadVisit(index.Id, anchor.ProfileId, index.Revision); }
+            catch (InvalidDataException)
             {
-                if (used.Contains((index.Id, index.Revision))) continue;
-                cancellation.ThrowIfCancellationRequested();
-                StoredVisit stored;
-                try { stored = LoadVisit(index.Id, profileId, index.Revision); }
-                catch (InvalidDataException)
-                {
-                    // Optional history must not prevent reviewing an intact visit.
-                    unreadable++;
-                    continue;
-                }
-                yield return (index.Revision, stored.Snapshot);
+                // Optional history must not prevent reviewing an intact visit.
+                onUnreadable();
+                continue;
             }
+            yield return (index.Revision, stored.Snapshot);
         }
+    }
 
-        IEnumerable<(long, VisitSnapshot)> Read()
+    internal IEnumerable<(long, VisitSnapshot)> SelectedRecordings(StoredVisit anchor,
+        IReadOnlyList<VisitIndex> selected, CancellationToken cancellation)
+    {
+        foreach (var index in selected)
         {
-            foreach (var index in selected)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                var stored = index == anchor.Index ? anchor : LoadVisit(index.Id, profileId, index.Revision);
-                yield return (index.Revision, stored.Snapshot);
-            }
+            cancellation.ThrowIfCancellationRequested();
+            var stored = index == anchor.Index ? anchor : LoadVisit(index.Id, anchor.Index.ProfileId, index.Revision);
+            yield return (index.Revision, stored.Snapshot);
         }
     }
 

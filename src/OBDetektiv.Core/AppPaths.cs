@@ -25,8 +25,9 @@ public static class AppPaths
     // Do not even resolve the user's profile when an isolated root was supplied.
     internal static string ResolveRoot(Func<string> getLocalAppData) => OverrideRoot ?? PrepareRoot(getLocalAppData());
 
-    private static readonly Lazy<string> MigratedRoot = new(() =>
-        ResolveRoot(() => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+    private static readonly Func<string> ReadLocalAppData =
+        () => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly Lazy<string> MigratedRoot = new(() => ResolveRoot(ReadLocalAppData));
 
     // %LocalAppData%\OBDetektiv, with the one-time migration applied.
     public static string Root => MigratedRoot.Value;

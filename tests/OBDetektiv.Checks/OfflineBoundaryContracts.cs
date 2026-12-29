@@ -13,6 +13,33 @@ internal static class OfflineBoundaryContracts
             catch (T) { return true; }
         }
 
+        check(Gd101Identity.CompleteTranscript("observed", "ok", 15, 15) == ("observed", "ok") &&
+            Gd101Identity.CompleteTranscript("observed", "ok", 14, 15) == ("extra", "Mehrdeutiger Abschluss.") &&
+            Gd101Identity.CompleteTranscript("invalid-frame", "stop", 14, 15) == ("invalid-frame", "stop"),
+            "Only completed identity reads require an exact transcript match");
+
+        // The entire note is long enough for a VIN, but the only candidate starts near its end.
+        string prefix = new string('-', 19) + " ";
+        foreach (var tail in new[] { "A1", "1a", "AB12", new string('A', 15) + "7" })
+        {
+            string note = prefix + tail;
+            check(!VinMask.Contains(note) && VinMask.Apply(note) == note,
+                "A short trailing identifier is preserved in a long note");
+        }
+        string full = prefix + new string('A', 16) + "7";
+        check(VinMask.Contains(full) && VinMask.Apply(full) == prefix + VinMask.Placeholder,
+            "A complete synthetic trailing identifier is masked after the same prefix");
+
+        var emptyHistory = new VisitReportInput(default, "synthetic", "", null, false, null, null,
+            History: new([], [], [], []));
+        check(OverallPicture.Build(emptyHistory).Headline == "Keine Auffälligkeit in dem, was gelesen und gemessen wurde." &&
+            OverallPicture.Build(emptyHistory with { Faults = [new("pending", false, [], "")] }).Headline.StartsWith("Fehlerspeicher unvollständig"),
+            "History without findings keeps unread fault memory distinct from a missing list");
+        var unavailable = new LiveFinding("synthetic", FindingLevel.NotAssessable, "unknown", "", "");
+        var incomplete = emptyHistory with { History = new([], [unavailable], [], []) };
+        check(OverallPicture.Build(incomplete).Headline == "Für eine Bewertung fehlen vergleichbare Daten.",
+            "A history with only unassessable findings cannot report a clean result");
+
         check(HistoryBackup.SamePath("backup.db", "BACKUP.db", windows: true) &&
             !HistoryBackup.SamePath("backup.db", "BACKUP.db", windows: false) &&
             HistoryBackup.SamePath("backup.db", "backup.db", windows: false),

@@ -90,8 +90,9 @@ public static class HypothesisWorkbench
                 string state=related.Codes is null?"unavailable":reported?"reported":"not-reported";
                 var detail=$"Nomineller Antwortgeber {related.Responder}, {related.CapturedAt:O}. "+(reported?"Code in zugeordneter aktueller Mode-03-Antwort gemeldet.":"Kein positiver Hinweis aus dieser Antwort; kein Ausschluss.");
                 var links=new List<HypothesisEvidence>{new("fault/"+code,state,detail,reported?"supports":"unknown")};
-                foreach(var group in related.FreezeFrames.Where(g=>g.TriggerCode==code))
-                    links.Add(new($"freeze/{group.Frame:X2}/{code}",group.Status,"Manuell zugeordneter gespeicherter Frame; Zeit und Ursache nicht verifiziert.","context"));
+                foreach(var group in related.FreezeFrames)
+                    if(group.TriggerCode==code)
+                        links.Add(new($"freeze/{group.Frame:X2}/{code}",group.Status,"Manuell zugeordneter gespeicherter Frame; Zeit und Ursache nicht verifiziert.","context"));
                 var hint=related.Hints.FirstOrDefault(h=>h.Code==code);
                 Add("fault-topic-"+code,"Zusätzlicher Prüfhinweis: "+code,links,hint?.Check??"Dokumentierte ECU- und Fehlerbedingungen prüfen; keine Bauteildiagnose.");
             }

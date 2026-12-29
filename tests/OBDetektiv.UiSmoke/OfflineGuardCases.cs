@@ -85,7 +85,21 @@ internal static partial class OfflineWorkflows
             VisitCheckGuide.AppendNote("a", new string('b', 400)) == null,
             "observation-note-limits-and-deduplication", "");
 
+        var driver = new Driver(binding.DriverId, "", "", "", "04.04", binding.LibraryPath, false, "x86");
+        check(!vm.CheckEcuPrerequisites(false, binding, driver) && !vm.CheckEcuPrerequisites(true, null, driver) &&
+            vm.EcuStatus.Contains("Bestätigung"), "ecu-preflight-needs-permission-and-binding", vm.EcuStatus);
+        check(vm.CheckEcuPrerequisites(true, binding, driver) && !vm.CheckEcuPrerequisites(true, binding, null) &&
+            vm.EcuStatus == "Treiber fehlt." && !vm.ConfirmStationary,
+            "missing-driver-clears-confirmation-before-worker", vm.EcuStatus);
+        var orphan = VisitAnalysisViewModel.VehicleSummary(
+            [new("synthetic", FindingLevel.Abnormal, "stale", "", "")], null, null);
+        check(orphan.Findings.Count == 0 && string.IsNullOrEmpty(orphan.Verdict.Text),
+            "no-vehicle-verdict-without-underlying-snapshot", "");
         var fault = ElmFaultLab.Run("multi").Result;
+        var damaged = VisitFaultReading.From(fault, true)! with { Sections = null! };
+        var context = vm.ActiveVisit.Context with { Reading = damaged };
+        check(MainViewModel.FormatWorkshopText(context, "synthetic", null, default) is null,
+            "missing-fault-sections-never-produce-workshop-note", "");
         bool autoSave = vm.VehicleHistoryAutoSave;
         try
         {

@@ -57,6 +57,11 @@ internal static class ElmDiscovery
         return ElmSelection.Unique(candidates);
     }
 
+    internal static void RequireWindows(bool windows)
+    {
+        if (!windows) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
+    }
+
     internal static void CheckConflicts(Func<string, IDisposable[]> find)
     {
         foreach (string name in new[] { "J1979Tester", "CarPort" })

@@ -30,7 +30,8 @@ public static class MeasurementAcquisitionPlan
             var captures=report.DigitalEvidence.ToDictionary(x=>x.Step);
             // Collect the signal path and inhibit conditions, starting with the currently relevant advice.
             var focus=report.NextUnreviewed?.EvidenceIds.ToHashSet(StringComparer.Ordinal)??new HashSet<string>(StringComparer.Ordinal);
-            foreach(var fact in report.Primary.Evidence.OrderByDescending(e=>focus.Contains("primary/"+e.Id)))
+            bool IsFocus(AgentEvidence item) => focus.Contains("primary/" + item.Id);
+            foreach(var fact in report.Primary.Evidence.OrderByDescending(IsFocus))
             {
                 var parts=fact.Id.Split('.');
                 if(parts.Length!=2)continue;

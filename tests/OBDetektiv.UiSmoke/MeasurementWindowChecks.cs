@@ -36,6 +36,10 @@ internal static partial class OfflineWorkflows
         check(WindowsRendering.CheckLimits(true, 0, false, 0, 0), "startup-low-memory-without-process-info");
         // Configure the real platform builder without starting a second UI lifetime.
         check(DesktopEntry.BuildAvaloniaApp().ApplicationType == typeof(App), "startup-configures-desktop-app");
+        check(DesktopEntry.ConfigureApp(true).ApplicationType == typeof(App) &&
+            DesktopEntry.ConfigureApp(false).ApplicationType == typeof(App), "startup-both-renderer-configurations");
+        check(DesktopEntry.BeginStartup(TimeSpan.Zero, windows: false) == null,
+            "non-windows-startup-has-no-priority-timer");
 
         check(DesktopEntry.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
             "startup-includes-runtime-loading");

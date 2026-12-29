@@ -10,13 +10,14 @@ internal static class AdapterProbeSequence
         Func<uint,ProbeVersionReading> version,Func<ReadProbeVoltage?> voltageExport,Action<WorkerStage,StageState> record)
     {
         T Phase<T>(WorkerStage stage,Func<T> action)=>WorkerStageJournal.Run(stage,action,record);
+        uint OpenDevice()
+        {
+            var (status,device)=open();
+            Check(status,"PassThruOpen");
+            return device;
+        }
         return DriverLifecycle.Resource(
-            ()=>Phase(WorkerStage.Open,()=>
-            {
-                var (status,device)=open();
-                Check(status,"PassThruOpen");
-                return device;
-            }),
+            ()=>Phase(WorkerStage.Open, OpenDevice),
             device=>Phase(WorkerStage.Close,()=>
             {
                 Check(close(device),"PassThruClose");

@@ -215,8 +215,9 @@ public static class DiagnosticDossier
         Require(input.Context!="automatic"||capture.Step!="clutch","Kupplungspedalprüfung ist im gewählten Automatik-Kontext nicht anwendbar.");
         var original=SignalMatrix.Analyze(input.Signals!).Evidence;
         var replacement=CaptureRows(capture);
-        foreach(var old in original.Where(e=>e.Step==capture.Step))
+        foreach(var old in original)
         {
+            if(old.Step!=capture.Step)continue;
             var next=replacement.Single(e=>e.Channel==old.Channel);
             Require(!SignalMatrix.RemovesKnown(old,next),
                 "Neue Teilprüfung würde bekannte Phasenwerte entfernen. Zuerst vollständig erfassen; keine Vermischung verschiedener Prüfungen.");

@@ -154,8 +154,9 @@ public static class GraRecording
                     if (firstDefinition != null && (Prefix(firstDefinition) != Prefix(def) || firstDefinition.PayloadBytes != def.PayloadBytes))
                         throw new InvalidDataException("Getrennte Antworten erfordern getrennte Bremssequenzen.");
                     firstDefinition = def;
-                    foreach (var priorRow in rows.Where(r => r.Definition?.Ecu == def.Ecu))
+                    foreach (var priorRow in rows)
                     {
+                        if (priorRow.Definition?.Ecu != def.Ecu) continue;
                         bool sameControl = (priorRow.Signal.Step is "on" or "off") && (binding.Step is "on" or "off");
                         if (SameBit(priorRow.Definition!, def) && (!sameControl || priorRow.Binding.ActiveHigh != binding.ActiveHigh))
                             throw new InvalidDataException("Dasselbe Bit kann keine unabhängigen Signale belegen.");

@@ -35,8 +35,9 @@ public sealed partial class MainViewModel
 
         // Historical entries have no visit key. Never infer one from a date or vehicle label.
         var rows = new List<TimelineRow>();
-        foreach (var visit in VisitChoices.Where(v => v.Id.ToString("N").StartsWith(visitKey, StringComparison.OrdinalIgnoreCase)))
+        foreach (var visit in VisitChoices)
         {
+            if (!visit.Id.ToString("N").StartsWith(visitKey, StringComparison.OrdinalIgnoreCase)) continue;
             void Add(DateTimeOffset? at, string module, string source, string title)
             {
                 if (Include(module, source))

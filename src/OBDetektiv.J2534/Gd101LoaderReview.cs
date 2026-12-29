@@ -90,7 +90,7 @@ internal static class Gd101LoaderReview
         RequirePlatform(OperatingSystem.IsWindows(), RuntimeInformation.ProcessArchitecture);
 
         VerifyTargets(image, checkChannel,
-            name => NativeLibrary.TryGetExport(image, name, out var address) ? address : null,
+            name => Drivers.FindExport(image, name, Drivers.NativeExport),
             address => HasInitializedTarget(image, address));
     }
 
