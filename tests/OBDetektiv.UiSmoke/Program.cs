@@ -108,18 +108,21 @@ try
         Check(sink.Errors.Count > 0, "binding-error-sink-works");
         probe.Close(); sink.Errors.Clear();
         OfflineWorkflows.StartupInput((ok, name) => Check(ok, name));
+        OfflineWorkflows.EarlyNavigation((ok, name) => Check(ok, name));
         OfflineWorkflows.UnreadableHistory(dataRoot, Check);
         var window = new MainWindow { Width = 1366, Height = 900 };
         window.Show();
         Pump();
         var vm = (MainViewModel)window.DataContext!;
         var tabs = window.GetLogicalDescendants().OfType<TabControl>().First();
+        var details = window.FindControl<DeferredPage>("OverviewDetails")!;
+        Check(details.Child is { IsEffectivelyVisible: true }, "startup-overview-details-loaded");
         Check(tabs.ItemCount == MainViewModel.PageCount, "tab-count", $"{tabs.ItemCount} != {MainViewModel.PageCount}");
 
         var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
         Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
         Check(pages.All(p => p.Section("JumpLive")==null && p.Child==null), "section-lookup-keeps-unbuilt-pages-lazy");
-        var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages).ToArray();
+        var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages.Append(details)).ToArray();
         Check(panels.Length == 2 && panels.All(p => p.Child is null), "startup-skips-hidden-search-and-recovery");
         vm.ToggleLauncherCommand.Execute(null); Pump();
         var search = panels.Single(p => p.Child != null);

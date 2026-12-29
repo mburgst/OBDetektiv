@@ -44,6 +44,7 @@ try {
         }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $proc = Start-Process -FilePath $exe -WorkingDirectory $test.FullName -WindowStyle Hidden -PassThru -RedirectStandardError $errors
+        $launchMs = $clock.ElapsedMilliseconds
         try {
             do {
                 Start-Sleep -Milliseconds 40
@@ -52,7 +53,7 @@ try {
             } until (($proc.MainWindowHandle -ne 0 -and $proc.Responding) -or $clock.Elapsed.TotalSeconds -gt 45)
             if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive native window' }
             $windowMs = $clock.ElapsedMilliseconds
-            Write-Verbose "Run $i window $windowMs ms, CPU $($proc.CPU) s"
+            Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $($proc.CPU) s"
             $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
             if ($window.Current.ProcessId -ne $proc.Id) { throw 'Unexpected process id' }
             do {
@@ -97,7 +98,7 @@ try {
         $test.Delete($true)
         $times += $readyMs
         $windows += $windowMs
-        $sample = [pscustomobject]@{ Run=$i; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
+        $sample = [pscustomobject]@{ Run=$i; LaunchMs=$launchMs; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
             WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
         if ($UnderLoad) { $sample | Add-Member NoteProperty CpuPercent $busy }
         $sample
