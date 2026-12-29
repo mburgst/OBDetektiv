@@ -67,12 +67,6 @@ public static class OfflineDiagnosticPackages
         }
     }
     private static string Fingerprint<T>(T value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ReportJson.Serialize(value)))).ToLowerInvariant();
-    private static Measurement Read(TelemetryFrame frame,string id)
-    {
-        // Recording validation guarantees one entry per supported metric; order may differ across frames.
-        for(int i=0;i<frame.Values.Count;i++)if(frame.Values[i].Id==id)return frame.Values[i];
-        throw new InvalidDataException("Messgröße fehlt im validierten Rahmen.");
-    }
     internal static bool Matches(double n,EventCondition c)=>c.Operator switch {"lt"=>n<c.Threshold,"lte"=>n<=c.Threshold,"gt"=>n>c.Threshold,"gte"=>n>=c.Threshold,_=>false};
     public static OfflineEventReview Review(OfflineDiagnosticPackage package,TelemetryRecording recording)
     {
@@ -105,7 +99,7 @@ public static class OfflineDiagnosticPackages
                 bool missing=false,pass=true;
                 foreach(var c in rule.Conditions)
                 {
-                    var v=Read(f,c.Metric);
+                    var v=ObservationCoverage.RequireColumn(f,c.Metric);
                     if(v.Value is not double n){missing=true;break;}
                     if(!Matches(n,c))pass=false;
                 }

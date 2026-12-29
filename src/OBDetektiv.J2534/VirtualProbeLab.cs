@@ -37,13 +37,15 @@ public static class VirtualProbeLab
     public static ProbeLabRun Run(string id)=>Run(Fixtures.SingleOrDefault(x=>x.Scenario.Id==id)
         ??throw new ArgumentException("Unbekanntes Szenario für die simulierte Adapterprobe."));
 
+    private const uint Handle=42;
+    internal static T WithHandle<T>(uint device,T value)=>device==Handle?value:
+        throw new InvalidOperationException("Falscher simulierter Geräte-Handle.");
+
     internal static ProbeLabRun Run(Fixture fixture)
     {
-        const uint handle=42;
         var phases=new List<ProbeLabPhase>();
         string[] errors=[];
         ProbeResult? result=null;
-        T WithHandle<T>(uint device,T value)=>device==handle?value:throw new InvalidOperationException("Falscher simulierter Geräte-Handle.");
         (int Status,uint Millivolts) ReadVoltage(uint device)
         {
             if(fixture.VoltageThrows)throw new IOException("Synthetische Ausnahme in der Spannungsphase.");
@@ -51,7 +53,7 @@ public static class VirtualProbeLab
         }
         try
         {
-            result=AdapterProbeSequence.Run("simulation","probe-lab",()=> (fixture.OpenCode,handle),
+            result=AdapterProbeSequence.Run("simulation","probe-lab",()=> (fixture.OpenCode,Handle),
                 device=>WithHandle(device,fixture.CloseCode),
                 device=>WithHandle(device,new ProbeVersionReading(fixture.VersionCode,"fixture-fw","fixture-dll",fixture.Api)),
                 ()=>fixture.Millivolts is null?null:ReadVoltage,

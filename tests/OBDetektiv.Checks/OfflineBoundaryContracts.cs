@@ -1,0 +1,91 @@
+using Microsoft.Data.Sqlite;
+using OBDetektiv.Core;
+using OBDetektiv.History;
+using OBDetektiv.J2534;
+
+internal static class OfflineBoundaryContracts
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        static bool Throws<T>(Action action) where T : Exception
+        {
+            try { action(); return false; }
+            catch (T) { return true; }
+        }
+
+        check(HistoryBackup.SamePath("backup.db", "BACKUP.db", windows: true) &&
+            !HistoryBackup.SamePath("backup.db", "BACKUP.db", windows: false) &&
+            HistoryBackup.SamePath("backup.db", "backup.db", windows: false),
+            "Backup rejects the same target under the platform's case rules");
+        HistoryBackup.RequireSingleFile("DELETE");
+        check(Throws<IOException>(() => HistoryBackup.RequireSingleFile("wal")) &&
+            Throws<IOException>(() => HistoryBackup.RequireSingleFile(null)),
+            "No single-file backup receipt without confirmed DELETE journal mode");
+
+        using var db = new SqliteConnection("Data Source=:memory:");
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT type,name,tbl_name,sql FROM sqlite_master WHERE type='index'";
+        using (var create = db.CreateCommand())
+        {
+            create.CommandText = "CREATE TABLE sample(id TEXT UNIQUE)";
+            create.ExecuteNonQuery();
+        }
+        using var row = cmd.ExecuteReader();
+        check(row.Read() && row.IsDBNull(3) &&
+            HistorySchema.DefinitionRow(row) == $"index\n{row.GetString(1)}\nsample\n",
+            "SQLite automatic index has no explicit SQL definition");
+
+        check(!OfflineEvidenceFiles.HasNonDriveColon(@"C:\offline\test.json", windows: true) &&
+            OfflineEvidenceFiles.HasNonDriveColon(@"C:\offline\test:stream.json", windows: true) &&
+            OfflineEvidenceFiles.HasNonDriveColon("/a:b.json", windows: false) &&
+            !OfflineEvidenceFiles.HasNonDriveColon("/a.json", windows: false),
+            "Only a normalized Windows drive prefix may contain a colon");
+        var relative = new Driver("fixture", "fixture", "demo", "x86", "04.04", "relative.dll", true, "x86");
+        check(Throws<InvalidOperationException>(() => StandardObd.RequireCompatible(relative, "x86", 4152)),
+            "A declared file and matching architecture cannot authorize a relative driver path");
+
+        check(Throws<InvalidOperationException>(() => ProbeWorker.RequireStarted(null)) &&
+            Throws<IOException>(() => ProbeWorker.ConfirmExit(false)),
+            "Unavailable child and unconfirmed exit both stop the operation");
+        check(Throws<InvalidOperationException>(() => VirtualProbeLab.WithHandle(0, 12600)),
+            "Simulated adapter cannot report voltage through an unrelated handle");
+        var candidate = new DriverInspectionResult("simulation", "fixture", "04.04", "x86", "x86",
+            true, null, true, true, "") { ProbeExports = new("read", [
+                new("PassThruOpen", true, "named"), new("PassThruClose", true, "named"),
+                new("PassThruReadVersion", true, "named"), new("PassThruIoctl", false, "missing")]) };
+        check(candidate.ProbeCandidate && DriverInspection.SandboxNext(candidate).Contains("separat prüfen"),
+            "A candidate without matching loader evidence never suggests confirmation");
+
+        var section = new ManeuverSection(DrivingMotion.Idle, OperatingState.LowLoad, EngineTemperatureState.Warm,
+            1, 3, default, default, 0, 0, 800, 12, 90);
+        check(ManeuverSample.WarmIdle(section) &&
+            !ManeuverSample.WarmIdle(section with { Motion = DrivingMotion.Steady }) &&
+            !ManeuverSample.WarmIdle(section with { Temperature = EngineTemperatureState.Cold }),
+            "Only warm idle is a valid fuel baseline");
+        var low = new ManeuverValue(100, 3, 3, 0, []) { Median = 100 };
+        var high = low with { Mean = 140, Median = 140 };
+        var pressure = new ManeuverMetric("map", "MAP", "kPa", low, high);
+        var air = new ManeuverMetric("maf", "MAF", "g/s", null, null);
+        var assessed = pressure with { Assessment = ManeuverDiagnostics.Evaluate(pressure, section) };
+        check(assessed.Assessment?.Level == FindingLevel.Abnormal &&
+            ReferenceEquals(ManeuverDiagnostics.WithAirContext(pressure, air), pressure) &&
+            ReferenceEquals(ManeuverDiagnostics.WithAirContext(assessed, air), assessed),
+            "A missing assessment adds no corroboration to a pressure change");
+        check((pressure with { Before = null }).Difference == null && (pressure with { After = null }).Difference == null &&
+            (pressure with { Before = low with { Mean = -double.MaxValue }, After = high with { Mean = double.MaxValue } }).Difference == null,
+            "Incomplete and overflowing maneuver comparisons have no numeric difference");
+
+        foreach (var reply in new[] { "ELM327 v12x4", "ELM327 V12.?", "ELM327 v1.", "ELM327 V.23" })
+            check(Elm327.ReadIdentity([.. System.Text.Encoding.ASCII.GetBytes(reply + ">")]) == null,
+                "Invalid identity has no usable version: " + reply);
+        foreach (var value in new[] { "A1-" + new string('A', 17), "1A-" + new string('1', 17), new string('A', 128) })
+            check(!VinMask.Contains(value) && VinMask.Apply(value) == value, "Separated fragments never form a VIN");
+
+        var report = new ManeuverRecurrence(true, default, null, [], 0, 0, 0, 0, []);
+        var finding = new RecurringManeuverFinding(section, "map", "MAP", "kPa", true, [], 0, 0, 0, 0, 0, "", []);
+        check(HistoryStore.ControlTarget("fixture", report) == null &&
+            HistoryStore.ControlTarget("fixture", report with { Findings = [finding] }) == null,
+            "No control measurements can be assigned without a measurement target");
+    }
+}

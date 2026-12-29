@@ -18,12 +18,15 @@ public sealed partial class MainViewModel
     public string NavigationCount=>L($"{NavigationChoices.Count} Funktionen",$"{NavigationChoices.Count} functions");
     public ICommand ToggleLauncherCommand{get;private set;}=null!;
     public ICommand GoNavigationCommand{get;private set;}=null!;
+    internal static bool HasAdapterContext(bool supply, bool probe, string? stop, string startup) =>
+        supply || probe || stop != null || startup.Length > 0;
+
     internal void OpenAdapter()
     {
         // The shortcut must never discard measurements, a driver selection or a pending stop.
         // Switching the connection mode would clear them.
-        if(HardwareIdle && !ElmMode && SelectedDriver==null && !HasSupply &&
-            LastProbeResponse==null && _standStop==null && StartupText.Length==0)
+        if(HardwareIdle && !ElmMode && SelectedDriver==null &&
+            !HasAdapterContext(HasSupply, LastProbeResponse!=null, _standStop, StartupText))
             ConnectionIndex=1;
         Page=4;
         LauncherOpen=false;

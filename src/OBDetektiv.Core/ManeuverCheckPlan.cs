@@ -35,9 +35,9 @@ public sealed record ManeuverCheckPlan(
             Capture = evaluation.Capture,
             CaptureObservation = evaluation.Capture?.Observation,
             Counterchecks = ManeuverCountercheck.For(finding),
-            FurtherCheck = next != null && evaluation.Suggestion?.Outcome == CheckOutcome.Inconclusive &&
+            FurtherCheck = evaluation.Suggestion is { Outcome: CheckOutcome.Inconclusive } suggestion &&
                 (evaluation.Capture == null || finding.Conflicting)
-                ? ManeuverCountercheck.StepFor(next, finding.Label) : null
+                ? ManeuverCountercheck.StepFor(suggestion.CauseId, finding.Label) : null
         };
     }
 }

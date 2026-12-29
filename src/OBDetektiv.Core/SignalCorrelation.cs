@@ -22,7 +22,7 @@ public static class SignalCorrelation
             var frame=recording.Frames[i];
             unique[i]=(i==0||recording.Frames[i-1].CapturedAt!=frame.CapturedAt)&&(i==n-1||recording.Frames[i+1].CapturedAt!=frame.CapturedAt);
             if(i>0)intervals[i]=(frame.CapturedAt-recording.Frames[i-1].CapturedAt).TotalSeconds;
-            for(int j=0;j<m;j++)foreach(var value in frame.Values)if(value.Id==metrics[j]){values[j,i]=value.Value;break;}
+            for(int j=0;j<m;j++)values[j,i]=ObservationCoverage.RequireColumn(frame,metrics[j]).Value;
         }
         var result=new List<CorrelationPair>();
         for(int x=0;x<m;x++)for(int y=x+1;y<m;y++)
@@ -32,7 +32,7 @@ public static class SignalCorrelation
             {
                 if(!unique[i]||values[x,i] is not double a||values[y,i] is not double b)continue;
                 levels.Add(a,b);
-                if(i==0||!unique[i-1]||intervals[i]<=0||intervals[i]>maxGapSeconds||values[x,i-1] is not double pa||values[y,i-1] is not double pb)continue;
+                if(i==0||!unique[i-1]||!TimeSeriesDiagnostics.ComparableInterval(intervals[i],maxGapSeconds)||values[x,i-1] is not double pa||values[y,i-1] is not double pb)continue;
                 rates.Add((a-pa)/intervals[i],(b-pb)/intervals[i]);
             }
             result.Add(new(metrics[x],metrics[y],levels.Result(),rates.Result(),n-levels.Count,n-1-rates.Count));
@@ -40,7 +40,7 @@ public static class SignalCorrelation
         return new("autodiag.correlation.v1",recording.Source,n,maxGapSeconds,result,
             "Deskriptive Pearson-Korrelation von Messrahmen und Änderungsraten. Doppelte Zeitstempel vollständig ausgeschlossen; Raten nur aus benachbarten vollständigen Rahmen innerhalb der Zeitgrenze. Mindestens drei Paare; konstante Reihen liefern keinen Koeffizienten. Keine Interpolation, keine garantierte simultane Abtastung, keine Kausalität oder statistische Signifikanz. Gemeinsame Trends und Betriebsbedingungen können Korrelation erzeugen.");
     }
-    private sealed class Moments
+    internal sealed class Moments
     {
         public int Count{get;private set;}
         private double mx,my,xx,yy,xy;

@@ -77,7 +77,7 @@ public static class VehicleHistory
 
         // Odometer
         var odo = rows.Select((r, i) => (r, i)).Where(x => x.r.Odometer is not null).ToArray();
-        var odoDrops = odo.Zip(odo.Skip(1)).Where(p => p.Second.r.Odometer < p.First.r.Odometer - 0.5).ToArray();
+        var odoDrops = odo.Zip(odo.Skip(1)).Where(p => p.Second.r.Odometer!.Value < p.First.r.Odometer!.Value - 0.5).ToArray();
         if (odoDrops.Length > 0)
             findings.Add(new("Kilometerstand", FindingLevel.Abnormal,
                 string.Join("; ", odoDrops.Select(p => $"{D(p.First.r.CapturedUtc)} {N(p.First.r.Odometer!.Value)} km → {D(p.Second.r.CapturedUtc)} {N(p.Second.r.Odometer!.Value)} km")) + ".",

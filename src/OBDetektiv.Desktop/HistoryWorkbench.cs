@@ -17,7 +17,7 @@ public sealed partial class MainViewModel
         {
             if (HardwareBusy || _refreshingProfiles) return;
             bool changed = _vehicle?.Id != value?.Id;
-            bool removeCopy=HasLogSnapshot && _vehicle?.Id!=value?.Id;
+            bool removeCopy=HasLogSnapshot && changed;
             _vehicle=value;
             ConfirmCycle=false;
             if(removeCopy)SetLogSnapshot(null);

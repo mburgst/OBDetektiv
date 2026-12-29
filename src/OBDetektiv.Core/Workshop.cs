@@ -43,7 +43,7 @@ public static class SignalMatrix
     private const string Header="step;channel;before;during;after";
     public const string Template=Header+"\non;16;;;\non;01;;;\nset;16;;;\nset;01;;;\nresume;16;;;\nresume;01;;;\nplus;16;;;\nplus;01;;;\nminus;16;;;\nminus;01;;;\ncancel;16;;;\ncancel;01;;;\noff;16;;;\noff;01;;;\nbrake-light;01;;;\nbrake-pedal;01;;;\nclutch;01;;;";
     private static readonly string[] Steps=["on","off","set","resume","plus","minus","cancel","brake-light","brake-pedal","clutch"];
-    private static bool? ParseBit(string s)=>s.Trim() switch{"0"=>false,"1"=>true,""=>null,"?"=>null,_=>throw new InvalidDataException("Nur 0, 1, leer oder ? als Signal zulässig.")};
+    private static bool? ParseBit(string s)=>s.AsSpan().Trim() switch{"0"=>false,"1"=>true,""=>null,"?"=>null,_=>throw new InvalidDataException("Nur 0, 1, leer oder ? als Signal zulässig.")};
     public static SignalAssessment Analyze(string text)
     {
         if(text is null||text.Length>16000)throw new InvalidDataException("Signalmatrix fehlt oder ist zu groß.");

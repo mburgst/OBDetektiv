@@ -9,6 +9,13 @@ import tempfile
 from check_cli_examples import CLI, ROOT
 
 
+# Misspellings, plausible aliases and reserved-looking names must never select an operation.
+UNKNOWN_COMMANDS = (
+    "dossIer", "stand-Session", "workshop-HTML", "short-command", "help-with-examples",
+    "can-channel-review", "cli-command-errors", "_local-only", "_offline-command", "_offline-diagnostic",
+)
+
+
 def run(work):
     env = dict(os.environ, OBDETEKTIV_DATA_ROOT=str(work / "private"))
     shutil.copytree(ROOT / "examples", work / "examples")
@@ -20,11 +27,14 @@ def run(work):
         print(count, args[0] if args else "(default)", args[1] if len(args) > 1 else "", flush=True)
         result = subprocess.run(["dotnet", str(CLI), *args], env=env, cwd=work, timeout=120, capture_output=True)
         if refuse:
-            if result.returncode != 1 or result.stdout or not json.loads(result.stderr).get("error"):
+            if result.returncode != 1 or result.stdout:
                 raise ValueError(f"Expected structured refusal for {args[0]}")
-            if isinstance(refuse, str) and json.loads(result.stderr).get("type") != refuse:
+            error = json.loads(result.stderr)
+            if not error.get("error"):
+                raise ValueError(f"Missing refusal reason for {args[0]}")
+            if isinstance(refuse, str) and error.get("type") != refuse:
                 raise ValueError(f"Expected {refuse} from {args[:2]}: {result.stderr[:180]!r}")
-            return
+            return error
         if result.returncode or result.stderr:
             raise ValueError(f"CLI failure {args[:2]}: {result.stderr[:300]!r}")
         if not args or args[0] in ("help", "--help"):
@@ -34,6 +44,10 @@ def run(work):
     def require(ok):
         if not ok:
             raise ValueError(f"Unexpected result at check {count}")
+
+    for command in UNKNOWN_COMMANDS:
+        error = invoke(command, refuse="ArgumentException")
+        require(error["error"] == f"Unbekannter Befehl: {command}" and not error["details"])
 
     # CLI defaults and abbreviated forms should preserve provenance and diagnostics.
     for family in ("adapter-lab", "probe-lab", "telemetry-lab", "vehicle-lab", "lab"):

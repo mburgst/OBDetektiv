@@ -38,8 +38,8 @@ public static class ReferenceScanPlan
             string state,reason,next;
             if(m?.Installation=="reported-absent" && m.Reachability=="responded")
                 (state,reason,next)=("contradiction","Verbauangabe und Antwort widersprechen sich.","Originalbefunde und Fahrzeugzuordnung kontrollieren.");
-            else if(m?.Reachability=="responded")
-                (state,reason,next)=("reference-response","Antwort im Referenzwerkzeug dokumentiert.",identity?.State=="reported-complete"
+            else if(identity is not null)
+                (state,reason,next)=("reference-response","Antwort im Referenzwerkzeug dokumentiert.",identity.State=="reported-complete"
                     ? "Gemeldete Identität unabhängig abgleichen und eine belegte Diagnoseverbindung dokumentieren."
                     : "Fehlende Teilenummer, Softwareversion oder Protokoll in der unabhängigen Referenz dokumentieren.");
             else if(m?.Reachability=="negative")

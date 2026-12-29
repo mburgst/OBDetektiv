@@ -55,7 +55,7 @@ public sealed record CountercheckBenefit(CountercheckImpact Impact, int RankIfSu
             s.Section.Temperature == finding.Reference.Temperature && Complete(s)))
             return "In der Referenz fehlt ein auswertbarer Abschnitt mit geringerer Last.";
         if (capture.CauseId == "fuel-demand" &&
-            (finding.Reference is not { Motion: DrivingMotion.Idle, Temperature: EngineTemperatureState.Warm } ||
+            (!ManeuverSample.WarmIdle(finding.Reference) ||
              !baseline.Any(s => ManeuverSample.WarmLoadedDrive(s.Section) && Complete(s))))
             return "Für diesen Vergleich fehlen warmer Leerlauf oder eine passende Fahrt unter Last in der Referenz.";
         return null;

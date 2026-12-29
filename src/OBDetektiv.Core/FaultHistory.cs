@@ -46,6 +46,13 @@ public static class FaultHistory
 
     private static string KindText(string kind) => kind switch { "confirmed" => "bestätigt", "pending" => "anstehend", "permanent" => "permanent", _ => kind };
 
+    internal static string MarkText(string? mark)
+    {
+        if (mark == null) return "?";
+        if (mark.Length == 0) return "–";
+        return mark switch { "confirmed" => "B", "pending" => "A", "permanent" => "P", _ => mark };
+    }
+
     public static FaultHistoryResult Analyze(IReadOnlyList<FaultReading> input)
     {
         var readings = input.OrderBy(r => r.CapturedUtc).TakeLast(MaxReadings).ToArray();
@@ -113,7 +120,7 @@ public static class FaultHistory
                 text = $"Neu seit der letzten Lesung ({KindText(now!)}).";
             }
             codes.Add(new(code, info.Title, trend, seen, readings.Length, readings[firstIdx].CapturedUtc, readings[lastIdx].CapturedUtc,
-                marks.Select(m => m switch { null => "?", "" => "–", "confirmed" => "B", "pending" => "A", "permanent" => "P", _ => m }).ToArray(), text, level));
+                marks.Select(MarkText).ToArray(), text, level));
         }
 
         var ordered = codes.OrderBy(c => c.Trend switch { FaultTrend.Recurring => 0, FaultTrend.Escalated => 1, FaultTrend.New => 2, FaultTrend.Persisting => 3, FaultTrend.Once => 4, _ => 5 }).ThenBy(c => c.Code, StringComparer.Ordinal).ToArray();

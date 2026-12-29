@@ -21,6 +21,14 @@ public static class DossierComparison
     public static DossierDiff Compare(DossierInput before,DossierInput after,bool includeCruiseRecheck)
     {
         var a=DiagnosticDossier.Review(before);var b=DiagnosticDossier.Review(after);
+        var diff=CompareReviews(a,b,before.Context,after.Context);
+        return includeCruiseRecheck && a.Topic=="cruise"
+            ? diff with { CruiseRecheck=CruiseRecheckPlan.FromPair(before,after,a,b,diff.RepeatSignals,diff.ReferenceChange) }
+            : diff;
+    }
+
+    internal static DossierDiff CompareReviews(DossierReview a, DossierReview b, string beforeContext, string afterContext)
+    {
         RequireCompatible(a,b);
         var ae=a.Primary.Evidence.ToDictionary(e=>e.Id,StringComparer.Ordinal);var be=b.Primary.Evidence.ToDictionary(e=>e.Id,StringComparer.Ordinal);
         var evidence=new List<DossierEvidenceChange>();
@@ -38,15 +46,12 @@ public static class DossierComparison
                 x.ReviewState!=y.ReviewState||x.Note!=y.Note?"journal-changed":null;
             if(kind is not null)steps.Add(new(id,kind,x,y));
         }
-        var repeat=a.Topic=="cruise"&&before.Context==after.Context?RepeatEvidence.FromCases(a,b,before.Context,after.Context):null;
+        var repeat=a.Topic=="cruise"&&beforeContext==afterContext?RepeatEvidence.FromCases(a,b,beforeContext,afterContext):null;
         var reference=CompareReference(a.ReferenceEvidence?.Snapshot,b.ReferenceEvidence?.Snapshot);
         return new("autodiag.dossier-diff.v1",a.Source,a.Topic,a.EvidenceRevision,b.EvidenceRevision,evidence,steps,a.Recommended?.Id,b.Recommended?.Id,
             [a.VehicleProfileId is {} profile?$"Beide Akten sind dem lokalen Profil {profile} manuell zugeordnet.":"Beide Akten wurden ohne lokale Profilzuordnung geöffnet.",
              "Reihenfolge durch Bediener gewählt, keine Zeit- oder Fahrzeugidentität bestätigt.","Nicht erneut vorgeschlagen bedeutet nicht behoben. Unterschiede können aus geänderter Eingabe, Kontext, Regeln oder Prüfumfang entstehen.","Vergleich der Primärevidenz und Prüfschritte, keine vollständige Differenz aller Rohdaten oder Freeze Frames."],
-            repeat,reference)
-        {
-            CruiseRecheck=includeCruiseRecheck&&a.Topic=="cruise"?CruiseRecheckPlan.FromPair(before,after,a,b,repeat,reference):null
-        };
+            repeat,reference);
     }
 
     internal static void RequireCompatible(DossierReview a,DossierReview b)

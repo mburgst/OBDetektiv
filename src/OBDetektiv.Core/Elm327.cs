@@ -105,8 +105,13 @@ public static partial class Elm327
         string? reply=Body(bytes,"ATRV");
         if(reply=="?")return ("voltage-unsupported",null);
         var match=VoltagePattern().Match(reply??"");
-        if(!match.Success || !decimal.TryParse(match.Groups[1].Value,NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,out var value) || value>40m)return ("voltage-invalid",null);
+        return match.Success ? ParseVoltage(match.Groups[1].Value) : ("voltage-invalid", null);
+    }
+
+    internal static (string State,decimal? Volts) ParseVoltage(string number)
+    {
+        if(!decimal.TryParse(number,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var value) ||
+            value > 40m)return ("voltage-invalid",null);
         return (value is >=11.8m and <=15.5m?"within-development-limits":"voltage-out-of-range",value);
     }
 

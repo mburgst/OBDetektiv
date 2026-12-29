@@ -26,19 +26,22 @@ public sealed partial class MainViewModel
         get=>_dossierDefinitionStatus;
         private set{_dossierDefinitionStatus=value;Notify();}
     }
-    public bool DossierCanCheckDefinitions=>DossierHasReference&&!string.IsNullOrWhiteSpace(DossierDefinitionPath);
+    public bool DossierCanCheckDefinitions=>DefinitionInput(_dossierReview,_acquisition,DossierDefinitionPath).HasValue;
+    internal static (DossierReview Dossier, AcquisitionReview Plan)? DefinitionInput(
+        DossierReview? review, AcquisitionReview? plan, string path) =>
+        review?.ReferenceEvidence != null && plan != null && !string.IsNullOrWhiteSpace(path) ? (review,plan) : null;
     public ICommand DossierCheckDefinitionsCommand{get;private set;}=null!;
 
     private void InitializeDossierDefinitionWorkbench()
     {
         DossierCheckDefinitionsCommand=new ActionCommand(_=>
         {
-            if(!DossierCanCheckDefinitions||_dossierReview is not {} dossier||_acquisition is null)return;
+            if(DefinitionInput(_dossierReview,_acquisition,DossierDefinitionPath) is not { } input)return;
             ClearDossierDefinitionResult();
             try
             {
-                var match=DossierDefinitionMatching.Review(dossier,MeasurementDefinitions.Load(DossierDefinitionPath));
-                _acquisition=_acquisition with{DefinitionCheck=match};
+                var match=DossierDefinitionMatching.Review(input.Dossier,MeasurementDefinitions.Load(DossierDefinitionPath));
+                _acquisition=input.Plan with{DefinitionCheck=match};
                 Notify(nameof(AcquisitionSummary));
                 int matched=match.Modules.Count(x=>x.State=="exact-unverified-match");
                 DossierDefinitionStatus=$"Für {matched} von {match.Modules.Count} relevanten Modulen liegt ein exaktes, unbestätigtes Profil vor.";

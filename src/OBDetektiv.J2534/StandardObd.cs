@@ -104,10 +104,15 @@ public static class StandardObd
     {
         var d=registrations.SingleOrDefault(x=>x.Id==binding.DriverId)??throw new ArgumentException("Treiber nicht gefunden.");
         binding.RequireRegistration(d);
+        RequireCompatible(d,arch,messageSize);
+        return d;
+    }
+
+    internal static void RequireCompatible(Driver d,string arch,int messageSize)
+    {
         if(d.Api!="04.04"||!d.FileExists||!Path.IsPathFullyQualified(d.LibraryPath)||d.Architecture!=arch)
             throw new InvalidOperationException("J2534 04.04, absoluter DLL-Pfad und passende Prozessarchitektur erforderlich.");
         if(messageSize!=4152)throw new InvalidOperationException("PASSTHRU_MSG Layout ungültig.");
-        return d;
     }
 
     internal static void RequireSupply(int status, uint mv)

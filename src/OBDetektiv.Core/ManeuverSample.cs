@@ -4,6 +4,9 @@ namespace OBDetektiv.Core;
 internal sealed record ManeuverSample(string Source, ManeuverMatch Match, IEnumerable<ManeuverMatch> LowerLoad,
     IReadOnlyList<ManeuverMatch> WarmDrive, IReadOnlyList<PressureCheck> EngineOff)
 {
+    internal static bool WarmIdle(ManeuverSection s) =>
+        s.Motion == DrivingMotion.Idle && s.Temperature == EngineTemperatureState.Warm;
+
     internal static bool LowerDrive(ManeuverSection s) =>
         s.Motion is DrivingMotion.Steady or DrivingMotion.Accelerating &&
         s.LoadBand is OperatingState.LowLoad or OperatingState.PartLoad;

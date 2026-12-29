@@ -14,6 +14,8 @@ public sealed record GraCycleInfo(GraCycleContext Context, string Revision, stri
 public sealed record GraComparisonRow(string Module, string Step, GraTrack? A, GraTrack? B,
     string State, string? Reason, string[] ChangedPhases, string[] UnknownPhases)
 {
+    internal bool ExpectedInFirstCycle => A?.State == "expected";
+
     // Do not infer a comparison from the label alone if a report lost one side.
     internal string ComparisonState => State is "same" or "changed" && (A is null || B is null)
         ? "incomplete" : State;
@@ -133,7 +135,7 @@ public static class GraCycles
         int Count(string state)=>rows.Count(r=>r.State==state);
         // Keep the corresponding column / motor or brake channel next to the finding.
         static int Priority(GraComparisonRow row)=>row.ChangedPhases.Length>0?0:row.State=="blocked"?1:
-            row.State=="incomplete"?2:row.A?.State!="expected"?3:4;
+            row.State=="incomplete"?2:!row.ExpectedInFirstCycle?3:4;
         var ordered=rows.GroupBy(r=>DigitalSignals.Pedal(r.Step)?"brake":r.Step)
             .OrderBy(g=>g.Min(Priority)).ThenBy(g=>g.Key,StringComparer.Ordinal)
             .SelectMany(g=>g.OrderBy(Priority).ThenBy(r=>r.Module,StringComparer.Ordinal).ThenBy(r=>r.Step,StringComparer.Ordinal))
@@ -179,7 +181,7 @@ public static class GraCycles
         if(rows.Any(r=>r.ChangedPhases.Length>0))return "Markierte Phasen mit der Bedienfolge abgleichen. Motor und Lenksäule getrennt beurteilen.";
         if(rows.Any(r=>r.State=="blocked"))return "Zuordnung der gesperrten Spuren überprüfen. Dafür ist keine Änderung ableitbar.";
         if(rows.Any(r=>r.State=="incomplete"))return "Messlücken in den betreffenden Phasen klären. Fehlende Werte belegen keinen Wechsel.";
-        if(rows.Any(r=>r.A?.State!="expected"))return "Gleiche, aber auffällige Verläufe. Bedienfolge und Signalbelegung prüfen.";
+        if(rows.Any(r=>!r.ExpectedInFirstCycle))return "Gleiche, aber auffällige Verläufe. Bedienfolge und Signalbelegung prüfen.";
         if(plan.Open.Length>0)return plan.Open[0];
         return "Erfasste Zustände stimmen überein. Bei unterschiedlicher Funktion GRA-Freigabe und Sperrgrund separat prüfen.";
     }

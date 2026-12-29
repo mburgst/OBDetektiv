@@ -161,6 +161,9 @@ public static class ThermostatAnalysis
             : new(area, FindingLevel.Normal, obs, "Die Werte passen zueinander, der Geber zeigt beim Kaltstart plausibel an.", "—");
     }
 
+    internal static string MilestoneSummary(ThermostatMilestone[] milestones) =>
+        milestones.Length > 0 ? string.Join(", ", milestones.Select(m => m.Text)) + "." : "";
+
     private static LiveFinding Warmup(Point[] points, ThermostatMilestone[] milestones)
     {
         const string area = "Warmlaufkurve";
@@ -173,7 +176,7 @@ public static class ThermostatAnalysis
                 "Die Warmlaufkurve lässt sich nur ab Kaltstart bewerten.", "Nach mindestens 6 Stunden Standzeit kalt starten.");
         double span = running[^1].T - running[0].T, max = running.Max(p => p.C);
         string obs = $"{N(running[0].C, "0")} → {N(running[^1].C, "0")} °C in {N(span)} min. " +
-            (milestones.Length > 0 ? string.Join(", ", milestones.Select(m => m.Text)) + "." : "");
+            MilestoneSummary(milestones);
         if (milestones.FirstOrDefault(m => m.TargetC == WarmC) is { Minutes: { } m80 })
             return new(area, FindingLevel.Normal, obs,
                 $"Die Messung erreicht {WarmC:0} °C nach {N(m80)} min.",

@@ -75,7 +75,7 @@ public sealed partial class MainViewModel
     }
 
     // Called after every fault reading that delivered a result; simulations never enter the store.
-    private void RememberFaults(ElmFaultResult result, bool simulated)
+    internal void RememberFaults(ElmFaultResult result, bool simulated)
     {
         if (simulated || !VehicleHistoryAutoSave || FaultHistory.FromElm(result, false) is not { } reading) return;
         try

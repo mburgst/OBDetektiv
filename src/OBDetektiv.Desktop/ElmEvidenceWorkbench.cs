@@ -68,6 +68,9 @@ public partial class MainWindow
         catch(Exception ex){if(ReferenceEquals(snapshot,vm.ElmFaultSnapshot))vm.ElmFileStatus="Nicht gespeichert · "+ex.Message;}
     }
 
+    internal static string ElmFileName(string source) =>
+        source=="simulation"?"OBDetektiv-ELM-Simulation.json":"OBDetektiv-ELM-Einzelbefund.json";
+
     private async void SaveElm_Click(object? sender,RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm || !vm.CanSaveElm || vm.ElmSnapshot is not {} snapshot)return;
@@ -76,7 +79,7 @@ public partial class MainWindow
             var file=await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title="Privaten ELM327-Einzelbefund speichern",
-                SuggestedFileName=snapshot.Source=="simulation"?"OBDetektiv-ELM-Simulation.json":"OBDetektiv-ELM-Einzelbefund.json",
+                SuggestedFileName=ElmFileName(snapshot.Source),
                 DefaultExtension="json",FileTypeChoices=[InventoryJson]
             });
             if(file==null || !ReferenceEquals(snapshot,vm.ElmSnapshot))return;

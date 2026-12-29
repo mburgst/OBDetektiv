@@ -97,7 +97,7 @@ internal sealed class ManeuverCheckEvaluation
         var plan = ManeuverCapturePlan.For(_finding, cause, missing, _missingSection || countercheck);
         if (plan == null) return null;
         plan = plan with { FurtherCheck = ManeuverCountercheck.StepFor(cause, _finding.Label) };
-        if (plan is not { Kind: ManeuverCaptureKind.Recording }) return plan;
+        if (plan.Kind != ManeuverCaptureKind.Recording) return plan;
         if (plan.Extended && !Telemetry.SupportsExtended(_samples[0].Source))
             return plan.Independent("Die bisherige Quelle ist auf Basiswerte begrenzt.");
         if (missing.Any(id => _signals.Unsupported(id) || _controlSignals?.Unsupported(id) == true))
@@ -242,7 +242,7 @@ internal sealed class ManeuverCheckEvaluation
 
     private (CheckOutcome, string) Fuel()
     {
-        if (_finding.Reference is not { Motion: DrivingMotion.Idle, Temperature: EngineTemperatureState.Warm } ||
+        if (!ManeuverSample.WarmIdle(_finding.Reference) ||
             _samples.Any(s => s.WarmDrive.Count == 0))
             return MissingSection("Für die Gegenprobe werden warmer Leerlauf und Fahrt unter Last in denselben Aufnahmen benötigt.");
         var driving = _samples.SelectMany(s => s.WarmDrive).ToArray();
@@ -257,7 +257,7 @@ internal sealed class ManeuverCheckEvaluation
     private bool ContextDiffers(ManeuverMatch pair) => pair.Metrics.Any(m =>
         m.Id != _finding.MetricId && m.Id is ("rpm" or "speed" or "load" or "ambient" or "baro") &&
         !(m.Id == "rpm" && pair.Before!.Motion == DrivingMotion.Stationary) &&
-        m.Assessment?.Level != FindingLevel.Normal);
+        m.Level != FindingLevel.Normal);
 
     private (CheckOutcome, string) Pressure(bool environment)
     {

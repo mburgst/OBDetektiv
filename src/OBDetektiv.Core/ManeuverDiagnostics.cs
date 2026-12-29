@@ -41,29 +41,35 @@ internal static class ManeuverDiagnostics
         var result = metrics.Select(m => m with { Assessment = Evaluate(m, section) }).ToArray();
         int pressure = Array.FindIndex(result, m => m.Id == "map");
         var air = result.FirstOrDefault(m => m.Id == "maf");
-        if (pressure >= 0 && result[pressure].Assessment is { Level: FindingLevel.Abnormal } finding &&
-            air?.Assessment?.Level == FindingLevel.Abnormal)
-        {
-            // These are independent section summaries. No assumption of simultaneous PID responses.
-            string context = (air.Difference > 0) == (result[pressure].Difference > 0)
-                ? "Die Luftmasse ändert sich im Abschnitt in dieselbe Richtung."
-                : "Die Luftmasse ändert sich gegenläufig. Das spricht gegen eine einfache gemeinsame Erklärung.";
-            result[pressure] = result[pressure] with
-            {
-                Assessment = finding with { Interpretation = finding.Interpretation + " " + context }
-            };
-        }
+        if (pressure >= 0)
+            result[pressure] = WithAirContext(result[pressure], air);
         return result;
+    }
+
+    internal static ManeuverMetric WithAirContext(ManeuverMetric pressure, ManeuverMetric? air)
+    {
+        if (pressure.Assessment is not { Level: FindingLevel.Abnormal } finding ||
+            air?.Level != FindingLevel.Abnormal) return pressure;
+
+        // These are independent section summaries. No assumption of simultaneous PID responses.
+        string context = (air.Difference > 0) == (pressure.Difference > 0)
+            ? "Die Luftmasse ändert sich im Abschnitt in dieselbe Richtung."
+            : "Die Luftmasse ändert sich gegenläufig. Das spricht gegen eine einfache gemeinsame Erklärung.";
+        return pressure with
+        {
+            Assessment = finding with { Interpretation = finding.Interpretation + " " + context }
+        };
     }
 
     internal static ManeuverAssessment Evaluate(ManeuverMetric metric, ManeuverSection section)
     {
-        if (metric.Difference is not double change)
+        if (metric.Comparison is not { } pair)
             return new(FindingLevel.NotAssessable, null, null, "Kein vollständiger Zahlenvergleich.", "");
         var rule = RuleFor(metric.Id, section);
         if (rule == null)
             return new(FindingLevel.NotAssessable, null, null, "Für diesen Betriebszustand ist keine Regel hinterlegt.", "");
-        if (metric.Before?.Median is not double left || metric.After?.Median is not double right)
+        double change = pair.Delta;
+        if (pair.Before.Median is not double left || pair.After.Median is not double right)
             return new(FindingLevel.NotAssessable, null, null, "Wert außerhalb des Messbereichs.", "Einheit und Zuordnung prüfen.");
 
         double threshold = rule.Threshold(left, right);

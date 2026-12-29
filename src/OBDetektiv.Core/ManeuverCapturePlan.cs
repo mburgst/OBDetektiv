@@ -53,7 +53,8 @@ public sealed record ManeuverCapturePlan(string CauseId, ManeuverCaptureKind Kin
         {
             var pid = ObdMode01.Find(id)!;
             var sample = finding.Hits[0].Sample!;
-            double? baro = cause == "pressure-reference" && sample.EngineOff is [{ Reference.Close: true }]
+            double? baro = cause == "pressure-reference" && sample.EngineOff.Count == 1 &&
+                sample.EngineOff[0].Reference?.Close == true
                 ? sample.Match.Metrics.FirstOrDefault(m => m.Id == "baro")?.Before?.Median : null;
             return new(cause, ManeuverCaptureKind.Pair, title, instructions, [], first, second, pid.Unit)
             {

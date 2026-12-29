@@ -74,6 +74,9 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
     public string Preview => _review?.Summary ?? "";
     public bool Busy { get; private set; }
 
+    internal static bool CanAppend(bool reviewing, ManeuverCaptureReview? review) =>
+        reviewing && review is { Complete: true, Note: not null };
+
     private void Navigate(object? action)
     {
         if (Busy) return;
@@ -89,8 +92,8 @@ public sealed class VisitMeasurementCapture : INotifyPropertyChanged
                 _stage = Reviewing ? Stage.Enter : Stage.Prepare;
                 _review = null;
                 break;
-            case "append" when Reviewing && _review?.Note != null:
-                if (!_append(_review))
+            case "append" when CanAppend(Reviewing, _review):
+                if (!_append(_review!))
                 {
                     Message = "Die Notiz reicht über 400 Zeichen hinaus. Kürze die bisherige Notiz oder die Eingabe.";
                     break;
