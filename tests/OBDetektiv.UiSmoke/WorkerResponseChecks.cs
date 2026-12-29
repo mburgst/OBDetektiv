@@ -375,9 +375,18 @@ internal static partial class OfflineWorkflows
                 !vm.ElmLiveConsent && vm.TelemetryStatus.Contains("10 Messungen"),"live-options-"+save,vm.ElmLiveStatus);
             vm.TimelineVisit=vm.ActiveVisit.Id.ToString("N");
             check(vm.TimelineRows.Count==3,"timeline-data-battery-and-recording",vm.TimelineVisit);
+            var allRows = vm.TimelineRows;
+            check(vm.HasTimeline && ReferenceEquals(allRows, vm.TimelineRows),
+                "timeline-reuses-current-rows", vm.TimelineVisit);
             vm.TimelineModule="Adapter";
             check(vm.TimelineRows.Count==1,"timeline-filter-battery-only",vm.TimelineVisit);
+            vm.TimelineSource = "no-such-source";
+            check(!vm.HasTimeline && vm.TimelineRows.Count == 0,
+                "timeline-empty-after-filter-change", vm.TimelineVisit);
+            vm.TimelineSource = "";
             vm.TimelineModule="";
+            check(vm.HasTimeline && vm.TimelineRows.Count == 3 && !ReferenceEquals(allRows, vm.TimelineRows),
+                "timeline-rebuilt-after-filter-reset", vm.TimelineVisit);
             vm.TimelineVisit="";
             // Combine only observations from the same synthetic session. A later failed read
             // must keep its own warning and never replace the earlier complete reading.

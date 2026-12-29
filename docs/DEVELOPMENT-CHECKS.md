@@ -4,7 +4,7 @@ Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the fo
 
 ## Windows x64 startup
 
-After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
+After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. It isolates intermediate files in `artifacts/desktop-local/build` to avoid reusing incompatible composite images left by other publish modes. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
 
 Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal. The first pointer release or key press restores Normal after the target control receives the event. The fallback timer uses the time left in the first five seconds since Windows created the process. A process that has already spent five seconds loading the runtime keeps its original priority. Timer execution can be delayed by the scheduler. The exit path also restores Normal. The app leaves other priority settings unchanged.
 
@@ -32,6 +32,27 @@ On Windows the desktop chooses software rendering for the session if at most 2 G
 The optional `-WorkingSetMiB` parameter accepts 64–1024 MiB. The test sets and verifies a hard working set maximum on the new desktop process immediately after launch. Windows can start executing code before the limit is applied. The limit lasts until process exit. Other applications keep their memory. This test exercises a restricted resident working set. System-wide memory pressure, paging delays and competing disk access can differ on a real machine.
 
 `ResidentMiB` and `PeakResidentMiB` report the current and peak working set sampled just after navigation is detected. `PrivateMiB` reports private committed memory, which can include nonresident pages. A transient peak can exceed the requested limit. The five-second test still uses the entire elapsed time, including the launch call, limit setup and Windows UI Automation.
+
+### Investigate slow Windows launches
+
+Run the following command on a desktop available for stress testing. Keep the first sample, including any failure. A first launch after a build can behave differently from a repeated launch of the same files. No system cache is flushed and the page file is left alone. Record whether the machine has just booted, which build is used and which other jobs are running.
+
+```powershell
+.\tools\measure-startup.ps1 -MeasurePaging -UnderLoad -WorkingSetMiB 96 -Runs 20 -Verbose
+```
+
+Compare `LaunchMs`, `WindowMs` and `NavigationMs` first. `WindowCpuMs` is the accumulated CPU time of the desktop process at the window check. `WindowToNavigationMs` is the remaining elapsed time up to detection of the tabs, including UI Automation. A large gap between elapsed and CPU time alone does not identify the cause of the delay.
+
+The optional paging sample starts just before the timed launch and ends immediately after tab detection. Counter access requires working Windows performance counters. An unavailable or invalid counter fails the measurement.
+
+| Field | Scope and interpretation |
+|---|---|
+| `AvailableMiB` | Physical memory available on the host just before launch |
+| `ProcessPageFaults` | All page faults of the desktop process, including faults resolved from RAM |
+| `SystemPageReads` | Disk read operations to resolve hard page faults across Windows |
+| `SystemPagesIn`, `SystemPagesOut` | Pages read and written across Windows during the sample |
+
+These are differences of cumulative Windows counters for the entire interval, except for available memory and the process total. The [Windows paging counters](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows) include reads from mapped files such as DLLs. They cannot establish how many reads came from the page file or which process caused them. Repeat without `-WorkingSetMiB` to distinguish a process limit from low system memory.
 
 ## Quick regression test
 

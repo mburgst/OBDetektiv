@@ -49,7 +49,28 @@ public sealed partial class MainViewModel
     public ICommand LiveStartCommand{get;private set;}=null!;public ICommand LiveStopCommand{get;private set;}=null!;public ICommand LiveSaveCommand{get;private set;}=null!;public ICommand LiveLoadCommand{get;private set;}=null!;public ICommand LiveReplayCommand{get;private set;}=null!;public ICommand LiveCsvCommand{get;private set;}=null!;
     public string AssessmentText=>string.Join("\n\n",CruiseAnalysis.Evaluate(_session.Report()).Hypotheses.Select(x=>$"{x.Category}\nBeobachtung: {x.Evidence}\nNächster Schritt: {x.NextCheck}"));
     private Driver? _selectedDriver;public Driver? SelectedDriver{get=>_selectedDriver;set{if(HardwareBusy||_selectedDriver==value)return;_selectedDriver=value;ResetStartup();ResetSupply();ClearProbePreparation();SetProbeResponse(null);InvalidateHardware();PreflightText="Treiber oder Worker geändert; erneut prüfen.";ProbeStatus="Keine aktuelle Hardwareprobe.";EcuStatus="Keine aktuelle ECU-Abfrage.";Notify();Notify(nameof(WorkerPath));Notify(nameof(HardwareChecklist));}}
-    private string _workerRoot=FindWorkerRoot(AppContext.BaseDirectory);public string WorkerRoot{get=>_workerRoot;set{if(HardwareBusy||_workerRoot==value)return;_workerRoot=value;ResetStartup();ResetSupply();ResetElmSelection();ClearProbePreparation();SetProbeResponse(null);InvalidateHardware();PreflightText="Treiber oder Worker geändert; erneut prüfen.";ProbeStatus="Keine aktuelle Hardwareprobe.";EcuStatus="Keine aktuelle ECU-Abfrage.";Notify();Notify(nameof(WorkerPath));Notify(nameof(HardwareChecklist));}}
+    private string? _workerRoot;
+    public string WorkerRoot
+    {
+        get => _workerRoot ??= FindWorkerRoot(AppContext.BaseDirectory);
+        set
+        {
+            if (HardwareBusy || WorkerRoot == value) return;
+            _workerRoot = value;
+            ResetStartup();
+            ResetSupply();
+            ResetElmSelection();
+            ClearProbePreparation();
+            SetProbeResponse(null);
+            InvalidateHardware();
+            PreflightText = "Treiber oder Worker geändert; erneut prüfen.";
+            ProbeStatus = "Keine aktuelle Hardwareprobe.";
+            EcuStatus = "Keine aktuelle ECU-Abfrage.";
+            Notify();
+            Notify(nameof(WorkerPath));
+            Notify(nameof(HardwareChecklist));
+        }
+    }
     public string WorkerPath=>Path.Combine(WorkerRoot,"probe-"+(SelectedDriver?.Architecture??"x86"),"OBDetektiv.Cli.exe");
     private static string FindWorkerRoot(string appDirectory)
     {

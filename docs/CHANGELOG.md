@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Kaltstart unter Windows** · Bei vorhandener Datenbank lädt OBDetektiv die Chronik beim Start nur einmal. Die Übersicht und der Batterieverlauf verwenden denselben Speicherstand. Die Zeilen der Chronik werden beim Anzeigen formatiert, die Hilfsprogramme erst bei Bedarf gesucht. Der [Starttest](DEVELOPMENT-CHECKS.md#investigate-slow-windows-launches) erfasst auf Wunsch auch CPU-Zeit, Seitenfehler und die systemweite Ein- und Auslagerung von Speicherseiten.
+
 - **Start bei knappem RAM** · Unter Windows nutzt OBDetektiv bei höchstens 2 GiB verfügbarem physischem Speicher oder einem festen Arbeitsspeicherlimit bis 160 MiB für diesen Start die Softwaredarstellung. Die Frist für die erhöhte Startpriorität beginnt jetzt mit der Prozesserzeugung durch Windows. Der [Lasttest](DEVELOPMENT-CHECKS.md#startup-with-limited-ram) kann den Arbeitsspeicher des Testprozesses begrenzen und misst dessen Speicherbedarf.
 
 - **Navigation bei hoher CPU-Last** · Die acht Standardreiter und die vier Diagnoseaktionen sind vor den Detailkarten der Übersicht bedienbar. Wer gleich die Seite wechselt, lädt die Karten erst bei der Rückkehr zur Übersicht. Die erhöhte Windows-Startpriorität bleibt bis zur ersten Bedienung oder bis zum Ablauf des Fünf-Sekunden-Timers aktiv. Der optionale [Lasttest](DEVELOPMENT-CHECKS.md#windows-x64-startup) misst die CPU-Auslastung während jedes Starts und prüft auch den langsamsten Lauf.

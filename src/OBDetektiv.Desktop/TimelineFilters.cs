@@ -4,6 +4,10 @@ namespace OBDetektiv.Desktop;
 
 public sealed partial class MainViewModel
 {
+    private IReadOnlyList<TimelineRow>? _timeline;
+    public IReadOnlyList<TimelineRow> TimelineRows => _timeline ??= BuildTimelineRows();
+    public bool HasTimeline => TimelineRows.Count > 0;
+
     private string _moduleFilter = "", _sourceFilter = "", _visitFilter = "";
     public string TimelineModule { get => _moduleFilter; set { _moduleFilter = value ?? ""; Notify(); RefreshTimelineRows(); } }
     public string TimelineSource { get => _sourceFilter; set { _sourceFilter = value ?? ""; Notify(); RefreshTimelineRows(); } }
@@ -11,16 +15,22 @@ public sealed partial class MainViewModel
 
     private void RefreshTimelineRows()
     {
+        _timeline = null;
+        Notify(nameof(TimelineRows));
+        Notify(nameof(HasTimeline));
+    }
+
+    private IReadOnlyList<TimelineRow> BuildTimelineRows()
+    {
         bool Include(string module, string source) =>
             module.Contains(_moduleFilter.Trim(), StringComparison.OrdinalIgnoreCase) &&
             source.Contains(_sourceFilter.Trim(), StringComparison.OrdinalIgnoreCase);
         var visitKey = _visitFilter.Trim();
         if (visitKey.Length == 0)
         {
-            TimelineRows = _timelineEvents.Where(e => Include(e.Module, e.Source))
+            return _timelineEvents.Where(e => Include(e.Module, e.Source))
                 .Select(e => new TimelineRow(VehicleTimeline.DateText(e.When), e.Kind, e.Title,
                     $"{e.Module} · {e.Source} · {e.Detail}", GarageBrush(e.Level))).ToArray();
-            return;
         }
 
         // Historical entries have no visit key. Never infer one from a date or vehicle label.
@@ -39,6 +49,6 @@ public sealed partial class MainViewModel
             if (visit.Recording is { } rec) Add(rec.Source is "simulation" or ElmLive.SimulationSource ? null : rec.Frames[0].CapturedAt,
                 rec.Source == ElmLive.Source ? "Motor 7E8" : "unbekannt", rec.Source, $"Messung · {rec.Frames.Count} Rahmen");
         }
-        TimelineRows = rows.ToArray();
+        return rows.ToArray();
     }
 }
