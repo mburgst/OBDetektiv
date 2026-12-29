@@ -95,10 +95,19 @@ public static class HistoryBackup
     {
         using var c=Open(Path.GetFullPath(path),SqliteOpenMode.ReadOnly);return Inspect(c, readOnly:true);
     }
+    internal static bool SamePath(string source,string destination,bool windows) =>
+        string.Equals(source,destination,windows?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
+
+    internal static void RequireSingleFile(string? mode)
+    {
+        if(!string.Equals(mode,"delete",StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Backup konnte nicht in Einzeldatei-Modus gebracht werden.");
+    }
+
     public static BackupReceipt Copy(string source,string destination)
     {
         source=Path.GetFullPath(source);destination=Path.GetFullPath(destination);
-        if(string.Equals(source,destination,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))throw new IOException("Quelle und Ziel müssen unterschiedlich sein.");
+        if(SamePath(source,destination,OperatingSystem.IsWindows()))throw new IOException("Quelle und Ziel müssen unterschiedlich sein.");
         foreach(var suffix in new[]{"","-wal","-shm","-journal"})if(File.Exists(destination+suffix)||Directory.Exists(destination+suffix))throw new IOException("Ziel oder SQLite-Nebendatei existiert bereits.");
         if(!File.Exists(source))throw new FileNotFoundException("Quelldatenbank fehlt.");
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -111,7 +120,7 @@ public static class HistoryBackup
                 src.BackupDatabase(dst);version=Inspect(dst, readOnly:false).SchemaVersion;
                 // Ensure the copy is self-contained before closing and renaming.
                 using var cmd=dst.CreateCommand();cmd.CommandText="PRAGMA journal_mode=DELETE";
-                if(!string.Equals(Convert.ToString(cmd.ExecuteScalar()),"delete",StringComparison.OrdinalIgnoreCase))throw new IOException("Backup konnte nicht in Einzeldatei-Modus gebracht werden.");
+                RequireSingleFile(Convert.ToString(cmd.ExecuteScalar()));
             }
             var size=new FileInfo(temp).Length;string hash;
             using(var f=File.OpenRead(temp))hash=Convert.ToHexString(SHA256.HashData(f));

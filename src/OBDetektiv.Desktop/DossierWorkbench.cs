@@ -189,7 +189,11 @@ public sealed partial class MainViewModel
         RefreshGuidedRecovery();
     }
     public DossierInput ExportDossier()=>_dossier??throw new InvalidOperationException("Zuerst Akte beginnen.");
-    public string DossierHtml()=>_dossierReview is {} dossier&&_acquisition is {} plan
-        ? MeasurementAcquisitionPlan.CaseHtml(dossier,plan,_cruiseRecheck):throw new InvalidOperationException("Zuerst Akte beginnen.");
+    public string DossierHtml()=>RenderDossier(_dossierReview,_acquisition,_cruiseRecheck);
+
+    internal static string RenderDossier(DossierReview? dossier, AcquisitionReview? plan, CruiseRecheckReview? recheck) =>
+        dossier != null && plan != null
+            ? MeasurementAcquisitionPlan.CaseHtml(dossier,plan,recheck)
+            : throw new InvalidOperationException("Zuerst Akte beginnen.");
     public void DossierFileStatus(string value)=>DossierStatus=value;
 }

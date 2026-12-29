@@ -56,7 +56,14 @@ public sealed partial class MainViewModel
     public string DtcLookup { get => _dtcLookup; set { _dtcLookup = value ?? ""; Notify(); Notify(nameof(DtcLookupResult)); } }
     public string DtcLookupResult => _dtcLookup.Trim().Length == 0 ? $"{DtcCatalog.Count} allgemeine Codes mit eigenem Text. Herstellercodes werden nur eingeordnet, nicht geraten."
         : !DtcCatalog.LooksLikeCode(_dtcLookup) ? SearchText(_dtcLookup)
-        : DtcCatalog.Lookup(_dtcLookup) is var d ? $"{d.Code} · {d.Title}\n{d.Hint}" + (DtcGuide.CheckText(d.Code) is { Length: > 0 } g ? "\n" + g : "") : "";
+        : DescribeCode(_dtcLookup);
+
+    private static string DescribeCode(string code)
+    {
+        var d = DtcCatalog.Lookup(code);
+        var guide = DtcGuide.CheckText(d.Code);
+        return $"{d.Code} · {d.Title}\n{d.Hint}" + (guide.Length > 0 ? "\n" + guide : "");
+    }
 
     private static string SearchText(string text)
     {
@@ -117,7 +124,7 @@ public sealed partial class MainViewModel
     }
 
     // Called after every successful reading; simulations never enter the store.
-    private void RememberInHistory(VehicleDataSnapshot? data)
+    internal void RememberInHistory(VehicleDataSnapshot? data)
     {
         if (data is null || data.Source != ElmVehicleData.Source || !VehicleHistoryAutoSave) { VehicleHistoryStatus = VehicleHistoryCountText(); return; }
         try

@@ -243,7 +243,7 @@ public sealed class VisitComparison
         Series("Fahrzeugwerte", a?.Values, b?.Values, Value);
         Series("Freeze Frame", a?.FreezeFrame, b?.FreezeFrame, Value);
         Series("Bordtests", a?.Tests, b?.Tests, t => $"{t.Name} ({t.Mid}/{t.Tid}) · {t.Value} ({t.Min} bis {t.Max}, UASID {t.Uasid}) · " +
-            (t.Passed is true ? "bestanden" : t.Passed is false ? "nicht bestanden" : "Ergebnis offen"));
+            (t.Passed is { } passed ? passed ? "bestanden" : "nicht bestanden" : "Ergebnis offen"));
 
         static string? Join(IReadOnlyList<string>? items) => items == null ? null : string.Join(", ", items);
         static string Value(DataValue v) => $"{v.Label} ({v.Pid}, {v.Key}) · {v.Value?.ToString() ?? "kein Zahlenwert"} {v.Unit} {v.Text} · {v.Quality}";

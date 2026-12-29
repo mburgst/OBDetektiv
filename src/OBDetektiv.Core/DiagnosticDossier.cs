@@ -147,8 +147,9 @@ public static class DiagnosticDossier
         OfflineEventReview? eventEvidence=null;
         if(input.EventPackage is not null)
         {
-            Require(input.Telemetry is not null && (input.Topic is "coolant" or "battery"), "Ereignispaket benötigt eine Messwertakte.");
-            eventEvidence=OfflineDiagnosticPackages.Review(input.EventPackage,input.Telemetry!);
+            // The topic check above allows telemetry exclusively for coolant and battery cases.
+            var recording = input.Telemetry ?? throw new InvalidDataException("Ereignispaket benötigt eine Messwertakte.");
+            eventEvidence=OfflineDiagnosticPackages.Review(input.EventPackage,recording);
         }
         // Notes are excluded: adding one does not change the evidence revision. A changed input invalidates all prior reviews.
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("autodiag.dossier-rules.v1\n"+ReportJson.Serialize(input with { Notes = null }))));

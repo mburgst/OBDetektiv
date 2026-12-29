@@ -44,7 +44,7 @@ public sealed class OfflineTestSheet
         _body.Append("</tr>");
     }
     public void EndTable()=>_body.Append("</tbody></table>");
-    public string Finish()=>_body+"</body></html>";
+    public string Finish()=>_body.ToString()+"</body></html>";
 
     public static string Cruise(GraCycleComparison result)
     {

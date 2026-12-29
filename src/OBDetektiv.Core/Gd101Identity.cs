@@ -39,13 +39,15 @@ public static class Gd101Identity
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("capturedAt",out var stamp) ||
                 !(allowUnknownTime && stamp.ValueKind==JsonValueKind.Null) &&
-                (stamp.ValueKind != JsonValueKind.String || stamp.GetString() is not {} t ||
-                !(t.EndsWith('Z') || (t.Length >= 6 && t[^6] is '+' or '-' && t[^3] == ':'))))
+                (stamp.ValueKind != JsonValueKind.String || !HasTimeOffset(stamp.GetString())))
                 throw new InvalidDataException("Aufnahmebeginn mit Zeitzone fehlt.");
             return root.DeserializeRequired<T>(Strict, "Aufnahme fehlt.");
         }
         catch (JsonException ex) { throw new InvalidDataException("Ungültige GD101-Identitätsaufnahme.", ex); }
     }
+
+    internal static bool HasTimeOffset(string? time) =>
+        time is { } t && (t.EndsWith('Z') || t.Length >= 6 && t[^6] is '+' or '-' && t[^3] == ':');
 
     private static void Validate(Gd101IdCapture c)
     {

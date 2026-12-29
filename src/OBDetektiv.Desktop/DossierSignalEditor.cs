@@ -71,7 +71,7 @@ public sealed partial class MainViewModel
         });
     }
 
-    private void ResetDossierSignalEditor(DossierInput current)
+    internal void ResetDossierSignalEditor(DossierInput current)
     {
         _dossierSignalDraft=current.Topic=="cruise"?current.Signals??"":"";
         _dossierDraftGearbox=current.Topic=="cruise"?current.Context:"unknown";

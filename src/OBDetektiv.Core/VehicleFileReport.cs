@@ -50,7 +50,7 @@ public static class VehicleFileReport
         }
         h.Append("</section>");
         if (faultHistory is { Readings: >= 2 } fh) h.Append(FaultHistory.SectionHtml(fh));
-        if (vehicleHistory is { Rows.Count: >= 2 } vh) h.Append(VehicleHistory.SectionHtml(vh));
+        if (vehicleHistory is { } vh && vh.Rows.Count >= 2) h.Append(VehicleHistory.SectionHtml(vh));
         h.Append("<footer>Erstellt mit OBDetektiv ").Append(E(AppVersion.Value)).Append(". Nur lesende Standarddiagnose des Motorsteuergeräts. Enthält keine Fahrgestellnummer; vor dem Weitergeben trotzdem prüfen.</footer></body></html>");
         return h.ToString();
     }

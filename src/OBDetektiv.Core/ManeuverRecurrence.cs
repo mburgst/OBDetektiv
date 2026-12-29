@@ -107,7 +107,7 @@ public sealed record ManeuverRecurrence(bool AcrossProfile, VisitOrigin Origin, 
             {
                 var pair = sample.Match;
                 var context = pair.Metrics.Where(m => m.Id is ("rpm" or "load" or "speed" or "ambient" or "baro") &&
-                    m.Assessment?.Level == FindingLevel.Notice).ToArray();
+                    m.Level == FindingLevel.Notice).ToArray();
                 var signals = context.Where(m => m.Assessment!.ConfirmedContextShift).Select(m => m.Id).ToArray();
                 int? Direction(string id) => pair.Metrics.FirstOrDefault(m => m.Id == id &&
                     m.Assessment?.Level == FindingLevel.Abnormal)?.Difference is double d ? Math.Sign(d) : null;

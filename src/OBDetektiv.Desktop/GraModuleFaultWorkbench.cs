@@ -106,7 +106,7 @@ public partial class MainWindow
         RevealGraModules();
     }
 
-    private void RevealGraModules() =>
+    internal void RevealGraModules() =>
         Dispatcher.UIThread.Post(() => FaultsPage.Section("GraModulePanel")?.BringIntoView(), DispatcherPriority.Loaded);
 
     private void ClearGraModules_Click(object? sender, RoutedEventArgs e)

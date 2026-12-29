@@ -30,6 +30,12 @@ internal static partial class OfflineWorkflows
         check(WindowsRendering.PreferSoftware(0, 512 * mib), "startup-no-physical-memory-left");
         check(WindowsRendering.PreferSoftware(4096 * mib, 96 * mib), "startup-constrained-process-on-large-host");
         check(!WindowsRendering.PreferSoftware(4096 * mib, null), "startup-no-hard-limit");
+        check(!WindowsRendering.CheckLimits(false, 0, false, 0, 4), "startup-discard-failed-memory-queries");
+        check(!WindowsRendering.CheckLimits(true, 4096 * mib, true, 1, 2), "startup-ignore-soft-maximum");
+        check(WindowsRendering.CheckLimits(false, 0, true, 1, 5), "startup-hard-maximum-with-other-flags");
+        check(WindowsRendering.CheckLimits(true, 0, false, 0, 0), "startup-low-memory-without-process-info");
+        // Configure the real platform builder without starting a second UI lifetime.
+        check(DesktopEntry.BuildAvaloniaApp().ApplicationType == typeof(App), "startup-configures-desktop-app");
 
         check(DesktopEntry.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
             "startup-includes-runtime-loading");
@@ -83,6 +89,14 @@ internal static partial class OfflineWorkflows
                 DesktopEntry.EndStartup();
                 check(Priority() == alternate, "startup-restores-alternate-priority");
             }, TimeSpan.Zero);
+            host.PriorityClass = ProcessPriorityClass.Normal;
+            DesktopEntry.RunWithStartupPriority(() =>
+                check(Priority() == ProcessPriorityClass.Normal, "startup-expired-never-raises-priority"),
+                TimeSpan.FromSeconds(5));
+            DesktopEntry.RunWithStartupPriority(() => { });
+            check(Priority() == ProcessPriorityClass.Normal, "startup-measured-age-cleanup");
+            DesktopEntry.RunWithStartupPriority(() => host.PriorityClass = ProcessPriorityClass.BelowNormal, TimeSpan.Zero);
+            check(Priority() == ProcessPriorityClass.BelowNormal, "startup-preserves-priority-changed-by-caller");
         }
         finally { host.PriorityClass = initial; }
         check(Priority() == original, "startup-test-restores-host-priority");

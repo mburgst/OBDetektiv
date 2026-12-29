@@ -68,9 +68,12 @@ internal static class HistorySchema
         command.CommandText="SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name";
         using var reader=command.ExecuteReader();
         var rows=new List<string>();
-        while(reader.Read())rows.Add(string.Join("\n",reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.IsDBNull(3)?"":reader.GetString(3)));
+        while(reader.Read())rows.Add(DefinitionRow(reader));
         return rows.ToArray();
     }
+
+    internal static string DefinitionRow(SqliteDataReader reader) =>
+        string.Join("\n",reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.IsDBNull(3)?"":reader.GetString(3));
 
     internal static string ReadResource(string file)
     {

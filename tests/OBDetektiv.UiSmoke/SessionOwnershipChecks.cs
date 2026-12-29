@@ -295,6 +295,9 @@ internal static partial class OfflineWorkflows
         view.AcrossProfile = true;
         WaitUntil(() => view.HasFindings, "superseded profile refresh");
         var selected = view.Selected!;
+        check(VisitRecurrencesViewModel.ActiveSelection(selected, null) == null &&
+            VisitRecurrencesViewModel.ActiveSelection(null, null) == null,
+            "a-choice-without-a-current-report-cannot-be-used", view.Status);
         view.Selected = null;
         view.Selected = selected;
         view.Selected = new RecurrenceChoice("unrelated", selected.Finding);

@@ -8,16 +8,21 @@ public sealed record ManeuverValue(double? Mean, int Valid, int Total, int Absen
 
 public sealed record ManeuverMetric(string Id, string Label, string Unit, ManeuverValue? Before, ManeuverValue? After)
 {
-    public double? Difference => (After?.Mean - Before?.Mean) is double delta && double.IsFinite(delta) ? delta : null;
+    internal (ManeuverValue Before, ManeuverValue After, double Delta)? Comparison =>
+        Before?.Mean is double left && After?.Mean is double right && double.IsFinite(right - left)
+            ? (Before, After, right - left) : null;
+
+    public double? Difference => Comparison?.Delta;
     public ManeuverAssessment? Assessment { get; init; }
+    internal FindingLevel? Level => Assessment?.Level;
 }
 
 public sealed record ManeuverMatch(ManeuverSection? Before, ManeuverSection? After, IReadOnlyList<ManeuverMetric> Metrics)
 {
     public bool Paired => Before != null && After != null;
-    public int AbnormalCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.Abnormal);
-    public int NoticeCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.Notice);
-    public int UnassessedCount => Metrics.Count(m => m.Assessment?.Level == FindingLevel.NotAssessable);
+    public int AbnormalCount => Metrics.Count(m => m.Level == FindingLevel.Abnormal);
+    public int NoticeCount => Metrics.Count(m => m.Level == FindingLevel.Notice);
+    public int UnassessedCount => Metrics.Count(m => m.Level == FindingLevel.NotAssessable);
 }
 
 // Retain summaries even for reference sections that have no counterpart until a later capture.

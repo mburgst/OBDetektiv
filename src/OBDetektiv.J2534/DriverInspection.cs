@@ -77,13 +77,16 @@ public static class DriverInspection
     internal static DriverInspectionResult LinkLoaderEvidence(DriverInspectionResult report) =>
         report with { LoaderEvidence = Gd101LoaderReview.Matches(report) ? Gd101LoaderReview.Evidence : null };
 
+    internal static string SandboxNext(DriverInspectionResult report) =>
+        report.ProbeCandidate && report.LoaderEvidence==Gd101LoaderReview.Evidence
+            ? "Registrierte Adapterprobe separat bestätigen. Der Worker prüft die vier Probeziele erneut."
+            : "Diese Dateiprüfung öffnet keinen Adapter. Für die Adapterprobe den registrierten x86-Treiber separat prüfen.";
+
     public static string Summary(DriverInspectionResult report)
     {
         if (report.SandboxObservation is {} observed)
         {
-            string next=report.ProbeCandidate && report.LoaderEvidence==Gd101LoaderReview.Evidence
-                ? "Registrierte Adapterprobe separat bestätigen. Der Worker prüft die vier Probeziele erneut."
-                : "Diese Dateiprüfung öffnet keinen Adapter. Für die Adapterprobe den registrierten x86-Treiber separat prüfen.";
+            string next=SandboxNext(report);
             return $"GD101 V2.3 erkannt · x86 · SHA-256 {report.Sha256}\n"+
                 $"Windows-Sandbox vom {observed.StartedUtc:dd.MM.yyyy} · {observed.ResolvedTargets} von 10 Exporten aufgelöst. DLL geladen und entladen.\n"+
                 "Adapterprobe · "+string.Join(", ",report.ProbeExports!.Entries.Select(e=>e.Name))+"\n"+

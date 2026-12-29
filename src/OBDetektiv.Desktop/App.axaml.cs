@@ -13,13 +13,18 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        AttachMainWindow(ApplicationLifetime);
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    internal static void AttachMainWindow(IApplicationLifetime? lifetime)
+    {
+        if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var window = new MainWindow();
             EndStartupOnInput(window);
             desktop.MainWindow = window;
         }
-        base.OnFrameworkInitializationCompleted();
     }
 
     internal static void EndStartupOnInput(Window window)

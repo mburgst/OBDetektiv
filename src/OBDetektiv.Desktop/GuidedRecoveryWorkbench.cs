@@ -20,7 +20,10 @@ public sealed partial class MainViewModel
         set{if(_guidedSelection==value)return;_guidedSelection=value;Notify();Notify(nameof(GuidedCanStart));}
     }
     public bool GuidedCanStart=>_dossier?.Source=="manual-unverified"&&GuidedSelection is {} selected&&GuidedChoices.Contains(selected)&&DigitalIdle;
-    public bool GuidedCanMerge=>_guidedRun is {} run&&ReferenceEquals(run.Case,_dossier)&&run.Revision==_dossierReview?.EvidenceRevision&&
+    internal static bool MatchesCase(DossierInput original,string revision,DossierInput? current,DossierReview? review) =>
+        ReferenceEquals(original,current) && revision==review?.EvidenceRevision;
+
+    public bool GuidedCanMerge=>_guidedRun is {} run&&MatchesCase(run.Case,run.Revision,_dossier,_dossierReview)&&
         run.Step==_digitalCapture.Step&&DigitalIdle&&_digitalReview.PhaseSamples.Count==3;
     public bool RecoveryEnabled{get=>_recoveryEnabled;set{if(_recoveryEnabled==value)return;_recoveryEnabled=value;Notify();if(value)Checkpoint();else RecoveryStatus="Aus · vorhandene private Sicherungen bleiben erhalten.";}}
     public string RecoveryStatus{get=>_recoveryStatus;private set{_recoveryStatus=value;Notify();}}
@@ -49,14 +52,15 @@ public sealed partial class MainViewModel
             }catch(Exception ex){DigitalStatus="Übernahme nicht möglich: "+ex.Message;}
         });
     }
-    private void RefreshGuidedRecovery()
+    internal void RefreshGuidedRecovery()
     {
         // Manual acquisition is only offered for manual cases; imported/simulated data never authorize live reads.
         _guidedPlan=_dossier?.Topic=="cruise"?GuidedSignalPlan.Review(_dossier):null;
         GuidedChoices=_guidedPlan?.Source=="manual-unverified"
             ? _guidedPlan.Steps.Where(s=>s.State is "missing" or "partial" or "reported-unsupported").ToArray() : [];
         Notify(nameof(GuidedChoices));
-        GuidedSelection=GuidedChoices.FirstOrDefault(s=>s.Step==_guidedPlan?.Next);
+        var next = _guidedPlan?.Next;
+        GuidedSelection=GuidedChoices.FirstOrDefault(s=>s.Step==next);
         Notify(nameof(GuidedPlanText));Notify(nameof(GuidedCanStart));Notify(nameof(GuidedCanMerge));
         if(RecoveryEnabled)Checkpoint();
     }

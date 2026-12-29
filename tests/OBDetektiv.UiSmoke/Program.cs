@@ -110,7 +110,12 @@ try
         OfflineWorkflows.StartupInput((ok, name) => Check(ok, name));
         OfflineWorkflows.EarlyNavigation((ok, name) => Check(ok, name));
         OfflineWorkflows.UnreadableHistory(dataRoot, Check);
-        var window = new MainWindow { Width = 1366, Height = 900 };
+        var desktop = new Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime();
+        App.AttachMainWindow(desktop);
+        Check(desktop.MainWindow is MainWindow, "desktop-lifetime-gets-main-window");
+        var window = (MainWindow)desktop.MainWindow!;
+        window.Width = 1366;
+        window.Height = 900;
         window.Show();
         Pump();
         var vm = (MainViewModel)window.DataContext!;
@@ -122,6 +127,9 @@ try
         var pages = tabs.Items.OfType<TabItem>().Select(t => t.Content).OfType<DeferredPage>().ToArray();
         Check(pages.Length == MainViewModel.PageCount - 1 && pages.All(p => p.Child is null), "startup-only-overview");
         Check(pages.All(p => p.Section("JumpLive")==null && p.Child==null), "section-lookup-keeps-unbuilt-pages-lazy");
+        window.RevealGraModules();
+        Pump();
+        Check(pages.All(p => p.Child is null), "deferred-module-reveal-before-page-load-is-harmless");
         var panels = window.GetLogicalDescendants().OfType<DeferredPage>().Except(pages.Append(details)).ToArray();
         Check(panels.Length == 2 && panels.All(p => p.Child is null), "startup-skips-hidden-search-and-recovery");
         vm.ToggleLauncherCommand.Execute(null); Pump();

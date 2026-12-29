@@ -101,7 +101,7 @@ public sealed partial class MainViewModel
     {
         ShowGraCommand=new ActionCommand(_=>
         {
-            if(_gra is not { Tracks.Length:>0 } review)return;
+            if(_gra is not { } review || review.Tracks.Length==0)return;
             ShowSingle(review,"Einzelaufnahme aus UDS · "+(review.CapturedUtc??"Zeit unbekannt"),GraEcus,_graInput);
             Page=8;
         });

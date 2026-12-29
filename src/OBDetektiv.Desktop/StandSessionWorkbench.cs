@@ -176,9 +176,11 @@ public sealed partial class MainViewModel
             nameof(LogContext),nameof(LogOverview),nameof(LogSummary),nameof(LogFindings)})Notify(name);
     }
 
-    public StandSession ConfirmedLog()
+    public StandSession ConfirmedLog() => RequireConfirmedLog(LogConfirmed,LogDraft,HistoryVehicle?.Id);
+
+    internal static StandSession RequireConfirmedLog(bool confirmed, StandSession? draft, string? profileId)
     {
-        if(!LogConfirmed || LogDraft is not {} draft || draft.VehicleProfileId!=HistoryVehicle?.Id)
+        if(!confirmed || draft==null || draft.VehicleProfileId!=profileId)
             throw new InvalidOperationException("Vorschau und Profilzuordnung bitte bestätigen.");
         return draft;
     }

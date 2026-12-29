@@ -16,7 +16,7 @@ internal static partial class OfflineWorkflows
             Labs, LocalRecords, Guided, CaseReferences, SelectionChanges, VisitBoundaries, ComparisonLimits, EditorBounds, SignalPhaseEdges, ShellOptions, ArchiveReferences, SignalPresentation, DisplayBoundaries, GarageFiles, ModulePresentations,
             SimulationSelections, InventoryAndGra, IdleCommands, DiagnosticInputs, TriggerWindows, VisitOverview, MonitorProfiles,
             SessionOwnership, CompletedDossier, RecoveryReadFailure, PendingCapture, IncompleteEvidence, OfflinePresentationEdges, OfflineVisitEdges,
-            MissingReports
+            MissingReports, OfflineGuardCases
         })
         {
             var directory = Directory.CreateDirectory(Path.Combine(root, test.Method.Name)).FullName;

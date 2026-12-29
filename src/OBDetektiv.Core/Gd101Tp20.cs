@@ -109,11 +109,11 @@ public static class Gd101Tp20
 
         internal void Begin(int dest)
         {
-            var request = Next("tx",0x200);
+            ReadOnlySpan<byte> request = Next("tx",0x200);
             if (request is not [_,0xC0,0,0x10,_,<=7,1] || request[0] != dest)
                 throw new Stop("invalid-setup","Ziel, Anwendung oder Kanalwunsch unpassend.");
             setup = 0x200 + dest;
-            var answer = Next("rx",setup.Value);
+            ReadOnlySpan<byte> answer = Next("rx",setup.Value);
             if (answer is [0,>=0xD6 and <=0xD8,..])
                 throw new Stop("setup-rejected",$"Kanalaufbau abgelehnt · {answer[1]:X2}.");
             if (answer is not [0,0xD0,_,<=7,_,<=7,1] || request[4]!=answer[2] || request[5]!=answer[3])
@@ -143,7 +143,7 @@ public static class Gd101Tp20
         internal KwpEvidence ReadIdentity(byte option)
         {
             int send=tx!.Value, receive=rx!.Value;
-            var req=Next("tx",send);
+            ReadOnlySpan<byte> req=Next("tx",send);
             if (req is not [_,0,2,0x1A,_] || req[0]!=(0x10|nextTx) || req[4]!=option)
                 throw new Stop("wrong-command","Unerwartete Identitätsanfrage oder unpassende Sequenz.");
             nextTx=(nextTx+1)&15;
@@ -153,7 +153,7 @@ public static class Gd101Tp20
 
         internal void Close()
         {
-            if (Next("tx",tx!.Value) is not [0xA8] || Next("rx",rx!.Value) is not [0xA8])
+            if (Next("tx",tx!.Value).AsSpan() is not [0xA8] || Next("rx",rx!.Value).AsSpan() is not [0xA8])
                 throw new Stop("disconnect-failed","Kanalabschluss nicht bestätigt.");
             disconnected = true;
         }
@@ -186,7 +186,7 @@ public static class Gd101Tp20
         }
 
         private readonly record struct Timing(int Block, int T1, int T3);
-        private static Timing Parameters(byte[] b, byte op)
+        private static Timing Parameters(ReadOnlySpan<byte> b, byte op)
         {
             static int Us(int n) => (n & 63) * ((n >> 6) switch { 0=>100, 1=>1000, 2=>10000, _=>100000 });
             if (b is not [_,>=1 and <=15,_,0xFF,_,0xFF] || b[0]!=op || Us(b[2]) <= 4*Us(b[4]))

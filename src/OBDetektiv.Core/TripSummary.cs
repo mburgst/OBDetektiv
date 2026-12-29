@@ -96,6 +96,7 @@ public static class TripSummary
         var warm = warmFrom < 0 ? [] : frames.Skip(warmFrom).Select(f => V(f, "coolant")).OfType<double>().ToArray();
         var coolant = frames.Select(f => V(f, "coolant")).OfType<double>().ToArray();
         var speeds = frames.Select(f => V(f, "speed")).OfType<double>().ToArray();
+        var rest = idleFuel.Result;
         return new(km, total / 60, moving / 60, idle / 60, movingKm / (moving / 3600), speeds.Max(),
             city / moving, rural / moving, motorway / moving, fuelOk ? fuel.Litres : null, fuelOk ? fuel.PerHundred : null,
             warm.Length > 0 ? warm.Min() : null, coolant.Length > 0 ? coolant.Max() : null, gaps)
@@ -103,7 +104,7 @@ public static class TripSummary
             Total = fuel,
             Driving = driveFuel.Result,
             Estimate = estimate.Result,
-            IdleLitresPerHour = idleFuel.Result is { Intervals: >= 2 } rest ? rest.Litres * 3600 / rest.Seconds : null
+            IdleLitresPerHour = rest.Intervals >= 2 ? rest.Litres * 3600 / rest.Seconds : null
         };
     }
 

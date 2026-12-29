@@ -54,9 +54,14 @@ public sealed record ElmEvidence(string Source,string State,string? Identity,dec
         return time;
     }
 
+    internal static void RequireSize(int bytes)
+    {
+        if(bytes>MaxBytes)throw new InvalidDataException("ELM-Befund zu groß.");
+    }
+
     private static ElmReading Decode(ReadOnlySpan<byte> bytes)
     {
-        if(bytes.Length>MaxBytes)throw new InvalidDataException("ELM-Befund zu groß.");
+        RequireSize(bytes.Length);
         if(bytes.StartsWith(Encoding.UTF8.Preamble))bytes=bytes[3..];
         Archive file;
         try{file=JsonSerializer.Deserialize<Archive>(bytes,Options)??throw new InvalidDataException("Leerer ELM-Befund.");}
@@ -87,7 +92,7 @@ public sealed record ElmEvidence(string Source,string State,string? Identity,dec
     {
         Validate(reading);
         var text=ReportJson.Serialize(reading);
-        if(Encoding.UTF8.GetByteCount(text)>MaxBytes)throw new InvalidDataException("ELM-Befund zu groß.");
+        RequireSize(Encoding.UTF8.GetByteCount(text));
         DiagnosticDossier.SaveNewText(OfflineEvidenceFiles.JsonPath(path),text);
     }
 

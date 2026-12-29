@@ -133,24 +133,29 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         }
     }
 
+    internal static (RecurrenceChoice Choice, ManeuverRecurrence Report)? ActiveSelection(
+        RecurrenceChoice? choice, ManeuverRecurrence? report) =>
+        choice != null && report != null ? (choice, report) : null;
+
     private void NavigateCountercheck(VisitCheckGuide guide, ManeuverCountercheck? check)
     {
-        if (!IsGuided || SavingCheck || guide != Guide || Selected == null || _report == null) return;
-        Guide = new(_report, Selected.Number, SubmitGuide, NavigateCountercheck, check, _settings);
+        if (!IsGuided || SavingCheck || guide != Guide || ActiveSelection(Selected, _report) is not { } active) return;
+        Guide = new(active.Report, active.Choice.Number, SubmitGuide, NavigateCountercheck, check, _settings);
         CheckMessage = "";
         Notify(nameof(Guide));
     }
 
     private void SubmitGuide(VisitCheckGuide guide)
     {
-        if (IsGuided && guide == Guide && guide.CanSubmit && guide.Current is { } cause && guide.SelectedAnswer is { } answer)
-            _ = SaveCheckAsync(cause, answer.Outcome, guide.Note, guide.ControlRecording);
+        if (IsGuided && guide == Guide && guide.Submission is { } submission)
+            _ = SaveCheckAsync(submission.Cause, submission.Answer.Outcome, guide.Note, guide.ControlRecording);
     }
 
     private async Task SaveCheckAsync(ManeuverHypothesis cause, CheckOutcome? outcome, string note,
         TelemetryRecording? control = null)
     {
-        if (SavingCheck || Selected is not { } choice || _report?.ReviewId is not { } reviewId) return;
+        if (SavingCheck || ActiveSelection(Selected, _report) is not { } active || active.Report.ReviewId is not { } reviewId) return;
+        var choice = active.Choice;
         try
         {
             bool profile = AcrossProfile;
@@ -273,7 +278,8 @@ public sealed class VisitRecurrencesViewModel : INotifyPropertyChanged
         Guide = choice == null ? null : new VisitCheckGuide(_report!, choice.Number, SubmitGuide, NavigateCountercheck, settings: _settings);
         Notify(nameof(Guide));
         Notify(nameof(GuideLabel));
-        Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == Recommendation?.CauseId)).ToArray() ?? [];
+        var recommended = Recommendation?.CauseId;
+        Causes = choice?.Finding.Hypotheses.Select(h => new HypothesisChoice(h, h.Id == recommended)).ToArray() ?? [];
         Notify(nameof(Recommendation));
         Notify(nameof(CanSelectRecommendation));
         Notify(nameof(Causes));

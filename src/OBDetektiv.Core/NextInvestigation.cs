@@ -59,7 +59,7 @@ public sealed record NextInvestigation(string Source, string Revision, string Qu
             return new(pair.Source, revision, "Versorgung ungeklärt", pair.NextCheck, [], null, []);
 
         var first = pair.Rows.FirstOrDefault(r => r.ComparisonState is "blocked" or "incomplete") ??
-            pair.Rows.FirstOrDefault(r => r.State == "changed" || r.A?.State != "expected") ??
+            pair.Rows.FirstOrDefault(r => r.State == "changed" || !r.ExpectedInFirstCycle) ??
             pair.Rows.FirstOrDefault(r => r.Step == "set") ?? pair.Rows.First();
         var step = first.Step;
         var pedal = DigitalSignals.Pedal(step);
@@ -117,8 +117,9 @@ public sealed record NextInvestigation(string Source, string Revision, string Qu
                     "ein durchgängiger Ausfall passt nicht zum funktionierenden Zyklus",
                     "Bleibt die Differenz bei belegter Zuordnung bestehen, Freigabe und Sperrgrund getrennt prüfen."));
         }
-        var observed = string.Join(" ", pair.Plan.Contrasts.Where(c => rows.Any(r => r?.Step == c.Step && r.Module == c.Module)).Select(c => c.Finding));
-        bool same = rows.All(r => r?.State == "same");
+        // Missing and blocked rows returned with the other gaps above.
+        var observed = string.Join(" ", pair.Plan.Contrasts.Where(c => rows.Any(r => r!.Step == c.Step && r.Module == c.Module)).Select(c => c.Finding));
+        bool same = rows.All(r => r!.State == "same");
         return Result(pair.NextCheck,
             new("Signalfolge oder Zuordnung", observed.Length > 0 ? observed : "kein belegter Unterschied",
                 same ? "die Phasen stimmen überein" : "eine Abweichung kann auch durch die Bedienung entstehen",

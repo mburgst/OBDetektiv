@@ -9,10 +9,13 @@ public sealed partial class HistoryStore
     private static string ControlContext(VisitIndex anchor, ManeuverRecurrence report) =>
         Digest(new { anchor.Vehicle, anchor.Origin, report.Source, report.RecordedVehicle });
 
+    internal static ProfileMeasurements? ControlTarget(string? profileId, ManeuverRecurrence report) =>
+        profileId == null ? null : report.Findings.FirstOrDefault()?.Measurements;
+
     private static void ReadControls(SqliteTransaction transaction, VisitIndex anchor, ManeuverRecurrence report)
     {
         var connection = transaction.Connection!;
-        if (anchor.ProfileId == null || report.Findings[0].Measurements is not { } measurements ||
+        if (ControlTarget(anchor.ProfileId, report) is not { } measurements ||
             HistorySchema.Version(connection, transaction) < HistorySchema.WithMeasurementControls) return;
 
         using var query = Command(connection, """

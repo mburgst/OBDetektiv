@@ -8,14 +8,25 @@ public sealed record ObservationCoverage(string Source, string Question, int Eli
         (LargestGapSeconds is { } gap ? $"größte Lücke {gap:0.###} s" : "größte Lücke unbekannt") +
         (Missing.Length > 0 ? " · " + string.Join(", ", Missing) : "");
 
-    internal static double? Value(TelemetryFrame frame, string key) => frame.Values.FirstOrDefault(v => v.Id == key)?.Value;
+    internal static Measurement? Find(TelemetryFrame frame, string key)
+    {
+        for (int i = 0; i < frame.Values.Count; i++)
+            if (frame.Values[i].Id == key) return frame.Values[i];
+        return null;
+    }
+
+    // Only use this for mandatory columns after validation. The reading itself may be missing.
+    internal static Measurement RequireColumn(TelemetryFrame frame, string key) =>
+        Find(frame, key) ?? throw new InvalidDataException("Messgröße fehlt im validierten Rahmen.");
+
+    internal static double? Value(TelemetryFrame frame, string key) => Find(frame, key)?.Value;
     internal static bool HighLoad(TelemetryFrame f) => Value(f, "load") >= 80 && Value(f, "rpm") >= 1800 && Value(f, "speed") > 0;
 
     // Legacy files only document frame membership. Never synthesize a PID response time.
     internal static (double Map, double Baro, DateTimeOffset? Time)? PairedPressures(TelemetryFrame frame)
     {
-        var map = frame.Values.FirstOrDefault(v => v.Id == "map");
-        var baro = frame.Values.FirstOrDefault(v => v.Id == "baro");
+        var map = Find(frame, "map");
+        var baro = Find(frame, "baro");
         if (map?.Value is double pressure && baro?.Value is double reference && map.ReceivedUtc == baro.ReceivedUtc)
             return (pressure, reference, map.ReceivedUtc);
         return null;
@@ -41,16 +52,16 @@ public sealed record ObservationCoverage(string Source, string Question, int Eli
         {
             foreach (var key in required)
             {
-                var value = f.Values.FirstOrDefault(v => v.Id == key);
+                var value = Find(f, key);
                 if (value?.Value != null) continue;
                 string reason = key + " · " + (value?.Quality ?? "fehlt");
                 missing[reason] = missing.GetValueOrDefault(reason) + 1;
             }
             if (driving ? !HighLoad(f) : Value(f, "rpm") != 0 || Value(f, "speed") != 0) continue;
             eligible++;
-            var map = f.Values.FirstOrDefault(v => v.Id == "map");
-            var baro = f.Values.FirstOrDefault(v => v.Id == "baro");
-            if (map?.Value == null || baro?.Value == null) continue;
+            var map = RequireColumn(f, "map");
+            var baro = Find(f, "baro");
+            if (map.Value == null || baro?.Value == null) continue;
             if (map.ReceivedUtc == null || baro.ReceivedUtc == null) unknown++;
             if (map.ReceivedUtc != baro.ReceivedUtc)
             {

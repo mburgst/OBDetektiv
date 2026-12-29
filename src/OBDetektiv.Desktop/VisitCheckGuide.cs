@@ -267,12 +267,17 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         }
     } = "";
 
+    internal static string? AppendNote(string note, string? observation)
+    {
+        if (observation == null) return null;
+        string combined = string.IsNullOrWhiteSpace(note) ? observation
+            : note.Contains(observation, StringComparison.Ordinal) ? note : $"{note} · {observation}";
+        return combined.Length <= ManeuverCheckResult.MaxNoteLength ? combined : null;
+    }
+
     private bool ApplyObservation(ManeuverCaptureReview review)
     {
-        if (review.Note is not { } observation) return false;
-        string combined = string.IsNullOrWhiteSpace(Note) ? observation
-            : Note.Contains(observation, StringComparison.Ordinal) ? Note : $"{Note} · {observation}";
-        if (combined.Length > ManeuverCheckResult.MaxNoteLength) return false;
+        if (AppendNote(Note, review.Note) is not { } combined) return false;
         ClearPrefill();
         _accepted = review;
         Note = combined;
@@ -329,5 +334,8 @@ public sealed class VisitCheckGuide : INotifyPropertyChanged
         }
     }
 
-    public bool CanSubmit => HasStep && Capture?.Active != true && SelectedAnswer != null;
+    internal (ManeuverHypothesis Cause, Answer Answer)? Submission =>
+        Current is { } cause && Capture?.Active != true && SelectedAnswer is { } answer ? (cause, answer) : null;
+
+    public bool CanSubmit => Submission.HasValue;
 }

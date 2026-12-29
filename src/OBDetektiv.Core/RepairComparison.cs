@@ -33,9 +33,8 @@ public static class RepairComparison
             // Insufficient opportunity takes precedence over a seemingly improved count.
             string finding=!x.SufficientOpportunity||!y.SufficientOpportunity?"insufficient-observation":
                 x.UnknownFrames>0||y.UnknownFrames>0||x.LargeGaps>0||y.LargeGaps>0?"incomplete-data":
-                x.EventCount>0&&y.EventCount==0?"not-observed-later":
-                x.EventCount==0&&y.EventCount>0?"observed-later":
-                x.EventCount>0&&y.EventCount>0?"observed-in-both":"not-observed-in-either";
+                x.EventCount>0 ? (y.EventCount>0 ? "observed-in-both" : "not-observed-later") :
+                y.EventCount>0 ? "observed-later" : "not-observed-in-either";
             var conditions = OperatingConditions.ForEvents(before, after, rule, a.Events);
             if (finding == "not-observed-later" && conditions.Any(c => c.State != "covered"))
                 finding = "insufficient-conditions";

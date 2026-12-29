@@ -102,10 +102,13 @@ public sealed partial class MainViewModel
 
     public bool CanConfirmStationary => HardwareIdle && !SupplyStopped && ProbeAccepted && _lastFaultReport == null;
     public bool CanQueryRoute => CanConfirmStationary && ConfirmStationary && _routeDriverId == null;
+    internal static bool MatchesProbe(ProbeDriverBinding? binding, string? driverId) =>
+        binding != null && binding.DriverId == driverId;
+
     public bool CanQuerySnapshot => CanConfirmStationary && ConfirmStationary &&
-        _routeDriverId == _probedBinding?.DriverId && _snapshotDriverId == null;
+        MatchesProbe(_probedBinding,_routeDriverId) && _snapshotDriverId == null;
     public bool CanQueryFaults => CanConfirmStationary && ConfirmStationary &&
-        _routeDriverId == _probedBinding?.DriverId && _snapshotDriverId == _probedBinding?.DriverId;
+        MatchesProbe(_probedBinding,_routeDriverId) && MatchesProbe(_probedBinding,_snapshotDriverId);
 
     private string NextEcuAction => _routeDriverId == null ? "PID 00 · Verbindungstest" :
         _snapshotDriverId == null ? "Mode 01 · Momentaufnahme" : "Mode 03 · Standard-DTCs";
@@ -113,16 +116,19 @@ public sealed partial class MainViewModel
         ? $"Fahrzeug steht, Motor aus, Zündung an, Versorgung stabil. Ich erlaube einmal {NextEcuAction}."
         : "Keine Abfrage zur Bestätigung bereit.";
 
+    internal static string StopHint(string? detail, int? probe) => probe is { } stop
+        ? $"Stopp bei Probe {stop}. " + (detail == null ? "" : detail + " ") +
+            "Ursache klären, Messreihe sichern und vor einer neuen Prüfung bewusst zurücksetzen."
+        : (detail ?? "Fehlerspeicherabfrage angehalten.") + " Ursache klären und Vorbereitung zurücksetzen.";
+
     public string StandHint
     {
         get
         {
             if (HardwareLocked) return "Stopp · Freigabe des Adapters ungeklärt. Adapter prüfen und Anwendung neu starten.";
             if (HardwareBusy) return "Prüfung läuft · Auf Abschluss warten. Keine automatische Wiederholung.";
-            if (_elmFaultStopped) return (_standStop??"Fehlerspeicherabfrage angehalten.")+" Ursache klären und Vorbereitung zurücksetzen.";
-            if (CurrentSupply?.FirstStop is {} stop)
-                return $"Stopp bei Probe {stop}. "+(_standStop==null?"":_standStop+" ")+
-                    "Ursache klären, Messreihe sichern und vor einer neuen Prüfung bewusst zurücksetzen.";
+            if (_elmFaultStopped) return StopHint(_standStop,null);
+            if (CurrentSupply?.FirstStop is {} stop) return StopHint(_standStop,stop);
             if (_standStop != null) return _standStop;
             if (ElmMode) return ElmFaultMode
                 ? "ELM327 · Gespeicherte abgasbezogene Standardcodes von 7E8. Kein Audi-Komplettscan. Es wird nichts gelöscht."

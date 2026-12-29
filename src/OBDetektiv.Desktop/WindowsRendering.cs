@@ -18,9 +18,16 @@ internal static class WindowsRendering
     internal static bool IsMemoryConstrained()
     {
         var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
-        ulong? available = GlobalMemoryStatusEx(ref status) ? status.AvailablePhysical : null;
-        ulong? limit = GetProcessWorkingSetSizeEx(GetCurrentProcess(), out _, out var max, out var flags)
-            && (flags & HardMaximum) != 0 ? max : null;
+        bool hasStatus = GlobalMemoryStatusEx(ref status);
+        bool hasLimits = GetProcessWorkingSetSizeEx(GetCurrentProcess(), out _, out var max, out var flags);
+        return CheckLimits(hasStatus, status.AvailablePhysical, hasLimits, max, flags);
+    }
+
+    // Ignore out parameters if Windows did not return a valid result.
+    internal static bool CheckLimits(bool hasStatus, ulong physical, bool hasLimits, nuint maximum, uint flags)
+    {
+        ulong? available = hasStatus ? physical : null;
+        ulong? limit = hasLimits && (flags & HardMaximum) != 0 ? maximum : null;
         return PreferSoftware(available, limit);
     }
 

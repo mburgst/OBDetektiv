@@ -64,6 +64,9 @@ public static class DtcGuide
             .ToArray();
     }
 
-    public static string CheckText(string code) =>
-        For(code) is { Checks.Count: > 0 } e ? "Passende Prüfung in OBDetektiv: " + string.Join("; ", e.Checks.Select(c => c.Title)) + "." : "";
+    public static string CheckText(string code)
+    {
+        var checks = For(code).Checks;
+        return checks.Count == 0 ? "" : "Passende Prüfung in OBDetektiv: " + string.Join("; ", checks.Select(c => c.Title)) + ".";
+    }
 }

@@ -28,6 +28,15 @@ public static class TimeSeriesDiagnostics
         return new("autodiag.time-series.v1",recording.Source,recording.Frames.Count,maxGapSeconds,minimumConstantSeconds,tracks,
             "Deskriptive Offline-Auswertung. Konstante Stichproben sind kein Nachweis eines eingefrorenen Sensors; Quantisierung und normale Betriebszustände sind möglich. Sprünge und Raten gelten nur zwischen benachbarten gültigen Rahmen mit positivem Zeitabstand innerhalb der Gap-Grenze. Keine Interpolation, keine Kausalität, keine OEM-Grenzwerte. Zeitabstände können sequenzielle Abfragen enthalten.");
     }
+    internal static bool ComparableInterval(double seconds, double maxGap) => seconds > 0 && seconds <= maxGap;
+
+    internal static SeriesJump? LargestJump(SeriesJump? largest, int index, double delta, double seconds)
+    {
+        double rate = delta / seconds;
+        if (!double.IsFinite(rate) || largest != null && Math.Abs(delta) <= Math.Abs(largest.Delta)) return largest;
+        return new(index - 1, index, delta, seconds, rate);
+    }
+
     private static TimeSeriesTrack Analyze(IReadOnlyList<TelemetryFrame> frames,string id,double maxGap,double minSpan)
     {
         int available=0,duplicates=0,gaps=0,pairs=0,runCount=0,first=-1,last=-1;
@@ -43,14 +52,16 @@ public static class TimeSeriesDiagnostics
         }
         for(int i=0;i<frames.Count;i++)
         {
-            double? current=null;
-            foreach(var value in frames[i].Values)if(value.Id==id){current=value.Value;break;}
+            double? current=ObservationCoverage.RequireColumn(frames[i],id).Value;
             if(current.HasValue)available++;
             double dt=i==0?0:(frames[i].CapturedAt-frames[i-1].CapturedAt).TotalSeconds;
             if(i>0){if(dt==0)duplicates++;else if(dt>maxGap)gaps++;}
-            bool comparable=i>0&&dt>0&&dt<=maxGap&&previous.HasValue&&current.HasValue;
-            if(comparable){pairs++;double delta=current!.Value-previous!.Value;
-                if(double.IsFinite(delta/dt)&&(largest is null||Math.Abs(delta)>Math.Abs(largest.Delta)))largest=new(i-1,i,delta,dt,delta/dt);}
+            bool comparable=i>0&&ComparableInterval(dt,maxGap)&&previous.HasValue&&current.HasValue;
+            if(comparable)
+            {
+                pairs++;
+                largest=LargestJump(largest,i,current!.Value-previous!.Value,dt);
+            }
             // Duplicate timestamps, missing samples and long gaps terminate continuity.
             if(current is not double v){CloseRun();}
             else if(comparable&&first>=0&&v==runValue){last=i;}

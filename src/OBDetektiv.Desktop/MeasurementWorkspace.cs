@@ -63,7 +63,8 @@ public sealed partial class MainViewModel
     }
     public SavedMeasurementWorkspace ExportWorkspace()
     {
-        var review=ExportMeasurement();var recording=_measurementSnapshot??throw new InvalidOperationException("Keine Aufzeichnung.");
+        var recording=_measurementSnapshot??throw new InvalidOperationException("Keine Aufzeichnung.");
+        var review=ExportMeasurement();
         return new("autodiag.measurement-workspace.v1",recording,review.Tracks.Select(t=>t.Id).ToArray(),new[]{1,2,5,10}[_measurementZoom],_measurementPan,_measurementA,_measurementB,review.Tracks[0].ManualReference,_measurementMarkers.ToArray());
     }
     public void ImportWorkspace(SavedMeasurementWorkspace w)

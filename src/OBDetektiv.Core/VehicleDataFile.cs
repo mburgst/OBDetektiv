@@ -66,7 +66,8 @@ public static class VehicleDataFile
         var list = new List<LiveFinding>();
         if (before.Source != after.Source)
             return [new("Herkunft", FindingLevel.NotAssessable, "Die Quellen unterscheiden sich.", "Kein Vergleich von Simulation und Fahrzeugmessung.", "Zusammengehörige Lesungen wählen.")];
-        if (before.Source == ElmVehicleData.Source && (before.CapturedUtc == null || after.CapturedUtc == null || before.CapturedUtc >= after.CapturedUtc))
+        if (before.Source == ElmVehicleData.Source &&
+            (before.CapturedUtc is not { } first || after.CapturedUtc is not { } second || first >= second))
             return [new("Reihenfolge", FindingLevel.NotAssessable, "Zeitliche Reihenfolge offen oder vertauscht.", "Keine Aussage zur Änderung.", "Messzeiten prüfen.")];
         if (!before.CalibrationIds.SequenceEqual(after.CalibrationIds) || !before.Cvns.SequenceEqual(after.Cvns))
             list.Add(new("Software", FindingLevel.Notice, $"Vorher {string.Join(", ", before.CalibrationIds)} / {string.Join(", ", before.Cvns)}, nachher {string.Join(", ", after.CalibrationIds)} / {string.Join(", ", after.Cvns)}.",

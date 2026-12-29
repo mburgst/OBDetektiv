@@ -18,6 +18,14 @@ public static class ProbeWorker
 {
     private const int OutputLimit=2*1024*1024, ErrorLimit=64*1024;
 
+    internal static Process RequireStarted(Process? child) =>
+        child ?? throw new InvalidOperationException("Worker konnte nicht gestartet werden.");
+
+    internal static void ConfirmExit(bool exited)
+    {
+        if(!exited)throw new IOException("Worker läuft weiterhin.");
+    }
+
     internal static OperationCategory Category(string[] values) =>
         values.Any(x => x is "driver-check") ? OperationCategory.DriverInspection :
         values.Any(x => x is "probe" or "_probe-worker" or "_elm-worker") ? OperationCategory.AdapterProbe :
@@ -64,7 +72,7 @@ public static class ProbeWorker
             if(runId is not null)start.Environment[WorkerStageJournal.RunVariable]=runId;
             using var c=CancellationTokenSource.CreateLinkedTokenSource(cancel);c.CancelAfter(timeout);
             Journal(StageState.Enter);
-            using var p=Process.Start(start)??throw new InvalidOperationException("Worker konnte nicht gestartet werden.");
+            using var p=RequireStarted(Process.Start(start));
             var output=DrainAsync(p.StandardOutput,OutputLimit,c.Token);var error=DrainAsync(p.StandardError,ErrorLimit,c.Token);
             var drains=Task.WhenAll(output,error);
             try{
@@ -83,7 +91,7 @@ public static class ProbeWorker
                     if(!p.HasExited){try{p.Kill(entireProcessTree:true);}catch(InvalidOperationException) when(p.HasExited){}}
                     using var cleanup=new CancellationTokenSource(TimeSpan.FromSeconds(5));
                     await p.WaitForExitAsync(cleanup.Token);
-                    if(!p.HasExited)throw new IOException("Worker läuft weiterhin.");
+                    ConfirmExit(p.HasExited);
                 }catch(Exception stop){outcome=OperationOutcome.Failed;throw new WorkerTerminationException("Worker-Ende nicht bestätigt. Keine weiteren Hardwarezugriffe; Adapter prüfen und Anwendung neu starten."+RunSuffix(),new AggregateException(ex,stop));}
                 finally{_ = drains.ContinueWith(t=>{_ = t.Exception;},CancellationToken.None,TaskContinuationOptions.OnlyOnFaulted|TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);}
                 if(ex is OperationCanceledException){
