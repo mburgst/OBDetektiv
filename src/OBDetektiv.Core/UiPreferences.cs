@@ -21,14 +21,14 @@ public sealed record UiPreferences(
 
 public sealed record PreferenceLoad(UiPreferences Value, string Status);
 
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true,
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNameCaseInsensitive = false)]
+[JsonSerializable(typeof(UiPreferences))]
+internal partial class UiPreferencesJson : JsonSerializerContext;
+
 public static class UiPreferenceStore
 {
     public const int MaxBytes = 8192;
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        PropertyNameCaseInsensitive = false
-    };
     public static string DefaultPath => AppPaths.Combine("ui.user.json");
     public static void Validate(UiPreferences value)
     {
@@ -42,7 +42,8 @@ public static class UiPreferenceStore
         if (json.Length > MaxBytes) throw new InvalidDataException("UI preferences exceed size limit.");
         try
         {
-            var value = JsonSerializer.Deserialize<UiPreferences>(json, Options) ?? throw new InvalidDataException("Empty UI preferences.");
+            var value = JsonSerializer.Deserialize(json, UiPreferencesJson.Default.UiPreferences)
+                ?? throw new InvalidDataException("Empty UI preferences.");
             Validate(value);
             return value;
         }
@@ -73,7 +74,7 @@ public static class UiPreferenceStore
         {
             using (var stream = new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {
-                JsonSerializer.Serialize(stream,value,Options);
+                JsonSerializer.Serialize(stream, value, UiPreferencesJson.Default.UiPreferences);
                 stream.Flush(flushToDisk:true);
             }
             File.Move(temporary,path,overwrite:true);

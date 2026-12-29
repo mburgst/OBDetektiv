@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Kaltstart in der Windows-Sandbox** · Mit dem [2-GiB-Test](DEVELOPMENT-CHECKS.md#cold-start-in-windows-sandbox) den ersten Start in mehreren frischen Gästen prüfen. Die Zielzeit von weniger als fünf Sekunden bei mindestens 99,5 % gemessener CPU-Last ist noch offen. Prozessstart, Fensteraufbau und Erkennung der acht Reiter getrennt auswerten. Den Einfluss der Host-Auslastung durch Vergleichsläufe auf einem ansonsten freien Rechner bestimmen.
+- **Kaltstart in der Windows-Sandbox** · Das Ziel von weniger als fünf Sekunden bei mindestens 99,5 % gemessener CPU-Last ist weiterhin offen. Beim [2-GiB-Test](DEVELOPMENT-CHECKS.md#cold-start-in-windows-sandbox) den Prozessstart, die Initialisierung von Avalonia und die Erkennung der acht Reiter auf einem ansonsten freien Host getrennt messen. Vor einer Umstellung auf Native AOT die offenen Warnungen zu dynamischem Code, JSON und dem Start der separaten Worker klären. Gespeicherte Einstellungen und vorhandene Diagnosetermine beim Test einbeziehen.
 
 - **Offene Verzweigungen** · Die 77 offenen Zweige der Windows-Messung zu `6ba8c76` wurden auch nach der separaten Startänderung in `b88c479` erneut geprüft. Bei Änderungen der Exporttabellen, der Lesefolge oder der Darstellungslogik die betroffenen Schutzabfragen erneut mit synthetischen Eingaben prüfen. Das Laden des installierten Treibers und die Adapterfreigabe nach einem Abbruch bleiben gesonderte Hardwareprüfungen. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt die gemeinsame Messung einschließlich CLI. Der [Entwicklungsstand](CODEX-STATUS.md) trennt Offline-Ergebnisse von ausstehenden Geräteprüfungen.
 

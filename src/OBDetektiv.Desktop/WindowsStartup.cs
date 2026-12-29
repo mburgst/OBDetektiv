@@ -3,8 +3,44 @@ using System.Runtime.Versioning;
 
 namespace OBDetektiv.Desktop;
 
-internal static class WindowsRendering
+internal static class WindowsStartup
 {
+    private const uint Normal = 0x20;
+    private const uint AboveNormal = 0x8000;
+    private static int _raised;
+
+    // Read the process creation time directly in UTC. Avoid loading Process and
+    // converting a local start time through the time zone database before the UI.
+    internal static Timer? BeginBoost(TimeSpan? processAge)
+    {
+        var self = GetCurrentProcess();
+        if (GetPriorityClass(self) != Normal) return null;
+        if (processAge is null)
+        {
+            if (!GetProcessTimes(self, out var created, out _, out _, out _)) return null;
+            processAge = TimeSpan.FromTicks(DateTime.UtcNow.ToFileTimeUtc() - created);
+        }
+
+        var remaining = RemainingBoost(processAge.Value);
+        if (remaining == TimeSpan.Zero || !SetPriorityClass(self, AboveNormal)) return null;
+        _raised = 1;
+        return new Timer(_ => EndBoost(), null, remaining, Timeout.InfiniteTimeSpan);
+    }
+
+    internal static void EndBoost()
+    {
+        if (Interlocked.Exchange(ref _raised, 0) == 0) return;
+        var self = GetCurrentProcess();
+        if (GetPriorityClass(self) == AboveNormal) SetPriorityClass(self, Normal);
+    }
+
+    // Paging in the runtime can already use part of the five seconds before Main.
+    internal static TimeSpan RemainingBoost(TimeSpan processAge)
+    {
+        const long budget = 5 * TimeSpan.TicksPerSecond;
+        return TimeSpan.FromTicks(budget - Math.Clamp(processAge.Ticks, 0, budget));
+    }
+
     private const ulong MiB = 1024 * 1024;
     private const ulong LowPhysicalMemory = 2 * 1024 * MiB;
     private const ulong GpuStartupBudget = 160 * MiB;
@@ -44,6 +80,15 @@ internal static class WindowsRendering
 
     [DllImport("kernel32.dll")]
     private static extern nint GetCurrentProcess();
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetProcessTimes(nint process, out long created, out long exited, out long kernel, out long user);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetPriorityClass(nint process);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetPriorityClass(nint process, uint priority);
 
     [DllImport("kernel32.dll")]
     private static extern bool GetProcessWorkingSetSizeEx(nint process, out nuint min, out nuint max, out uint flags);

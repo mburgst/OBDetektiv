@@ -4,6 +4,10 @@ Use the stable .NET 10 SDK selected by [global.json](../global.json). Run the fo
 
 ## Windows x64 startup
 
+The Windows entry point registers Win32, Skia and [HarfBuzz text shaping](https://docs.avaloniaui.net/docs/avalonia12-breaking-changes) directly. Other platforms keep automatic platform selection. The startup timer reads the current process creation time in UTC through Win32. UI preferences use [generated JSON metadata](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/reflection-vs-source-generation). When changing startup code, test both a new profile and an existing preference file. An empty profile skips deserialization.
+
+The win-x64 ReadyToRun desktop sets [System.Runtime.TieredCompilation.CallCountingDelayMs](https://github.com/dotnet/runtime/blob/v10.0.0/src/coreclr/vm/eeconfig.cpp#L609-L610) to 1000. This gives .NET more time between bursts of startup activity before it counts calls for higher optimization tiers. The delay can also postpone optimization of other hot methods. After a runtime upgrade, check the generated `OBDetektiv.Desktop.runtimeconfig.json` and compare cold launches with the default setting. Record both navigation times and the number of methods compiled by the Loaded event in a separate instrumented build.
+
 After changing the desktop code, run `.\start.ps1 -Prepare` once from the repository root. This compiles a framework-dependent ReadyToRun build in `artifacts/desktop-local/win-x64` using the .NET SDK. The first compilation needs the SDK runtime packs or access to NuGet. The desktop project also enables ReadyToRun when publishing Release packages for win-x64. Only the local preparation script opts into precompiling NuGet dependencies. It isolates intermediate files in `artifacts/desktop-local/build` to avoid reusing incompatible composite images left by other publish modes. Packages retain the original third-party DLLs for byte-for-byte verification against their archives. The regular Release build remains available for coverage. CLI and worker builds are unchanged.
 
 Open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly for the fastest start. This runs the prepared version until you rebuild it. On Windows the app temporarily raises its own priority from Normal to AboveNormal. The first pointer release or key press restores Normal after the target control receives the event. The fallback timer uses the time left in the first five seconds since Windows created the process. A process that has already spent five seconds loading the runtime keeps its original priority. Timer execution can be delayed by the scheduler. The exit path also restores Normal. The app leaves other priority settings unchanged.
@@ -47,6 +51,8 @@ Each invocation creates one fresh 2048 MiB guest. Count **only run 1** as a cold
 The script copies the local desktop, .NET runtime and timing tools from a read-only archive onto guest storage before starting the timer. Networking, clipboard sharing and virtual GPU support are disabled. The guest can write to a temporary results directory. A process-local RemoteSigned policy lets Windows PowerShell run the local test in the guest. The script prints the results, stops its own guest and removes its temporary files.
 
 The same [measurement](../tools/measure-startup.ps1) runs with `-UnderLoad -MeasurePaging` in the guest. There is no separate working set limit. Every sample must reach at least 99.5% measured guest CPU use and show navigation in strictly less than 5000 ms, including UI Automation. A setup timeout or an incomplete sample gives no passing result.
+
+The window check requires a nonzero handle and a responding process. A zero `IntPtr` can evaluate to true in PowerShell. If the check times out, record the failure separately and leave both window and navigation times unknown.
 
 ### Investigate slow Windows launches
 

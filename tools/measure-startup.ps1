@@ -60,12 +60,15 @@ try {
                 Start-Sleep -Milliseconds 40
                 $proc.Refresh()
                 if ($proc.HasExited) { throw 'Unexpected early exit' }
-            } until (($proc.MainWindowHandle -ne 0 -and $proc.Responding) -or $clock.Elapsed.TotalSeconds -gt 45)
-            if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive native window' }
+                # Windows PowerShell can treat an IntPtr of zero as truthy.
+                $handle = $proc.MainWindowHandle
+                $responsive = $handle -ne [IntPtr]::Zero -and $proc.Responding
+            } until ($responsive -or $clock.Elapsed.TotalSeconds -gt 45)
+            if (!$responsive) { throw 'No responsive native window' }
             $windowMs = $clock.ElapsedMilliseconds
             $cpuAtWindow = [Math]::Round($proc.TotalProcessorTime.TotalMilliseconds)
             Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $cpuAtWindow ms"
-            $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+            $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
             if ($window.Current.ProcessId -ne $proc.Id) { throw 'Unexpected process id' }
             do {
                 $strip = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabStrip)

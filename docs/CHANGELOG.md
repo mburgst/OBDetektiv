@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Start von .NET und Avalonia** · Der vorbereitete Windows-x64-Desktop verschiebt die zweite Optimierungsstufe von .NET und richtet Win32, Skia und HarfBuzz direkt ein. Die Startpriorität nutzt die Prozesserstellungszeit in UTC. Die JSON-Metadaten für gespeicherte Oberflächeneinstellungen entstehen schon beim Build. Der Starttest erkennt ein ungültiges Fensterhandle nach Ablauf der Wartezeit.
+
 - **Navigation beim Start** · Die Reiter verwenden eine einfachere Vorlage. OBDetektiv lädt das Logo nach der ersten Eingabemöglichkeit und berechnet die Treffer der Funktionssuche erst bei Bedarf. Der neue [Sandbox-Test](DEVELOPMENT-CHECKS.md#cold-start-in-windows-sandbox) trennt den ersten Start von Wiederholungen im selben Gast. Das Fünf-Sekunden-Ziel ist dort weiterhin offen.
 
 - **Kaltstart unter Windows** · Bei vorhandener Datenbank lädt OBDetektiv die Chronik beim Start nur einmal. Die Übersicht und der Batterieverlauf verwenden denselben Speicherstand. Die Zeilen der Chronik werden beim Anzeigen formatiert, die Hilfsprogramme erst bei Bedarf gesucht. Der [Starttest](DEVELOPMENT-CHECKS.md#investigate-slow-windows-launches) erfasst auf Wunsch auch CPU-Zeit, Seitenfehler und die systemweite Ein- und Auslagerung von Speicherseiten.
