@@ -8,10 +8,10 @@ using Microsoft.Win32;
 namespace OBDetektiv.Cli;
 
 // Only the supervised CLI child owns the serial port. No J2534 library is loaded.
-[SupportedOSPlatform("windows")]
 internal static class ElmWindows
 {
     private const string UsbKey = ElmPort.Gd101UsbKey;
+    private static readonly Func<string, IDisposable[]> FindProcesses = Process.GetProcessesByName;
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern uint CM_Locate_DevNodeW(out uint node, string instanceId, uint flags);
@@ -20,6 +20,7 @@ internal static class ElmWindows
 
     public static ElmPort[] Discover()
     {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101-Erkennung benötigt Windows.");
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + UsbKey);
         using var map = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
         return ElmDiscovery.FromRegistry(root, map, new WindowsKeys(), Locate, Status);
@@ -37,6 +38,7 @@ internal static class ElmWindows
         }
     }
 
+    [SupportedOSPlatform("windows")]
     private sealed class WindowsKeys : ElmDiscovery.IDeviceKeys<RegistryKey>
     {
         public string[] Children(RegistryKey key) => key.GetSubKeyNames();
@@ -53,9 +55,10 @@ internal static class ElmWindows
 
     private static T WithPort<T>(ElmPort selected,Func<SerialLink,T> read)
     {
+        ElmDiscovery.RequireWindows(OperatingSystem.IsWindows());
         return AdapterAccess.Run("Eine andere Adapterprüfung läuft bereits.", () =>
         {
-            ElmDiscovery.CheckConflicts(Process.GetProcessesByName);
+            ElmDiscovery.CheckConflicts(FindProcesses);
             ElmPort.RequireSelected(Discover(), selected);
             using var link = new SerialLink(selected.Port);
             return read(link);

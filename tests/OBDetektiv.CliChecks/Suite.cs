@@ -269,6 +269,15 @@ internal static class Suite
         Check(ports is [{ Port: "COM7" }] && ports[0] == ElmPort.FromWindows(ElmPort.Gd101UsbKey + @"\ok",
             "usbser","COM7", Mapped("COM7")), "unique service, mapping and port required");
 
+        ElmDiscovery.RequireWindows(true);
+        var unsupported = Reject<PlatformNotSupportedException>(() => ElmDiscovery.RequireWindows(false), "unsupported serial platform");
+        Check(unsupported.Message == "GD101 benötigt Windows.", "serial access fails before the adapter lock");
+        if (!OperatingSystem.IsWindows())
+        {
+            Reject<PlatformNotSupportedException>(() => ElmWindows.Discover(), "unsupported discovery platform");
+            Reject<PlatformNotSupportedException>(() => ElmWindows.Probe(Port), "unsupported probe platform");
+        }
+
         var names = new List<string>();
         ElmDiscovery.CheckConflicts(n => { names.Add(n); return []; });
         Check(names.SequenceEqual(["J1979Tester","CarPort"]), "both conflicting programs checked");

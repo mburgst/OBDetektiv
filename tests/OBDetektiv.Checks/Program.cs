@@ -33,6 +33,7 @@ using var checkProfile = new CheckProfile();
 SnapshotContractChecks.Run(Assert);
 if (args is ["--snapshot-contracts"]) return; // Isolated subset, no child processes.
 AdapterAccessChecks.Run(Assert);
+SyntheticChannelChecks.Run(Assert);
 OfflineDataBoundaryChecks.Run(Assert);
 GatewayContractChecks.Run(Assert);
 OfflineStorageChecks.Run(Assert);

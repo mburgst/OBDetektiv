@@ -120,10 +120,13 @@ public static class Gd101Identity
         if (!adapter.Closed) return Result("close-failed","Schließen ungeklärt. Keine vollständige Identifikation.");
         if (link.Error is {} error) return Result(error.State,error.Message);
         if (adapter.Stop) return Result(adapter.State,adapter.Advice);
-        if (state == "observed" && link.Matched.Count != c.Exchanges.Length)
-            return Result("extra","Mehrdeutiger Abschluss.");
+        (state, detail) = CompleteTranscript(state, detail, link.Matched.Count, c.Exchanges.Length);
         return Result(state,detail);
     }
+
+    // A prior stop keeps its specific reason even when the capture has an unused tail.
+    internal static (string State, string Detail) CompleteTranscript(string state, string detail, int matched, int recorded) =>
+        state == "observed" && matched != recorded ? ("extra", "Mehrdeutiger Abschluss.") : (state, detail);
 
     private static readonly ElmFaultStep[] Setup = [ElmFaultStep.Defaults,ElmFaultStep.NoMemory,
         ElmFaultStep.Can11,ElmFaultStep.Protocol,ElmFaultStep.Formatting,ElmFaultStep.FlowMode,

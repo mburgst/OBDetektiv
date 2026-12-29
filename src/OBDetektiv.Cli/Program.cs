@@ -233,7 +233,6 @@ int Run(string[] args)
         }
         case "_elm-battery-worker":
             var (batteryPort, workerSeconds) = WorkerProtocol.Battery(args);
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
             Print(ElmWindows.Battery(batteryPort, workerSeconds));
             break;
         case "battery-lab":
@@ -302,7 +301,6 @@ int Run(string[] args)
         }
         case "_elm-data-worker":
             var dataPort = WorkerProtocol.Data(args);
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
             Print(ElmWindows.Data(dataPort));
             break;
         case "elm-live-lab":
@@ -323,7 +321,6 @@ int Run(string[] args)
             break;
         case "_elm-faults-worker":
             var faultPort = WorkerProtocol.Faults(args);
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
             Print(ElmWindows.Faults(faultPort));
             break;
         case "elm-live":
@@ -346,13 +343,11 @@ int Run(string[] args)
         case "_elm-live-worker":
         {
                 var (livePort, livePlan) = WorkerProtocol.Live(args);
-                if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
                 Print(ElmWindows.Live(livePort, livePlan));
         }
             break;
         case "elm-ports":
             CliOutcome.RequireArguments(args, 1, "elm-ports");
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101-Erkennung benötigt Windows.");
             Print(ElmWindows.Discover());
             break;
         case "elm-probe":
@@ -361,7 +356,6 @@ int Run(string[] args)
             break;
         case "_elm-worker":
             var probePort = WorkerProtocol.Probe(args);
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101 benötigt Windows.");
             Print(ElmWindows.Probe(probePort));
             break;
         case "probe-lab":

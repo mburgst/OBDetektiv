@@ -18,7 +18,7 @@ internal static class Program
         // Never change a priority chosen by the caller or touch a different process.
         try
         {
-            using var fallback = BeginStartup(processAge);
+            using var fallback = BeginStartup(processAge, OperatingSystem.IsWindows());
             start();
         }
         finally { EndStartup(); }
@@ -31,9 +31,9 @@ internal static class Program
         return TimeSpan.FromTicks(budget - Math.Clamp(processAge.Ticks, 0, budget));
     }
 
-    private static Timer? BeginStartup(TimeSpan? processAge)
+    internal static Timer? BeginStartup(TimeSpan? processAge, bool windows)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!windows) return null;
         var remaining = TimeSpan.Zero;
         TryChangePriority(self =>
         {
@@ -69,14 +69,17 @@ internal static class Program
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp()
+    public static AppBuilder BuildAvaloniaApp() =>
+        ConfigureApp(OperatingSystem.IsWindows() && WindowsRendering.IsMemoryConstrained());
+
+    internal static AppBuilder ConfigureApp(bool useSoftware)
     {
         var builder = AppBuilder.Configure<App>().UsePlatformDetect();
 #if DEBUG
         builder.LogToTrace();
 #endif
         // Avoid allocating the GPU context and its buffers when RAM is scarce.
-        if (OperatingSystem.IsWindows() && WindowsRendering.IsMemoryConstrained())
+        if (useSoftware)
             builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
         return builder;
     }

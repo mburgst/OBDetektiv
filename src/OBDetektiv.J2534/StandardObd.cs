@@ -17,7 +17,7 @@ public static class StandardObd
     public static RouteEvidence ReadRoute(ProbeDriverBinding driver)=> (RouteEvidence)Read(driver,false,routeOnly:true);
     private static object Read(ProbeDriverBinding binding,bool faultsOnly,UdsReadOperation? uds=null,bool routeOnly=false)
     {
-        if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException("Windows erforderlich.");
+        Drivers.RequireWindows(OperatingSystem.IsWindows(), "Windows erforderlich.");
         var d = SelectDriver(Drivers.Discover(), binding, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(), NativeMessageSize);
         return AdapterAccess.Run("Anderer OBDetektiv-Hardwarezugriff läuft.", () =>
         {
@@ -27,35 +27,53 @@ public static class StandardObd
             var lib=Drivers.LoadInspected(d,inspection,checkChannel:true);
             try{
                 T Export<T>(string n)where T:Delegate=>Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(lib,n));
-                var open=Export<Open>("PassThruOpen");var close=Export<Close>("PassThruClose");var connect=Export<Connect>("PassThruConnect");var disconnect=Export<Disconnect>("PassThruDisconnect");var ioctl=Export<Ioctl>("PassThruIoctl");var filter=Export<Filter>("PassThruStartMsgFilter");var read=Export<Transfer>("PassThruReadMsgs");var write=Export<Transfer>("PassThruWriteMsgs");
-                return DriverLifecycle.Run<object>(
-                    ()=>WorkerStageJournal.Run(WorkerStage.Open,()=>{Check(open(IntPtr.Zero,out var device),"Open");return device;}),
-                    device=>WorkerStageJournal.Run(WorkerStage.Close,()=>Check(close(device),"Close")),
-                    device=>WorkerStageJournal.Run(WorkerStage.Voltage,()=>{
-                        var status = ioctl(device, 3, IntPtr.Zero, out var mv);
-                        RequireSupply(status, mv);
-                    }),
-                    device=>WorkerStageJournal.Run(WorkerStage.Connect,()=>{Check(connect(device,Iso15765,0,500000,out var channel),"Connect");return channel;}),
-                    channel=>WorkerStageJournal.Run(WorkerStage.Disconnect,()=>Check(disconnect(channel),"Disconnect")),
-                    channel=>WorkerStageJournal.Run(WorkerStage.Filter,()=>{
-                        var mask=Msg.Create(255,255,255,255);var pattern=Msg.Create(0,0,7,0xE8);var flow=Msg.Create(0,0,7,0xE0);
-                        Check(filter(channel,3,ref mask,ref pattern,ref flow,out _),"StartMsgFilter");
-                    }),
-                    channel=>WorkerStageJournal.Run<object>(WorkerStage.Exchange,()=>{
-                        // One outstanding request, physical engine candidate only. No raw public API.
-                        byte[]? Exchange(byte[] payload,Func<byte[],UdsReplyKind> classify,int budgetMs,RouteRecorder? trace=null){
-                            var data=new byte[4+payload.Length];data[2]=7;data[3]=0xE0;payload.CopyTo(data,4);
-                            var clock=Stopwatch.StartNew();
-                            return EngineExchange.Run(
-                                ()=>{var request=Msg.Create(data);uint n=1;int rc=write(channel,ref request,ref n,300);return new DriverWrite(rc,n);},
-                                timeout=>{var response=Msg.Create();uint n=1;int rc=read(channel,ref response,ref n,timeout);return new DriverRead(rc,n,response.ProtocolId,response.RxStatus,response.DataSize,response.ExtraDataIndex,response.Data);},
-                                ()=>clock.ElapsedMilliseconds, Thread.Sleep, classify,budgetMs,trace);
-                        }
-                        return ReadSession(Exchange,faultsOnly,uds,routeOnly);
-                    }));
+                var api = new ChannelFunctions(Export<Open>("PassThruOpen"), Export<Close>("PassThruClose"),
+                    Export<Connect>("PassThruConnect"), Export<Disconnect>("PassThruDisconnect"),
+                    Export<Ioctl>("PassThruIoctl"), Export<Filter>("PassThruStartMsgFilter"),
+                    Export<Transfer>("PassThruReadMsgs"), Export<Transfer>("PassThruWriteMsgs"));
+                return RunChannel(api, faultsOnly, uds, routeOnly);
             }finally{NativeLibrary.Free(lib);}
         });
     }
+
+    // Only Read binds a driver. Offline checks supply managed callbacks with synthetic handles.
+    internal sealed record ChannelFunctions(Open Open, Close Close, Connect Connect, Disconnect Disconnect,
+        Ioctl Ioctl, Filter Filter, Transfer Read, Transfer Write);
+
+    internal static object RunChannel(ChannelFunctions api, bool faultsOnly, UdsReadOperation? uds, bool routeOnly)
+    {
+        uint OpenDevice()
+        {
+            Check(api.Open(IntPtr.Zero, out var device), "Open");
+            return device;
+        }
+        return DriverLifecycle.Run<object>(
+            () => WorkerStageJournal.Run(WorkerStage.Open, OpenDevice),
+            device=>WorkerStageJournal.Run(WorkerStage.Close,()=>Check(api.Close(device),"Close")),
+            device=>WorkerStageJournal.Run(WorkerStage.Voltage,()=>{
+                var status = api.Ioctl(device, 3, IntPtr.Zero, out var mv);
+                RequireSupply(status, mv);
+            }),
+            device=>WorkerStageJournal.Run(WorkerStage.Connect,()=>{Check(api.Connect(device,Iso15765,0,500000,out var channel),"Connect");return channel;}),
+            channel=>WorkerStageJournal.Run(WorkerStage.Disconnect,()=>Check(api.Disconnect(channel),"Disconnect")),
+            channel=>WorkerStageJournal.Run(WorkerStage.Filter,()=>{
+                var mask=Msg.Create(255,255,255,255);var pattern=Msg.Create(0,0,7,0xE8);var flow=Msg.Create(0,0,7,0xE0);
+                Check(api.Filter(channel,3,ref mask,ref pattern,ref flow,out _),"StartMsgFilter");
+            }),
+            channel=>WorkerStageJournal.Run<object>(WorkerStage.Exchange,()=>{
+                // One outstanding request, physical engine candidate only. No raw public API.
+                byte[]? Exchange(byte[] payload,Func<byte[],UdsReplyKind> classify,int budgetMs,RouteRecorder? trace=null){
+                    var data=new byte[4+payload.Length];data[2]=7;data[3]=0xE0;payload.CopyTo(data,4);
+                    var clock=Stopwatch.StartNew();
+                    return EngineExchange.Run(
+                        ()=>{var request=Msg.Create(data);uint n=1;int rc=api.Write(channel,ref request,ref n,300);return new DriverWrite(rc,n);},
+                        timeout=>{var response=Msg.Create();uint n=1;int rc=api.Read(channel,ref response,ref n,timeout);return new DriverRead(rc,n,response.ProtocolId,response.RxStatus,response.DataSize,response.ExtraDataIndex,response.Data);},
+                        ()=>clock.ElapsedMilliseconds, Thread.Sleep, classify,budgetMs,trace);
+                }
+                return ReadSession(Exchange,faultsOnly,uds,routeOnly);
+            }));
+    }
+
     // The test assembly supplies only a scripted exchange. The real channel is local to Read
     // and cannot be reached through this callback or via an imported recording.
     internal delegate byte[]? SessionExchange(byte[] payload, Func<byte[], UdsReplyKind> classify,

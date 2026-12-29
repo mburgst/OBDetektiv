@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Windows.Input;
 using OBDetektiv.Core;
@@ -86,14 +87,28 @@ public sealed partial class MainViewModel
             else { _standStop="Stopp bei PID 00 · "+evidence.Detail; InvalidateHardware(); }
         }catch(Exception ex){HandleHardwareFailure(ex);EcuStatus="Verbindungstest fehlgeschlagen: "+ex.Message;RouteTraceStatus="Keine vollständige Kommunikationsaufzeichnung verfügbar.";InvalidateHardware();}finally{EndHardware();}
     }
+    // Consume the confirmation even on refusal. This check can never start a worker.
+    internal bool CheckEcuPrerequisites(bool allowed, [NotNullWhen(true)] ProbeDriverBinding? binding,
+        [NotNullWhen(true)] Driver? driver)
+    {
+        ConfirmStationary = false;
+        if (!allowed || binding is null)
+        {
+            EcuStatus = "Voraussetzungen und Bestätigung für diese Abfrage fehlen.";
+            return false;
+        }
+        if (driver is not null) return true;
+        InvalidateHardware();
+        EcuStatus = "Treiber fehlt.";
+        return false;
+    }
+
     private async Task QueryEcu(bool faults)
     {
         if(HardwareBusy||HardwareLocked)return;
         var driver=SelectedDriver;var path=WorkerPath;
-        if(!(faults?CanQueryFaults:CanQuerySnapshot) || _probedBinding is not {} binding)
-        {ConfirmStationary=false;EcuStatus="Voraussetzungen und Bestätigung für diese Abfrage fehlen.";return;}
-        ConfirmStationary=false;
-        if(driver is null){InvalidateHardware();EcuStatus="Treiber fehlt.";return;}
+        var binding = _probedBinding;
+        if (!CheckEcuPrerequisites(faults ? CanQueryFaults : CanQuerySnapshot, binding, driver)) return;
         if(!OperatingSystem.IsWindows()||!File.Exists(path)){EcuStatus="Passender Windows-Worker fehlt.";InvalidateHardware();return;}
         BeginHardware();EcuStatus=faults?"Experimentelle Mode-03-Abfrage läuft …":"Experimentelle Mode-01-Abfrage läuft …";
         if(faults){_lastFaultReport=null;RealFaultText="Abfrage läuft; vorheriges Ergebnis nicht mehr aktuell.";}

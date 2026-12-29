@@ -734,6 +734,15 @@ internal static partial class OfflineWorkflows
                     check(!accept.IsEnabled && !save.IsEnabled, "csv-unit-edit-revokes-" + id, "");
                     Press("Vollständig prüfen");
                     check(!accept.IsEnabled && Text().Contains("Einheit für"), "csv-needs-unit-" + id, Text());
+
+                    // Lose the delimiter selection while the proposal is updating the form.
+                    var separator = controls.OfType<ComboBox>().Single(c => c.SelectedItem as string is "Komma (,)" or "Tabulator"
+                        && c.Items.Contains("Tabulator"));
+                    separator.SelectedIndex = 0;
+                    separator.SelectionChanged += (_, _) => separator.SelectedIndex = -1;
+                    Press("Automatisch zuordnen");
+                    check(!validate.IsEnabled && !accept.IsEnabled && !save.IsEnabled && Text().Contains("Vorschau fehlgeschlagen"),
+                        "csv-lost-separator-stops-proposal-" + id, Text());
                 }
                 Press("Abbrechen");
                 check(result.IsCompletedSuccessfully && result.Result is null, "csv-cancel-" + id, "");

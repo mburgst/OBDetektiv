@@ -102,24 +102,21 @@ internal sealed class Tp20CanSession(Tp20Functions api, Func<int> elapsedUs)
         int dest=template.Destination!.Value;
         // Only a built-in synthetic route can reach this point.
         var request=DiagnosticHex.Parse(template.Frames[0].Hex,7);
-        DriverLifecycle.Resource(
+        DriverLifecycle.WithChannel(
             ()=> { Check(api.Open(IntPtr.Zero,out device),"open"); return device; },
             d=> { Check(api.Close(d),"close"); Closed=true; },
-            d=> {
-                Voltage();
-                return DriverLifecycle.Resource(
-                    ()=> { Check(api.Connect(d,Can,0,500000,out channel),"connect"); return channel; },
-                    ch=>Check(api.Disconnect(ch),"disconnect"),
-                    _=> {
-                        int answer=0x200+dest;
-                        var setup=Filtered(answer,"filter",()=> {
-                            Send(0x200,request);
-                            Receive(answer);
-                            return Prefix();
-                        });
-                        var (rx, tx) = RequireChannel(setup);
-                        return Filtered(rx,"switch",()=>Exchange(rx,tx));
-                    });
+            _=>Voltage(),
+            d=> { Check(api.Connect(d,Can,0,500000,out channel),"connect"); return channel; },
+            ch=>Check(api.Disconnect(ch),"disconnect"),
+            _=> {
+                int answer=0x200+dest;
+                var setup=Filtered(answer,"filter",()=> {
+                    Send(0x200,request);
+                    Receive(answer);
+                    return Prefix();
+                });
+                var (rx, tx) = RequireChannel(setup);
+                return Filtered(rx,"switch",()=>Exchange(rx,tx));
             });
         return Capture();
     }

@@ -88,14 +88,36 @@ public static class Drivers
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Open(IntPtr name,out uint device);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Close(uint device);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] internal delegate int ReadVersion(uint device,IntPtr firmware,IntPtr dll,IntPtr api);
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int Ioctl(uint device,uint command,IntPtr input,out uint value);
+    internal delegate bool ExportLookup(nint image, string name, out nint address);
+    internal static readonly ExportLookup NativeExport = NativeLibrary.TryGetExport;
+    private static readonly Func<nint,PassThruAbi.Ioctl> BindIoctl = Marshal.GetDelegateForFunctionPointer<PassThruAbi.Ioctl>;
+
+    internal static nint? FindExport(nint image, string name, ExportLookup lookup) =>
+        lookup(image, name, out var address) ? address : null;
+
+    internal static ReadProbeVoltage? VoltageReader(nint image, ExportLookup lookup, Func<nint,PassThruAbi.Ioctl> bind)
+    {
+        if (FindExport(image, "PassThruIoctl", lookup) is not { } pointer) return null;
+        var ioctl = bind(pointer);
+        return device =>
+        {
+            int status = ioctl(device, 0x03, IntPtr.Zero, out var millivolts);
+            return (status, millivolts);
+        };
+    }
+
+    internal static void RequireWindows(bool windows, string message)
+    {
+        if (!windows) throw new PlatformNotSupportedException(message);
+    }
+
     // Only READ_VBATT is permitted here; no CAN channel or ECU access.
     public static ProbeResult Probe(string id)=>Probe(id,null,null);
 
     public static ProbeResult Probe(string id,string? expectedSha256,string? expectedLibraryPath)
     {
         ProbeDriverBinding.ValidateExpectation(expectedSha256,expectedLibraryPath);
-        if(!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("J2534-Probe benötigt Windows.");
+        RequireWindows(OperatingSystem.IsWindows(), "J2534-Probe benötigt Windows.");
         var driver = SelectProbeDriver(Discover(), id, RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
         // Serialize access even across separately started local processes.
         return OBDetektiv.Core.AdapterAccess.Run("Eine andere OBDetektiv-Probe läuft bereits.", () =>
@@ -111,11 +133,7 @@ public static class Drivers
                 return AdapterProbeSequence.Run("hardware-probe",id,
                     ()=>{int status=open(IntPtr.Zero,out var device);return (status,device);},
                     device=>close(device),device=>ReadNativeVersions(version,device),
-                    ()=>{
-                        if(!NativeLibrary.TryGetExport(lib,"PassThruIoctl",out var pointer))return null;
-                        var ioctl=Marshal.GetDelegateForFunctionPointer<Ioctl>(pointer);
-                        return device=>{int status=ioctl(device,0x03,IntPtr.Zero,out var millivolts);return (status,millivolts);};
-                    },WorkerStageJournal.Record) with{DriverSha256=binding.Sha256};
+                    () => VoltageReader(lib, NativeExport, BindIoctl), WorkerStageJournal.Record) with{DriverSha256=binding.Sha256};
             } finally {NativeLibrary.Free(lib);}
         });
     }
@@ -147,15 +165,25 @@ public static class Drivers
         return true;
     }
 
+    private static readonly Action<nint,bool> VerifyImage = Gd101LoaderReview.VerifyLoadedImage;
+    private static readonly Action<nint> FreeImage = NativeLibrary.Free;
+
     // Both callers keep the inspected file open through the entire native operation.
-    internal static nint LoadInspected(Driver driver,DriverInspectionResult inspection,bool checkChannel)
+    internal static nint LoadInspected(Driver driver,DriverInspectionResult inspection,bool checkChannel) =>
+        LoadInspected(inspection, checkChannel,
+            () => NativeLibrary.Load(driver.LibraryPath),
+            () => NativeLibrary.Load(driver.LibraryPath, typeof(Drivers).Assembly,
+                DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32),
+            VerifyImage, FreeImage);
+
+    // Ownership transfers to the caller only after all required checks have passed.
+    internal static nint LoadInspected(DriverInspectionResult inspection, bool checkChannel,
+        Func<nint> load, Func<nint> loadRestricted, Action<nint,bool> verify, Action<nint> free)
     {
-        if (!RequiresVerifiedLoad(inspection,checkChannel))
-            return NativeLibrary.Load(driver.LibraryPath);
-        var image = NativeLibrary.Load(driver.LibraryPath,typeof(Drivers).Assembly,
-            DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);
-        try { Gd101LoaderReview.VerifyLoadedImage(image,checkChannel); return image; }
-        catch { NativeLibrary.Free(image); throw; }
+        if (!RequiresVerifiedLoad(inspection, checkChannel)) return load();
+        var image = loadRestricted();
+        try { verify(image, checkChannel); return image; }
+        catch { free(image); throw; }
     }
 
     internal static ProbeVersionReading ReadNativeVersions(ReadVersion version,uint device)

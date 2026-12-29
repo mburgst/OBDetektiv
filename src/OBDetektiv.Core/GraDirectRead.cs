@@ -103,15 +103,12 @@ public static class GraDirectRead
         if (UdsIdentity(target) is not { } identity)
             return Finish("protocol-open", "UDS ist für dieses Modul nicht dokumentiert. Kein Wechsel auf ein anderes Protokoll.");
 
-        foreach (var op in Sequence)
+        // Identity captures end after the fixed pair, before any fault-status step.
+        var operations = c.Scope == "identity" ? Sequence.AsSpan(0, 2) : Sequence.AsSpan();
+        foreach (var op in operations)
         {
-            if (op == UdsReadOperation.FaultStatus)
-            {
-                if (c.Scope == "identity")
-                    return Finish("identity-only", "Identifikation abgeschlossen. Nur die beiden Identitätsfelder wurden ausgewertet.");
-                if (identity.State != "reported-complete")
-                    return Finish("reference-incomplete", "Teilenummer oder Softwareversion zum Abgleich fehlt. Fehlerspeicher offen.");
-            }
+            if (op == UdsReadOperation.FaultStatus && identity.State != "reported-complete")
+                return Finish("reference-incomplete", "Teilenummer oder Softwareversion zum Abgleich fehlt. Fehlerspeicher offen.");
             if (steps.Count == c.Exchanges.Length)
                 return Finish("missing-step", $"Aufzeichnung endet vor {Label(op)}. Fehlerspeicher offen.");
             var e = c.Exchanges[steps.Count];
@@ -163,7 +160,7 @@ public static class GraDirectRead
                 return Stop("identity-mismatch", $"Abweichung von der Referenz {expected}. Fehlerspeicher offen.", actual, at);
             Record(expected == null ? "observed" : "match", actual, at);
         }
-        throw new InvalidOperationException("Unvollständige Lesefolge.");
+        return Finish("identity-only", "Identifikation abgeschlossen. Nur die beiden Identitätsfelder wurden ausgewertet.");
     }
 
     internal static string Label(UdsReadOperation op) => op switch {

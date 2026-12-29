@@ -76,17 +76,21 @@ public static class ElmLive
                 setup.Add(item);
                 if (DecodeSetup(step, item).State != "ok") return;
             }
+            ElmExchange ReadBitmap(byte page)
+            {
+                var response = Exchange(link, PidCommand(page), () => link.SendPid(page), simulation, false);
+                bitmaps.Add(response);
+                return response;
+            }
             // Bitmap 00 was already read as the route check. Follow the documented chain only as far as needed.
             byte[] page0 = Payload(setup[^2])!;
             if (NeedsPage20(ObdMode01.Live(plan.Extended), page0))
             {
-                var p20 = Exchange(link, PidCommand(0x20), () => link.SendPid(0x20), simulation, false);
-                bitmaps.Add(p20);
+                var p20 = ReadBitmap(0x20);
                 if (DecodePid(p20, 0x20).State != "ok") return;
                 if (ObdMode01.Supports(0x20, Payload(p20)!, 0x40))
                 {
-                    var p40 = Exchange(link, PidCommand(0x40), () => link.SendPid(0x40), simulation, false);
-                    bitmaps.Add(p40);
+                    var p40 = ReadBitmap(0x40);
                     if (DecodePid(p40, 0x40).State != "ok") return;
                 }
             }

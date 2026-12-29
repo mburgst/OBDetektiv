@@ -87,6 +87,23 @@ internal static class HistoryBoundaryChecks
         var visit = new VisitSnapshot(Guid.NewGuid(), null, start, VisitOrigin.Empty, "", "A", "", "", "",
             null, "", null, null, null, null);
         store.SaveVisit(visit, 0);
+        var selected = visit with { Id = Guid.NewGuid(), ProfileId = profile };
+        var older = selected with { Id = Guid.NewGuid() };
+        store.SaveVisit(older, 0);
+        store.SaveVisit(selected, 0);
+        var anchor = store.LoadVisit(selected.Id, profile);
+        using (var chosen = store.SelectedRecordings(anchor, [anchor.Index], default).GetEnumerator())
+        using (var otherVisits = store.OtherRecordings(anchor.Index, [anchor.Index], default,
+                   () => throw new Exception("intact profile observation was skipped")).GetEnumerator())
+        {
+            check(chosen.MoveNext() && chosen.Current.Item2.Id == selected.Id &&
+                otherVisits.MoveNext() && otherVisits.Current.Item2.Id == older.Id,
+                "Selection and supplemental history are disjoint and scoped to the profile");
+            check(!chosen.MoveNext() && !otherVisits.MoveNext(), "Both visit readers are exhausted");
+            store.SaveVisit(older with { Id = Guid.NewGuid() }, 0);
+            check(!chosen.MoveNext() && !otherVisits.MoveNext(),
+                "Polling completed readers never restarts the selection after a concurrent insert");
+        }
         using var reader = new SqliteConnection(new SqliteConnectionStringBuilder
             { DataSource = path, Pooling = false, ForeignKeys = true }.ToString());
         reader.Open();

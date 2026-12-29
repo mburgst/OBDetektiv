@@ -4,6 +4,69 @@ using OBDetektiv.J2534;
 
 internal static class OfflineDriverPolicyChecks
 {
+    private static void VerifyImageLifetime(DriverInspectionResult ordinary, Action<bool,string> check)
+    {
+        var pinned = ordinary with { LoaderEvidence = Gd101LoaderReview.Evidence };
+        var calls = new List<string>();
+        nint Load(DriverInspectionResult report, bool channel = false, bool failLoad = false, bool failCheck = false) =>
+            Drivers.LoadInspected(report, channel,
+                () => { calls.Add("ordinary"); return 11; },
+                () => { calls.Add("restricted"); return failLoad ? throw new IOException() : 12; },
+                (image, full) =>
+                {
+                    calls.Add($"verify {image} {full}");
+                    if (failCheck) throw new InvalidDataException();
+                },
+                image => calls.Add($"free {image}"));
+
+        check(Load(ordinary) == 11 && calls.SequenceEqual(["ordinary"]), "ordinary image ownership transfers directly");
+        calls.Clear();
+        check(Load(pinned) == 12 && calls.SequenceEqual(["restricted", "verify 12 False"]),
+            "reviewed image transfers only after verification");
+        calls.Clear();
+        try { Load(pinned, failCheck: true); check(false, "accepted failed verification"); }
+        catch (InvalidDataException) { }
+        check(calls.SequenceEqual(["restricted", "verify 12 False", "free 12"]),
+            "failed verification frees exactly the acquired image without fallback");
+        calls.Clear();
+        try { Load(pinned, failLoad: true); check(false, "accepted failed load"); }
+        catch (IOException) { }
+        check(calls.SequenceEqual(["restricted"]), "failed acquisition owns nothing and never falls back");
+        calls.Clear();
+        try { Load(pinned, channel: true); check(false, "accepted missing channel evidence"); }
+        catch (InvalidOperationException) { }
+        check(calls.Count == 0, "missing channel evidence stops before either loader");
+    }
+
+    private static void VerifyVoltageReader(Action<bool,string> check)
+    {
+        bool available = false;
+        bool Lookup(nint image, string name, out nint address)
+        {
+            check(image == 11 && name == "PassThruIoctl", "resolve exactly the optional voltage export");
+            address = 123; // Deliberately stale on failure. Never dereferenced.
+            return available;
+        }
+        int status = 0;
+        PassThruAbi.Ioctl Bind(nint address)
+        {
+            check(available && address == 123, "bind only a successfully resolved export");
+            return (uint device, uint command, nint input, out uint value) =>
+            {
+                check(device == 17 && command == 3 && input == 0, "READ_VBATT uses the open device and no input");
+                value = 12450;
+                return status;
+            };
+        }
+
+        check(Drivers.VoltageReader(11, Lookup, Bind) is null, "failed lookup ignores stale output");
+        available = true;
+        var read = Drivers.VoltageReader(11, Lookup, Bind)!;
+        check(read(17) == (0, 12450u), "voltage reader preserves millivolts");
+        status = 7;
+        check(read(17).Status == 7, "voltage reader propagates failed status despite populated output");
+    }
+
     private sealed class OversizedFile(string path) : FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
     {
         public override long Length => 256L*1024*1024+1;
@@ -52,6 +115,10 @@ internal static class OfflineDriverPolicyChecks
         Refuses<IOException>(() => StandardObd.RequireSupply(-1,12000), "failed voltage read despite plausible value");
 
         var report = DriverInspection.Inspect(selected) with {MatchesProcess=true, Candidate=true};
+        Drivers.RequireWindows(true, "synthetic");
+        Refuses<PlatformNotSupportedException>(() => Drivers.RequireWindows(false, "synthetic"), "non-Windows access");
+        VerifyImageLifetime(report, check);
+        VerifyVoltageReader(check);
         var malformed = report with { CanExports=new("invalid",null!) };
         check(!DriverInspection.Summary(malformed).Contains("Roh-CAN"),
             "Missing CAN entries cannot produce a positive export summary");

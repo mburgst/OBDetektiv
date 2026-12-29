@@ -20,14 +20,21 @@ internal static class DriverLifecycle
 
     internal static T Run<T>(Func<uint> open, Action<uint> close, Action<uint> voltage,
         Func<uint,uint> connect, Action<uint> disconnect, Action<uint> filter, Func<uint,T> exchange)
+    {
+        T UseChannel(uint channel)
+        {
+            filter(channel);
+            return exchange(channel);
+        }
+        return WithChannel(open, close, voltage, connect, disconnect, UseChannel);
+    }
+
+    internal static T WithChannel<T>(Func<uint> open, Action<uint> close, Action<uint> voltage,
+        Func<uint,uint> connect, Action<uint> disconnect, Func<uint,T> useChannel)
         => Resource(open, close, device =>
         {
             voltage(device);
-            return Resource(() => connect(device), disconnect, channel =>
-            {
-                filter(channel);
-                return exchange(channel);
-            });
+            return Resource(() => connect(device), disconnect, useChannel);
         });
 }
 

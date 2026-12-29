@@ -137,8 +137,12 @@ public sealed partial class MainViewModel
 
     private string _workshopCopyStatus = "";
     public string WorkshopCopyStatus { get => _workshopCopyStatus; set { _workshopCopyStatus = value; Notify(); } }
-    public string? WorkshopText() => ActiveVisit.Faults is { Sections: { } sections } faults
-        ? WorkshopNote.Build(sections, faults.Simulated, ActiveVisit.FaultsMatchData ? VehicleData : null, DateTimeOffset.Now, ActiveVisit.Vehicle) + "\n" + ActiveVisit.Context.Summary : null;
+    public string? WorkshopText() => FormatWorkshopText(ActiveVisit.Context, ActiveVisit.Vehicle,
+        ActiveVisit.FaultsMatchData ? VehicleData : null, DateTimeOffset.Now);
+
+    internal static string? FormatWorkshopText(VisitContext context, string vehicle, VehicleDataSnapshot? data, DateTimeOffset now) =>
+        context.Reading is { Sections: { } sections } faults
+            ? WorkshopNote.Build(sections, faults.Simulated, data, now, vehicle) + "\n" + context.Summary : null;
 
     internal async Task CopyVisitSummaryAsync(Func<string, Task>? write) =>
         VisitStatus = await CopyTextAsync(write, () => VisitSummary.Text(VisitInput(), Report.Picture),
