@@ -128,5 +128,22 @@ internal static class HistoryBoundaryChecks
             }
         }
         archive.Rollback();
+
+        // Simulate corruption on disk after validation. Both readers must
+        // fail before the absent payload can be interpreted as zero codes.
+        var laterFaults = store.Add(profile, "faults", ReportJson.Serialize(
+            ObdFaults.Parse([0x43, 0], "obd-mode03-experimental", "7E8")), "Demo", captured: start.AddMinutes(3));
+        using var damage = reader.CreateCommand();
+        damage.CommandText = "UPDATE entries SET payload='null' WHERE id=$id";
+        damage.Parameters.AddWithValue("$id", faultsOnly.Id);
+        check(damage.ExecuteNonQuery() == 1, "Changed exactly one synthetic history entry");
+        foreach (Action read in new Action[] {
+            () => HistoryAdvice.Review(store, faultsOnly.Id, "faults"),
+            () => HistoryFaultCases.Create(store, faultsOnly.Id, laterFaults.Id) })
+        {
+            try { read(); check(false, "Accepted empty stored response"); }
+            catch (InvalidDataException ex) { check(ex.Message == "Leere Daten.", "Empty stored payload is not an empty fault memory"); }
+        }
+        check(store.Get(laterFaults.Id).Item == laterFaults, "A damaged entry cannot invalidate a later positive response");
     }
 }

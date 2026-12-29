@@ -35,7 +35,7 @@ internal sealed class Tp20CanSession(Tp20Functions api, Func<int> elapsedUs)
         mv=(int)value;
     }
 
-    private static Msg Message(uint id, ReadOnlySpan<byte> payload=default)
+    internal static Msg Message(uint id, ReadOnlySpan<byte> payload=default)
     {
         if (payload.Length>8) throw new InvalidDataException("can-size");
         var data=new byte[4128];

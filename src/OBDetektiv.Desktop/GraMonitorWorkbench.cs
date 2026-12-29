@@ -28,9 +28,9 @@ public sealed record MonitorTrack(string Name, MonitorCell[] A, MonitorCell[] B,
         }).ToArray();
         var a=Cells(row.A);
         var b=row.State=="single"?[]:Cells(row.B);
-        string status=row.State switch
+        string status=row.ComparisonState switch
         {
-            "changed"=>"verschieden", "same" when row.A?.State!="expected"=>"gleich auffällig",
+            "changed"=>"verschieden", "same" when row.A!.State!="expected"=>"gleich auffällig",
             "same"=>"gleich", "blocked"=>"gesperrt",
             "incomplete"=>row.ChangedPhases.Length>0?"Teildifferenz":"Lücke",
             _=>row.A?.State switch {"expected"=>"erwartet","unchanged"=>"konstant","missing"=>"Lücke",_=>"abweichend"}
@@ -41,7 +41,7 @@ public sealed record MonitorTrack(string Name, MonitorCell[] A, MonitorCell[] B,
             string.Join("   /   ",cells.Select(c=>c.Detail));
         string detail=(row.Reason==null?"":row.Reason+"\n")+Detail("A",row.A,a);
         if(b.Length>0)detail+="\n"+Detail("B",row.B,b);
-        return new(name,a,b,status,detail,row.State is "changed" or "blocked" or "incomplete" ||
+        return new(name,a,b,status,detail,row.ComparisonState is "changed" or "blocked" or "incomplete" ||
             row.A?.State!="expected" || row.B is { State:not "expected" });
     }
 }

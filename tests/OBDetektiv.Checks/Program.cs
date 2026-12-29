@@ -27,12 +27,14 @@ using var checkProfile = new CheckProfile();
 SnapshotContractChecks.Run(Assert);
 if (args is ["--snapshot-contracts"]) return; // Isolated subset, no child processes.
 AdapterAccessChecks.Run(Assert);
+OfflineDataBoundaryChecks.Run(Assert);
 GatewayContractChecks.Run(Assert);
 OfflineStorageChecks.Run(Assert);
 SnapshotReplyChecks.Run(Assert);
 VisitIntegrityChecks.Run(Assert);
 AssessmentTextChecks.Run(Assert);
 TripAndProfileChecks.Run(Assert);
+OfflineReportBoundaryChecks.Run(Assert);
 VisitEvidenceChecks.Run(Assert);
 BindingEvidenceChecks.Run(Assert);
 ObservationBoundaryChecks.Run(Assert);

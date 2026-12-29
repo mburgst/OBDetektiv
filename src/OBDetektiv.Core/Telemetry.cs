@@ -32,6 +32,7 @@ public static class ObdMode01
         new(0x5E,"fuel-rate","Kraftstoffverbrauch","l/h",2) });
     private static readonly IReadOnlyList<Pid> Extended = Array.AsReadOnly(Pids.Concat(Extra).ToArray());
     private static readonly Dictionary<string, Pid> ByKey = Extended.ToDictionary(p => p.Key, StringComparer.Ordinal);
+    private static readonly Dictionary<byte, Pid> ById = Extended.ToDictionary(p => p.Id);
 
     public static IReadOnlyList<Pid> Live(bool extended) => extended ? Extended : Pids;
     public static Pid? Find(string? key) => key is null ? null : ByKey.GetValueOrDefault(key);
@@ -43,7 +44,11 @@ public static class ObdMode01
     public static Measurement Decode(Pid pid, ReadOnlySpan<byte> response)
     {
         var raw=Convert.ToHexString(response);
-        if(response.Length!=pid.Bytes+2 || response[0]!=0x41 || response[1]!=pid.Id)
+        // Even a caller-supplied PID definition must not turn a truncated
+        // two-byte reading into a plausible one-byte value.
+        if (pid.Bytes is not (1 or 2) || response.Length != pid.Bytes + 2 ||
+            response[0] != 0x41 || response[1] != pid.Id ||
+            ById.TryGetValue(pid.Id, out var known) && known.Bytes != pid.Bytes)
             return new(pid.Key,pid.Label,pid.Unit,null,"invalid-response",raw);
         int a=response[2], ab=pid.Bytes==2?a*256+response[3]:a;
         double value=pid.Id switch {0x04 or 0x2C=>a*100.0/255,0x05 or 0x0F or 0x46 or 0x5C=>a-40,0x0B or 0x0D or 0x33=>a,0x0C=>ab/4.0,0x10=>ab/100.0,0x42=>ab/1000.0,

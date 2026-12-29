@@ -73,10 +73,10 @@ public sealed class OfflineTestSheet
             {true=>"an",false=>"aus",_=>"?"}));
         foreach(var r in result.Rows)
         {
-            var state=r.State switch
+            var state=r.ComparisonState switch
             {
                 "blocked"=>"gesperrt","incomplete"=>r.ChangedPhases.Length>0?"Teildifferenz":"Lücke",
-                "changed"=>"verschieden","same" when r.A?.State=="expected"=>"gleich",_=>"gleich auffällig"
+                "changed"=>"verschieden","same" when r.A!.State=="expected"=>"gleich",_=>"gleich auffällig"
             };
             sheet.Row(state!="gleich",GraFollowUp.Name(r.Module,r.Step),Track(r.A),Track(r.B),
                 state+(r.ChangedPhases.Length>0?" · "+GraFollowUp.Phases(r.ChangedPhases):""));

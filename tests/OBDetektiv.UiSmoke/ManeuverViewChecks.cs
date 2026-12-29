@@ -11,6 +11,9 @@ internal static class ManeuverViewChecks
         var blocked=View(empty with {Compatible=false, UnknownBefore=null, UnknownAfter=null});
         check(!blocked.HasSections && blocked.Rows.Count==0 && blocked.Coverage.Contains("nicht zugeordnet") &&
             blocked.Heading.Contains("keine passenden Paare"),"no-maneuvers-incompatible",blocked.Coverage);
+        var partialCounts = View(empty with { UnknownBefore = null, UnknownAfter = 0 });
+        check(!partialCounts.Coverage.Contains("links 0") && !partialCounts.Coverage.Contains("Rahmen ohne"),
+            "unknown-frame-count-does-not-imply-zero", partialCounts.Coverage);
         var shortRun=View(empty with { UnknownBefore=3,UnknownAfter=1 });
         check(shortRun.Coverage.Contains("Kein ausreichend langer") && shortRun.Coverage.Contains("links 3 · rechts 1"),
             "missing-input-frames",shortRun.Coverage);

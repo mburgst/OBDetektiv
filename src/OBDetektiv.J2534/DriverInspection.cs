@@ -71,10 +71,11 @@ public static class DriverInspection
             candidate?"PE/DLL und Prozessarchitektur plausibel.":"API, DLL-Format oder Architektur passt nicht zum aktuellen Prozess.";
         var report = new DriverInspectionResult(source,id,api,discovered,machine,dll,hash,match,candidate,detail)
             {ProbeExports=exports,CanExports=dll ? ProbeExports.InspectCan(pe) : null,RegisteredLibraryPath=driver?.LibraryPath};
-        return Gd101LoaderReview.Matches(report)
-            ? report with { LoaderEvidence = Gd101LoaderReview.Evidence }
-            : report;
+        return LinkLoaderEvidence(report);
     }
+
+    internal static DriverInspectionResult LinkLoaderEvidence(DriverInspectionResult report) =>
+        report with { LoaderEvidence = Gd101LoaderReview.Matches(report) ? Gd101LoaderReview.Evidence : null };
 
     public static string Summary(DriverInspectionResult report)
     {

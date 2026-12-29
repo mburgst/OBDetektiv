@@ -8,6 +8,12 @@ internal static class CliOutcome
 {
     internal static int Lab(bool matchesExpectation) => matchesExpectation ? 0 : 1;
 
+    internal static object Vehicle(ElmDataResult result) => new
+    {
+        result,
+        findings = result.Data is { } snapshot ? VehicleDataAnalysis.Analyze(snapshot) : null
+    };
+
     internal static int Gateway(string state) =>
         Lab(state is "simulated" or "supply-stop" or "read-timeout" or "unexpected-id" or "cleanup-unconfirmed");
 

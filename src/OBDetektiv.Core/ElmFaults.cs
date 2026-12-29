@@ -15,7 +15,15 @@ public interface IElmFaultLink : IElmLink
     void Send(ElmFaultStep step);
 }
 
-public sealed record ElmExchange(string Command,string Outcome,string Hex,DateTimeOffset? ReceivedUtc);
+public sealed record ElmExchange(string Command,string Outcome,string Hex,DateTimeOffset? ReceivedUtc)
+{
+    internal bool HasValidTime(bool simulation, DateTimeOffset? previous)
+    {
+        if (simulation || Outcome != "received") return ReceivedUtc is null;
+        return ReceivedUtc is { } time && time.Offset == TimeSpan.Zero &&
+            (previous is not { } prior || time >= prior);
+    }
+}
 public sealed record ElmFaultTrace(ElmReading Adapter,ElmExchange[] Exchanges);
 // Stage, State, Message, CapturedUtc and Report describe Mode 03 (or the step that stopped before it).
 // Pending (07) and permanent (0A) codes are read afterwards and reported separately in Additional.
@@ -84,14 +92,15 @@ public static class ElmFaults
 
     private static bool IsFaultRead(ElmFaultStep step)=>step is ElmFaultStep.Stored or ElmFaultStep.Pending or ElmFaultStep.Permanent;
     private static int Limit(ElmFaultStep step)=>IsFaultRead(step)?FrameLimit:Elm327.MaxBytes;
-    private static byte Service(ElmFaultStep step)=>step switch
+    internal static byte Service(ElmFaultStep step)=>step switch
     {
         ElmFaultStep.Route=>0x01, ElmFaultStep.Stored=>0x03, ElmFaultStep.Pending=>0x07, ElmFaultStep.Permanent=>0x0A,
         _=>throw new ArgumentOutOfRangeException(nameof(step))
     };
-    private static string Kind(ElmFaultStep step)=>step switch
+    internal static string Kind(ElmFaultStep step)=>step switch
     {
-        ElmFaultStep.Pending=>"pending", ElmFaultStep.Permanent=>"permanent", _=>"confirmed"
+        ElmFaultStep.Stored=>"confirmed", ElmFaultStep.Pending=>"pending", ElmFaultStep.Permanent=>"permanent",
+        _=>throw new ArgumentOutOfRangeException(nameof(step))
     };
 
     // Mode 03 must succeed before 07 is sent. Mode 0A is optional in J1979: an ECU that
@@ -249,8 +258,7 @@ public static class ElmFaults
         for(int i=0;i<trace.Exchanges.Length;i++)
         {
             var item=trace.Exchanges[i];
-            if(!proceed || item==null || (item.ReceivedUtc!=null)!=(!simulation && item.Outcome=="received") ||
-                item.ReceivedUtc is {} utc && (utc.Offset!=TimeSpan.Zero || utc<previous))
+            if(!proceed || item==null || !item.HasValidTime(simulation, previous))
                 throw new InvalidDataException("ELM-Reihenfolge, Stopp oder Zeit widersprüchlich.");
             var step=Sequence[i];
             current=Decode(step,item,simulation);

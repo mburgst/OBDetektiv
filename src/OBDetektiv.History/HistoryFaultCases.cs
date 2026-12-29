@@ -1,5 +1,4 @@
 using OBDetektiv.Core;
-using System.Text.Json;
 namespace OBDetektiv.History;
 
 public static class HistoryFaultCases
@@ -12,7 +11,7 @@ public static class HistoryFaultCases
             throw new InvalidDataException("Zwei chronologische Fehlersitzungen desselben Fahrzeugprofils und derselben Quelle auswählen.");
         FaultSnapshot ConvertEntry(StoredEntry e)
         {
-            var r=JsonSerializer.Deserialize<ObdFaultReport>(e.Payload,ReportJson.Options)??throw new InvalidDataException("Leerer Fehlerbefund.");
+            var r=HistoryStore.Read<ObdFaultReport>(e.Payload);
             return new(e.Item.CapturedAt,r.Responder,r.Status,r.Raw);
         }
         var result=new FaultCaseInput("autodiag.fault-case.v1","manual-unverified",ConvertEntry(after),ConvertEntry(before));

@@ -81,6 +81,10 @@ internal static partial class OfflineWorkflows
         check(partial.FaultHeadline.StartsWith("SIMULATION") && partial.FaultHeadline.Contains("5 Code(s)") &&
             partial.FaultHeadline.Contains("unvollständig") && !partial.FaultHeadline.Contains("Gelesen "),
             "incomplete-simulation-no-invented-time", partial.FaultHeadline);
+        var withoutReading = simulated with { Context = vm.ActiveVisit.Context };
+        var headline = new VisitReportViewModel(withoutReading, new(withoutReading, null)).FaultHeadline;
+        check(headline.StartsWith("SIMULATION") && !headline.Contains("Gelesen "),
+            "context-without-reading-has-no-timestamp", headline);
         var cards = partial.FaultCards;
         IBrush[] colors = [Brushes.Crimson, Brushes.DarkOrange, Brushes.Goldenrod, Brushes.SeaGreen, Brushes.SlateGray];
         for (int i=0; i<testCodes.Length; i++)
@@ -180,6 +184,11 @@ internal static partial class OfflineWorkflows
                 (report.Faults != null || row.Next.StartsWith("Keine auswertbare")),
                 "offline-module-"+address+"-"+scenario, row.Detail);
         }
+        var modules = GraModuleFaults.Review(GraModuleFaults.Demo());
+        var gateway = modules.Gateway with { State = "reference-response", Identity = null, NextCheck = "Identität offen" };
+        vm.ShowGraModules(modules with { Gateway = gateway });
+        check(vm.GraModuleStatus.Contains("Identität offen") && !vm.GraModuleStatus.Contains("Identität gemeldet"),
+            "gateway-response-alone-has-no-identity", vm.GraModuleStatus);
         var demo = GraModuleFaults.Demo().Reference;
         var incomplete = demo with {
             Source = "manual-unverified", CaptureContext = "stationary",

@@ -176,7 +176,7 @@ public static class VisitReport
         if (input.History is { } history) h.Append(VehicleHistory.SectionHtml(history));
         if (input.FaultHistory is { Readings: >= 2 } faultHistory) h.Append(FaultHistory.SectionHtml(faultHistory));
 
-        if (input.Service is { Count: > 0 } service && ServiceSection(service) is { Length: > 0 } svc) h.Append(svc);
+        if (input.Service is { Count: > 0 } service) h.Append(ServiceSection(service));
 
         if (input.Battery is { } bat && bat.Findings.Count > 0)
             h.Append("<section><h2>Batterie- und Starttest</h2><p>").Append(E(bat.Message)).Append("</p>").Append(Findings(bat.Findings)).Append("</section>");

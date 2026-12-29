@@ -123,7 +123,8 @@ public sealed partial class HistoryStore
     public HistoryItem Maintenance(string vehicle,string note,string title,int? mileage,DateTimeOffset? date=null)=>Add(vehicle,"maintenance",ReportJson.Serialize(new MaintenanceNote(Text(note,2000))),title,mileage,date);
     public bool DeleteEntry(string id){_=Key(id);if(File.Exists(DatabasePath))HistoryBackup.BeforeDeletion(DatabasePath);using var c=Open();using var cmd=Command(c,"DELETE FROM entries WHERE id=$id",("$id",Key(id)));return cmd.ExecuteNonQuery()==1;}
     public bool DeleteVehicle(string id){_=Key(id);if(File.Exists(DatabasePath))HistoryBackup.BeforeDeletion(DatabasePath);using var c=Open();using var cmd=Command(c,"DELETE FROM vehicles WHERE id=$id",("$id",Key(id)));return cmd.ExecuteNonQuery()==1;}
-    private static T Read<T>(string payload) where T:class=>JsonSerializer.Deserialize<T>(payload,ReportJson.Options)??throw new InvalidDataException("Leere Daten.");
+    internal static T Read<T>(string payload) where T:class =>
+        JsonSerializer.Deserialize<T>(payload,ReportJson.Options) ?? throw new InvalidDataException("Leere Daten.");
     private static (string Source,DateTimeOffset Captured) Validate(string kind,string payload,DateTimeOffset fallback){
         if(System.Text.Encoding.UTF8.GetByteCount(payload)>MaxPayload)throw new InvalidDataException("Sitzung zu groß.");
         switch(kind){
@@ -141,7 +142,10 @@ public sealed partial class HistoryStore
         transaction.Commit();
         const string caveat="Manuelle Fahrzeugzuordnung; keine bestätigte Identität. Unterschiedliche Betriebsbedingungen können Unterschiede erklären. Kein Reparaturnachweis.";
         switch(a.Item.Kind){
-            case "telemetry":var x=TelemetryComparison.Describe(Read<TelemetryRecording>(a.Payload).Frames,metric);var y=TelemetryComparison.Describe(Read<TelemetryRecording>(b.Payload).Frames,metric);return new("telemetry",a.Item.Source,new{before=x,after=y,meanChange=x.Mean.HasValue&&y.Mean.HasValue?y.Mean-x.Mean:null},caveat);
+            case "telemetry":
+                var x=TelemetryComparison.Describe(Read<TelemetryRecording>(a.Payload).Frames,metric);
+                var y=TelemetryComparison.Describe(Read<TelemetryRecording>(b.Payload).Frames,metric);
+                return new("telemetry",a.Item.Source,new{before=x,after=y,meanChange=y.Mean-x.Mean},caveat);
             case "faults":var old=Read<ObdFaultReport>(a.Payload).Codes;var current=Read<ObdFaultReport>(b.Payload).Codes;return new("faults",a.Item.Source,new{newlyReported=current.Except(old).Order().ToArray(),notReportedInLaterResponse=old.Except(current).Order().ToArray(),reportedInBoth=old.Intersect(current).Order().ToArray()},caveat+" Nur positive Mode-03-Antworten desselben nominellen Antwortgebers. Nicht erneut gemeldet bedeutet nicht repariert. Zeit ist bei Import manuell angegeben, nicht unabhängig bestätigt.");
             case "cruise":var first=ReportJson.Parse(a.Payload);var second=ReportJson.Parse(b.Payload);return new("cruise","simulation",first.Results.Select(s=>new{step=s.Id,before=s.Observation,after=second.Results.Single(z=>z.Id==s.Id).Observation}).ToArray(),"Ausschließlich simulierte Prüfsignale.");
             case ReferenceKind:var modules=CompareReferences([a,b]);return new(ReferenceKind,modules.Source,modules,modules.Limitation);
@@ -158,6 +162,6 @@ public sealed partial class HistoryStore
         return new{schema="autodiag.support-summary.v1",kind=e.Item.Kind,source=e.Item.Source,summary,limitation="Nur technische Zählwerte; vor Veröffentlichung prüfen."};
     }
     private static object TelemetrySummary(TelemetryRecording r)=>new{frames=r.Frames.Count,metrics=ObdMode01.Pids.Select(p=>new{metric=p.Key,available=r.Frames.Count(f=>f.Values.Any(v=>v.Id==p.Key&&v.Value.HasValue))}).ToArray()};
-    public static DateTimeOffset ParseCapture(string text){if(text.Length<20||!(text.EndsWith("Z",StringComparison.Ordinal)|| (text.Length>=6&&(text[^6]=='+'||text[^6]=='-')&&text[^3]==':'))||!DateTimeOffset.TryParse(text,CultureInfo.InvariantCulture,DateTimeStyles.None,out var date))throw new InvalidDataException("ISO-Zeit mit Zeitzone erforderlich, z. B. 2026-12-12T10:00:00+01:00.");return date;}
+    public static DateTimeOffset ParseCapture(string text){if(text.Length<20||!(text.EndsWith("Z",StringComparison.Ordinal)|| ((text[^6]=='+'||text[^6]=='-')&&text[^3]==':'))||!DateTimeOffset.TryParse(text,CultureInfo.InvariantCulture,DateTimeStyles.None,out var date))throw new InvalidDataException("ISO-Zeit mit Zeitzone erforderlich, z. B. 2026-12-12T10:00:00+01:00.");return date;}
     public static void WriteNew(string path,string content){using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write);using var writer=new StreamWriter(file);writer.Write(content);}
 }

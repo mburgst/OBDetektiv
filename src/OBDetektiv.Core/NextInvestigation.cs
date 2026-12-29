@@ -58,7 +58,7 @@ public sealed record NextInvestigation(string Source, string Revision, string Qu
         if (pair.Plan.SupplyStops.Length > 0)
             return new(pair.Source, revision, "Versorgung ungeklärt", pair.NextCheck, [], null, []);
 
-        var first = pair.Rows.FirstOrDefault(r => r.State is "blocked" or "incomplete") ??
+        var first = pair.Rows.FirstOrDefault(r => r.ComparisonState is "blocked" or "incomplete") ??
             pair.Rows.FirstOrDefault(r => r.State == "changed" || r.A?.State != "expected") ??
             pair.Rows.FirstOrDefault(r => r.Step == "set") ?? pair.Rows.First();
         var step = first.Step;
@@ -75,6 +75,7 @@ public sealed record NextInvestigation(string Source, string Revision, string Qu
             if (row == null) { gaps.Add(names[i] + " fehlt."); continue; }
             if (row.State == "blocked") { gaps.Add(names[i] + " · " + row.Reason); continue; }
             if (row.State == "incomplete") gaps.Add(names[i] + " · " + GraFollowUp.Phases(row.UnknownPhases) + " fehlt oder ist unbrauchbar.");
+            else if (row.A is null || row.B is null) gaps.Add(names[i] + " · Spur fehlt.");
             foreach (var track in new[] { row.A, row.B })
             {
                 if (track == null) continue;

@@ -64,21 +64,30 @@ internal static class Gd101LoaderReview
             return false;
 
         string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        if (!Path.IsPathFullyQualified(programFiles)) return false;
-        string installedPath = Path.Combine(programFiles, "GODIAG", "GODIAG J2534 Driver", "GODIAG_PT32.dll");
-        if (!string.Equals(report.RegisteredLibraryPath, installedPath, StringComparison.OrdinalIgnoreCase))
-            return false;
+        if (!IsInstallationPath(programFiles, report.RegisteredLibraryPath)) return false;
 
         return Targets.All(target => entries.Any(entry =>
             entry.Name == target.Name && entry.Required == (target.Name != "PassThruIoctl") &&
             entry.State == "virtual-executable-target"));
     }
 
+    internal static bool IsInstallationPath(string programFiles, string? path)
+    {
+        if (!Path.IsPathFullyQualified(programFiles)) return false;
+        string installedPath = Path.Combine(programFiles, "GODIAG", "GODIAG J2534 Driver", "GODIAG_PT32.dll");
+        return string.Equals(path, installedPath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static void RequirePlatform(bool windows, Architecture architecture)
+    {
+        if (!windows || architecture != Architecture.X86)
+            throw new PlatformNotSupportedException("Die GD101-Ladeprüfung benötigt den Windows-x86-Worker.");
+    }
+
     // Called inside a confirmed x86 worker before the first adapter operation.
     internal static void VerifyLoadedImage(nint image,bool checkChannel)
     {
-        if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X86)
-            throw new PlatformNotSupportedException("Die GD101-Ladeprüfung benötigt den Windows-x86-Worker.");
+        RequirePlatform(OperatingSystem.IsWindows(), RuntimeInformation.ProcessArchitecture);
 
         VerifyTargets(image, checkChannel,
             name => NativeLibrary.TryGetExport(image, name, out var address) ? address : null,
@@ -109,9 +118,14 @@ internal static class Gd101LoaderReview
     {
         nuint size = (nuint)Marshal.SizeOf<MemoryRegion32>();
         var bytes = VirtualQuery(address, out var region, size);
+        return CheckSample(image, address, region, bytes, sample => Marshal.Copy(address, sample, 0, sample.Length));
+    }
+
+    internal static bool CheckSample(nint image, nint address, MemoryRegion32 region, nuint bytes, Action<byte[]> copy)
+    {
         if (!CanSample(image, address, region, bytes)) return false;
         var sample = new byte[SampleLength];
-        Marshal.Copy(address, sample, 0, sample.Length);
+        copy(sample);
         return Array.Exists(sample, value => value != 0);
     }
 

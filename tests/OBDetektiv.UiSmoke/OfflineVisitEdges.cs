@@ -8,6 +8,12 @@ internal static partial class OfflineWorkflows
     {
         // The list binding can feed an old selection back during a change notification.
         var previous = vm.ActiveVisit;
+        var input = vm.VisitInput();
+        long revision = previous.Edits;
+        check(vm.IsCurrentReport(input, revision) && !vm.IsCurrentReport(input with { Context = null }, revision),
+            "report-requires-current-context", vm.VisitHeading);
+        vm.VisitNotes = "Demo";
+        check(!vm.IsCurrentReport(input, revision), "report-changed-during-save", vm.VisitHeading);
         bool notified = false;
         void SelectOld(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
@@ -19,6 +25,7 @@ internal static partial class OfflineWorkflows
         try { Run(vm.NewVisitCommand); }
         finally { vm.PropertyChanged -= SelectOld; }
         check(notified && vm.ActiveVisit != previous, "stale-picker-during-refresh", vm.VisitHeading);
+        check(!vm.IsCurrentReport(input, vm.ActiveVisit.Edits), "new-visit-during-save", vm.VisitHeading);
 
         var sessions = new VisitWorkspace();
         var original = sessions.Current;

@@ -81,8 +81,7 @@ public static class ElmBatteryTest
         {
             var s = trace.Samples[i];
             if (s is null || s.Ms < previous || s.Ms > trace.Seconds * 1000L + 5000 ||
-                (s.Exchange.ReceivedUtc != null) != (!simulation && s.Exchange.Outcome == "received") ||
-                s.Exchange.ReceivedUtc is { } time && (time.Offset != TimeSpan.Zero || time < previousUtc))
+                s.Exchange is null || !s.Exchange.HasValidTime(simulation, previousUtc))
                 throw new InvalidDataException("Zeitfolge widersprüchlich.");
             previous = s.Ms;
             previousUtc = s.Exchange.ReceivedUtc ?? previousUtc;

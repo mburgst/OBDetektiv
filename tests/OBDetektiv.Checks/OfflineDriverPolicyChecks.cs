@@ -114,6 +114,19 @@ internal static class OfflineDriverPolicyChecks
 
     private static void MemoryRegions(Action<bool,string> check)
     {
+        foreach (var (windows, architecture) in new[] {
+            (false, Architecture.X86), (true, Architecture.X64), (true, Architecture.Arm64) })
+        {
+            try { Gd101LoaderReview.RequirePlatform(windows, architecture); check(false, "unexpected worker platform"); }
+            catch (PlatformNotSupportedException) { check(true, "reject unsupported platform " + architecture); }
+        }
+        Gd101LoaderReview.RequirePlatform(true, Architecture.X86);
+        string folder = Path.GetFullPath("fixture");
+        string path = Path.Combine(folder, "GODIAG", "GODIAG J2534 Driver", "GODIAG_PT32.dll");
+        check(!Gd101LoaderReview.IsInstallationPath("", path) && !Gd101LoaderReview.IsInstallationPath("fixture", path) &&
+            !Gd101LoaderReview.IsInstallationPath(folder, path + ".old") &&
+            Gd101LoaderReview.IsInstallationPath(folder, path.ToLowerInvariant()), "exact absolute installation path required");
+
         const int image=0x10000, start=0x20000;
         var region = new Gd101LoaderReview.MemoryRegion32
         {
@@ -129,5 +142,12 @@ internal static class OfflineDriverPolicyChecks
         foreach (var conflict in new[]{region with {AllocationBase=0}, region with {State=0}, region with {Type=0},
                  region with {Protect=0x120}, region with {Protect=0x04}, region with {RegionSize=5}})
             check(!Allowed(conflict), "unreadable, foreign or incomplete region");
+
+        bool Sample(int address, Action<byte[]> copy) =>
+            Gd101LoaderReview.CheckSample(image, address, region, size, copy);
+        check(!Sample(start+11, _ => throw new Exception("Invalid region read")),
+            "invalid region stops before requesting a sample");
+        check(!Sample(start+10, sample => Array.Clear(sample)) && Sample(start+10, sample => sample[5] = 1),
+            "all six synthetic bytes checked for initialization");
     }
 }

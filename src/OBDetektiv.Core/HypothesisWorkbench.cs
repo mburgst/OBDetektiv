@@ -22,18 +22,26 @@ public static class HypothesisWorkbench
         var (dossier,hypotheses)=EvaluateCase(input);
         return (dossier,hypotheses,MeasurementAcquisitionPlan.FromCase(input,dossier));
     }
-    private static HypothesisReview FromValidated(DossierReview dossier,string context)
+    internal static EvidenceHypothesis Assess(string id, string title, IReadOnlyList<HypothesisEvidence> links, string test)
+    {
+        bool supports = links.Any(e => e.Relation == "supports");
+        bool counters = links.Any(e => e.Relation == "against");
+        string status = supports && counters ? "mixed" : supports ? "supported-for-review" : counters ? "counterevidence" : "open";
+        return new(id, title, status, links, test);
+    }
+
+    internal static EvidenceHypothesis[] Prioritize(IEnumerable<EvidenceHypothesis> items) =>
+        items.OrderBy(h => h.Status switch { "mixed" => 0, "supported-for-review" => 1, "open" => 2, _ => 3 })
+            .ThenBy(h => h.Id, StringComparer.Ordinal).ToArray();
+
+    internal static HypothesisReview FromValidated(DossierReview dossier,string context)
     {
         var facts=dossier.Primary.Evidence.ToDictionary(x=>x.Id,StringComparer.Ordinal);
         var output=new List<EvidenceHypothesis>();
         AgentEvidence Fact(string id)=>facts.TryGetValue(id,out var f)?f:new(id,EvidenceState.Missing,"Keine Beobachtung vorhanden.");
         HypothesisEvidence Link(string id,string relation){var f=Fact(id);return new(id,f.State.ToString(),f.Detail,relation);}
-        void Add(string id,string title,IReadOnlyList<HypothesisEvidence> links,string test)
-        {
-            var supports=links.Any(e=>e.Relation=="supports");var counters=links.Any(e=>e.Relation=="against");
-            var status=supports&&counters?"mixed":supports?"supported-for-review":counters?"counterevidence":"open";
-            output.Add(new(id,title,status,links,test));
-        }
+        void Add(string id,string title,IReadOnlyList<HypothesisEvidence> links,string test) =>
+            output.Add(Assess(id, title, links, test));
         if(dossier.Topic=="cruise")
         {
             foreach(var step in new[]{"on","off","set","resume","cancel","plus","minus"})
@@ -93,7 +101,7 @@ public static class HypothesisWorkbench
                 Add("event-"+r.RuleId,"Heuristischer Prüfhinweis: "+r.Title,
                     [new("event/"+r.RuleId,r.EventCount>0?"observed":"not-observed",$"{r.EventCount} Ereignisse; {r.UnknownFrames} unbekannte Rahmen. {r.Rationale}",r.EventCount>0?"supports":"unknown")],r.NextCheck);
         return new("autodiag.hypotheses.v1",dossier.Source,dossier.EvidenceRevision,dossier.Topic,
-            output.OrderBy(h=>h.Status switch{"mixed"=>0,"supported-for-review"=>1,"open"=>2,_=>3}).ThenBy(h=>h.Id,StringComparer.Ordinal).ToArray(),
+            Prioritize(output),
             dossier.NextUnreviewed,["Qualitative Prüfhinweise, keine Wahrscheinlichkeiten oder Ausschlussdiagnosen.","Gegenbefund betrifft nur beobachtete Bedienhandlung; intermittierende Fehler bleiben möglich.","Herkunft nicht unabhängig bestätigt. Keine Live-Abfrage oder automatische Reparaturempfehlung.","Fehlercode-Bezug ist ein separater Prüfhinweis. Keine bestätigte zeitliche oder ursächliche Verbindung mit Signalen."]);
     }
     public static string Summary(HypothesisReview report,bool includeOpen=true)

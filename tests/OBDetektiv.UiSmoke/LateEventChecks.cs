@@ -9,6 +9,25 @@ internal static partial class OfflineWorkflows
     internal static void LateEvents(MainWindow closed, string root, Action<bool,string,string> check)
     {
         if (!AppPaths.IsOverridden || closed.IsVisible) throw new InvalidOperationException("Closed test window required");
+        // BringIntoView raises a routed event only on an attached target.
+        // Its old viewer, however, may no longer be part of the same tree.
+        var section = new TextBlock { Text = "Section" };
+        var host = new Window { Content = section };
+        try
+        {
+            host.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            int scrollRequests = 0;
+            section.AddHandler(Control.RequestBringIntoViewEvent, (_, _) => scrollRequests++);
+            var detachedViewer = new ScrollViewer { Content = new TextBlock() };
+            MainWindow.ScrollToSection(null, section);
+            MainWindow.ScrollToSection(new ScrollViewer { Content = "pending" }, section);
+            MainWindow.ScrollToSection(detachedViewer, section);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            check(scrollRequests == 3 && detachedViewer.Offset == default,
+                "missing-or-detached-viewer-requests-fallback", scrollRequests.ToString());
+        }
+        finally { host.Close(); }
         // Shortcuts can arrive before lazy pages have a visual tree.
         var unopened = new MainWindow();
         try

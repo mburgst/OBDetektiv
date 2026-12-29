@@ -33,6 +33,7 @@ internal static class Suite
         Supervisor();
         Serial();
         Discovery();
+        Registry();
         Outcomes();
     }
 
@@ -282,8 +283,76 @@ internal static class Suite
         }
     }
 
+    private sealed class Key(string path) : IDisposable
+    {
+        public string Path => path;
+        public int Closed { get; private set; }
+        public void Dispose() => Closed++;
+    }
+
+    private sealed class DeviceKeys : ElmDiscovery.IDeviceKeys<Key>
+    {
+        public readonly List<Key> Opened = [];
+        public bool Fail;
+        public string[] Children(Key key) => key.Path == "root"
+            ? ["missing", "unknown", "gone", "no-parameters", "numeric", "ok"] : throw new Exception(key.Path);
+        public string[] Names(Key key) => key.Path == "map"
+            ? [@"\Device\USBSER1", @"\Device\USBSER2", "invalid"] : throw new Exception(key.Path);
+        public Key? Open(Key key, string name)
+        {
+            if (name is "missing" or "unknown") throw new Exception("Inspected a node with a failed status");
+            if (name == "gone" || key.Path == "no-parameters") return null;
+            var child = new Key(key.Path == "root" ? name : key.Path + "/" + name);
+            Opened.Add(child);
+            return child;
+        }
+        public object? Value(Key key, string name) => (key.Path, name) switch
+        {
+            ("numeric/Device Parameters", "PortName") => 7,
+            ("ok/Device Parameters", "PortName") => Fail ? throw new IOException("reading port") : "COM7",
+            ("ok", "Service") => "usbser",
+            ("map", @"\Device\USBSER1") => "com7",
+            ("map", @"\Device\USBSER2") => "COM70",
+            ("map", "invalid") => 7,
+            _ => throw new Exception(key.Path + " " + name)
+        };
+    }
+
+    private static void Registry()
+    {
+        using var root = new Key("root");
+        using var map = new Key("map");
+        var keys = new DeviceKeys();
+        // Nonzero return codes invalidate even plausible output parameters.
+        static (uint, uint) Locate(string id) => id.Split('\\')[^1] switch
+        {
+            "missing" => (1, 123), "unknown" => (0, 4), _ => (0, 5)
+        };
+        static (uint, uint, uint) Status(uint node) => node switch
+        {
+            4 => (1, 8, 0), 5 => (0, 8, 0), _ => throw new Exception("Queried a missing node")
+        };
+        ElmPort[] Find(Key? usb, Key? serial) => ElmDiscovery.FromRegistry(usb, serial, keys, Locate, Status);
+        Check(Find(null, map).Length == 0 && Find(root, null).Length == 0 && keys.Opened.Count == 0,
+            "both synthetic registry roots required before looking up devices");
+        Check(Find(root, map) is [{ Port: "COM7" }] && keys.Opened.Count == 5 && keys.Opened.All(k => k.Closed == 1),
+            "ignore vanished and malformed registrations and close keys after matching the serial mapping");
+        keys.Opened.Clear();
+        keys.Fail = true;
+        Reject<IOException>(() => Find(root, map), "propagate an interrupted registration read");
+        Check(keys.Opened.Count == 5 && keys.Opened.All(k => k.Closed == 1) && root.Closed == 0 && map.Closed == 0,
+            "close nested keys on error and leave borrowed roots open");
+    }
+
     private static void Outcomes()
     {
+        foreach (string scenario in new[] { "mil-on", "low-voltage" })
+        {
+            var result = ElmDataLab.Run(scenario).Result;
+            var expected = new { result, findings = scenario == "mil-on" ? VehicleDataAnalysis.Analyze(result.Data!) : null };
+            Check(ReportJson.Serialize(CliOutcome.Vehicle(result)) == ReportJson.Serialize(expected),
+                "only completed snapshots supply findings in the CLI output for " + scenario);
+        }
         Check(CliOutcome.Lab(true) == 0 && CliOutcome.Lab(false) == 1, "lab mismatch fails the command");
         foreach (var state in new[] { "simulated","supply-stop","read-timeout","unexpected-id","cleanup-unconfirmed" })
             Check(CliOutcome.Gateway(state) == 0, "expected simulation outcome " + state);
