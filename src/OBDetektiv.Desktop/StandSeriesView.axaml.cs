@@ -3,12 +3,19 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using OBDetektiv.History;
 
 namespace OBDetektiv.Desktop;
 
 public partial class StandSeriesView : UserControl
 {
     public StandSeriesView() => InitializeComponent();
+
+    private async void Resume(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CruiseGuideInfo selected } && DataContext is MainViewModel vm)
+            await vm.StandHistory.ResumeAsync(selected);
+    }
 
     private async void PickStarts(object? sender, RoutedEventArgs e)
     {

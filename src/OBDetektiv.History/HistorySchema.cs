@@ -5,7 +5,8 @@ namespace OBDetektiv.History;
 
 internal static class HistorySchema
 {
-    public const int Original=1, WithReferences=2, WithVisits=3, WithVisitVersions=4, WithManeuverChecks=5, WithCountercheckSettings=6, WithMeasurementControls=7;
+    public const int Original=1, WithReferences=2, WithVisits=3, WithVisitVersions=4, WithManeuverChecks=5,
+        WithCountercheckSettings=6, WithMeasurementControls=7, WithCruiseGuides=8;
 
     public static int Version(SqliteConnection connection,SqliteTransaction? transaction=null)
     {
@@ -15,7 +16,7 @@ internal static class HistorySchema
         return Convert.ToInt32(command.ExecuteScalar(),CultureInfo.InvariantCulture);
     }
 
-    public static bool IsSupported(int version) => version is >= Original and <= WithMeasurementControls;
+    public static bool IsSupported(int version) => version is >= Original and <= WithCruiseGuides;
 
     public static void Initialize(SqliteConnection connection,SqliteTransaction? transaction=null)
         =>ExecuteResource(connection,transaction,"schema.sql");
@@ -34,6 +35,9 @@ internal static class HistorySchema
 
     public static void EnableMeasurementControls(SqliteConnection connection, SqliteTransaction transaction) =>
         EnableThrough(connection, transaction, WithMeasurementControls);
+
+    public static void EnableCruiseGuides(SqliteConnection connection, SqliteTransaction transaction) =>
+        EnableThrough(connection, transaction, WithCruiseGuides);
 
     // Check the existing schema before upgrading in the transaction of the first write.
     private static void EnableThrough(SqliteConnection connection, SqliteTransaction transaction, int target)

@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using OBDetektiv.Core;
 using OBDetektiv.Desktop;
 using OBDetektiv.History;
+using OBDetektiv.J2534;
 
 // Run each stage in its own process. All stages share one private test folder.
 internal static class VisitRestartSmoke
@@ -17,12 +18,12 @@ internal static class VisitRestartSmoke
     {
         string root = Path.GetFullPath(folder);
         string marker = Path.Combine(root, "visit-smoke.id");
-        if (stage is "create" or "settings")
+        if (stage is "create" or "settings" or "cruise")
         {
             if (Directory.Exists(root)) throw new IOException("Fresh test directory required.");
             Directory.CreateDirectory(root);
         }
-        else if (stage is not ("resume" or "verify" or "interrupt" or "recover" or
+        else if (stage is not ("resume" or "verify" or "interrupt" or "recover" or "cruise-restart" or
             "interrupt-profile" or "restore-profile" or "interrupt-skip" or "skip" or "versions" or "version-restart" or "settings-restart") || !File.Exists(marker))
             throw new InvalidDataException("Missing offline visit fixture.");
 
@@ -50,6 +51,7 @@ internal static class VisitRestartSmoke
             switch (stage)
             {
                 case "create": Create(vm, marker); break;
+                case "cruise" or "cruise-restart": Cruise(vm, marker, stage == "cruise-restart"); break;
                 case "settings" or "settings-restart": ProfileSettings(window, vm, marker, stage == "settings-restart"); break;
                 case "versions": Versions(window, vm); break;
                 case "version-restart":
@@ -72,6 +74,72 @@ internal static class VisitRestartSmoke
             Console.WriteLine("PASS visit restart " + stage);
             return 0;
         }, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    private static void Cruise(MainViewModel vm, string marker, bool restart)
+    {
+        var db = new HistoryStore(HistoryStore.DefaultPath);
+        var history = vm.StandHistory;
+        if (!restart)
+        {
+            var one = db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown");
+            var two = db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown");
+            File.WriteAllText(marker, one.Id);
+            vm.HistoryRefreshCommand.Execute(null);
+            void Begin(string profile, string name)
+            {
+                vm.HistoryVehicle = vm.HistoryVehicles.Single(p => p.Id == profile);
+                var a = StandSessions.Create(profile, name, null, "on", "working", "none", "", null, null);
+                var b = a with { CycleId = "Ausfall", ReportedCruise = "failed" };
+                history.ShowForProfile(StandSeries.Review([b, a]), profile);
+            }
+            Begin(one.Id, "Alt");
+            history.Answer("no");
+            Begin(one.Id, "Neu");
+            history.Answer("yes");
+            history.Answer("unknown");
+            history.Undo();
+            Check(history.SavedGuides.Count == 2 && history.Result?.Guide?.Next?.Id == "repeat-inhibit",
+                "second comparison and undo committed");
+            history.Example();
+            history.Answer("yes");
+            Check(db.CruiseGuides(one.Id).Count == 2, "simulation never changes saved guides");
+            Begin(two.Id, "Neu");
+            foreach (var _ in Enumerable.Range(0, 4)) history.Answer("unknown");
+            Check(history.HasGuide && !history.CanAnswer && history.SavedGuides.Count == 1, "other profile completed");
+            return;
+        }
+
+        Check(!history.HasResult && !history.HasSavedGuides, "do not load any vehicle evidence on startup");
+        string id = File.ReadAllText(marker);
+        var owner = vm.HistoryVehicles.Single(p => p.Id == id);
+        var other = vm.HistoryVehicles.Single(p => p.Id != id);
+        vm.HistoryVehicle = owner;
+        Check(!history.HasResult && history.SavedGuides.Count == 2, "profile loads metadata before opening cruise");
+        vm.Page = 2;
+        WaitUntil(() => history.HasGuide, "latest guide resumed");
+        Check(history.Selection.Contains("Neu") && history.Result?.Guide?.Next?.Id == "repeat-inhibit" &&
+            history.Result.Guide.Answers.Length == 1 && history.Journal.Contains("Ja"), "restore autosaved undo, question and journal");
+        var older = history.SavedGuides.Single(g => g.Title.StartsWith("Alt"));
+        var pending = history.ResumeAsync(older);
+        vm.HistoryVehicle = other;
+        WaitUntil(() => pending.IsCompleted && history.HasGuide, "profile change wins over pending restore");
+        Check(history.Result?.VehicleProfileId == other.Id && !history.CanAnswer && history.CanUndo &&
+            history.Result.Guide?.Answers.Length == 4, "completed profile stays completed");
+        history.Undo();
+        Check(history.Result?.Guide?.Next?.Id == "transfer" && db.LoadCruiseGuide(other.Id, history.SavedGuides[0].Basis).Info.Revision == 5,
+            "undo after restart immediately persisted");
+        vm.HistoryVehicle = owner;
+        WaitUntil(() => history.HasGuide, "return to first profile");
+        var open = history.ResumeAsync(older);
+        WaitUntil(() => open.IsCompleted, "older comparison opened");
+        Check(history.Selection.Contains("Alt") && history.Result?.Guide?.Next?.Id == "brake", "independent older comparison");
+        db.SaveCruiseGuide(id, older.Basis, older.Title, "", older.Revision, null);
+        history.Answer("yes");
+        Check(history.Status.Contains("nicht gespeichert") && history.Result?.Guide?.Next?.Id == "brake",
+            "stale window reports conflict without advancing");
+        vm.HistoryVehicle = null;
+        Check(!history.HasResult && !history.HasSavedGuides && !history.CanUndo, "unassigning clears guide and list");
     }
 
     private static void ProfileSettings(MainWindow window, MainViewModel vm, string marker, bool restart)

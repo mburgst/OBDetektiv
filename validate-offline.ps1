@@ -80,6 +80,20 @@ $visitRoot = Join-Path $logDir 'private-visit-restart'
 foreach ($stage in 'create','resume','verify','interrupt','recover','interrupt-profile','restore-profile','interrupt-skip','skip','versions','version-restart') {
     Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$visitRoot)
 }
+# Resume two profiles from their stored inputs without opening stand files.
+$cruiseRoot = Join-Path $logDir 'private-cruise'
+foreach ($stage in 'cruise','cruise-restart') {
+    Invoke-OfflineCheck "visit-restart-$stage" @($smokeDll,'--visit-roundtrip',$stage,$cruiseRoot)
+}
+$cruiseDb = Join-Path $cruiseRoot 'history.db'
+$cruiseProfile = Read-Utf8File (Join-Path $cruiseRoot 'visit-smoke.id')
+Invoke-OfflineCheck 'cruise-guides' ($cli + @('history','cruise-guides',$cruiseProfile,'--db',$cruiseDb))
+$guides = Read-Utf8File (Join-Path $logDir 'cruise-guides.stdout.txt') | ConvertFrom-Json
+$latest = $guides | Where-Object title -eq 'Neu / Ausfall'
+if ($guides.Count -ne 2 -or $latest.revision -ne 3) { throw 'Saved cruise guide list mismatch.' }
+Invoke-OfflineCheck 'cruise-guide' ($cli + @('history','cruise-guide',$cruiseProfile,$latest.basis,'--db',$cruiseDb))
+$resumed = Read-Utf8File (Join-Path $logDir 'cruise-guide.stdout.txt') | ConvertFrom-Json
+if ($resumed.guide.next.id -ne 'repeat-inhibit') { throw 'Restored cruise question mismatch.' }
 # Change profile preferences in the GUI, close immediately, then reopen in a separate process.
 $settingsRoot = Join-Path $logDir 'private-settings'
 foreach ($stage in 'settings','settings-restart') {

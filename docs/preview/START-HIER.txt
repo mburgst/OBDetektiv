@@ -31,8 +31,13 @@ und B vergleichen“ kannst du die vorgeschlagene Gegenprobe ansehen.
 Unter „Geführte Prüfung“ siehst du mögliche Ursachen und Gegenbelege.
 Antworte im Beispiel zuerst mit „Ja“ und bei SET testweise mit „Nein“.
 OBDetektiv fragt nach einer unabhängigen Gegenprobe. Liegt keine vor,
-wähle „Unklar“. Antworten lassen sich zurücknehmen. Sichere den
-Vergleich vor dem Schließen als HTML, um den Verlauf aufzubewahren.
+wähle „Unklar“. Antworten lassen sich zurücknehmen.
+Bei eigenen Protokollen wird im gewählten Profil ab der ersten Antwort
+automatisch gespeichert. Nach einem Neustart unter „Tempomat“ das
+Profil wählen. Die zuletzt bearbeitete Prüfung öffnet sich wieder.
+Die Simulation bleibt vorübergehend. Die lokale Datenbank ist
+unverschlüsselt. Vor dem ersten Speichern eine Sicherung anlegen,
+falls du zu einer Version vor Datenbankschema 8 zurückkehren möchtest.
 Für eigene Angaben zuerst ein Profil in der Fahrzeughistorie wählen.
 Über „Start dokumentieren“ je Zündzyklus eine neue JSON-Datei sichern.
 Wähle unter „Standprotokolle vergleichen …“ mehrere Dateien zusammen.

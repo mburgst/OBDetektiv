@@ -1,9 +1,29 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:OBDetektiv.Desktop" xmlns:stand="using:OBDetektiv.J2534"
+             xmlns:history="using:OBDetektiv.History"
              x:Class="OBDetektiv.Desktop.StandSeriesView" x:DataType="local:MainViewModel" x:CompileBindings="True">
   <StackPanel Spacing="10">
     <TextBlock Classes="h1" Text="Warum fällt der Tempomat manchmal aus?" TextWrapping="Wrap"/>
     <TextBlock Text="Vergleiche 2 bis 32 gespeicherte Standprotokolle eines Fahrzeugs. Für eine erste Gegenprobe reichen die Hebelstellung vor der Zündung und deine Beobachtung zur Funktion." TextWrapping="Wrap"/>
+    <WrapPanel>
+      <TextBlock Text="Fahrzeugprofil" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <ComboBox ItemsSource="{Binding HistoryVehicles}" SelectedItem="{Binding HistoryVehicle, Mode=TwoWay}"
+                PlaceholderText="Profil zum Fortsetzen wählen" IsEnabled="{Binding HardwareIdle}" MinWidth="250" MaxWidth="520">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="history:VehicleProfile"><TextBlock Text="{Binding Display}"/></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </WrapPanel>
+    <Expander Header="Gespeicherte Tempomatprüfungen" IsVisible="{Binding StandHistory.HasSavedGuides}"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <ItemsControl ItemsSource="{Binding StandHistory.SavedGuides}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="history:CruiseGuideInfo">
+            <Button Content="{Binding Display}" Tag="{Binding}" Click="Resume" Margin="0,2" HorizontalAlignment="Stretch"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Expander>
     <WrapPanel>
       <Button Content="Standprotokolle vergleichen …" Click="PickStarts" Background="#55DAC8" Foreground="#092A36" FontWeight="SemiBold" Margin="0,0,8,6"/>
       <Button Content="Start dokumentieren" Click="Record" IsEnabled="{Binding !HardwareBusy}" Margin="0,0,8,6"/>
@@ -51,6 +71,8 @@
           <TextBlock Text="{Binding StandHistory.Instruction}" TextWrapping="Wrap"/>
         </StackPanel>
         <TextBlock Text="{Binding StandHistory.Advice}" TextWrapping="Wrap" Classes="muted"/>
+        <TextBlock Text="{Binding StandHistory.StorageHint}" FontWeight="SemiBold" TextWrapping="Wrap"
+                   IsVisible="{Binding StandHistory.StorageHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         <WrapPanel>
           <Button Content="Ja" Click="Answer" Tag="yes" IsVisible="{Binding StandHistory.CanAnswer}" MinWidth="76" Margin="0,0,8,4"/>
           <Button Content="Nein" Click="Answer" Tag="no" IsVisible="{Binding StandHistory.CanAnswer}" MinWidth="76" Margin="0,0,8,4"/>

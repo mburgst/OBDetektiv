@@ -1,5 +1,6 @@
 using OBDetektiv.Core;
 using OBDetektiv.History;
+using OBDetektiv.J2534;
 using System.Globalization;
 
 internal static class HistoryCommands
@@ -252,6 +253,8 @@ internal static class HistoryCommands
                     "history restore BACKUP NEW_DB --confirm",
                     "history vehicles",
                     "history visits PROFILE|-",
+                    "history cruise-guides PROFILE",
+                    "history cruise-guide PROFILE BASIS",
                     "history visit-versions PROFILE|- VISIT_ID",
                     CompareSyntax,
                     ManeuverSyntax,
@@ -286,6 +289,13 @@ internal static class HistoryCommands
             case "verify-backup":Count(3);return HistoryBackup.Verify(a[2]);
             case "restore":Count(5);if(a[4]!="--confirm")throw new ArgumentException("--confirm erforderlich; nur neue Datenbank.");return HistoryBackup.Copy(a[2],a[3]);
             case "path":Count(2);return new{path=store.DatabasePath};
+            case "cruise-guides":
+                Count(3);
+                return store.CruiseGuides(a[2]);
+            case "cruise-guide":
+                Count(4);
+                var savedGuide = store.LoadCruiseGuide(a[2], a[3]);
+                return StandSeries.ResumeGuide(savedGuide.Info.ProfileId, savedGuide.Info.Basis, savedGuide.Snapshot, savedGuide.Answers);
             case "visits":
                 Count(3);
                 return store.Visits(a[2] == "-" ? null : a[2]).Select(v => new
