@@ -5,6 +5,7 @@ internal static class LocalDataChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        PreferenceJsonChecks.Run(check);
         var old = System.Text.Encoding.UTF8.GetBytes("{\"schema\":\"autodiag.ui.v1\",\"theme\":\"dark\",\"language\":\"de\",\"width\":1180,\"height\":790,\"showCruise\":true,\"showHardware\":true,\"showHistory\":true}");
         var p = UiPreferenceStore.Parse(old);
         check(!p.ExpertMode && p.AutoSaveHistory, "Older preference files load with simple view and auto-save on");

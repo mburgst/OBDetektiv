@@ -15,10 +15,23 @@ public record ProbeResult(string Source, string DriverId, string Firmware, strin
 }
 public static class Drivers
 {
-    public static IReadOnlyList<Driver> Discover()
+    public static IReadOnlyList<Driver> Discover() =>
+        Discover(OperatingSystem.IsWindows(), new InstalledDrivers());
+
+    // Only the public entry point supplies the private registry implementation.
+    internal interface IRegistrations
     {
-        if(!OperatingSystem.IsWindows()) return [];
-        return ListRegistrations(Environment.Is64BitOperatingSystem, ReadRegistrations);
+        IReadOnlyList<Driver> Read();
+    }
+
+    internal static IReadOnlyList<Driver> Discover(bool windows, IRegistrations registrations) =>
+        windows ? registrations.Read() : [];
+
+    private sealed class InstalledDrivers : IRegistrations
+    {
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        public IReadOnlyList<Driver> Read() =>
+            ListRegistrations(Environment.Is64BitOperatingSystem, ReadRegistrations);
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]

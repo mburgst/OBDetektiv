@@ -21,18 +21,23 @@ internal static class Program
     internal static Timer? BeginStartup(TimeSpan? processAge, bool windows) =>
         windows ? WindowsStartup.BeginBoost(processAge) : null;
 
-    internal static void EndStartup()
+    internal static void EndStartup() => EndStartup(OperatingSystem.IsWindows());
+
+    internal static void EndStartup(bool windows)
     {
-        if (OperatingSystem.IsWindows()) WindowsStartup.EndBoost();
+        if (windows) WindowsStartup.EndBoost();
     }
 
-    public static AppBuilder BuildAvaloniaApp() =>
-        ConfigureApp(OperatingSystem.IsWindows() && WindowsStartup.IsMemoryConstrained());
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        bool windows = OperatingSystem.IsWindows();
+        return ConfigureApp(windows, windows && WindowsStartup.IsMemoryConstrained());
+    }
 
-    internal static AppBuilder ConfigureApp(bool useSoftware)
+    internal static AppBuilder ConfigureApp(bool windows, bool useSoftware)
     {
         var builder = AppBuilder.Configure<App>();
-        if (OperatingSystem.IsWindows())
+        if (windows)
             builder.UseWin32().UseSkia().UseHarfBuzz();
         else
             builder.UsePlatformDetect();

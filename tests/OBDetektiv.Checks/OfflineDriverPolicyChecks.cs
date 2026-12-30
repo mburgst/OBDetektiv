@@ -83,6 +83,14 @@ internal static class OfflineDriverPolicyChecks
         string path = Path.Combine(root, "synthetic driver.bin");
         File.WriteAllBytes(path, ProbePeFixture.Create("x86", ProbePeFixture.Names));
         var selected = new Driver("test", "synthetic", "", "Registry32", "04.04", path, true, "x86");
+        var registrations = new Registrations(selected);
+        check(Drivers.Discover(false, registrations).Count == 0 && registrations.Reads == 0,
+            "Unsupported platform does not enumerate driver registrations");
+        check(Drivers.Discover(true, registrations).Single() == selected && registrations.Reads == 1,
+            "Windows discovery forwards the synthetic registration once");
+        registrations.Unreadable = true;
+        Refuses<UnauthorizedAccessException>(() => Drivers.Discover(true, registrations), "registry access denied");
+        check(registrations.Reads == 2, "Registry failures never trigger a second search");
         if (OperatingSystem.IsWindows()) RegistrationViews(path, check);
         using (var oversized = new OversizedFile(path))
         {
@@ -153,6 +161,18 @@ internal static class OfflineDriverPolicyChecks
         var mismatched = VirtualProbeLab.Run("nominal") with {MatchesExpectation=false};
         check(VirtualProbeLab.Summary(mismatched).Contains("Abweichung"), "A failed simulation is visible in the summary");
         MemoryRegions(check);
+    }
+
+    private sealed class Registrations(Driver driver) : Drivers.IRegistrations
+    {
+        internal int Reads { get; private set; }
+        internal bool Unreadable { get; set; }
+        public IReadOnlyList<Driver> Read()
+        {
+            Reads++;
+            if (Unreadable) throw new UnauthorizedAccessException();
+            return [driver];
+        }
     }
 
     private sealed class SyntheticKey : IDisposable

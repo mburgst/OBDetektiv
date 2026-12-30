@@ -37,15 +37,33 @@ internal static partial class OfflineWorkflows
         // Configure the real platform builder without starting a second UI lifetime.
         var builder = DesktopEntry.BuildAvaloniaApp();
         check(builder.ApplicationType == typeof(App), "startup-configures-desktop-app");
-        check(DesktopEntry.ConfigureApp(true).ApplicationType == typeof(App) &&
-            DesktopEntry.ConfigureApp(false).ApplicationType == typeof(App), "startup-both-renderer-configurations");
+        var portable = DesktopEntry.ConfigureApp(windows: false, useSoftware: false);
+        check(portable.ApplicationType == typeof(App) && portable.WindowingSubsystemName != null,
+            "startup-automatic-platform-detection");
+        DesktopEntry.EndStartup(windows: false);
         check(DesktopEntry.BeginStartup(TimeSpan.Zero, windows: false) == null,
             "non-windows-startup-has-no-priority-timer");
         if (OperatingSystem.IsWindows())
         {
+            check(DesktopEntry.ConfigureApp(true, true).ApplicationType == typeof(App) &&
+                DesktopEntry.ConfigureApp(true, false).ApplicationType == typeof(App), "startup-both-renderer-configurations");
             check(builder.WindowingSubsystemName == "Win32" && builder.RenderingSubsystemName == "Skia" &&
                 builder.TextShapingSubsystemName == "HarfBuzz", "startup-windows-configures-graphics-and-text");
         }
+
+        int timeQueries = 0;
+        bool FailedTimes(nint process, out long created, out long exited, out long kernel, out long user)
+        {
+            timeQueries++;
+            check(process == 42, "startup-time-query-uses-own-handle");
+            created = DateTime.UtcNow.ToFileTimeUtc();
+            exited = kernel = user = 0;
+            return false;
+        }
+        check(WindowsStartup.BoostDuration(42, null, FailedTimes) == TimeSpan.Zero && timeQueries == 1,
+            "startup-failed-time-query-does-not-use-output");
+        check(WindowsStartup.BoostDuration(42, TimeSpan.FromSeconds(4), FailedTimes) == TimeSpan.FromSeconds(1) &&
+            timeQueries == 1, "startup-known-age-skips-process-time-query");
 
         check(WindowsStartup.RemainingBoost(TimeSpan.FromMilliseconds(3250)) == TimeSpan.FromMilliseconds(1750),
             "startup-includes-runtime-loading");
@@ -68,6 +86,9 @@ internal static partial class OfflineWorkflows
         {
             if (original is not (null or ProcessPriorityClass.Normal))
                 check(Priority() == original, "startup-respects-caller-priority");
+            var before = Priority();
+            DesktopEntry.EndStartup(windows: false);
+            check(Priority() == before, "non-windows-cleanup-skips-priority-reset");
             DesktopEntry.EndStartup();
             check(Priority() == original, "startup-first-layout-restores-priority");
             DesktopEntry.EndStartup();
