@@ -31,6 +31,20 @@ static void WriteStatus()
     Console.WriteLine(System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan));
 }
 
+static StandSeries ReadStandSeries(string[] inputs)
+{
+    if (inputs is not ["--answers", var answers, ..]) return StandSeries.Load(inputs);
+    if (answers.Length > 256) throw new ArgumentException("Zu viele Antworten für eine Gegenprobe.");
+    var series = StandSeries.Load(inputs[2..]);
+    foreach (var answer in answers.Split(','))
+    {
+        if (answer.Split('=') is not [var step, var value])
+            throw new ArgumentException("Antwort als Schritt=yes, Schritt=no oder Schritt=unknown angeben.");
+        series = series.Answer(step, value);
+    }
+    return series;
+}
+
 int Run(string[] args)
 {
     if (args.Length == 0 || args[0] is "help" or "--help") { CommandHelp.Show(args); return 0; }
@@ -79,10 +93,10 @@ int Run(string[] args)
             Print(ProbeEvidenceReview.Load(args[1]=="--journal"?null:args[1],args.ElementAtOrDefault(2)));break;
         case "stand-session":
             if(args is [_,"sample",var standSlot])Print(StandSessions.Example(standSlot));
-            else if(args is [_, "series", ..]) Print(StandSeries.Load(args[2..]));
+            else if(args is [_, "series", ..]) Print(ReadStandSeries(args[2..]));
             else if(args is [_, "series-html", var outputSheet, ..])
             {
-                var series = StandSeries.Load(args[3..]);
+                var series = ReadStandSeries(args[3..]);
                 OfflineEvidenceFiles.SaveHtml(outputSheet, series.Html());
                 Print(new { series.Source, saved = true });
             }

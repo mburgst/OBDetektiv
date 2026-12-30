@@ -297,6 +297,18 @@ def run(work):
         invoke(family, "html", "A.json", "B.json", path.name, refuse=True)
         require(original == path.read_bytes())
 
+    def guide(*options, refuse=False):
+        return invoke("stand-session", "series", *options, "B.json", "A.json", refuse=refuse)
+
+    require(guide()["guide"]["next"]["id"] == "assignment")
+    answers = "assignment=yes,transfer=no"
+    conflict = guide("--answers", answers)["guide"]
+    require(conflict["next"]["id"] == "repeat-transfer" and conflict["causes"][0]["status"] == "mixed")
+    for bad in ("transfer=yes", "assignment=no,transfer=yes", "assignment=maybe", "assignment", "a" * 257):
+        guide("--answers", bad, refuse=True)
+    invoke("stand-session", "series-html", "guide.html", "--answers", answers, "A.json", "B.json")
+    require("Widerspruch" in (work / "guide.html").read_text(encoding="utf-8"))
+
     # Commands that use synthetic data must require an explicit choice and keep the label on disk.
     for command in ("scan", "faults", "cruise", "telemetry"):
         invoke(command, refuse=True)

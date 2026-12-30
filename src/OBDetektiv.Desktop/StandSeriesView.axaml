@@ -41,6 +41,31 @@
           <TextBlock Text="{Binding StandHistory.NextCheck}" Foreground="#FFDA8F" FontWeight="SemiBold" TextWrapping="Wrap"/>
         </StackPanel>
       </Border>
+      <StackPanel Spacing="8" IsVisible="{Binding StandHistory.HasGuide}">
+        <TextBlock Text="Q5 · Geführte Prüfung" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding StandHistory.Priority}" FontWeight="SemiBold" TextWrapping="Wrap"
+                   IsVisible="{Binding StandHistory.Priority, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Text="{Binding StandHistory.StepTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <StackPanel Spacing="5" IsVisible="{Binding StandHistory.CanAnswer}">
+          <TextBlock Text="{Binding StandHistory.Question}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding StandHistory.Instruction}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock Text="{Binding StandHistory.Advice}" TextWrapping="Wrap" Classes="muted"/>
+        <WrapPanel>
+          <Button Content="Ja" Click="Answer" Tag="yes" IsVisible="{Binding StandHistory.CanAnswer}" MinWidth="76" Margin="0,0,8,4"/>
+          <Button Content="Nein" Click="Answer" Tag="no" IsVisible="{Binding StandHistory.CanAnswer}" MinWidth="76" Margin="0,0,8,4"/>
+          <Button Content="Unklar" Click="Answer" Tag="unknown" IsVisible="{Binding StandHistory.CanAnswer}" MinWidth="76" Margin="0,0,8,4"/>
+          <Button Content="Letzte Antwort zurücknehmen" Click="Undo" IsVisible="{Binding StandHistory.CanUndo}" Margin="0,0,8,4"/>
+        </WrapPanel>
+        <Expander Header="Mögliche Ursachen und Gegenbelege" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                  IsVisible="{Binding StandHistory.Ranking, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding StandHistory.Ranking}" TextWrapping="Wrap"/>
+        </Expander>
+        <Expander Header="Meine Antworten" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsVisible="{Binding StandHistory.CanUndo}">
+          <TextBlock Text="{Binding StandHistory.Journal}" TextWrapping="Wrap"/>
+        </Expander>
+        <TextBlock Text="{Binding StandHistory.GuideLimit}" Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
       <TextBlock Text="{Binding StandHistory.Findings}" TextWrapping="Wrap"/>
       <WrapPanel>
         <Button Content="Signalspuren A und B vergleichen" Click="Signals" IsVisible="{Binding StandHistory.CanShowSignals}" Margin="0,0,8,5"/>

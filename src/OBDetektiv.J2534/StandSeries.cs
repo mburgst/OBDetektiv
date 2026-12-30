@@ -12,6 +12,7 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
     StandStopCheck[] Stops, StandSessionReview? Pair, string NextCheck)
 {
     public string Schema => "autodiag.stand-series.v1";
+    public GraGuide? Guide { get; private init; }
     public string Label => Source == "simulation" ? "SIMULATION" : "Manuell zugeordnet · ungeprüft";
     public string Context => VehicleProfileId == null ? Label : $"{Label} · Profil {VehicleProfileId}";
     public string Limit => "Funktion und Hebelstellung laut Angabe. Stopps zählen separat. Keine bestätigte Ursache oder Live-Freigabe.";
@@ -56,8 +57,22 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
         var pair = stops.Length == 0 ? SelectPair(sessions, entries) : null;
         string next = stops.Length > 0 ? "Stopp · " + stops[0].Summary :
             pair == null ? MissingEvidence(entries) : FollowUp(pair);
-        return new(first.Source, first.VehicleProfileId, starts, counts, stops, pair, next);
+        return new(first.Source, first.VehicleProfileId, starts, counts, stops, pair, next)
+        {
+            Guide = pair == null ? null : GraGuide.Build(pair.Signals, [])
+        };
     }
+
+    public StandSeries Answer(string step, string value)
+    {
+        if (Guide?.Next is not { } current || current.Id != step || value is not ("yes" or "no" or "unknown"))
+            throw new InvalidDataException("Nur die aktuelle Prüffrage mit yes, no oder unknown beantworten.");
+        return this with { Guide = GraGuide.Build(Pair?.Signals, [.. Guide.Answers, new(current, value)]) };
+    }
+
+    public StandSeries Undo() => Guide is { Answers.Length: > 0 }
+        ? this with { Guide = GraGuide.Build(Pair?.Signals, Guide.Answers[..^1]) }
+        : this;
 
     private static string FollowUp(StandSessionReview pair)
     {
@@ -103,7 +118,7 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
     public string Html()
     {
         var sheet = new OfflineTestSheet("Tempomat · Vergleich der Starts", Label);
-        sheet.Heading("Nächster Schritt");
+        sheet.Heading(Guide == null ? "Nächster Schritt" : "Ausgangsbefund");
         sheet.Text(NextCheck);
         foreach (var stop in Stops.Skip(1)) sheet.Text(stop.Summary);
         if (Pair != null)
@@ -112,6 +127,7 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
             sheet.Text(Selection);
             foreach (var finding in Pair.Findings) sheet.Text(finding);
         }
+        if (Guide != null) WriteGuide(sheet, Guide);
         sheet.Heading("Alle Starts");
         sheet.StartTable("Hebel vorher", "Funktioniert", "Ausfall", "Offen", "Stopp");
         foreach (var row in Counts)
@@ -124,5 +140,31 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
         sheet.EndTable();
         sheet.Text(Limit);
         return sheet.Finish();
+    }
+
+    private static void WriteGuide(OfflineTestSheet sheet, GraGuide guide)
+    {
+        sheet.Heading("Q5 · Geführte Prüfung");
+        sheet.Text(guide.Advice);
+        if (guide.Next is { } next)
+        {
+            sheet.Text($"Schritt {guide.Answers.Length + 1} · {next.Question}");
+            sheet.Text(next.Instruction);
+        }
+        if (guide.Causes.Length > 0)
+        {
+            sheet.StartTable("Rang", "Mögliche Ursache", "Einordnung", "Begründung");
+            int rank = 0;
+            foreach (var cause in guide.Causes)
+                sheet.Row(cause.Status == "mixed", (++rank).ToString(CultureInfo.InvariantCulture), cause.Title,
+                    GraGuide.Status(cause), GraGuide.Reason(cause));
+            sheet.EndTable();
+        }
+        if (guide.Answers.Length > 0)
+        {
+            sheet.Heading("Manuelle Angaben");
+            foreach (var answer in guide.Answers) sheet.Text(answer.Step.Question + " · " + answer.Label);
+        }
+        sheet.Text(guide.Limit);
     }
 }

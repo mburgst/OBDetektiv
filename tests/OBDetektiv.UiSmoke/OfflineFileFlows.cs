@@ -481,15 +481,35 @@ internal static partial class OfflineWorkflows
             Run(vm.LogReadCommand);
             check(vm.HasLogReview && vm.CanShowLogSignals, "pick-stand", vm.LogStatus);
             Sheet(log, "SaveLogSheet");
+            Invoke(log, "GuidePair", null);
+            check(vm.Page == 2 && vm.StandHistory.Result?.Guide?.Next?.Id == "assignment" && vm.CanGuidePair,
+                "cruise-guide-from-reviewed-pair", vm.LogStatus);
             var starts = new StandSeriesView();
             Invoke(starts, "Example", null);
             check(vm.StandHistory.Result?.Starts.Length == 4 && vm.StandHistory.CanShowSignals,
                 "cruise-four-starts", vm.StandHistory.Status);
+            Invoke(starts, "Answer", "no");
+            check(!vm.StandHistory.CanAnswer && vm.StandHistory.CanUndo && vm.StandHistory.Ranking.Length == 0,
+                "cruise-pause-on-mismatch", vm.StandHistory.Advice);
+            Invoke(starts, "Undo", null);
+            Invoke(starts, "Answer", "yes");
+            Invoke(starts, "Answer", "no");
+            check(vm.StandHistory.StepTitle.Contains("Widerspruch") && vm.StandHistory.Journal.Contains("Nein") &&
+                vm.StandHistory.Ranking.Contains("SET"), "cruise-guided-countercheck", vm.StandHistory.Journal);
+            var guidePath = Path.Combine(dir, "guide.html");
+            Invoke(starts, "Save", null, guidePath);
+            check(File.ReadAllText(guidePath).Contains("Widerspruch") && vm.StandHistory.CanUndo,
+                "cruise-guide-export", vm.StandHistory.Status);
             Invoke(starts, "Clear", null);
+            check(!vm.StandHistory.HasGuide && !vm.StandHistory.CanUndo && vm.StandHistory.Journal.Length == 0,
+                "cruise-clear-guide", vm.StandHistory.Journal);
             SmokeApp.Picker.SelectGroup(vm.LogB, vm.LogA);
             Invoke(starts, "PickStarts", null);
             check(vm.StandHistory.Result?.Pair is { A.ReportedCruise: "working", B.ReportedCruise: "failed" } &&
                 vm.StandHistory.CanShowSignals && vm.StandHistory.Findings.Length > 0, "stand-series-picker", vm.StandHistory.Status);
+            Invoke(starts, "Answer", "unknown");
+            check(vm.StandHistory.Result?.Guide?.Next?.Id == "transfer" && vm.StandHistory.CanUndo,
+                "cruise-file-guide", vm.StandHistory.Question);
             Sheet(starts, "Save");
             Invoke(starts, "Signals", null);
             check(vm.MonitorPair && vm.Page == 8, "stand-series-monitor", vm.MonitorStatus);
@@ -508,7 +528,8 @@ internal static partial class OfflineWorkflows
             vm.VehicleLabel = "Standalone log";
             vm.VehicleYear = "2010";
             Run(vm.HistoryAddVehicleCommand);
-            check(!vm.StandHistory.HasResult, "stand-series-clear-on-profile-switch", vm.StandHistory.Status);
+            check(!vm.StandHistory.HasResult && !vm.CanGuidePair && !vm.StandHistory.CanUndo,
+                "stand-series-clear-on-profile-switch", vm.StandHistory.Status);
             vm.LogName = "offline";
             vm.LogNote = "synthetic note";
             Run(vm.LogPreviewCommand);

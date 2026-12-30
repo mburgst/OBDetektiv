@@ -44,6 +44,8 @@ Für einen schnelleren lokalen Start unter Windows x64 führe einmal `.\start.ps
 
 **Mit eigenen Beobachtungen starten** · Öffne **Tempomat → Start dokumentieren**. Halte pro Zündzyklus fest, wie der Hebel vor dem Einschalten stand und ob der Tempomat funktionierte. Unter **Standprotokolle vergleichen …** sucht OBDetektiv aus bis zu 32 Starts eine passende Gegenprobe. Der [Ablauf](docs/Q5-STANDPROTOKOLL.md) funktioniert auch ohne Messdateien. Zum Ausprobieren genügt **Vier Starts simulieren**.
 
+**Geführte Prüfung** · Unter **Mögliche Ursachen und Gegenbelege** siehst du die Reihenfolge mit Begründung. Antworte im Beispiel zuerst mit **Ja**, dann zur SET-Frage mit **Nein**. OBDetektiv zeigt den Widerspruch und fragt nach einem weiteren Startpaar. Ohne Nachweis wähle **Unklar**. Der HTML-Bericht hält den Verlauf fest.
+
 Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** mit einem **GODIAG GD101**. Der Tempomat funktioniert auf manchen Fahrten und reagiert auf anderen überhaupt nicht. Wie lässt sich feststellen, ob der SET-Befehl beim Motorsteuergerät ankommt?
 
 ![OBDetektiv zeigt im Signalvergleich zwei simulierte Zündzyklen. Bei SET unterscheiden sich die Eingänge des Motorsteuergeräts.](docs/images/obdetektiv-signal-comparison.png)

@@ -5,6 +5,66 @@ using System.Text.Json;
 
 internal static class OfflineStandMatrix
 {
+    private static void CheckGuide(Action<bool, string> check, Action<Action, string> invalid)
+    {
+        var a = StandSessions.Example("A");
+        var b = StandSessions.Example("B");
+        StandSeries Example(string scenario) => StandSeries.Review([b with { Gra = GraCycleLab.Example(scenario, "B") }, a]);
+        var start = Example("set");
+        check(start.Guide is { Next.Id: "assignment", Causes: [{ Id: "transfer", Status: "supported-for-review" }, ..] } &&
+            GraGuide.Reason(start.Guide.Causes[0]).Contains("SET"), "Use actual working/failed slots, not file order, for transfer");
+        var aligned = start.Answer("assignment", "yes");
+        check(aligned.Guide?.Next?.Id == "transfer" && start.Guide?.Answers.Length == 0,
+            "Ask about the supported cause after checking provenance without changing prior evidence");
+        var conflict = aligned.Answer("transfer", "no");
+        check(conflict.Guide?.Next?.Id == "repeat-transfer" && conflict.Guide.Causes[0].Status == "mixed" &&
+            conflict.Html().Contains("Widerspruch") && conflict.Html().Contains("Nein"), "Keep both sides of conflicting evidence in print");
+        check(conflict.Undo().Guide?.Next?.Id == "transfer" && conflict.Undo().Undo().Guide?.Next?.Id == "assignment" &&
+            start.Undo() == start, "Undo rebuilds the exact prior questions");
+        var revised = conflict.Answer("repeat-transfer", "unknown").Answer("inhibit", "yes");
+        check(revised.Guide?.Next?.Id == "repeat-inhibit" && revised.Guide.Causes[0].Id == "inhibit" &&
+            revised.Guide.Causes.Single(c => c.Id == "transfer").Status == "mixed", "New independent lead outranks disputed transfer");
+        var paused = start.Answer("assignment", "no");
+        check(paused.Guide is { Next: null, Causes.Length: 0 } && paused.Undo().Guide?.Causes.Length == 4,
+            "Withdraw ranking on mismatched assignment");
+        invalid(() => paused.Answer("transfer", "yes"), "No answers after pause");
+        invalid(() => start.Answer("transfer", "yes"), "No skipped checks");
+        invalid(() => start.Answer("assignment", "invalid"), "Refuse unknown values");
+        var brakes = Example("brake").Answer("assignment", "unknown");
+        check(brakes.Guide is { Next.Id: "brake", Causes: [{ Id: "brake", Status: "supported-for-review" }, ..] } &&
+            brakes.Guide.Advice.Contains("vorläufig"), "Compare complete paired brake responses and keep uncertainty");
+        foreach (var scenario in new[] { "partial", "gap", "software", "same" })
+            check(Example(scenario).Guide!.Causes.All(c => c.Status != "supported-for-review"),
+                "Do not localize a failure from " + scenario);
+
+        var column = GraLab.Example("column").Capture;
+        var both = b.Gra!.Capture with
+        {
+            Sequences = [.. b.Gra.Capture.Sequences.Where(s => s.Module == "01"), .. column.Sequences.Where(s => s.Module == "16")]
+        };
+        var input = StandSeries.Review([a, b with { Gra = b.Gra with { Capture = both } }]);
+        check(input.Guide!.Causes[0].Id == "origin" && input.Guide.Causes[0].Status == "supported-for-review" &&
+            input.Guide.Causes.Single(c => c.Id == "transfer").Status == "open", "Do not count upstream loss as a second transfer failure");
+        var unusual = a with { Gra = a.Gra! with { Capture = b.Gra.Capture with { CapturedUtc = a.Gra.Capture.CapturedUtc } } };
+        foreach (var failed in new[] { b, b with { Gra = GraCycleLab.Example("same", "B") } })
+            check(StandSeries.Review([unusual, failed]).Guide!.Causes.Single(c => c.Id == "transfer").Status == "counterevidence",
+                "Atypical transfer at working start is counterevidence");
+
+        var manual = StandSeries.Review([a with { Gra = null }, b with { Gra = null }]);
+        check(manual.Guide!.Causes.All(c => c.Status == "open") && manual.Guide.Next?.Id == "inhibit",
+            "No fabricated findings for driver-only observations");
+        var finished = manual;
+        foreach (var id in new[] { "inhibit", "brake", "origin", "transfer" })
+            finished = finished.Answer(id, "unknown");
+        check(finished.Guide is { Next: null, Answers.Length: 4 } && finished.Guide.Causes.All(c => c.Status == "open") &&
+            finished.Guide.Advice.Contains("Keine Ursache"), "Unclear results stay open and the guide terminates");
+        invalid(() => finished.Answer("transfer", "yes"), "No answer after final step");
+        var stopped = StandSeries.Review([a, b with { Stop = "supply" }]);
+        check(stopped.Guide == null && StandSeries.Review([a, b with { LeverBefore = "off" }]).Guide == null,
+            "Stop or missing match excludes ranking and guided checks");
+        invalid(() => stopped.Answer("assignment", "yes"), "Never bypass a stop");
+    }
+
     private static void CheckSeries(Action<bool, string> check, Action<Action, string> invalid)
     {
         var a = StandSessions.Example("A");
@@ -74,6 +134,7 @@ internal static class OfflineStandMatrix
         var first=start with { Gra=null,Supply=null,IgnitionUtc=null };
         var other=StandSessions.Example("B") with { Gra=null,Supply=null,IgnitionUtc=null };
         CheckSeries(check, Invalid);
+        CheckGuide(check, Invalid);
         foreach(var bad in new[] {
             first with { Schema="new" },first with { Source="verified" },first with { CycleId="" },
             first with { CycleId=" A" },first with { CycleId="A\rB" },first with { CycleId=new string('x',49) },

@@ -41,6 +41,8 @@ public sealed partial class MainViewModel
     public bool LogConfirmed {get=>_logConfirmed;set {_logConfirmed=value && LogDraft!=null;Notify();}}
     public string LogStatus {get=>_logStatus;internal set {_logStatus=value;Notify();}}
     public StandSessionReview? LogReview {get;private set;}
+    private StandSession[]? _reviewedPair;
+    public bool CanGuidePair => _reviewedPair != null;
     internal StandSession? LogDraft {get;private set;}
     public bool HasLogDraft=>LogDraft!=null;
     public bool HasLogReview=>LogReview!=null;
@@ -112,7 +114,7 @@ public sealed partial class MainViewModel
         {
             LogEditing=false;
             LogA=LogB="";
-            SetLog(StandSessions.Review(StandSessions.Example("A"),StandSessions.Example("B")));
+            ReviewLog(StandSessions.Example("A"),StandSessions.Example("B"));
         });
         LogReadCommand=new ActionCommand(_=>
         {
@@ -120,7 +122,7 @@ public sealed partial class MainViewModel
             {
                 var a=StandSessions.Load(LogA);
                 var b=string.IsNullOrWhiteSpace(LogB)?null:StandSessions.Load(LogB);
-                SetLog(StandSessions.Review(a,b));
+                ReviewLog(a,b);
             }
             catch(Exception ex){ResetLogResult("Keine Auswertung · "+ex.Message);}
         });
@@ -166,9 +168,26 @@ public sealed partial class MainViewModel
     }
 
     internal void ResetLogResult(string message="")=>SetLog(null,null,message);
-    private void SetLog(StandSessionReview? result,StandSession? draft=null,string status="")
+    private void ReviewLog(StandSession a, StandSession? b) =>
+        SetLog(StandSessions.Review(a, b), pair: b == null ? null : [a, b]);
+
+    internal void GuideLogPair()
+    {
+        // Use the reviewed snapshots even if either file changed on disk.
+        if (_reviewedPair == null) return;
+        try
+        {
+            StandHistory.ShowForProfile(StandSeries.Review(_reviewedPair), HistoryVehicle?.Id);
+            Page = 2;
+        }
+        catch (InvalidDataException ex) { LogStatus = ex.Message; }
+    }
+
+    private void SetLog(StandSessionReview? result,StandSession? draft=null,string status="", StandSession[]? pair=null)
     {
         LogReview=result;
+        _reviewedPair=pair;
+        Notify(nameof(CanGuidePair));
         LogDraft=draft;
         LogConfirmed=false;
         LogStatus=status;

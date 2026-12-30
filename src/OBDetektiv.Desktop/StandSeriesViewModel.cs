@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using OBDetektiv.Core;
 using OBDetektiv.J2534;
 
 namespace OBDetektiv.Desktop;
@@ -21,6 +22,36 @@ public sealed class StandSeriesViewModel : INotifyPropertyChanged
     public string Findings => Result is not { } series ? "" :
         string.Join("\n", series.Pair?.Findings ?? series.Stops.Skip(1).Select(stop => stop.Summary));
 
+    private GraGuide? Guide => Result?.Guide;
+    public bool HasGuide => Guide != null;
+    public bool CanAnswer => Guide?.Next != null;
+    public bool CanUndo => Guide is { Answers.Length: > 0 };
+    public string StepTitle => Guide?.Next is { } step ? $"Schritt {Guide.Answers.Length + 1} · {step.Title}" : "Ergebnis";
+    public string Question => Guide?.Next?.Question ?? "";
+    public string Instruction => Guide?.Next?.Instruction ?? "";
+    public string Advice => Guide?.Advice ?? "";
+    public string Priority => Guide?.Causes.FirstOrDefault() is not { } first ? "" : first.Status switch
+    {
+        "supported-for-review" => "Erster Verdacht · " + first.Title,
+        "mixed" => "Widerspruch · " + first.Title,
+        _ => "Keine Ursache eindeutig gestützt"
+    };
+    public string Ranking => string.Join("\n\n", (Guide?.Causes ?? []).Select((cause, i) =>
+        $"{i + 1}. {cause.Title} · {GraGuide.Status(cause)}\n{GraGuide.Reason(cause)}"));
+    public string Journal => string.Join("\n", (Guide?.Answers ?? []).Select((a, i) =>
+        $"{i + 1}. {a.Step.Question} · {a.Label}"));
+    public string GuideLimit => Guide?.Limit ?? "";
+
+    internal void Answer(string value)
+    {
+        if (Result is { Guide.Next: { } step } series) Show(series.Answer(step.Id, value));
+    }
+
+    internal void Undo()
+    {
+        if (Result != null) Show(Result.Undo());
+    }
+
     internal void Clear(string message = "") => Show(null, message);
 
     internal void Example()
@@ -39,15 +70,19 @@ public sealed class StandSeriesViewModel : INotifyPropertyChanged
         try
         {
             var result = await Task.Run(() => StandSeries.Load(paths));
-            if (request != _revision) return;
-            if (profile != null && result.VehicleProfileId != null && profile != result.VehicleProfileId)
-                Clear("Die Dateien gehören zu einem anderen Fahrzeugprofil. Bitte die Auswahl in der Fahrzeughistorie prüfen.");
-            else Show(result);
+            if (request == _revision) ShowForProfile(result, profile);
         }
         catch (Exception ex)
         {
             if (request == _revision) Clear("Kein Vergleich · " + ex.Message);
         }
+    }
+
+    internal void ShowForProfile(StandSeries result, string? profile)
+    {
+        if (profile != null && result.VehicleProfileId != null && profile != result.VehicleProfileId)
+            Clear("Die Dateien gehören zu einem anderen Fahrzeugprofil. Bitte die Auswahl in der Fahrzeughistorie prüfen.");
+        else Show(result);
     }
 
     internal void Saved(StandSeries report, string message)

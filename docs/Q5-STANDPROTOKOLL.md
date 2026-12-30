@@ -16,6 +16,26 @@ Die Gegenprobe besteht aus **A mit gemeldeter Funktion** und **B mit gemeldetem 
 
 Ein Ausfall und ein funktionierender Start bei gleicher Stellung zeigen, dass die Stellung allein den Unterschied nicht erklärt. Sie beweisen keinen Schalterdefekt. Ohne passende Signalaufnahmen bleibt offen, welche Werte die Steuergeräte tatsächlich gesehen haben. Gleiche Zyklusnamen, doppelte Aufnahmen, widersprüchliche Zuordnungen oder zeitlich überlappende Messungen sperren die gesamte Auswahl.
 
+## Den Ausfall Schritt für Schritt eingrenzen
+
+Nach **Standprotokolle vergleichen …** beginnt die **Geführte Prüfung** für das angezeigte Paar. Unter **Berichte** kannst du auch zwei bereits ausgewertete Protokolle über **Gegenprobe Schritt für Schritt prüfen** übernehmen. OBDetektiv verwendet die geöffneten Daten und ordnet sie für die Prüfung neu. **A funktionierte, B fiel aus.** Ein Stopp oder eine fehlende Gegenprobe verhindert den Einstieg.
+
+1. Öffne **Mögliche Ursachen und Gegenbelege**. Ein Hinweis nur beim Ausfall wiegt stärker als eine Auffälligkeit, die auch bei Funktion auftritt. Unvollständige oder gesperrte Spuren bleiben offen. Ohne Signalpaar startet die Prüfung mit der Frage nach einem dokumentierten Sperrgrund.
+2. Sind Signale vorhanden, prüfe zuerst anhand unabhängiger Unterlagen, ob Zuordnung, Polarität und Bedienung passen. **Nein** hält die Prüfung an und nimmt die Rangfolge zurück. Kläre die Ausgangsdaten, bevor du mit korrigierten Protokollen neu beginnst. Bei **Unklar** bleiben alle Signalhinweise vorläufig.
+3. Beantworte nur die angezeigte Frage. **Ja** stützt den Verdacht, **Nein** verlangt einen dokumentierten Gegenbefund und **Unklar** lässt die Frage offen. Ein Hinweis oder Widerspruch kann zu einer Rückfrage nach einem weiteren, unabhängigen Startpaar führen. Benutze dafür keine der beiden bisherigen Aufnahmen erneut.
+4. Unter **Meine Antworten** siehst du den Verlauf. **Letzte Antwort zurücknehmen** berechnet den vorherigen Stand erneut. **Vergleich als HTML sichern …** bewahrt die Begründungen, deine Antworten und den offenen Schritt als privates Blatt. Die Antworten gelten in der geöffneten Auswertung. Sichere das Blatt vor dem Wechsel der Auswahl, des Profils oder dem Schließen. Die Originaldateien bleiben unverändert.
+
+| Was zeigen die Aufnahmen? | Welcher Verdacht wird geprüft? |
+|---|---|
+| Derselbe Hebelbefehl ist nur in B in 16 und 01 auffällig. | Bedienung und Erkennung an der Lenksäule prüfen. Die zweite Auffälligkeit zählt nicht zusätzlich als Weiterleitungsfehler. |
+| 16 erkennt den Wechsel in A und B, 01 bleibt nur in B konstant. | Signalweg zum Motorsteuergerät und Messwertzuordnung abgleichen. |
+| Ein Bremskanal ist nur in B auffällig. | Eine abweichende Bremsbedingung prüfen. Beide Kanäle müssen je Phase aus derselben Antwort stammen. |
+| Die erfassten Befehle und Bremsphasen sind unauffällig. | Die Freigabe und einen dokumentierten Sperrgrund prüfen. Eine Sperre ist damit noch nicht belegt. |
+
+Die Reihenfolge lautet **Hinweis**, **Widerspruch**, **Offen**, **Gegenbeleg**. Bei gleicher Einordnung steht ein manuell gemeldeter Hinweis aus einem weiteren Paar zuerst. Andernfalls gilt die feste Prüfreihenfolge Sperrgrund, Bremse, Hebelerkennung, Signalweg. Das ist keine statistische Wahrscheinlichkeit. Keine der Antworten löst einen Fahrzeugzugriff aus oder bestätigt einen Defekt. Getrennte Aufnahmen belegen keine Gleichzeitigkeit.
+
+**Zum Ausprobieren** · Wähle **Vier Starts simulieren**. Für das synthetische Beispiel kannst du die Zuordnung mit **Ja** beantworten. Antworte auf die SET-Frage testweise mit **Nein**. Der Widerspruch bleibt sichtbar, und OBDetektiv fragt nach einem anderen Startpaar. Ohne ein solches Paar wähle **Unklar**.
+
 ## Zwei Protokolle selbst auswählen
 
 Unter **Berichte → Q5 · Standprotokoll und Gegenprobe** öffnet **Zwei Starts simulieren** zwei erfundene Sitzungen. Beide Male steht der Hebel vor dem Einschalten auf EIN. Nur für B ist ein Ausfall gemeldet. **GRA im Signalmonitor** zeigt, dass sich im Beispiel der mittlere SET-Wert in 01 unterscheidet. Die Lenksäule reagiert in A und B gleich. Alle Beispieldaten sind synthetisch und geben keinen Aufschluss über ein bestimmtes Fahrzeug.
@@ -72,7 +92,9 @@ $cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
 Die beiden Beispielausgaben lassen sich als getrennte UTF-8-JSON-Dateien sichern. Die weiteren Befehle verwenden lokale Dateien.
 
 - `stand-session review A.json [B.json]` prüft Auswahl und Inhalte erneut.
-- `stand-session series A.json B.json C.json` wertet 2 bis 32 Standprotokolle aus. Das JSON-Ergebnis `autodiag.stand-series.v1` enthält die Zählung, Stopps, die gegebenenfalls empfohlene Gegenprobe und den nächsten Schritt. Es kann private Daten enthalten.
+- `stand-session series A.json B.json C.json` wertet 2 bis 32 Standprotokolle aus. Das JSON-Ergebnis `autodiag.stand-series.v1` enthält die Zählung, Stopps und gegebenenfalls das Paar mit `guide.causes`, `guide.next` und `guide.answers`. Es kann private Daten enthalten.
+- `stand-session series --answers "assignment=yes,transfer=no" A.json B.json` spielt die beiden Beispielantworten durch. Für eigene Protokolle die aktuelle `guide.next.id` mit `yes`, `no` oder `unknown` beantworten und alle bisherigen Antworten in Reihenfolge erneut angeben. Die CLI lehnt übersprungene Schritte ab. Nur auf dieselben unveränderten Dateien anwenden.
+- `stand-session series-html NEU.html --answers "assignment=yes,transfer=no" A.json B.json` schreibt den Stand der geführten Prüfung im Beispiel.
 - `stand-session series-html NEU.html A.json B.json C.json` erzeugt das gekürzte Blatt als neue Datei.
 - `stand-session html A.json [B.json] NEU.html` schreibt das private Prüfblatt. Rohantworten und Profil-ID werden ausgelassen. Zyklusname, Notiz, Zeiten und Revisionen können trotzdem sensible Daten enthalten.
 - `stand-session create PROFILE ID UTC LEVER FUNCTION STOP NOTE SUPPLY GRA NEU.json` ordnet einen Standtest ausdrücklich manuell zu. PROFILE ist die 32-stellige lokale Profil-ID in Kleinbuchstaben, ID der Zyklusname mit höchstens 48 Zeichen. UTC wie `2026-01-02T08:25:00Z`. LEVER ist `unknown`, `on` oder `off`. FUNCTION ist `unknown`, `working` oder `failed`. STOP ist `none`, `supply`, `open-timeout`, `communication` oder `release`. NOTE enthält höchstens 400 Zeichen. Für UTC, NOTE, SUPPLY und GRA kann jeweils `-` für fehlende Angaben stehen.

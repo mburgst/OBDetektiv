@@ -28,6 +28,11 @@ Sporadische Ausfälle einordnen
 Öffne „Tempomat“ und klicke auf „Vier Starts simulieren“. Die Übersicht
 trennt Funktion, Ausfall, offene Angaben und Stopps. Mit „Signalspuren A
 und B vergleichen“ kannst du die vorgeschlagene Gegenprobe ansehen.
+Unter „Geführte Prüfung“ siehst du mögliche Ursachen und Gegenbelege.
+Antworte im Beispiel zuerst mit „Ja“ und bei SET testweise mit „Nein“.
+OBDetektiv fragt nach einer unabhängigen Gegenprobe. Liegt keine vor,
+wähle „Unklar“. Antworten lassen sich zurücknehmen. Sichere den
+Vergleich vor dem Schließen als HTML, um den Verlauf aufzubewahren.
 Für eigene Angaben zuerst ein Profil in der Fahrzeughistorie wählen.
 Über „Start dokumentieren“ je Zündzyklus eine neue JSON-Datei sichern.
 Wähle unter „Standprotokolle vergleichen …“ mehrere Dateien zusammen.
