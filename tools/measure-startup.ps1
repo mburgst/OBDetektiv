@@ -12,6 +12,13 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Windows UI Automation required.' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+if (-not ('StartupNavigation' -as [type])) {
+    $references = @('UIAutomationClient', 'UIAutomationTypes', 'WindowsBase', 'System')
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        $references += 'System.Diagnostics.Process', 'System.ComponentModel.Primitives', 'System.Threading.Thread'
+    }
+    Add-Type -Path (Join-Path $PSScriptRoot 'StartupNavigation.cs') -ReferencedAssemblies $references
+}
 if (($UnderLoad -or $WorkingSetMiB) -and -not ('StartupLoad' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'StartupLoad.cs')
 }
@@ -27,10 +34,6 @@ if ($PreviewFolder) {
     $folder = Join-Path $root "src\OBDetektiv.Desktop\bin\Release\$tfm"
 }
 $exe = (Resolve-Path -LiteralPath (Join-Path $folder 'OBDetektiv.Desktop.exe')).Path
-$tabs = [System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::TabItem)
-$tabStrip = [System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Tab)
 $previous = $env:OBDETEKTIV_DATA_ROOT
 $times = @()
 $windows = @()
@@ -52,35 +55,19 @@ try {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $proc = Start-Process -FilePath $exe -WorkingDirectory $test.FullName -WindowStyle Hidden -PassThru -RedirectStandardError $errors
         $launchMs = $clock.ElapsedMilliseconds
+        $navigation = $null
         $readyMs = $null
         $failed = $false
         try {
             if ($WorkingSetMiB) { [StartupLoad]::LimitWorkingSet($proc, $WorkingSetMiB) }
-            do {
-                Start-Sleep -Milliseconds 40
-                $proc.Refresh()
-                if ($proc.HasExited) { throw 'Unexpected early exit' }
-                # Windows PowerShell can treat an IntPtr of zero as truthy.
-                $handle = $proc.MainWindowHandle
-                $responsive = $handle -ne [IntPtr]::Zero -and $proc.Responding
-            } until ($responsive -or $clock.Elapsed.TotalSeconds -gt 45)
-            if (!$responsive) { throw 'No responsive native window' }
-            $windowMs = $clock.ElapsedMilliseconds
-            $cpuAtWindow = [Math]::Round($proc.TotalProcessorTime.TotalMilliseconds)
-            Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $cpuAtWindow ms"
-            $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-            if ($window.Current.ProcessId -ne $proc.Id) { throw 'Unexpected process id' }
-            do {
-                $strip = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabStrip)
-                $items = if ($strip) { $strip.FindAll([System.Windows.Automation.TreeScope]::Children, $tabs) }
-                if ($items.Count -ne 8) { $items = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabs) }
-                if ($items.Count -eq 8 -and $items[0].Current.IsEnabled) { break }
-                if ($clock.Elapsed.TotalSeconds -gt 45) { throw 'Missing overview navigation' }
-                Start-Sleep -Milliseconds 50
-            } while ($true)
+            $navigation = [StartupNavigation]::new()
+            $navigation.Wait($proc, $clock)
             $readyMs = $clock.ElapsedMilliseconds
             if ($load) { $busy = $load.EndSample() }
             if ($paging) { $paging.EndSample($proc) }
+            $windowMs = $navigation.WindowMs
+            $cpuAtWindow = $navigation.WindowCpuMs
+            $automationMs = $navigation.AutomationWindowMs
             if ($load) {
                 $load.Dispose()
                 $load = $null
@@ -88,6 +75,7 @@ try {
                 Write-Verbose "Run $i system CPU $busy %"
             }
             $proc.Refresh()
+            Write-Verbose "Run $i launch call $launchMs ms, window $windowMs ms, CPU $cpuAtWindow ms, UIA window $automationMs ms"
             $resident = [Math]::Round($proc.WorkingSet64 / 1MB, 1)
             $peak = [Math]::Round($proc.PeakWorkingSet64 / 1MB, 1)
             $privateMiB = [Math]::Round($proc.PrivateMemorySize64 / 1MB, 1)
@@ -104,6 +92,8 @@ try {
         } catch {
             $failed = $true
             Write-Verbose "Run $i failed after $($clock.ElapsedMilliseconds) ms, launch call $launchMs ms."
+            if ($navigation.WindowMs) { Write-Verbose "First responsive window $($navigation.WindowMs) ms." }
+            if ($navigation.AutomationWindowMs) { Write-Verbose "Last UIA window $($navigation.AutomationWindowMs) ms." }
             if ($paging -and $null -eq $readyMs -and !$proc.HasExited) {
                 try {
                     $paging.EndSample($proc)
@@ -131,7 +121,7 @@ try {
         $times += $readyMs
         $windows += $windowMs
         $sample = [pscustomobject]@{ Run=$i; LaunchMs=$launchMs; WindowMs=$windowMs; NavigationMs=$readyMs; Priority=$priority.ToString()
-            WindowCpuMs=$cpuAtWindow; WindowToNavigationMs=($readyMs - $windowMs)
+            WindowCpuMs=$cpuAtWindow; AutomationWindowMs=$automationMs; WindowToNavigationMs=($readyMs - $windowMs)
             ResidentMiB=$resident; PeakResidentMiB=$peak; PrivateMiB=$privateMiB
             WindowUnderFiveSeconds=($windowMs -lt 5000); NavigationUnderFiveSeconds=($readyMs -lt 5000) }
         if ($UnderLoad) { $sample | Add-Member NoteProperty CpuPercent $busy }

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Windows-Startmessung** · Die externe Prüfung liest die acht Reiter der Hauptnavigation und ihren Aktivierungszustand gemeinsam aus. Eine zusätzliche Zeitmarke zeigt, wann Windows UI Automation das Fenster dem gestarteten Prozess zugeordnet hat.
+
 - **Diagnoseübersicht** · Die vier Hauptaktionen stehen jetzt mit Erklärung und Status untereinander. Das Hauptfenster benötigt weniger Elemente für die erste Anzeige. Fenstersymbol, Logo und weitere Termindetails folgen nach der Navigation.
 
 - **Offline-Abdeckung** · Neue Prüfungen simulieren die Port- und Treibererkennung auf unterstützten und nicht unterstützten Systemen. Sie unterscheiden fehlerhafte Zugriffe von leeren Listen. Weitere Tests prüfen die JSON-Verträge der Anzeigeeinstellungen, die Zeitabfrage beim Desktopstart, ELM-Antworten und die Maskierung synthetischer Fahrzeugkennungen. Für alle fünf ELM-Befehle prüfen die Tests außerdem, dass nur vollständige, passende Argumente zur richtigen Operation gelangen. Beim Desktopstart prüfen sie, dass die Windows-Speicherabfrage auf anderen Systemen ausbleibt.
