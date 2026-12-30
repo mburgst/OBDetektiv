@@ -1,5 +1,7 @@
 # OBDetektiv
 
+**[Preview releases](https://github.com/mburgst/OBDetektiv/releases)** · [Project page](https://mburgst.github.io/projects/obdetektiv/) · [All projects](https://mburgst.github.io/)
+
 [![Build and offline checks on Windows and Ubuntu](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-19766b)](LICENSE)
 [![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-1565c0)](docs/WINDOWS-PREVIEW.md)
@@ -8,7 +10,7 @@
 
 **Local OBD-II diagnostics for Windows.** Why does cruise control work on some trips and fail on others? OBDetektiv compares signals across two ignition cycles, highlights the difference and explains what to check next. You can also investigate trouble codes, coolant temperature and battery voltage offline.
 
-[Deutsch](README.md) · [Quick start](#quick-start) · [Demo](#reproduce-the-cruise-control-problem) · [Features](#features) · [Compatibility](#adapters-and-vehicles) · [Documentation](#documentation)
+[Deutsch](README.de.md) · [Quick start](#quick-start) · [Demo](#reproduce-the-cruise-control-problem) · [Features](#features) · [Compatibility](#adapters-and-vehicles) · [Documentation](#documentation)
 
 **Free and read-only.** Your data stays local. No account, ads, telemetry, mandatory cloud services or AI. Vehicle communication is experimental. Reading cruise and brake signals directly from the Audi Q5 remains unverified. The interface and most guides are in German.
 

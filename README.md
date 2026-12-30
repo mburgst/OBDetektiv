@@ -1,142 +1,148 @@
 # OBDetektiv
 
-[![Build und Offline-Tests für Windows und Ubuntu](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml)
+**[Preview releases](https://github.com/mburgst/OBDetektiv/releases)** · [Project page](https://mburgst.github.io/projects/obdetektiv/) · [All projects](https://mburgst.github.io/)
+
+[![Build and offline checks on Windows and Ubuntu](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-19766b)](LICENSE)
 [![Windows 11 x64](https://img.shields.io/badge/Windows-11%20x64-1565c0)](docs/WINDOWS-PREVIEW.md)
 [![.NET 10](https://img.shields.io/badge/.NET-10-593bb0)](global.json)
-[![In Entwicklung](https://img.shields.io/badge/status-Entwicklung-916013)](docs/RELEASE-GATES.md)
+[![In development](https://img.shields.io/badge/status-in%20development-916013)](docs/RELEASE-GATES.md)
 
-**Lokale OBD-II-Diagnose für Windows.** Warum funktioniert der Tempomat nur manchmal? OBDetektiv vergleicht Signale aus zwei Zündzyklen, zeigt die Abweichung und erklärt, was du als Nächstes prüfen kannst. Auch Fehlercodes, Temperaturverläufe und Bordspannung lassen sich offline untersuchen.
+**Local OBD-II diagnostics for Windows.** Why does cruise control work on some trips and fail on others? OBDetektiv compares signals across two ignition cycles, highlights the difference and explains what to check next. You can also investigate trouble codes, coolant temperature and battery voltage offline.
 
-[English](README.en.md) · [Schnellstart](#schnellstart) · [Demo](#den-tempomatfehler-selbst-durchspielen) · [Funktionen](#funktionen) · [Kompatibilität](#adapter-und-fahrzeug) · [Dokumentation](#dokumentation)
+[Deutsch](README.de.md) · [Quick start](#quick-start) · [Demo](#reproduce-the-cruise-control-problem) · [Features](#features) · [Compatibility](#adapters-and-vehicles) · [Documentation](#documentation)
 
-**Kostenlos und nur lesend.** Alle Daten bleiben lokal. Kein Konto, keine Werbung, keine Telemetrie und keine Pflicht zu Cloud oder KI. Fahrzeugabfragen sind experimentell. Das direkte Auslesen der Tempomat- und Bremssignale am Audi Q5 ist noch offen.
+**Free and read-only.** Your data stays local. No account, ads, telemetry, mandatory cloud services or AI. Vehicle communication is experimental. Reading cruise and brake signals directly from the Audi Q5 remains unverified. The interface and most guides are in German.
 
-## Schnellstart
+## Quick start
 
-**Ohne Auto ausprobieren** · [Kurze Animation ansehen](docs/images/obdetektiv-demo.gif) oder [zum Signalvergleich springen](#den-tempomatfehler-selbst-durchspielen). Alle gezeigten Werte sind simuliert.
+**Try it without a car** · [Watch the short animation](docs/images/obdetektiv-demo.gif) or [jump to the signal comparison](#reproduce-the-cruise-control-problem). All example data is simulated.
 
-**Windows-Download** · Die Vorschau ist noch nicht veröffentlicht. Freigegebene Pakete erscheinen unter [Releases](https://github.com/mburgst/OBDetektiv/releases). Bis dahin kannst du die App aus dem Quellcode starten. [Hinweise zur Windows-Vorschau](docs/WINDOWS-PREVIEW.md)
+**Windows download** · The preview is still unpublished. Approved builds will appear under [Releases](https://github.com/mburgst/OBDetektiv/releases). For now, you can build the app from source. [Windows preview guide](docs/WINDOWS-PREVIEW.md)
 
-### Aus dem Quellcode starten
+### Build from source
 
-Für die Desktop-App brauchst du Windows 11 und das [stabile .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Das Repository enthält den Quellcode. Zum ersten Build werden NuGet-Pakete benötigt. Du kannst den [Quellcode als ZIP](https://github.com/mburgst/OBDetektiv/archive/refs/heads/main.zip) entpacken und PowerShell im Projektordner öffnen oder mit Git klonen.
+For the desktop app, use Windows 11 and the [stable .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). This repository provides source code. The first build needs NuGet packages. [Download the source ZIP](https://github.com/mburgst/OBDetektiv/archive/refs/heads/main.zip), extract it and open PowerShell in the project directory, or clone with Git.
 
 ```powershell
 git clone https://github.com/mburgst/OBDetektiv.git
 cd OBDetektiv
 ```
 
-Führe im Ordner mit `OBDetektiv.slnx` diese Befehle aus.
+Run these commands from the directory containing `OBDetektiv.slnx`.
 
 ```powershell
 dotnet build OBDetektiv.slnx -c Release
 dotnet run --project src/OBDetektiv.Desktop -c Release --no-build
 ```
 
-Für einen schnelleren lokalen Start unter Windows x64 führe einmal `.\start.ps1 -Prepare` aus. Öffne danach `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` direkt. `.\start.ps1` prüft zusätzlich den Quellstand und nutzt bei Änderungen den SDK-Start. [Startzeiten messen](docs/DEVELOPMENT-CHECKS.md#windows-x64-startup).
+For faster local startup on Windows x64, run `.\start.ps1 -Prepare` once. Then open `artifacts\desktop-local\win-x64\OBDetektiv.Desktop.exe` directly. The `.\start.ps1` launcher also checks the source files and falls back to the SDK after changes. [Measure startup times](docs/DEVELOPMENT-CHECKS.md#windows-x64-startup).
 
-![Die Übersicht von OBDetektiv mit vier Diagnoseschritten und dem Gesamtbild eines simulierten Termins. Die dringendsten Befunde stehen oben.](docs/images/obdetektiv-overview.png)
+![The OBDetektiv overview with four diagnostic steps and the overall picture of a simulated visit. The most urgent findings come first.](docs/images/obdetektiv-overview.png)
 
-*Übersicht mit simulierten Daten. Die Beispiele laufen ohne Fahrzeug, Adapter oder Treiber.*
+*Overview with simulated data. The examples run without a vehicle, adapter or driver.*
 
-### Den Tempomatfehler selbst durchspielen
+### Reproduce the cruise control problem
 
-Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** mit einem **GODIAG GD101**. Der Tempomat funktioniert auf manchen Fahrten und reagiert auf anderen überhaupt nicht. Wie lässt sich feststellen, ob der SET-Befehl beim Motorsteuergerät ankommt?
+The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD101**. Cruise control works on some trips and ignores the controls on others. How can you tell whether the engine control unit receives the SET command?
 
-![OBDetektiv zeigt im Signalvergleich zwei simulierte Zündzyklen. Bei SET unterscheiden sich die Eingänge des Motorsteuergeräts.](docs/images/obdetektiv-signal-comparison.png)
+![OBDetektiv comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/obdetektiv-signal-comparison.png)
 
-1. Öffne links **Tempomat** und klicke auf **Signalmonitor und Zündzyklen**. Über **Strg+K** findest du ihn auch als **Signalmonitor**.
-2. Wähle **SET fällt im Motor aus** und klicke **Vergleich simulieren**.
-3. Vergleiche die drei Phasen vor, während und nach dem Tastendruck.
-4. Aktiviere **Nur Auffälligkeiten, Lücken und Sperren**. Übrig bleibt die abweichende SET-Spur.
+The steps below use the labels you will see in the app.
 
-| SET-Signal | Zündzyklus A | Zündzyklus B |
+1. Open **Tempomat** (cruise control) in the sidebar and click **Signalmonitor und Zündzyklen** (signal monitor and ignition cycles). You can also search for **Signalmonitor** with **Ctrl+K**.
+2. Select **SET fällt im Motor aus** and click **Vergleich simulieren**.
+3. Compare the three samples taken before, during and after the button press.
+4. Select **Nur Auffälligkeiten, Lücken und Sperren** to isolate the one SET trace that differs.
+
+| SET input | Ignition cycle A | Ignition cycle B |
 | --- | --- | --- |
-| 16 · Lenksäulenelektronik | aus → **an** → aus | aus → **an** → aus |
-| 01 · Motorsteuergerät | aus → **an** → aus | aus → **aus** → aus |
+| 16 · Steering column electronics | off → **on** → off | off → **on** → off |
+| 01 · Engine control unit | off → **on** → off | off → **off** → off |
 
-In B erkennt die Lenksäule den Tastendruck. Am Motoreingang bleibt das Signal aus. Prüfe zuerst, ob die Signalzuordnung und die Bedienfolge in beiden Aufnahmen stimmen. Danach lohnt sich ein Blick auf die Weiterleitung und die Freigabebedingungen. Der Vergleich allein beweist keinen defekten Hebel. [Eigene Aufnahmen vergleichen](docs/GRA-ZYKLEN.md)
+In cycle B, the steering column detects SET while the engine input stays off. First check the signal definitions and the sequence of actions in both recordings. Then investigate how the command reaches the engine and what might inhibit cruise control. The comparison alone cannot establish that the stalk is faulty. [Compare your own recordings](docs/GRA-ZYKLEN.md)
 
-### Dasselbe Beispiel als JSON
+### Run the same example as JSON
 
-Nach dem Build kannst du die Auswertung direkt in PowerShell starten.
+After building, run this command from the project directory.
 
 ```powershell
 dotnet run --project src/OBDetektiv.Cli -c Release --no-build -- gra-cycle demo set
 ```
 
-Die CLI nutzt denselben Diagnosekern wie die Desktop-App. Der Befehl öffnet keinen Anschluss. In der JSON-Ausgabe steht `source` auf `simulation`. Eine der zwölf Signalspuren weicht ab (`changed`), elf stimmen überein (`same`). Unter `nextCheck` findest du den nächsten Prüfschritt.
+The CLI and desktop app share the same diagnostic core. The command opens no device. Look for `source` set to `simulation`. Of the twelve signal traces, one differs (`changed`) and eleven match (`same`). The `nextCheck` field suggests what to investigate next.
 
-## Funktionen
+## Features
 
-[Termine, Messqualität und Nachprüfung](docs/TERMINE-UND-NACHPRUEFUNG.md) beschreibt den Ablauf vom Profil über den Vergleich zweier Tempomat-Zyklen bis zur eigenen Referenzfahrt. Für den Einstieg ohne Auto auf der Übersicht **Tempomat prüfen** wählen und den SET-Ausfall simulieren.
+[Visits, measurement quality and follow-up checks](docs/TERMINE-UND-NACHPRUEFUNG.md) covers profile selection, comparing cruise control cycles and using a reference drive. For a simulation, choose **Tempomat prüfen** on the overview and simulate a missing SET signal.
 
-| Bereich | Was du damit machen kannst |
+| Area | What you can do |
 | --- | --- |
-| **Fehlerspeicher** | Bestätigte, anstehende und permanente Codes in Klartext mit Dringlichkeit sehen. Dazu gibt es die passende Prüfung und einen Text für die Werkstatt zum Kopieren. |
-| **Fahrzeugdaten** | Motorkontrollleuchte, Abgas-Selbsttests, Freeze Frame und die Strecke seit dem letzten Löschen in einem Gebrauchtwagen-Check auswerten. |
-| **Live-Daten** | Standardwerte über ELM327 im Stand aufzeichnen. Nur die bestätigte passive Mode-01-Aufzeichnung darf während der Fahrt weiterlaufen. Die Auswertung prüft unter anderem Ladedruck, Luftmasse, Gemisch und Bordnetz. |
-| **[Thermostat](docs/THERMOSTAT.md) und Batterie** | Warmlauf und Betriebstemperatur beurteilen, zwei Thermostat-Tests vergleichen und die Spannung beim Motorstart messen. |
-| **Berichte** | Geänderte Diagnosetermine werden automatisch lokal und unverschlüsselt gespeichert. Nach einem unerwarteten Ende bietet die App beim Start an, den zuletzt geöffneten Termin wiederherzustellen. In der **Versionshistorie** kannst du zwei Speicherstände nebeneinander vergleichen oder frühere Fassungen als neuen Stand wiederherstellen. Messreihen werden automatisch ab Messbeginn verglichen. Unter **Zeitbezug** kannst du zu UTC oder zur gespeicherten Reihenfolge wechseln. **Messdetails** lässt sich nach Messgröße und Zeitpaaren filtern. Unter **Fahrmanöver und Betriebszustände** siehst du vergleichbare Abschnitte beider Messreihen mit Mittelwerten und Differenzen. Unter **Wiederkehrende Auffälligkeiten** siehst du ab drei passenden Messreihen nach Plausibilität geordnete Ursachen, Gegenbefunde und gezielte Prüfschritte. Mit **Prüfplan starten** führt dich OBDetektiv durch die Eingrenzung und passt die nächsten Schritte nach jedem gespeicherten Ergebnis an. Für den aktuellen Schritt schlägt die App anhand der Messwerte ein Ergebnis vor. Du kannst es übernehmen, ändern oder selbst wählen. Fehlen Messwerte, führt dich **Messung vorbereiten** durch eine passende Gegenprobe. Die Vorschau zeigt sofort, wie sich die neuen Messwerte auf den Vorschlag auswirken. Bei unklaren oder widersprüchlichen Ergebnissen empfiehlt der Plan die nächste Gegenprobe und zeigt, wie die möglichen Antworten die Ursachenrangfolge ändern würden. Unter **Zeit und Messquellen** speichert OBDetektiv deine Prüfzeit und verfügbaren Datenquellen für das jeweilige Fahrzeugprofil und berücksichtigt sie beim nächsten Termin. Unter **Im Profil erkannt** siehst du, welche Messmöglichkeiten frühere Aufnahmen belegen. Bei gleichem Nutzen bevorzugt der Prüfplan Gegenproben mit aktuellen und wiederholt gemeinsam erfassten Messwerten. Bei Lücken oder einem mindestens 90 Tage alten Beleg schlägt er eine **Kontrollmessung** vor und nennt die betroffenen Messwerte. Nach der Kontrolle zeigt die Vorschau, wie sich die Zuverlässigkeit ändert. Beim Speichern des Ergebnisses aktualisiert die App das Fahrzeugprofil automatisch. Ohne Profil gilt die Auswahl nur für den geöffneten Vergleich. Mit **Gegenprobe öffnen** kannst du sie durchführen. Optional kannst du mehrere Termine desselben Fahrzeugprofils einbeziehen. Gesamtbild, Kurzbericht und druckbarer HTML-Bericht bleiben separat verfügbar. |
-| **Fahrzeughistorie** | Fehlercodes, Fahrzeugdaten und Batterietests über mehrere Termine verfolgen. Wartungsplan und Fahrzeugakte gehören dazu. |
-| **Tempomat und Expertenansicht** | [Signale aus zwei Zündzyklen vergleichen](docs/GRA-ZYKLEN.md), [Hypothesen prüfen](docs/ADAPTIVE-DIAGNOSIS.md) und [CSV-Dateien anderer Programme auswerten](docs/EXTERNAL-MEASUREMENTS.md). |
+| **Trouble codes** (Fehlerspeicher) | See confirmed, pending and permanent codes in plain language with their urgency. OBDetektiv names a suitable check and prepares a text you can copy for the workshop. |
+| **Vehicle data** (Fahrzeugdaten) | Review the malfunction indicator lamp, emissions self-tests, freeze frame and distance since codes were cleared in a used-car check. |
+| **Live data** (Live-Daten) | Start an ELM327 recording while parked. Only a separately confirmed passive Mode 01 recording may continue while driving. The analysis covers boost pressure, air mass, fuel mixture, the electrical system and more. |
+| **[Thermostat](docs/THERMOSTAT.md) and battery** | Assess warm-up and operating temperature, compare two thermostat tests and measure the voltage during engine start. |
+| **Reports** (Berichte) | Visit changes are saved automatically in the local, unencrypted database. After an unexpected exit, the app offers to reopen the last active visit at startup. Use **Versionshistorie** to compare two saved versions side by side or restore an earlier one as a new revision. Recordings are automatically aligned by elapsed time. Choose UTC or stored order under **Zeitbezug**. Open **Messdetails** to filter by channel or show matched samples only. Open **Fahrmanöver und Betriebszustände** to compare similar driving segments, channel means and differences. Open **Wiederkehrende Auffälligkeiten** to review ranked causes, counterevidence and targeted checks across three or more comparable recordings. Select **Prüfplan starten** to follow a guided plan that adapts after each saved result. Each step shows a suggested outcome, the measurements behind it and any missing evidence. When data is missing, choose **Messung vorbereiten** to check a separate recording or document independent readings. The preview updates the suggestion from the new readings and explains why. Review or change the outcome before saving. For unclear or conflicting results, the plan recommends a follow-up and explains how each outcome could affect the ranking. OBDetektiv saves the time per check and available data sources under **Zeit und Messquellen** for each vehicle profile and applies them to future visits. Open **Im Profil erkannt** to see previously observed measurement sources. For equally informative checks, the plan favors channels recorded together recently and repeatedly. If readings are intermittent or the last complete sample is at least 90 days old, **Kontrollmessung empfohlen** identifies the channels to check in a fresh recording. The preview shows the change in reliability. Saving the result automatically updates the vehicle profile from an eligible control recording. For unassigned visits, the selection lasts only for the open comparison. Select **Gegenprobe öffnen** to review a check, even after completing the plan. You can include other visits for the same vehicle profile. Review the overall findings, copy a short summary or print the HTML report. |
+| **Vehicle history** (Fahrzeughistorie) | Follow trouble codes, vehicle data and battery tests across visits. This includes a maintenance plan and a vehicle file. |
+| **Cruise control and expert view** | [Compare signals from two ignition cycles](docs/GRA-ZYKLEN.md), [test hypotheses](docs/ADAPTIVE-DIAGNOSIS.md) and [analyze CSV files from other programs](docs/EXTERNAL-MEASUREMENTS.md). |
 
-Fehlerspeicher, Fahrzeugdaten, Live-Daten, Thermostat, Batterie und Verlauf haben jeweils ein Beispiel ohne Auto.
+Trouble codes, vehicle data, live data, thermostat, battery and history each include an example that needs no car.
 
-![Der Reiter Fehlerspeicher zeigt vier simulierte Fehlercodes, sortiert nach Dringlichkeit.](docs/images/obdetektiv-fault-codes.png)
+![The trouble code page shows four simulated codes sorted by urgency.](docs/images/obdetektiv-fault-codes.png)
 
-*Fehlerspeicher mit vier simulierten Codes.*
+*Trouble code page with four simulated codes.*
 
-## Adapter und Fahrzeug
+## Adapters and vehicles
 
-**Wo verbinde ich den GD101?** Oben auf **OBD-Adapter verbinden** klicken. Unter **Hardware → ELM327 · GD101 über USB** zeigt **Anschlüsse suchen** die passenden Windows-Anschlüsse an. Die Suche öffnet keinen Port. Eine Adapterprobe und eine Fahrzeugabfrage brauchen jeweils eine eigene Bestätigung.
+**Where do I connect the GD101?** Click **OBD-Adapter verbinden** in the header. Under **Hardware → ELM327 · GD101 über USB**, select **Anschlüsse suchen** to list matching Windows ports. Discovery leaves ports closed. An adapter check and a vehicle query each require their own confirmation.
 
-| Adapter oder Funktion | Status | Umfang |
+| Adapter or feature | Status | Scope |
 | --- | --- | --- |
-| Desktop, CLI und Beispiele | Offline nutzbar | Auswertungen und Simulation ohne Adapter oder Treiber. |
-| [ELM327 über USB](docs/ELM327.md) | Experimentell | Adapterkennung und Versorgungsspannung über **Kennung und Spannung lesen**. Dieser Weg benötigt keine J2534-DLL. |
-| [Fehlerspeicher auslesen](docs/ELM327.md#fehlerspeicher-auslesen) | Experimentell | Die Schaltfläche auf der Übersicht öffnet die Vorbereitung. Der experimentelle ELM327-Weg liest abgasbezogene OBD-II-Codes vom Antwortgeber `7E8`: bestätigte (Mode 03), anstehende (Mode 07) und permanente (Mode 0A). Der Fahrzeugtest am Q5 steht aus. |
-| [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) | Experimentell | Standard-OBD-Werte des Motorsteuergeräts über ELM327. Die Aufzeichnung darf nach eigener Bestätigung während der Fahrt weiterlaufen. Der Fahrzeugtest am Q5 steht aus. |
-| [J2534 Pass-Thru](docs/FIRST-HARDWARE-TEST.md) | Öffnen unbestätigt | Unter **Hardware → Treiberdatei offline prüfen** die DLL mit dem historischen Ladebefund abgleichen. Im Windows-Gast ließen sich alle zehn geprüften Exporte der GD101-V2.3-Datei auflösen. Zwei frühere Versuche, den Adapter zu öffnen, endeten mit Timeout. |
-| [Audi Gateway 19, ABS 03 und Lenksäule 16](docs/Q5-DIAGNOSEWEGE.md) | Nur offline | KWP2000- und TP-2.0-Aufnahmen offline prüfen, simulierte Dialoge auswerten und [Modulbefunde](docs/GRA-MODULBEFUNDE.md) vergleichen. Die direkten Audi-Abfragen sind gesperrt, bis der jeweilige Diagnoseweg belegt ist. |
+| Desktop, CLI and examples | Available offline | Analysis and simulation without an adapter or driver. |
+| [ELM327 over USB](docs/ELM327.md) | Experimental | **Kennung und Spannung lesen** requests the adapter ID and supply voltage. This path does not require the J2534 DLL. |
+| [Read trouble codes](docs/ELM327.md#fehlerspeicher-auslesen) | Experimental | **Fehlerspeicher auslesen** on the overview opens the preparation screen. The experimental ELM327 path reads emissions-related OBD-II codes from responder `7E8`: confirmed (Mode 03), pending (Mode 07) and permanent (Mode 0A). Verification on the Q5 is pending. |
+| [Record live values](docs/ELM327.md#live-werte-aufzeichnen) | Experimental | Standard OBD values of the engine control unit over ELM327. With separate confirmation, a recording may continue while driving. Verification on the Q5 is pending. |
+| [J2534 Pass-Thru](docs/FIRST-HARDWARE-TEST.md) | Open unverified | **Hardware → Treiberdatei offline prüfen** compares a DLL with the recorded loader check. Windows Sandbox resolved all ten inspected exports in the GD101 V2.3 image. Two earlier attempts to open the adapter timed out. |
+| [Audi gateway 19, ABS 03 and steering column 16](docs/Q5-DIAGNOSEWEGE.md) | Offline only | Review KWP2000 and TP 2.0 traces offline, simulate exchanges and compare [module findings](docs/GRA-MODULBEFUNDE.md). Direct requests remain disabled until each diagnostic route is verified. |
 
-Eine leere Antwort gilt nur für den abgefragten Umfang. Andere Steuergeräte können Fehler gespeichert haben. Ein Timeout lässt keine Aussage über den Fehlerspeicher zu.
+An empty response only covers the requested scope. Other modules may still hold codes. A timeout tells you nothing about stored codes.
 
-### Vorbereitung für Hardwaretests
+### Prepare for hardware tests
 
-Erstelle bei Bedarf mit `.\package-windows.ps1` das [lokale Windows-Paket](docs/LOCAL-PACKAGE.md). Entpacke die ZIP-Datei aus `artifacts` vollständig in einen neuen Ordner. Starte `OBDetektiv.Desktop.exe` und wähle **Hardware → Worker vorab offline prüfen**. So prüfst du, ob die mitgelieferten Hilfsprozesse starten. Den Adaptertreiber musst du separat beziehen.
+If you need the [local Windows package](docs/LOCAL-PACKAGE.md), build it with `.\package-windows.ps1`. Extract the ZIP from `artifacts` into a new directory. Launch `OBDetektiv.Desktop.exe` and choose **Hardware → Worker vorab offline prüfen** to check that the bundled worker processes start. Obtain adapter drivers separately.
 
-Lies vor jeder echten Abfrage den [GD101-Leitfaden](docs/GD101-STANDTEST.md). Arbeite im Stand bei stabiler Versorgung und mit einem einzigen Diagnoseprogramm. Einzige Ausnahme ist die Live-Aufzeichnung über ELM327: Du startest sie im Stand, unterwegs bedienst du nichts. Bestätige nur einzelne Lesevorgänge auf geprüften Diagnosewegen. Stoppe bei Kommunikationsfehlern oder unklarem Verbindungsabschluss. OBDetektiv löscht keine Fehler und bietet weder Codierung noch Stellgliedtests oder Flashen an.
+Read the [GD101 guide](docs/GD101-STANDTEST.md) before any real query. Work with a stationary vehicle, stable power and one diagnostic client. The only exception is live recording over ELM327: start it while parked and do not operate anything on the road. Use individually confirmed read operations on verified routes. Stop if communication fails or device release is uncertain. OBDetektiv does not clear codes, change ECU coding, actuate components or flash firmware.
 
-## Dokumentation
+## Documentation
 
-| Ziel | Einstieg |
+Some guides are in German. GRA is the German abbreviation for cruise control.
+
+| Goal | Start here |
 | --- | --- |
-| Ein Symptom systematisch untersuchen | [Diagnoseakte](docs/DIAGNOSTIC-DOSSIER.md) · [Hypothesen und Gegenbelege](docs/ADAPTIVE-DIAGNOSIS.md) · [Reparaturvergleich](docs/REPAIR-COMPARISON.md) |
-| Messwerte auswerten | [CSV und TSV importieren](docs/EXTERNAL-MEASUREMENTS.md) · [Messwert-Workbench](docs/MEASUREMENT-WORKBENCH.md) · [Zeitreihen und Trigger](docs/RECORDER-AND-TRIGGERS.md) |
-| Am Auto testen | [Erster Test am Q5](docs/Q5-ERSTTEST.md) · [Thermostat prüfen](docs/THERMOSTAT.md) · Fahrzeugdaten unter **Fehlerspeicher** · Diagnosebericht unter **Berichte** · [Live-Werte aufzeichnen](docs/ELM327.md#live-werte-aufzeichnen) |
-| Eine Tempomatprüfung dokumentieren | [Standprotokoll](docs/Q5-STANDPROTOKOLL.md) · [GRA-Signale erfassen](docs/GRA-CAPTURE.md) · [Zündzyklen vergleichen](docs/GRA-ZYKLEN.md) |
-| Fahrzeugdaten verwalten | [SQLite-Historie](docs/HISTORY.md) · [Referenzscans](docs/REFERENCE-SCANS.md) · [Sicherung und Datenschutz](docs/BACKUP-AND-PRIVACY.md) |
-| Entwicklung verfolgen | [Roadmap](docs/ROADMAP.md) · [Änderungen](docs/CHANGELOG.md) · [Prüfergebnisse](docs/CODEX-STATUS.md) · [Frühere Versionsnotizen](https://github.com/mburgst/OBDetektiv/blob/f0c2a9899eacade2897669c13da228a1b4d6646e/README.md) |
+| Investigate a symptom | [Diagnostic case file](docs/DIAGNOSTIC-DOSSIER.md) · [Hypotheses and counterevidence](docs/ADAPTIVE-DIAGNOSIS.md) · [Repair comparison](docs/REPAIR-COMPARISON.md) |
+| Analyze measurements | [CSV and TSV import](docs/EXTERNAL-MEASUREMENTS.md) · [Measurement workbench](docs/MEASUREMENT-WORKBENCH.md) · [Time series and triggers](docs/RECORDER-AND-TRIGGERS.md) |
+| Test on the car | [First test on the Q5](docs/Q5-ERSTTEST.md) · [Thermostat check](docs/THERMOSTAT.md) · [Record live values](docs/ELM327.md#live-werte-aufzeichnen) |
+| Document cruise control checks | [Stationary checks](docs/Q5-STANDPROTOKOLL.md) · [Signal capture](docs/GRA-CAPTURE.md) · [Ignition cycles](docs/GRA-ZYKLEN.md) |
+| Manage vehicle data | [SQLite history](docs/HISTORY.md) · [Reference scans](docs/REFERENCE-SCANS.md) · [Backups and privacy](docs/BACKUP-AND-PRIVACY.md) |
+| Follow development | [Roadmap](docs/ROADMAP.md) · [Changelog](docs/CHANGELOG.md) · [Validation log](docs/CODEX-STATUS.md) · [Earlier version notes](https://github.com/mburgst/OBDetektiv/blob/f0c2a9899eacade2897669c13da228a1b4d6646e/README.md) |
 
-**Datenschutz** · Lokale Akten, Datenbanken und Exporte können Fahrzeugkennungen und unverschlüsselte Rohdaten enthalten. Bewahre sie außerhalb des Repositorys auf. Verwende für öffentliche Fehlerberichte ausschließlich synthetische Beispiele. [Sicherheitshinweise](SECURITY.md)
+**Privacy** · Local case files, databases and exports can contain vehicle identifiers and unencrypted raw data. Store them outside the repository. Use synthetic reproductions for public bug reports. [Safety and security](SECURITY.md)
 
-## Entwicklung und Lizenz
+## Development and license
 
-OBDetektiv besteht aus einer Avalonia-Oberfläche, einer JSON-CLI, einem gemeinsamen C#-Diagnosekern, lokaler SQLite-Historie und separaten Windows-Prozessen für Adapterzugriffe. Die [CI](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml) prüft den Build und Offline-Fälle unter Windows und Ubuntu. Die Hardwareanbindung ist für Windows vorgesehen.
+OBDetektiv combines an Avalonia desktop app, a JSON CLI, a shared C# diagnostic core, local SQLite history and separate Windows processes for adapter access. [CI](https://github.com/mburgst/OBDetektiv/actions/workflows/build.yml) builds and runs offline checks on Windows and Ubuntu. Hardware access targets Windows.
 
 ```powershell
 dotnet test OBDetektiv.slnx -c Release
 .\validate-offline.ps1
 ```
 
-Der erste Befehl startet beide C#-Prüfprogramme. Das Skript ergänzt unter Windows unter anderem CLI-Ablehnungen, Datei- und Datenschutzprüfungen. [Testanleitung und Abdeckung](docs/DEVELOPMENT-CHECKS.md) · [Manueller Klicktest](docs/WINDOWS-KLICKTEST.md)
+The first command runs both C# suites. The Windows script also checks CLI rejections, file handling and privacy. [Tests and coverage](docs/DEVELOPMENT-CHECKS.md) · [Manual Windows checks](docs/WINDOWS-KLICKTEST.md)
 
-> OBDetektiv hieß bis Dezember 2026 **AutoDiag**. Beim ersten Start übernimmt OBDetektiv vorhandene Daten aus `%LocalAppData%\AutoDiag` als Kopie nach `%LocalAppData%\OBDetektiv`. Der alte Ordner bleibt unverändert. Gespeicherte Akten und Exporte (`autodiag.*`-Formate) lassen sich weiter öffnen.
+> OBDetektiv was called **AutoDiag** until December 2026. On first start, existing data from `%LocalAppData%\AutoDiag` is copied to `%LocalAppData%\OBDetektiv`; the old folder is left unchanged. Saved files in the `autodiag.*` formats still open.
 
-[Mitmachen](CONTRIBUTING.md) · [Fehler melden](https://github.com/mburgst/OBDetektiv/issues) · [Clean-Room-Grundsätze](docs/CLEAN-ROOM.md) · [Freigabekriterien](docs/RELEASE-GATES.md)
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/mburgst/OBDetektiv/issues) · [Clean-room policy](docs/CLEAN-ROOM.md) · [Release criteria](docs/RELEASE-GATES.md)
 
-OBDetektiv steht unter der **[MIT-Lizenz](LICENSE)**. Für Abhängigkeiten und separat bezogene Treiber gelten deren eigene Lizenzen. OBDetektiv ist ein unabhängiges Projekt ohne Verbindung zu Audi oder GODIAG.
+OBDetektiv is available under the **[MIT License](LICENSE)**. Dependencies and separately obtained drivers have their own licenses. OBDetektiv is an independent project with no affiliation to Audi or GODIAG.
 
-Das bevorzugte Windows-ZIP verwendet eine separat installierte .NET-Laufzeit. Lizenztexte und Herkunft der mitgelieferten Komponenten stehen im ZIP unter `licenses/`. Der [Vergleich der Varianten](docs/WINDOWS-RUNTIME-REVIEW.md) beschreibt die älteren Pakete mit eingebetteter Laufzeit.
+The preferred Windows ZIP uses a separately installed .NET runtime. See `licenses/` in the archive for the included components and [runtime comparison](docs/WINDOWS-RUNTIME-REVIEW.md) (German) for previous self-contained builds.
