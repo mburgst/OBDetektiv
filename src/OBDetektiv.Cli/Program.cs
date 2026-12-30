@@ -231,10 +231,6 @@ int Run(string[] args)
             Print(ElmBatteryTest.ParseWorker(WorkerProtocol.RequireSuccess(batResult), port, batSeconds));
             break;
         }
-        case "_elm-battery-worker":
-            var (batteryPort, workerSeconds) = WorkerProtocol.Battery(args);
-            Print(ElmWindows.Battery(batteryPort, workerSeconds));
-            break;
         case "battery-lab":
             if(args is [_,"list"])Print(ElmBatteryLab.Scenarios.Select(s=>new{id=s.Id,description=s.Description}));
             else if(args is [_,"run",var batScenario]){var bt=ElmBatteryLab.Run(batScenario);Print(new{bt.Scenario,bt.Passed,bt.Result.State,bt.Result.Message,bt.Result.Findings,points=bt.Result.Points.Count});}
@@ -299,10 +295,6 @@ int Run(string[] args)
             Print(CliOutcome.Vehicle(vehicleData));
             break;
         }
-        case "_elm-data-worker":
-            var dataPort = WorkerProtocol.Data(args);
-            Print(ElmWindows.Data(dataPort));
-            break;
         case "elm-live-lab":
             if(args is [_,"list"])Print(new{source="simulation",scenarios=ElmLiveLab.Scenarios.Select(x=>new{id=x.Id,description=x.Description})});
             else if(args is [_,"run",var liveExample])Print(ElmLiveLab.Run(liveExample));
@@ -318,10 +310,6 @@ int Run(string[] args)
         case "elm-faults":
             var faultsPort = AdapterOptions.Select(args);
             Worker("_elm-faults-worker", faultsPort.Port, probeOptions: [faultsPort.Binding, "--confirm-stationary-stable", "--confirm-0100-03"]);
-            break;
-        case "_elm-faults-worker":
-            var faultPort = WorkerProtocol.Faults(args);
-            Print(ElmWindows.Faults(faultPort));
             break;
         case "elm-live":
         {
@@ -340,12 +328,6 @@ int Run(string[] args)
             Print(live);
             break;
         }
-        case "_elm-live-worker":
-        {
-                var (livePort, livePlan) = WorkerProtocol.Live(args);
-                Print(ElmWindows.Live(livePort, livePlan));
-        }
-            break;
         case "elm-ports":
             CliOutcome.RequireArguments(args, 1, "elm-ports");
             Print(ElmWindows.Discover());
@@ -353,10 +335,6 @@ int Run(string[] args)
         case "elm-probe":
             var adapterPort = AdapterOptions.Select(args);
             Worker("_elm-worker", adapterPort.Port, probeOptions: [adapterPort.Binding]);
-            break;
-        case "_elm-worker":
-            var probePort = WorkerProtocol.Probe(args);
-            Print(ElmWindows.Probe(probePort));
             break;
         case "probe-lab":
             if(args.Length==2&&args[1]=="list")Print(new{source="simulation",scenarios=VirtualProbeLab.Scenarios});
@@ -604,10 +582,26 @@ try
         WriteStatus();
         return 0;
     }
-    return Run(args);
+    return ElmCommands.Match(args, new ElmReads(), Run);
 }
 catch (Exception ex)
 {
     Console.Error.WriteLine(CliOutcome.Error(ex));
     return 1;
+}
+
+// Only the CLI entry point supplies the device implementation.
+file sealed class ElmReads : IElmRequests<int>
+{
+    public int Probe(ElmPort port) => Write(ElmWindows.Probe(port));
+    public int Faults(ElmPort port) => Write(ElmWindows.Faults(port));
+    public int Data(ElmPort port) => Write(ElmWindows.Data(port));
+    public int Battery(ElmPort port, int seconds) => Write(ElmWindows.Battery(port, seconds));
+    public int Live(ElmPort port, ElmLivePlan plan) => Write(ElmWindows.Live(port, plan));
+
+    private static int Write(object result)
+    {
+        Console.WriteLine(ReportJson.Serialize(result));
+        return 0;
+    }
 }
