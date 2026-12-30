@@ -308,12 +308,16 @@
         <TabItem Header="{Binding NavCruise}">
           <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate x:CompileBindings="False">
           <ScrollViewer><StackPanel Spacing="12" Margin="6,18,6,6">
+          <local:StandSeriesView/>
           <Button Content="Signalmonitor und Zündzyklen" Command="{Binding NavigateCommand}" CommandParameter="8"/>
-          <TextBlock Classes="h1" Text="Geführte Tempomatdiagnose"/><TextBlock Classes="muted" Text="Synthetische Messwerte · Fahrzeug steht · keine Aussage über den realen Zustand" TextWrapping="Wrap"/>
+          <Expander Header="Tempomatdiagnose üben · Simulation" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <StackPanel Spacing="12">
+          <TextBlock Classes="muted" Text="Synthetische Messwerte · Fahrzeug steht · keine Aussage über den realen Zustand" TextWrapping="Wrap"/>
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"><ComboBox ItemsSource="{Binding Scenarios}" SelectedIndex="{Binding ScenarioIndex, Mode=TwoWay}" HorizontalAlignment="Stretch"/><Button Grid.Column="1" Content="Neu starten" Command="{Binding ResetCommand}"/><Button Grid.Column="2" Content="Alle Demo-Tests" Command="{Binding AllCommand}"/></Grid>
           <Border Classes="panel"><StackPanel Spacing="10"><TextBlock Classes="h2" Text="{Binding CurrentInstruction}" TextWrapping="Wrap"/><TextBlock Classes="muted" Text="Der Button erzeugt ein simuliertes Vorher-/Während-Signal. Keine reale Messung." TextWrapping="Wrap"/><ProgressBar Minimum="0" Maximum="8" Value="{Binding Progress}"/><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center"/><Button Grid.Column="1" Content="Demo-Signal erfassen" Command="{Binding NextCommand}"/></Grid></StackPanel></Border>
           <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate><Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1" Padding="8,8"><Grid ColumnDefinitions="*,120,170"><TextBlock Text="{Binding Label}"/><TextBlock Grid.Column="1" Text="{Binding Values}" Classes="muted"/><TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" FontWeight="SemiBold"/></Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
           <Border Classes="panel"><StackPanel Spacing="8"><TextBlock Classes="h2" Text="Auswertung (Demo)"/><TextBlock Text="{Binding Findings}" TextWrapping="Wrap"/><Separator/><TextBlock Classes="h2" Text="Nächste Prüfschritte"/><TextBlock Text="{Binding AssessmentText}" TextWrapping="Wrap"/></StackPanel></Border>
+          </StackPanel></Expander>
         </StackPanel></ScrollViewer>
           </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
         </TabItem>
@@ -737,7 +741,7 @@
           </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>
         </TabItem>
         <TabItem Header="{Binding NavReports}">
-          <local:DeferredPage><local:DeferredPage.PageTemplate><DataTemplate x:CompileBindings="False">
+          <local:DeferredPage x:Name="ReportsPage"><local:DeferredPage.PageTemplate><DataTemplate x:CompileBindings="False">
           <ScrollViewer><StackPanel Margin="6,18,6,6" Spacing="12"><TextBlock Classes="h1" Text="Berichte &amp; Replay"/>
           <Border Classes="panel">
             <StackPanel Spacing="8">
@@ -795,7 +799,7 @@
               <TextBlock Text="{Binding VisitStatus}" TextWrapping="Wrap" Classes="muted"/>
             </StackPanel>
           </Border>
-          <local:StandSessionView/>
+          <local:StandSessionView x:Name="StandLog"/>
           <local:SupplyReplayView/>
           <TextBlock Classes="h2" Text="Demo-Sitzung"/><TextBlock TextWrapping="Wrap" Text="Aktuelle Demo-Sitzung als JSON speichern oder einen früheren Demo-Bericht anzeigen. Ein importierter Bericht verändert die aktuelle Prüfsitzung nicht."/><TextBox Text="{Binding ReportPath,Mode=TwoWay}" PlaceholderText="Dateipfad"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Speichern" Command="{Binding SaveCommand}"/><Button Content="Öffnen" Command="{Binding LoadCommand}"/><Button Content="Aktueller Bericht" Command="{Binding RefreshReportCommand}"/></StackPanel><TextBlock Text="{Binding ReportStatus}" TextWrapping="Wrap"/><TextBox Text="{Binding ReportText,Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="300"/></StackPanel></ScrollViewer>
           </DataTemplate></local:DeferredPage.PageTemplate></local:DeferredPage>

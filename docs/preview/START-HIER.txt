@@ -23,6 +23,16 @@ Erster Start ohne Fahrzeug
    der Motor jedoch nicht. Eine von zwölf Spuren weicht ab. Das ist ein
    simuliertes Beispiel und kein Nachweis für ein defektes Bauteil.
 
+Sporadische Ausfälle einordnen
+------------------------------
+Öffne „Tempomat“ und klicke auf „Vier Starts simulieren“. Die Übersicht
+trennt Funktion, Ausfall, offene Angaben und Stopps. Mit „Signalspuren A
+und B vergleichen“ kannst du die vorgeschlagene Gegenprobe ansehen.
+Für eigene Angaben zuerst ein Profil in der Fahrzeughistorie wählen.
+Über „Start dokumentieren“ je Zündzyklus eine neue JSON-Datei sichern.
+Wähle unter „Standprotokolle vergleichen …“ mehrere Dateien zusammen.
+„Vergleich als HTML sichern …“ erstellt ein privates Blatt zum Ausdrucken.
+
 Die Vorschau dient dem Offline-Test. Die Fahrzeugfunktionen sind
 experimentell. Die direkte Q5-Abfrage von Tempomat- und Bremssignalen
 ist noch offen. Das Paket enthält keine Herstellertreiber.

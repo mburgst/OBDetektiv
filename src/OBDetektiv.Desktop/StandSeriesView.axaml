@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:OBDetektiv.Desktop" xmlns:stand="using:OBDetektiv.J2534"
+             x:Class="OBDetektiv.Desktop.StandSeriesView" x:DataType="local:MainViewModel" x:CompileBindings="True">
+  <StackPanel Spacing="10">
+    <TextBlock Classes="h1" Text="Warum fällt der Tempomat manchmal aus?" TextWrapping="Wrap"/>
+    <TextBlock Text="Vergleiche 2 bis 32 gespeicherte Standprotokolle eines Fahrzeugs. Für eine erste Gegenprobe reichen die Hebelstellung vor der Zündung und deine Beobachtung zur Funktion." TextWrapping="Wrap"/>
+    <WrapPanel>
+      <Button Content="Standprotokolle vergleichen …" Click="PickStarts" Background="#55DAC8" Foreground="#092A36" FontWeight="SemiBold" Margin="0,0,8,6"/>
+      <Button Content="Start dokumentieren" Click="Record" IsEnabled="{Binding !HardwareBusy}" Margin="0,0,8,6"/>
+      <Button Content="Vier Starts simulieren" Click="Example" Margin="0,0,8,6"/>
+    </WrapPanel>
+    <TextBlock Text="Offline · Hier wird keine Verbindung zum Fahrzeug geöffnet." Classes="muted" TextWrapping="Wrap"/>
+    <TextBlock Text="{Binding StandHistory.Status}" IsVisible="{Binding StandHistory.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"/>
+    <StackPanel Spacing="10" IsVisible="{Binding StandHistory.HasResult}">
+      <Border Background="#17283D" CornerRadius="10" Padding="16">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding StandHistory.Context}" Foreground="#9FE7DC" FontWeight="Bold" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="1.3*,1.2*,*,*,*">
+            <TextBlock Text="Hebel vorher" Foreground="#D1E4F8" TextWrapping="Wrap"/>
+            <TextBlock Grid.Column="1" Text="Funktioniert" Foreground="#D1E4F8" TextWrapping="Wrap"/>
+            <TextBlock Grid.Column="2" Text="Ausfall" Foreground="#D1E4F8"/>
+            <TextBlock Grid.Column="3" Text="Offen" Foreground="#D1E4F8"/>
+            <TextBlock Grid.Column="4" Text="Stopp" Foreground="#D1E4F8"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding StandHistory.Counts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="stand:StandCounts">
+                <Grid ColumnDefinitions="1.3*,1.2*,*,*,*" Margin="0,3">
+                  <TextBlock Text="{Binding Lever}" Foreground="White" FontWeight="SemiBold"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Working}" Foreground="#9FE7DC"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Failed}" Foreground="#FFDA8F" FontWeight="Bold"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Unknown}" Foreground="White"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Stopped}" Foreground="White"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Height="1" Background="#436079"/>
+          <TextBlock Text="{Binding StandHistory.Selection}" Foreground="White" TextWrapping="Wrap"
+                     IsVisible="{Binding StandHistory.Selection, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock Text="{Binding StandHistory.NextCheck}" Foreground="#FFDA8F" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding StandHistory.Findings}" TextWrapping="Wrap"/>
+      <WrapPanel>
+        <Button Content="Signalspuren A und B vergleichen" Click="Signals" IsVisible="{Binding StandHistory.CanShowSignals}" Margin="0,0,8,5"/>
+        <Button Content="Vergleich als HTML sichern …" Click="Save" Margin="0,0,8,5"/>
+        <Button Content="Vergleich leeren" Click="Clear" Margin="0,0,8,5"/>
+      </WrapPanel>
+      <Expander Header="Alle Starts und Auswahl der Gegenprobe" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <StackPanel Spacing="8">
+          <TextBlock Text="A funktionierte, B fiel aus. Bei gleicher bekannter Hebelstellung zählt zuerst die Zahl der vollständig vergleichbaren Signalspuren, danach der kleinste bekannte Zeitabstand. Bei einem Stopp wird kein Paar vorgeschlagen." TextWrapping="Wrap"/>
+          <ItemsControl ItemsSource="{Binding StandHistory.Starts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="stand:StandStart">
+                <Grid ColumnDefinitions="2*,*,1.3*,Auto" ColumnSpacing="10" Margin="0,5">
+                  <StackPanel>
+                    <TextBlock Text="{Binding CycleId}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding IgnitionUtc, TargetNullValue='Zeit unbekannt'}" Classes="muted" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Lever}" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Function}" TextWrapping="Wrap"/>
+                  <StackPanel Grid.Column="3">
+                    <TextBlock IsVisible="{Binding Stopped}" Text="Stopp" FontWeight="Bold"/>
+                    <TextBlock IsVisible="{Binding HasSignals}" Text="Mit Signalen"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Expander>
+      <TextBlock Classes="muted" Text="{Binding StandHistory.Limit}" TextWrapping="Wrap"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

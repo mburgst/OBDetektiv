@@ -102,6 +102,17 @@ public static class GraCycles
         static GraCycleInfo Info(GraCycle cycle,GraReview review) => new(cycle.Context,Revision(cycle),review.CapturedUtc,
             review.Identities,review.BrakeComparison,review.BrakeDifferences,review.NextCheck);
 
+        var ordered=CompareTracks(a,b);
+        int Count(string state)=>ordered.Count(r=>r.State==state);
+        var plan=GraFollowUp.Build(ordered,a,b,first.Context,second.Context);
+        return new("autodiag.gra-comparison.v1",a.Source,Info(first,a),Info(second,b),ordered,
+            Count("changed"),Count("same"),Count("incomplete"),Count("blocked"),Next(ordered,a,b,plan),
+            "A und B sind die gewählte Reihenfolge. Profil, Zündwechsel, Spannung und GRA-Funktion sind Angaben zur Aufnahme. Keine Synchronität, Ursache oder Reparatur belegt.")
+            {Plan=plan};
+    }
+
+    internal static GraComparisonRow[] CompareTracks(GraReview a,GraReview b)
+    {
         var rows=new List<GraComparisonRow>();
         var keys=a.Tracks.Concat(b.Tracks).Select(t=>(t.Signal.Channel,t.Signal.Step)).Distinct();
         foreach(var (module,step) in keys)
@@ -132,19 +143,13 @@ public static class GraCycles
             rows.Add(new(module,step,left,right,state,null,changed.ToArray(),gaps.ToArray()));
         }
         // Phase differences remain visible within incomplete tracks, but do not count as complete tracks.
-        int Count(string state)=>rows.Count(r=>r.State==state);
         // Keep the corresponding column / motor or brake channel next to the finding.
         static int Priority(GraComparisonRow row)=>row.ChangedPhases.Length>0?0:row.State=="blocked"?1:
             row.State=="incomplete"?2:!row.ExpectedInFirstCycle?3:4;
-        var ordered=rows.GroupBy(r=>DigitalSignals.Pedal(r.Step)?"brake":r.Step)
+        return rows.GroupBy(r=>DigitalSignals.Pedal(r.Step)?"brake":r.Step)
             .OrderBy(g=>g.Min(Priority)).ThenBy(g=>g.Key,StringComparer.Ordinal)
             .SelectMany(g=>g.OrderBy(Priority).ThenBy(r=>r.Module,StringComparer.Ordinal).ThenBy(r=>r.Step,StringComparer.Ordinal))
             .ToArray();
-        var plan=GraFollowUp.Build(ordered,a,b,first.Context,second.Context);
-        return new("autodiag.gra-comparison.v1",a.Source,Info(first,a),Info(second,b),ordered,
-            Count("changed"),Count("same"),Count("incomplete"),Count("blocked"),Next(ordered,a,b,plan),
-            "A und B sind die gewählte Reihenfolge. Profil, Zündwechsel, Spannung und GRA-Funktion sind Angaben zur Aufnahme. Keine Synchronität, Ursache oder Reparatur belegt.")
-            {Plan=plan};
     }
 
     internal static string? Incompatible(GraIdentity a,GraIdentity b,GraTrack x,GraTrack y)

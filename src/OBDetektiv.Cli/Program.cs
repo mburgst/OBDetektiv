@@ -79,6 +79,13 @@ int Run(string[] args)
             Print(ProbeEvidenceReview.Load(args[1]=="--journal"?null:args[1],args.ElementAtOrDefault(2)));break;
         case "stand-session":
             if(args is [_,"sample",var standSlot])Print(StandSessions.Example(standSlot));
+            else if(args is [_, "series", ..]) Print(StandSeries.Load(args[2..]));
+            else if(args is [_, "series-html", var outputSheet, ..])
+            {
+                var series = StandSeries.Load(args[3..]);
+                OfflineEvidenceFiles.SaveHtml(outputSheet, series.Html());
+                Print(new { series.Source, saved = true });
+            }
             else if(args is [_,"create",var vehicleKey,var ignitionId,var startUtc,var lever,var function,
                 var manualStop,var logNote,var supplyFile,var graFile,var newLog])
             {

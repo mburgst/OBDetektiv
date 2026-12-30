@@ -481,10 +481,34 @@ internal static partial class OfflineWorkflows
             Run(vm.LogReadCommand);
             check(vm.HasLogReview && vm.CanShowLogSignals, "pick-stand", vm.LogStatus);
             Sheet(log, "SaveLogSheet");
+            var starts = new StandSeriesView();
+            Invoke(starts, "Example", null);
+            check(vm.StandHistory.Result?.Starts.Length == 4 && vm.StandHistory.CanShowSignals,
+                "cruise-four-starts", vm.StandHistory.Status);
+            Invoke(starts, "Clear", null);
+            SmokeApp.Picker.SelectGroup(vm.LogB, vm.LogA);
+            Invoke(starts, "PickStarts", null);
+            check(vm.StandHistory.Result?.Pair is { A.ReportedCruise: "working", B.ReportedCruise: "failed" } &&
+                vm.StandHistory.CanShowSignals && vm.StandHistory.Findings.Length > 0, "stand-series-picker", vm.StandHistory.Status);
+            Sheet(starts, "Save");
+            Invoke(starts, "Signals", null);
+            check(vm.MonitorPair && vm.Page == 8, "stand-series-monitor", vm.MonitorStatus);
+            Invoke(starts, "PickStarts", null);
+            check(vm.StandHistory.HasResult, "stand-series-cancel-preserves-selection", vm.StandHistory.Status);
+            Invoke(starts, "PickStarts", null, vm.LogA);
+            check(!vm.StandHistory.HasResult && !vm.StandHistory.CanShowSignals && vm.HasLogReview,
+                "stand-series-reject-single-keeps-editor", vm.StandHistory.Status);
+            SmokeApp.Picker.SelectGroup(vm.LogA, vm.LogB);
+            InvokeThen(starts, "PickStarts", null, [], () => vm.StandHistory.Clear());
+            check(!vm.StandHistory.HasResult, "stand-series-ignore-late-result", vm.StandHistory.Status);
+            Invoke(starts, "Record", null);
+            check(vm.LogEditing && vm.LogExpanded && vm.Page == 5, "cruise-open-stand-form", vm.LogStatus);
+            Invoke(starts, "Example", null);
             Run(vm.LogResetCommand);
             vm.VehicleLabel = "Standalone log";
             vm.VehicleYear = "2010";
             Run(vm.HistoryAddVehicleCommand);
+            check(!vm.StandHistory.HasResult, "stand-series-clear-on-profile-switch", vm.StandHistory.Status);
             vm.LogName = "offline";
             vm.LogNote = "synthetic note";
             Run(vm.LogPreviewCommand);

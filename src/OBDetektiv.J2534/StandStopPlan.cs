@@ -34,10 +34,12 @@ internal static class StandStopPlan
         _=>"communication"
     };
 
-    internal static StandStopCheck[] Build(StandObservation a,StandObservation? b)
+    internal static StandStopCheck[] Build(StandObservation a,StandObservation? b) =>
+        Build([("A", a), ("B", b)]);
+
+    internal static StandStopCheck[] Build((string Slot, StandObservation? Entry)[] entries)
     {
         var result=new List<StandStopCheck>();
-        var entries=new[]{("A",a),("B",b)};
         foreach(var (kind,action) in Priorities)
         foreach(var (slot,entry) in entries)
         {

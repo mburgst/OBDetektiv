@@ -145,7 +145,7 @@ public static class StandSessions
         if(gra?.CapturedUtc is {} utc)yield return DateTimeOffset.Parse(utc,CultureInfo.InvariantCulture);
     }
 
-    private static StandObservation Inspect(StandSession session)
+    internal static StandObservation Inspect(StandSession session)
     {
         if(session is not {Schema:Schema,Source:"simulation" or "offline-unverified",CycleId.Length:>0 and <=48,
             LeverBefore:"unknown" or "on" or "off",ReportedCruise:"unknown" or "working" or "failed",
@@ -176,6 +176,20 @@ public static class StandSessions
             {ManualGraVolts=session.Gra?.Context.SupplyVolts};
     }
 
+    internal static void RequireDistinct(StandObservation a, StandObservation b)
+    {
+        if (string.Equals(a.CycleId, b.CycleId, StringComparison.OrdinalIgnoreCase) ||
+            a.IgnitionUtc != null && a.IgnitionUtc == b.IgnitionUtc)
+            throw new InvalidDataException("Zwei unterschiedliche Zündzyklen erforderlich.");
+        if (Start(a.IgnitionUtc) is { } t1 && Start(b.IgnitionUtc) is { } t2 &&
+            (t1 < t2 && Times(a.Supply, a.Gra).Any(t => t >= t2) ||
+             t2 < t1 && Times(b.Supply, b.Gra).Any(t => t >= t1)))
+            throw new InvalidDataException("Eine Messung fällt bereits in den anderen Zündzyklus.");
+        if (a.Supply is { } left && b.Supply is { } right && left.Origin == right.Origin &&
+            (left.Points.SequenceEqual(right.Points) || Times(left, null).Intersect(Times(right, null)).Any()))
+            throw new InvalidDataException("Spannungsreihen nicht eindeutig getrennt. Zuordnung beider Dateien prüfen.");
+    }
+
     public static StandSessionReview Review(StandSession first,StandSession? second=null)
     {
         var a=Inspect(first);
@@ -187,19 +201,9 @@ public static class StandSessions
             b=Inspect(second);
             if(first.Source!=second.Source || first.VehicleProfileId!=second.VehicleProfileId)
                 throw new InvalidDataException("Verschiedene Quellen oder Profile. Kein Vergleich.");
-            if(string.Equals(a.CycleId,b.CycleId,StringComparison.OrdinalIgnoreCase) ||
-                a.IgnitionUtc!=null && a.IgnitionUtc==b.IgnitionUtc)
-                throw new InvalidDataException("Zwei unterschiedliche Zündzyklen erforderlich.");
-            if(Start(a.IgnitionUtc) is { } t1 && Start(b.IgnitionUtc) is { } t2 &&
-                (t1<t2 && Times(a.Supply,a.Gra).Any(t=>t>=t2) || t2<t1 && Times(b.Supply,b.Gra).Any(t=>t>=t1)))
-                throw new InvalidDataException("Eine Messung fällt bereits in den anderen Zündzyklus.");
-            if(a.Supply is {} left && b.Supply is {} right)
-            {
-                if(left.Origin!=right.Origin)findings.Add("Verschiedene Adapterwege. Spannungsreihen separat beurteilen.");
-                else if(left.Points.SequenceEqual(right.Points) ||
-                    Times(left,null).Intersect(Times(right,null)).Any())
-                    throw new InvalidDataException("Spannungsreihen nicht eindeutig getrennt. Zuordnung beider Dateien prüfen.");
-            }
+            RequireDistinct(a,b);
+            if(a.Supply is {} left && b.Supply is {} right && left.Origin!=right.Origin)
+                findings.Add("Verschiedene Adapterwege. Spannungsreihen separat beurteilen.");
             if(first.Gra!=null && second.Gra!=null)signals=GraCycles.Compare(first.Gra,second.Gra);
             if(a.ReportedCruise=="unknown" || b.ReportedCruise=="unknown")
                 findings.Add("Mindestens eine GRA-Funktion unbekannt. Die Schalterstellung allein belegt keine Funktion.");

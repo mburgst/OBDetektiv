@@ -5,6 +5,61 @@ using System.Text.Json;
 
 internal static class OfflineStandMatrix
 {
+    private static void CheckSeries(Action<bool, string> check, Action<Action, string> invalid)
+    {
+        var a = StandSessions.Example("A");
+        var b = StandSessions.Example("B");
+        var third = a with { CycleId = "C", Supply = null, Gra = null, IgnitionUtc = "2026-01-02T15:50:00Z" };
+        var missing = third with { CycleId = "D", LeverBefore = "off", ReportedCruise = "unknown", IgnitionUtc = null };
+        var result = StandSeries.Review([third, b, missing, a]);
+        check(NavigationCatalog.Search("Starts vergleichen").Any(p => p.Index == 2),
+            "Find start comparison under cruise control");
+        check(StandSeries.Review([third, b]).NextCheck.Contains("Für A fehlen") &&
+            StandSeries.Review([a, b with { Gra = null }]).NextCheck.Contains("Für B fehlen"),
+            "Name the absent side of the workshop comparison");
+        check(result.Pair is { Signals.Changed: 1 } && result.Pair.A.CycleId == a.CycleId &&
+            result.Pair.B?.CycleId == b.CycleId && result.Counts.Contains(new StandCounts("EIN", 2, 1, 0, 0)) &&
+            result.Counts.Contains(new StandCounts("AUS", 0, 0, 1, 0)), "Prefer complete evidence and separate unknown outcomes");
+
+        var manualA = a with { Supply = null, Gra = null };
+        var manualB = b with { Supply = null, Gra = null };
+        var pair = StandSeries.Review([manualB, manualA, third]).Pair;
+        check(pair is { A.CycleId: "C", Signals: null } && pair.B?.CycleId == b.CycleId,
+            "Prefer nearest documented ignition without inventing signals");
+        check(StandSeries.Review([manualB, third with { LeverBefore = "off" }]).Pair == null &&
+            StandSeries.Review([manualB with { LeverBefore = "unknown" }, third with { LeverBefore = "unknown" }]).Pair == null,
+            "Different or unknown lever positions do not form a countercheck");
+        check(StandSeries.Review([manualA, third]).NextCheck.Contains("Ausfall") &&
+            StandSeries.Review([manualB, missing]).NextCheck.Contains("funktionierend") &&
+            StandSeries.Review([missing, third with { ReportedCruise = "unknown" }]).NextCheck.Contains("offen"),
+            "Suggest the missing driver observation");
+
+        var halted = StandSeries.Review([a, b, third with { Stop = "communication" }, missing with { Stop = "release" }]);
+        check(halted.Pair == null && halted.Stops[0] is { Kind: "release", Slot: "D" } &&
+            halted.Counts.Sum(c => c.Stopped) == 2 && halted.Counts.Sum(c => c.Working) == 1,
+            "A stop elsewhere in the selection takes precedence over a usable pair");
+        var profile = Guid.NewGuid().ToString("N");
+        var local = StandSessions.Create(profile, "<unsafe>", null, "on", "working", "none", "private note", null, null);
+        var localB = local with { CycleId = "two", ReportedCruise = "failed" };
+        string html = StandSeries.Review([localB, local]).Html();
+        check(html.Contains("&lt;unsafe&gt;") && !html.Contains(profile) && !html.Contains("private note") &&
+            html.Contains("Manuell zugeordnet"), "Encoded stand sheet omits profile ID and private notes");
+        invalid(() => StandSeries.Review([a]), "Single file is not a series");
+        invalid(() => StandSeries.Load(new string[33]), "Limit count before reading");
+        invalid(() => StandSeries.Review([a, b, local]), "Mixed stand sources");
+        invalid(() => StandSeries.Review([local, localB with { VehicleProfileId = Guid.NewGuid().ToString("N") }]),
+            "Mixed stand profiles");
+        invalid(() => StandSeries.Review([a, b, missing, missing with { CycleId = "d" }]), "Duplicate outside candidate pair");
+        invalid(() => StandSeries.Review([a, b, missing with { IgnitionUtc = a.IgnitionUtc }]), "Repeated ignition");
+        invalid(() => StandSeries.Review([a, b, missing with { Supply = a.Supply }]), "Repeated supply evidence");
+        invalid(() => StandSeries.Review([a, b, missing with { IgnitionUtc = "2026-01-02T08:25:30Z" }]),
+            "An unselected cycle overlaps the first supply reading");
+        invalid(() => StandSeries.Review([a, b, third with
+        {
+            IgnitionUtc = null, Gra = a.Gra! with { Context = a.Gra!.Context with { CycleId = third.CycleId } }
+        }]), "Renaming a repeated signal capture cannot create another start");
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         void Invalid(Action action,string reason)
@@ -18,6 +73,7 @@ internal static class OfflineStandMatrix
         var start=StandSessions.Example("A");
         var first=start with { Gra=null,Supply=null,IgnitionUtc=null };
         var other=StandSessions.Example("B") with { Gra=null,Supply=null,IgnitionUtc=null };
+        CheckSeries(check, Invalid);
         foreach(var bad in new[] {
             first with { Schema="new" },first with { Source="verified" },first with { CycleId="" },
             first with { CycleId=" A" },first with { CycleId="A\rB" },first with { CycleId=new string('x',49) },

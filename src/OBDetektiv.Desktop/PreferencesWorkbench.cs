@@ -66,10 +66,10 @@ public sealed partial class MainViewModel
     public string ShellAdapterHint=>L("Über ELM327 den Adapter prüfen oder gespeicherte Standard-OBD-Fehlercodes lesen. Die Abfrage startet erst nach deiner Bestätigung.",
         "Check the adapter or read stored standard OBD codes over ELM327. Each read requires confirmation.");
     public string ShellProgress=>L("Demo-Prüffortschritt","Demo test progress");
-    public string ShellCruiseHint=>L("Geführte Demo und manuelle digitale Signalprüfung. Keine echte GRA-Abfrage.","Guided demo and manual digital signal review. No live cruise-control query.");
+    public string ShellCruiseHint=>L("Starts mit und ohne Ausfall vergleichen und eine passende Gegenprobe finden. Offline mit deinen Standprotokollen.","Compare starts with and without a failure and find a matching pair in your saved stand logs.");
     public string ShellHardwareHint=>L("Treiber erkennen, Adapter und Standard-OBD prüfen. Experimentell; keine automatische Abfrage.","Detect drivers, check adapter and standard OBD. Experimental; no automatic query.");
     public string ShellHistoryHint=>L("Lokale Sitzungen, Wartungen und Vorher-/Nachher-Vergleiche.","Local sessions, maintenance and before/after comparisons.");
-    public string ShellDemoAction=>L("Tempomat (Demo)","Cruise (demo)");
+    public string ShellDemoAction=>L("Starts vergleichen","Compare starts");
     public string ShellHardwareAction=>L("Hardware öffnen","Open hardware");
     public string SettingsLanguage=>L("Sprache der Navigation und Übersicht","Navigation and overview language");
     public string SettingsLanguageHint=>L("Die Diagnose-Detailseiten und Ausgaben sind weiterhin deutsch. Vollständige Übersetzung folgt.","Detailed diagnostic pages and output remain German. Full translation is pending.");
