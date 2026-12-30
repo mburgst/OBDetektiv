@@ -10,6 +10,8 @@ public partial class StandSessionView : UserControl
     private static readonly FilePickerFileType Json=new("OBDetektiv JSON"){Patterns=["*.json"]};
     public StandSessionView()=>InitializeComponent();
 
+    private void GuidePair(object? sender, RoutedEventArgs e) => (DataContext as MainViewModel)?.GuideLogPair();
+
     private async void PickLogFile(object? sender,RoutedEventArgs e)
     {
         if(DataContext is not MainViewModel vm || sender is not Button button || TopLevel.GetTopLevel(this) is not {} top)return;

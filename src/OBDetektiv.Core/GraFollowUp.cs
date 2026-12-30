@@ -35,10 +35,11 @@ public sealed record GraFollowUp(int Complete,int Planned,string FunctionContext
         ("01","on"),("16","on"),("01","set"),("16","set"),
         ("01","resume"),("16","resume"),("01","cancel"),("16","cancel"),("01","off"),("16","off")];
 
-    public static string Name(string module,string step)=>module+" "+(step switch
+    public static string Name(string module,string step)=>module+" "+Control(step);
+    internal static string Control(string step)=>step switch
     {
         "brake-light"=>"Bremslicht","brake-pedal"=>"Bremspedal","on"=>"EIN","off"=>"AUS",_=>step.ToUpperInvariant()
-    });
+    };
     public static string Phases(IEnumerable<string> phases)=>string.Join(", ",phases.Select(phase=>
         phase switch {"before"=>"vorher","during"=>"während","after"=>"danach",_=>throw new ArgumentException("Phase unbekannt.")}));
 

@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Sporadischer Tempomatausfall am Q5** · Unter [Tempomat](Q5-STANDPROTOKOLL.md) lassen sich eigene Starts auch ohne Messdateien vergleichen. Als Nächstes anhand privater Standprotokolle prüfen, ob sich ein Ausfall und ein funktionierender Start bei derselben Hebelstellung gegenüberstellen lassen. Signaldefinitionen und Fahrzeugzuordnung bleiben getrennt zu belegen. Die bisherigen Startzeitmessungen sind im [Entwicklungsprotokoll](CODEX-STATUS.md) dokumentiert und zurückgestellt.
+- **Sporadischer Tempomatausfall am Q5** · Der [geführte Vergleich](Q5-STANDPROTOKOLL.md) ordnet Hinweise zu Hebel, Signalweg, Bremse und Freigabe und passt die Prüffragen an die Antworten an. Als Nächstes sind die Signalzuordnung und das vermutete Muster anhand unabhängiger, realer Unterlagen für zwei Starts mit unterschiedlicher Funktion zu prüfen. Die bisherigen Startzeitmessungen sind im [Entwicklungsprotokoll](CODEX-STATUS.md) dokumentiert und zurückgestellt.
 
 - **Offene Verzweigungen** · Die 20 offenen Zweige der Windows-Messung zu `cfeecb0` stammen aus der XAML-Kompilierung (9), dem Regex-Generator (9) und der JSON-Quellgenerierung (2). Die Eingabegrenzen und die Zuordnung von Steuerelementen zu ihren Ansichten werden offline geprüft. Bei Änderungen des .NET-SDK, der XAML-Ansichten oder der Antwortformate die generierten Typ- und Längenprüfungen erneut abgleichen. Die simulierte Geräteerkennung liefert keine Aussage über den installierten Treiber oder die Adapterfreigabe nach einem Abbruch. Die [Entwicklungsanleitung](DEVELOPMENT-CHECKS.md) beschreibt die gemeinsame Messung einschließlich CLI. Der [Entwicklungsstand](CODEX-STATUS.md) trennt Offline-Ergebnisse von ausstehenden Geräteprüfungen.
 

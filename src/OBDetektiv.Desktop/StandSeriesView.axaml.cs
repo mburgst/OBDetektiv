@@ -32,6 +32,14 @@ public partial class StandSeriesView : UserControl
     private void Clear(object? sender, RoutedEventArgs e) => (DataContext as MainViewModel)?.StandHistory.Clear();
     private void Signals(object? sender, RoutedEventArgs e) => (DataContext as MainViewModel)?.OpenStandSignals();
 
+    private void Answer(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value } && DataContext is MainViewModel vm)
+            vm.StandHistory.Answer(value);
+    }
+
+    private void Undo(object? sender, RoutedEventArgs e) => (DataContext as MainViewModel)?.StandHistory.Undo();
+
     private async void Save(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel vm || vm.StandHistory.Result is not { } result) return;

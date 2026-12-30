@@ -75,6 +75,7 @@
         </StackPanel>
         <WrapPanel IsVisible="{Binding !HasLogDraft}">
           <Button Content="Protokoll als HTML sichern …" Click="SaveLogSheet" Margin="0,0,6,5"/>
+          <Button Content="Gegenprobe Schritt für Schritt prüfen" Click="GuidePair" IsVisible="{Binding CanGuidePair}" Margin="0,0,6,5"/>
           <Button Content="GRA im Signalmonitor" IsVisible="{Binding CanShowLogSignals}" Command="{Binding LogMonitorCommand}"/>
         </WrapPanel>
       </StackPanel>
