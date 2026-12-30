@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:OBDetektiv.Desktop" x:Class="OBDetektiv.Desktop.MainWindow" x:CompileBindings="True" x:DataType="local:MainViewModel" Title="{Binding ShellTitle}" Icon="/Assets/OBDetektiv.ico" WindowStartupLocation="CenterScreen" Width="1180" Height="790" MinWidth="900" MinHeight="650">
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:OBDetektiv.Desktop" x:Class="OBDetektiv.Desktop.MainWindow" x:CompileBindings="True" x:DataType="local:MainViewModel" Title="{Binding ShellTitle}" WindowStartupLocation="CenterScreen" Width="1180" Height="790" MinWidth="900" MinHeight="650">
   <Window.KeyBindings><KeyBinding Gesture="Ctrl+K" Command="{Binding ToggleLauncherCommand}"/></Window.KeyBindings>
   <Window.Styles>
     <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
@@ -21,26 +21,26 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <ThemeVariantScope Grid.Row="0" RequestedThemeVariant="Dark">
     <Border Background="#17283D" Padding="22,15">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-          <Grid Width="48" Height="48" VerticalAlignment="Center">
-            <local:DeferredPage x:Name="BrandMark" IsVisible="False">
-              <local:DeferredPage.PageTemplate>
-                <DataTemplate>
-                  <Image Source="/Assets/OBDetektiv.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                </DataTemplate>
-              </local:DeferredPage.PageTemplate>
-            </local:DeferredPage>
-          </Grid>
-          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Text="OBDetektiv" FontSize="25" FontWeight="Bold" Foreground="#F3F7FD"/>
-            <TextBlock Text="{Binding ShellSubtitle}" FontSize="11" Foreground="#A8BBD3"/>
-          </StackPanel>
-        </Grid>
-        <Button Grid.Column="1" Content="{Binding ShellConnect}" Click="OpenAdapter_Click"
+      <Grid ColumnDefinitions="48,*,Auto,Auto,Auto,Auto" MinHeight="48">
+        <local:DeferredPage x:Name="BrandMark" Height="48" VerticalAlignment="Center" IsVisible="False">
+          <local:DeferredPage.PageTemplate>
+            <DataTemplate>
+              <Image Source="/Assets/OBDetektiv.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            </DataTemplate>
+          </local:DeferredPage.PageTemplate>
+        </local:DeferredPage>
+        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="OBDetektiv" FontSize="25" FontWeight="Bold" Foreground="#F3F7FD"/>
+          <TextBlock Text="{Binding ShellSubtitle}" FontSize="11" Foreground="#A8BBD3"/>
+        </StackPanel>
+        <Button Grid.Column="2" Content="{Binding ShellConnect}" Click="OpenAdapter_Click"
                 Background="#55DAC8" Foreground="#092A36" FontWeight="Bold" Padding="16,10"
                 CornerRadius="7" VerticalAlignment="Center" Margin="0,0,14,0"/>
-        <Button Grid.Column="2" Content="{Binding NavigationButton}" ToolTip.Tip="Ctrl+K" Command="{Binding ToggleLauncherCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/><Button Grid.Column="3" Content="{Binding ExpertModeText}" ToolTip.Tip="Zeigt oder verbirgt die Experten- und Entwicklungsansichten" Command="{Binding ToggleExpertCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/><Button Grid.Column="4" Content="{Binding ShellTheme}" Command="{Binding ThemeCommand}" VerticalAlignment="Center"/>
+        <Button Grid.Column="3" Content="{Binding NavigationButton}" ToolTip.Tip="Ctrl+K"
+                Command="{Binding ToggleLauncherCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="4" Content="{Binding ExpertModeText}" ToolTip.Tip="Zeigt oder verbirgt die Experten- und Entwicklungsansichten"
+                Command="{Binding ToggleExpertCommand}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Button Grid.Column="5" Content="{Binding ShellTheme}" Command="{Binding ThemeCommand}" VerticalAlignment="Center"/>
       </Grid>
     </Border>
     </ThemeVariantScope>
@@ -129,32 +129,38 @@
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Foreground="White" Text="Diagnose in vier Schritten"/>
                 <TextBlock Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 per USB anschließen, Fahrzeug im Stand, Zündung an. Jeder Schritt fragt vor dem Zugriff auf das Fahrzeug einzeln nach deiner Bestätigung."/>
-                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
-                  <Border Grid.Column="0" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="1  Adapter"/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepAdapterState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Adapter prüfen" Classes="stepbtn" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </DockPanel></Border>
-                  <Border Grid.Column="1" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="2  Fehler und Fahrzeugdaten"/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepFaultsState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
-                  </DockPanel></Border>
-                  <Border Grid.Column="2" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="3  Live-Werte"/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepLiveState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Live-Messung" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </DockPanel></Border>
-                  <Border Grid.Column="3" Background="#22374F" CornerRadius="8" Padding="12,10"><DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#55DAC8" FontWeight="Bold" Text="4  Bericht"/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#D1E4F8" TextWrapping="Wrap" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" Foreground="#9FE7DC" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding StepReportState}"/>
-                    <Button DockPanel.Dock="Bottom" Margin="0,4,0,0" Content="Diagnosebericht" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                  </DockPanel></Border>
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,3*,2*" RowSpacing="8" ColumnSpacing="16">
+                  <Grid.Styles>
+                    <Style Selector="Button">
+                      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                      <Setter Property="VerticalAlignment" Value="Center"/>
+                    </Style>
+                    <Style Selector="Grid > TextBlock">
+                      <Setter Property="Foreground" Value="#D1E4F8"/>
+                      <Setter Property="TextWrapping" Value="Wrap"/>
+                      <Setter Property="VerticalAlignment" Value="Center"/>
+                    </Style>
+                    <Style Selector="TextBlock.status">
+                      <Setter Property="Foreground" Value="#9FE7DC"/>
+                      <Setter Property="FontWeight" Value="SemiBold"/>
+                    </Style>
+                  </Grid.Styles>
+                  <Button Content="1  Adapter prüfen" Classes="stepbtn" Click="OpenAdapter_Click" IsEnabled="{Binding !HardwareBusy}"/>
+                  <TextBlock Grid.Column="1" Text="GD101 finden, Kennung und Batteriespannung prüfen."/>
+                  <TextBlock Grid.Column="2" Classes="status" Text="{Binding StepAdapterState}"/>
+
+                  <Button Grid.Row="1" Content="2  Fehler und Fahrzeugdaten" Command="{Binding NavigateCommand}" CommandParameter="3"
+                          Background="#55DAC8" Foreground="#092A36" FontWeight="Bold"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="Codes mit Klartext, Kontrollleuchte, Selbsttests, Freeze Frame und Gebrauchtwagen-Check."/>
+                  <TextBlock Grid.Row="1" Grid.Column="2" Classes="status" Text="{Binding StepFaultsState}"/>
+
+                  <Button Grid.Row="2" Content="3  Live-Messung" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="6"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="Aufzeichnen im Stand oder während der Fahrt, Thermostat-Prüfung, Batterie- und Starttest."/>
+                  <TextBlock Grid.Row="2" Grid.Column="2" Classes="status" Text="{Binding StepLiveState}"/>
+
+                  <Button Grid.Row="3" Content="4  Diagnosebericht" Classes="stepbtn" Command="{Binding NavigateCommand}" CommandParameter="5"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="Alles dieses Termins mit Notizen in einer HTML-Datei, druckbar als PDF."/>
+                  <TextBlock Grid.Row="3" Grid.Column="2" Classes="status" Text="{Binding StepReportState}"/>
                 </Grid>
               </StackPanel>
             </Border>
