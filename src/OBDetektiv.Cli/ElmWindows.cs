@@ -18,9 +18,28 @@ internal static class ElmWindows
     [DllImport("cfgmgr32.dll", ExactSpelling = true)]
     private static extern uint CM_Get_DevNode_Status(out uint status, out uint problem, uint node, uint flags);
 
-    public static ElmPort[] Discover()
+    public static ElmPort[] Discover() => Discover(OperatingSystem.IsWindows(), new InstalledPorts());
+
+    internal interface IPorts
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("GD101-Erkennung benötigt Windows.");
+        ElmPort[] Read();
+    }
+
+    internal static ElmPort[] Discover(bool windows, IPorts ports)
+    {
+        if (!windows) throw new PlatformNotSupportedException("GD101-Erkennung benötigt Windows.");
+        return ports.Read();
+    }
+
+    private sealed class InstalledPorts : IPorts
+    {
+        [SupportedOSPlatform("windows")]
+        public ElmPort[] Read() => ReadPorts();
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static ElmPort[] ReadPorts()
+    {
         using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + UsbKey);
         using var map = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
         return ElmDiscovery.FromRegistry(root, map, new WindowsKeys(), Locate, Status);

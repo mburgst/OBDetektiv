@@ -15,13 +15,7 @@ internal static class WindowsStartup
     {
         var self = GetCurrentProcess();
         if (GetPriorityClass(self) != Normal) return null;
-        if (processAge is null)
-        {
-            if (!GetProcessTimes(self, out var created, out _, out _, out _)) return null;
-            processAge = TimeSpan.FromTicks(DateTime.UtcNow.ToFileTimeUtc() - created);
-        }
-
-        var remaining = RemainingBoost(processAge.Value);
+        var remaining = BoostDuration(self, processAge, ReadCreationTime);
         if (remaining == TimeSpan.Zero || !SetPriorityClass(self, AboveNormal)) return null;
         _raised = 1;
         return new Timer(_ => EndBoost(), null, remaining, Timeout.InfiniteTimeSpan);
@@ -32,6 +26,19 @@ internal static class WindowsStartup
         if (Interlocked.Exchange(ref _raised, 0) == 0) return;
         var self = GetCurrentProcess();
         if (GetPriorityClass(self) == AboveNormal) SetPriorityClass(self, Normal);
+    }
+
+    internal delegate bool ReadTimes(nint process, out long created, out long exited, out long kernel, out long user);
+    private static readonly ReadTimes ReadCreationTime = GetProcessTimes;
+
+    internal static TimeSpan BoostDuration(nint self, TimeSpan? processAge, ReadTimes readTimes)
+    {
+        if (processAge is null)
+        {
+            if (!readTimes(self, out var created, out _, out _, out _)) return TimeSpan.Zero;
+            processAge = TimeSpan.FromTicks(DateTime.UtcNow.ToFileTimeUtc() - created);
+        }
+        return RemainingBoost(processAge.Value);
     }
 
     // Paging in the runtime can already use part of the five seconds before Main.

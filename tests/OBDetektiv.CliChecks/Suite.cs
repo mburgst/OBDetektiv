@@ -59,6 +59,13 @@ internal static class Suite
             a => WorkerProtocol.Faults(a) == Port);
         Validate(["_elm-data-worker", Port.Port, Marker, Hash, Parked, "--confirm-standard-read"],
             a => WorkerProtocol.Data(a) == Port);
+        // Check the two contracts in memory, without entering either command dispatcher.
+        Reject<ArgumentException>(() => WorkerProtocol.Probe(["_elm-data-worker", Port.Port, Marker, Hash]),
+            "data verb cannot be used with the shorter probe contract");
+        Reject<ArgumentException>(() => WorkerProtocol.Data(["_elm-worker", Port.Port, Marker, Hash, Parked, "--confirm-standard-read"]),
+            "probe verb cannot inherit a data confirmation");
+        Reject<ArgumentException>(() => WorkerProtocol.Data(["_elm-data-worker", Port.Port, Marker, Hash,
+            ElmLive.DriveConsent, "--confirm-standard-read"]), "passive driving consent never permits a stationary data read");
 
         string[] Battery(string seconds) =>
             ["_elm-battery-worker", Port.Port, Marker, Hash, seconds, "--confirm-stationary", "--confirm-start-test"];
@@ -237,6 +244,18 @@ internal static class Suite
         public void Dispose() => Closed++;
     }
 
+    private sealed class Ports : ElmWindows.IPorts
+    {
+        internal int Reads { get; private set; }
+        internal bool Unreadable { get; set; }
+        public ElmPort[] Read()
+        {
+            Reads++;
+            if (Unreadable) throw new IOException();
+            return [Port];
+        }
+    }
+
     private static void Discovery()
     {
         var seen = new List<string>();
@@ -268,6 +287,14 @@ internal static class Suite
         Check(seen.SequenceEqual(Keys().Skip(4)), "read only started nodes with confirmed status");
         Check(ports is [{ Port: "COM7" }] && ports[0] == ElmPort.FromWindows(ElmPort.Gd101UsbKey + @"\ok",
             "usbser","COM7", Mapped("COM7")), "unique service, mapping and port required");
+
+        var catalog = new Ports();
+        var error = Reject<PlatformNotSupportedException>(() => ElmWindows.Discover(false, catalog), "unsupported port discovery");
+        Check(catalog.Reads == 0 && error.Message == "GD101-Erkennung benötigt Windows.", "no search on unsupported systems");
+        Check(ElmWindows.Discover(true, catalog).Single() == Port && catalog.Reads == 1, "preserve selected port and binding");
+        catalog.Unreadable = true;
+        Reject<IOException>(() => ElmWindows.Discover(true, catalog), "discovery failure cannot imply empty ports");
+        Check(catalog.Reads == 2, "no second search after failure");
 
         ElmDiscovery.RequireWindows(true);
         var unsupported = Reject<PlatformNotSupportedException>(() => ElmDiscovery.RequireWindows(false), "unsupported serial platform");

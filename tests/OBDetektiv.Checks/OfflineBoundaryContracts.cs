@@ -103,11 +103,43 @@ internal static class OfflineBoundaryContracts
             (pressure with { Before = low with { Mean = -double.MaxValue }, After = high with { Mean = double.MaxValue } }).Difference == null,
             "Incomplete and overflowing maneuver comparisons have no numeric difference");
 
+        // Test the generated matchers through the same framing as a recorded reply.
+        static List<byte> Reply(string text) => [.. System.Text.Encoding.ASCII.GetBytes(text + ">")];
+        foreach (string version in new[] { "ELM327 v0.0", "ELM327 v0.00a", "ELM327 V10.99Z", "ELM327 v2.12a" })
+        {
+            check(Elm327.ReadIdentity(Reply("ATI\r" + version)) == version &&
+                Elm327.ReadIdentity(Reply("X" + version)) is null &&
+                Elm327.ReadIdentity(Reply(version + "00a")) is null,
+                "Only the complete identity line matches after the optional echo");
+        }
+        foreach (string invalid in new[] { "V", "1.", "1.V", ".5V", "000V", "0.0000V", "V12V", "12Vx" })
+            check(Elm327.ReadVoltage(Reply(invalid)) == ("voltage-invalid", null),
+                "Malformed voltage is never interpreted as a reading");
+        check(Elm327.ReadVoltage(Reply("ATRV\r0v")) == ("voltage-out-of-range", 0m) &&
+            Elm327.ReadVoltage(Reply("11.800  V")) == ("within-development-limits", 11.8m),
+            "A reported zero differs from missing data and fractional precision is preserved");
+
         foreach (var reply in new[] { "ELM327 v12x4", "ELM327 V12.?", "ELM327 v1.", "ELM327 V.23" })
             check(Elm327.ReadIdentity([.. System.Text.Encoding.ASCII.GetBytes(reply + ">")]) == null,
                 "Invalid identity has no usable version: " + reply);
         foreach (var value in new[] { "A1-" + new string('A', 17), "1A-" + new string('1', 17), new string('A', 128) })
             check(!VinMask.Contains(value) && VinMask.Apply(value) == value, "Separated fragments never form a VIN");
+
+        // A single digit or letter may occur at either end or anywhere in between.
+        for (int position = 0; position < 17; position++)
+        {
+            string oneDigit = new string('a', 16).Insert(position, "7");
+            string oneLetter = new string('7', 16).Insert(position, "Z");
+            string note = $"({oneDigit}) / [{oneLetter}]";
+            check(VinMask.Contains(note) && VinMask.Apply(note) == $"({VinMask.Placeholder}) / [{VinMask.Placeholder}]",
+                $"Both identifiers are masked with the distinguishing character at position {position + 1}");
+        }
+        foreach (char excluded in "IOQioq")
+        {
+            string token = new string('A', 8) + excluded + new string('7', 8);
+            check(!VinMask.Contains(token) && VinMask.Apply(token) == token,
+                "Excluded VIN characters cannot join two fragments");
+        }
 
         var report = new ManeuverRecurrence(true, default, null, [], 0, 0, 0, 0, []);
         var finding = new RecurringManeuverFinding(section, "map", "MAP", "kPa", true, [], 0, 0, 0, 0, 0, "", []);
