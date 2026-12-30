@@ -13,6 +13,7 @@ from check_cli_examples import CLI, ROOT
 UNKNOWN_COMMANDS = (
     "dossIer", "stand-Session", "workshop-HTML", "short-command", "help-with-examples",
     "can-channel-review", "cli-command-errors", "_local-only", "_offline-command", "_offline-diagnostic",
+    "_diagnostic-report",
 )
 
 
