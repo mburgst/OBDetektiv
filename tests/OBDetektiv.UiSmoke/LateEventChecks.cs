@@ -86,7 +86,8 @@ internal static partial class OfflineWorkflows
         // Queued commands can also outlive a page while the window and its model stay alive.
         (Control Page, string[] Actions)[] pages = [
             (new GraMonitorView(), ["PickSeries","PickCycle","SaveCycle","SaveSheet"]),
-            (new StandSessionView(), ["PickLogFile","SaveLog","SaveLogSheet"]),
+            (new StandSessionView(), ["PickLogFile","SaveLog","SaveLogSheet","GuidePair"]),
+            (new StandSeriesView(), ["PickStarts","Save","Signals","Answer","Undo"]),
             (new SupplyReplayView(), ["PickArchive","SaveArchiveSheet"])
         ];
         var detached = new MainViewModel();
@@ -98,13 +99,21 @@ internal static partial class OfflineWorkflows
                     ?? throw new MissingMethodException(name);
                 var click = method.CreateDelegate<EventHandler<RoutedEventArgs>>(page);
                 page.DataContext = null;
-                Dispatch(() => click(new Button(), new RoutedEventArgs(Button.ClickEvent)));
+                Dispatch(() => click(new Button { Tag = name == "Answer" ? "yes" : null }, new RoutedEventArgs(Button.ClickEvent)));
                 page.DataContext = detached;
                 Dispatch(() => click(page, new RoutedEventArgs(Button.ClickEvent)));
                 Dispatch(() => click(new Button(), new RoutedEventArgs(Button.ClickEvent)));
-                check(SmokeApp.Picker.Requests == requests && !detached.HasLogSnapshot &&
+                check(SmokeApp.Picker.Requests == requests && !detached.HasLogSnapshot && !detached.StandHistory.HasResult &&
                     detached.MonitorComparison is null && detached.ArchivedSupply is null, "detached-page-"+name, "");
             }
+        }
+        var starts = new StandSeriesView();
+        foreach (var name in new[] { "Example", "Clear", "Record" })
+        {
+            var click = typeof(StandSeriesView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!
+                .CreateDelegate<EventHandler<RoutedEventArgs>>(starts);
+            Dispatch(() => click(starts, new RoutedEventArgs(Button.ClickEvent)));
+            check(starts.DataContext == null && SmokeApp.Picker.Requests == requests, "unbound-starts-" + name, "");
         }
         var unavailable = TestSheetDialog.Save(pages[0].Page, "unused", () => throw new InvalidOperationException());
         check(unavailable.IsCompletedSuccessfully && unavailable.Result.Contains("Kein Dateidialog"),
