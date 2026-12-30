@@ -44,6 +44,8 @@ For faster local startup on Windows x64, run `.\start.ps1 -Prepare` once. Then o
 
 ### Reproduce the cruise control problem
 
+**Use your own observations** · Open **Tempomat → Start dokumentieren**. Save the lever position before ignition and the reported outcome for each start. **Standprotokolle vergleichen …** finds a working start and a failed start with the same lever position among up to 32 [stand logs](docs/Q5-STANDPROTOKOLL.md). To try it without a car, select **Vier Starts simulieren**.
+
 The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD101**. Cruise control works on some trips and ignores the controls on others. How can you tell whether the engine control unit receives the SET command?
 
 ![OBDetektiv comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/obdetektiv-signal-comparison.png)

@@ -49,6 +49,7 @@ internal static class CommandHelp
             "session-review CASE",
             "simulate 19|03|16",
             "stand-session sample A/B|review A.json [B.json]|html A.json [B.json] NEW.html|create PROFILE ID UTC LEVER FUNCTION STOP NOTE SUPPLY GRA NEW.json",
+            "stand-session series A.json B.json [...] | series-html NEW.html A.json B.json [...]",
             "status",
             "thermostat-compare BEFORE AFTER",
             "vehicle-data-compare BEFORE AFTER",

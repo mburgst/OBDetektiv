@@ -26,13 +26,8 @@ public sealed record GraCycleSeries(string Schema, string Source, string? Profil
         if (count is < 2 or > Limit) throw new InvalidDataException($"2 bis {Limit} Zündzyklen auswählen.");
     }
 
-    public static GraCycleSeries Build(IReadOnlyList<GraCycle> cycles)
+    internal static CycleRevision[] DistinctRevisions(IEnumerable<GraCycle> cycles)
     {
-        CheckCount(cycles.Count);
-        var reviews = cycles.Select(GraCycles.Review).ToArray();
-        var profile = cycles[0].Context.VehicleProfileId;
-        if (reviews.Any(r => r.Source != reviews[0].Source) || cycles.Any(c => c.Context.VehicleProfileId != profile))
-            throw new InvalidDataException("Unterschiedliche Quellen oder Profile.");
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hashes = new HashSet<string>();
         var times = new HashSet<DateTimeOffset>();
@@ -45,6 +40,17 @@ public sealed record GraCycleSeries(string Schema, string Source, string? Profil
                 throw new InvalidDataException("Doppelter Zyklus, Aufnahme oder Erfassungszeit.");
             revisions.Add(new(ctx.CycleId, GraCycles.Revision(cycle), cycle.Capture.CapturedUtc, ctx.ReportedCruise));
         }
+        return revisions.ToArray();
+    }
+
+    public static GraCycleSeries Build(IReadOnlyList<GraCycle> cycles)
+    {
+        CheckCount(cycles.Count);
+        var reviews = cycles.Select(GraCycles.Review).ToArray();
+        var profile = cycles[0].Context.VehicleProfileId;
+        if (reviews.Any(r => r.Source != reviews[0].Source) || cycles.Any(c => c.Context.VehicleProfileId != profile))
+            throw new InvalidDataException("Unterschiedliche Quellen oder Profile.");
+        var revisions = DistinctRevisions(cycles);
 
         CycleSignal Count(string module, string step)
         {
@@ -79,6 +85,6 @@ public sealed record GraCycleSeries(string Schema, string Source, string? Profil
 
         var signals = reviews.SelectMany(r => r.Tracks).Select(t => (t.Signal.Channel, t.Signal.Step)).Distinct()
             .Select(k => Count(k.Channel, k.Step)).OrderByDescending(s => s.Failed.Atypical).ThenBy(s => s.Module).ThenBy(s => s.Step).ToArray();
-        return new("autodiag.gra-series.v1", reviews[0].Source, profile, revisions.ToArray(), signals);
+        return new("autodiag.gra-series.v1", reviews[0].Source, profile, revisions, signals);
     }
 }

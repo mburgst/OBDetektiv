@@ -19,6 +19,7 @@ public sealed partial class MainViewModel
             bool changed = _vehicle?.Id != value?.Id;
             bool removeCopy=HasLogSnapshot && changed;
             _vehicle=value;
+            if (changed) StandHistory.Clear();
             ConfirmCycle=false;
             if(removeCopy)SetLogSnapshot(null);
             ResetLogResult(removeCopy?"Profil gewechselt. Momentaufnahme entfernt.":"");

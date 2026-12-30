@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Tempomat** · [Starts mit und ohne Ausfall vergleichen](Q5-STANDPROTOKOLL.md). OBDetektiv wertet 2 bis 32 Standprotokolle aus, schlägt ein Paar mit gleicher Hebelstellung vor und zeigt, welche Beobachtung noch fehlt. Der Vergleich lässt sich als privates HTML-Blatt sichern. Für eine erste Gegenprobe reichen Fahrerangaben.
+
 - **Windows-Startmessung** · Die externe Prüfung liest die acht Reiter der Hauptnavigation und ihren Aktivierungszustand gemeinsam aus. Eine zusätzliche Zeitmarke zeigt, wann Windows UI Automation das Fenster dem gestarteten Prozess zugeordnet hat.
 
 - **Diagnoseübersicht** · Die vier Hauptaktionen stehen jetzt mit Erklärung und Status untereinander. Das Hauptfenster benötigt weniger Elemente für die erste Anzeige. Fenstersymbol, Logo und weitere Termindetails folgen nach der Navigation.

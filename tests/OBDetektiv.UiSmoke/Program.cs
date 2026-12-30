@@ -339,6 +339,11 @@ Check(liveScroll.Offset==offset, "unknown-section-does-not-scroll");
         vm.NavigateCommand.Execute("2"); Pump();
         Check(vm.Page == 2 && !vm.ExpertMode, "readme-open-cruise");
         if (shots != null) SaveShot(window, Path.Combine(shots, "demo-1.png"));
+        vm.StandHistory.Example(); Pump();
+        Check(vm.StandHistory.Result?.Pair?.Signals?.Changed == 1 && !vm.ExpertMode,
+            "stand-series-in-simple-view");
+        if (shots != null) SaveShot(window, Path.Combine(shots, "tempomat-starts.png"));
+        vm.StandHistory.Clear(); Pump();
         vm.NavigateCommand.Execute("8"); Pump();
         vm.CycleDemo = 0; Pump();
         Check(vm.Page == 8 && vm.ExpertMode, "readme-open-monitor");
@@ -434,7 +439,7 @@ static void CheckViewScopes(MainWindow window, TabControl tabs, Action<bool, str
     if (main is not null) scopes.Add(main);
     UserControl[] views =
     [
-        new GraMonitorView(), new StandSessionView(), new SupplyReplayView(), new VisitCheckGuideView(),
+        new GraMonitorView(), new StandSessionView(), new StandSeriesView(), new SupplyReplayView(), new VisitCheckGuideView(),
         new VisitMeasurementCaptureView(), new VisitManeuversView(), new VisitVersionsView(),
         new VisitManeuversView(), new VisitVersionsView()
     ];

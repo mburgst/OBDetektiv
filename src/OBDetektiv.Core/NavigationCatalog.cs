@@ -10,7 +10,7 @@ public static class NavigationCatalog
         new(9,"Verbindung","Connection","UDS / OEM","UDS / OEM","did identity identifikation teilenummer softwarestand bremspedal bremslicht gra-aufnahme"),
         new(12,"Verbindung","Connection","Protokollanalyse","Protocol analysis","kwp tp2.0 freeze frame trace"),
         new(17,"Diagnose","Diagnosis","Diagnoseakte","Diagnostic dossier","hypothese workflow evidenz prüfjournal investigation session cockpit"),
-        new(2,"Diagnose","Diagnosis","Tempomat","Cruise control","gra resume set cancel hebel bremse"),
+        new(2,"Diagnose","Diagnosis","Tempomat","Cruise control","gra resume set cancel hebel bremse starts vergleichen ausfall gegenprobe"),
         new(3,"Diagnose","Diagnosis","Fehlerspeicher","Fault memory","dtc fehler codes obd"),
         new(7,"Diagnose","Diagnosis","Prüfpläne","Test plans","thermostat batterie motor"),
         new(11,"Diagnose","Diagnosis","Adaptive Diagnose","Adaptive diagnosis","agent empfehlung nächste prüfung"),

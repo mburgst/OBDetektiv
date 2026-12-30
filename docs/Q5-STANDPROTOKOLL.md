@@ -1,5 +1,23 @@
 # Q5 · Digitales Standprotokoll und Gegenprobe
 
+## Wann fällt der Tempomat aus?
+
+Öffne **Tempomat → Vier Starts simulieren**. Du siehst zwei Meldungen „funktioniert“ und einen Ausfall bei Hebel EIN. Beim vierten Start stand der Hebel auf AUS. Die Funktion blieb unbekannt. Die Auswertung wählt aus den beiden funktionierenden Starts denjenigen mit den passenden Signalspuren zum Ausfall. Über **Signalspuren A und B vergleichen** siehst du die Abweichung bei SET. Das Beispiel ist vollständig synthetisch.
+
+Für deine eigenen Beobachtungen brauchst du zunächst weder Adapter noch Messwertdateien.
+
+1. Wähle dein Profil unter **Fahrzeughistorie**. Gehe zu **Tempomat → Start dokumentieren**. Das Formular öffnet sich unter **Berichte**. Es gilt für den dort genannten Standkontext mit Automatik. Vergib einen eigenen Namen pro Zündzyklus, etwa „Montag früh“ oder „Montag nach Einkauf“.
+2. Halte die Hebelstellung vor dem Einschalten und die beobachtete Funktion getrennt fest. Lass unsichere Angaben offen. Bestätige die Zuordnung erst nach Prüfung und speichere jeden Start als eigene JSON-Datei. Einzelheiten stehen unten.
+3. Öffne **Tempomat → Standprotokolle vergleichen …** und wähle mit Strg oder Umschalt 2 bis 32 Dateien zusammen aus. Verwende nur Protokolle derselben Quelle und desselben Fahrzeugprofils. Bei einem Profilwechsel wird die Auswertung geleert. Der Vergleich lässt ungespeicherte Eingaben im Einzelformular stehen.
+4. Lies die Zeile für EIN oder AUS. **Offen** bedeutet, dass die Funktion unbekannt ist. Ein Start mit Abbruch zählt nur unter **Stopp**. Schon ein Stopp in der Auswahl hat Vorrang vor jeder Paarempfehlung. Kläre zuerst den angezeigten Hinweis anhand der vorhandenen Unterlagen.
+5. Unter **Alle Starts und Auswahl der Gegenprobe** kannst du die Zuordnung nachvollziehen. **Vergleich als HTML sichern …** erstellt ein privates, druckbares Blatt ohne Profil-ID, freie Notizen und Rohantworten. Die Datei enthält Zyklusnamen und Zeiten und bleibt unverschlüsselt.
+
+Die Gegenprobe besteht aus **A mit gemeldeter Funktion** und **B mit gemeldetem Ausfall** bei derselben bekannten Hebelstellung. Die Buchstaben beschreiben hier die Funktion, unabhängig von Dateireihenfolge und Zeitpunkt. Die meisten vollständig vergleichbaren Signalspuren haben Vorrang. Bei Gleichstand entscheidet der kleinste bekannte Abstand zwischen den Zündzeiten, danach die Zyklusnamen. Fehlende Zeiten bleiben unbekannt. Die Zahl der Abweichungen spielt bei der Auswahl keine Rolle.
+
+Ein Ausfall und ein funktionierender Start bei gleicher Stellung zeigen, dass die Stellung allein den Unterschied nicht erklärt. Sie beweisen keinen Schalterdefekt. Ohne passende Signalaufnahmen bleibt offen, welche Werte die Steuergeräte tatsächlich gesehen haben. Gleiche Zyklusnamen, doppelte Aufnahmen, widersprüchliche Zuordnungen oder zeitlich überlappende Messungen sperren die gesamte Auswahl.
+
+## Zwei Protokolle selbst auswählen
+
 Unter **Berichte → Q5 · Standprotokoll und Gegenprobe** öffnet **Zwei Starts simulieren** zwei erfundene Sitzungen. Beide Male steht der Hebel vor dem Einschalten auf EIN. Nur für B ist ein Ausfall gemeldet. **GRA im Signalmonitor** zeigt, dass sich im Beispiel der mittlere SET-Wert in 01 unterscheidet. Die Lenksäule reagiert in A und B gleich. Alle Beispieldaten sind synthetisch und geben keinen Aufschluss über ein bestimmtes Fahrzeug.
 
 ## Für den nächsten Standtest
@@ -54,6 +72,8 @@ $cli = '.\artifacts\probe-x64\OBDetektiv.Cli.exe'
 Die beiden Beispielausgaben lassen sich als getrennte UTF-8-JSON-Dateien sichern. Die weiteren Befehle verwenden lokale Dateien.
 
 - `stand-session review A.json [B.json]` prüft Auswahl und Inhalte erneut.
+- `stand-session series A.json B.json C.json` wertet 2 bis 32 Standprotokolle aus. Das JSON-Ergebnis `autodiag.stand-series.v1` enthält die Zählung, Stopps, die gegebenenfalls empfohlene Gegenprobe und den nächsten Schritt. Es kann private Daten enthalten.
+- `stand-session series-html NEU.html A.json B.json C.json` erzeugt das gekürzte Blatt als neue Datei.
 - `stand-session html A.json [B.json] NEU.html` schreibt das private Prüfblatt. Rohantworten und Profil-ID werden ausgelassen. Zyklusname, Notiz, Zeiten und Revisionen können trotzdem sensible Daten enthalten.
 - `stand-session create PROFILE ID UTC LEVER FUNCTION STOP NOTE SUPPLY GRA NEU.json` ordnet einen Standtest ausdrücklich manuell zu. PROFILE ist die 32-stellige lokale Profil-ID in Kleinbuchstaben, ID der Zyklusname mit höchstens 48 Zeichen. UTC wie `2026-01-02T08:25:00Z`. LEVER ist `unknown`, `on` oder `off`. FUNCTION ist `unknown`, `working` oder `failed`. STOP ist `none`, `supply`, `open-timeout`, `communication` oder `release`. NOTE enthält höchstens 400 Zeichen. Für UTC, NOTE, SUPPLY und GRA kann jeweils `-` für fehlende Angaben stehen.
 
