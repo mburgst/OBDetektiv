@@ -68,11 +68,16 @@ public sealed partial record StandSeries(string Source, string? VehicleProfileId
     {
         if (Guide?.Next is not { } current || current.Id != step || value is not ("yes" or "no" or "unknown"))
             throw new InvalidDataException("Nur die aktuelle Prüffrage mit yes, no oder unknown beantworten.");
-        return this with { Guide = GraGuide.Build(Pair?.Signals, [.. Guide.Answers, new(current, value)]) };
+        bool prioritized = History != null && GraGuide.Build(Pair?.Signals, Guide.Answers).Next?.Id != step;
+        return RecordAnswer(current, value, prioritized);
     }
 
+    private StandSeries RecordAnswer(GraQuestion step, string value, bool prioritized) =>
+        this with { Guide = GraGuide.Build(Pair?.Signals,
+            [.. Guide!.Answers, new(step, value) { Prioritized = prioritized }], History) };
+
     public StandSeries Undo() => Guide is { Answers.Length: > 0 }
-        ? this with { Guide = GraGuide.Build(Pair?.Signals, Guide.Answers[..^1]) }
+        ? this with { Guide = GraGuide.Build(Pair?.Signals, Guide.Answers[..^1], History) }
         : this;
 
     private static string FollowUp(StandSessionReview pair)
@@ -128,7 +133,11 @@ public sealed partial record StandSeries(string Source, string? VehicleProfileId
             sheet.Text(Selection);
             foreach (var finding in Pair.Findings) sheet.Text(finding);
         }
-        if (Guide != null) WriteGuide(sheet, Guide);
+        if (Guide != null)
+        {
+            WriteGuide(sheet, Guide);
+            if (HistorySummary.Length != 0) sheet.Text(HistorySummary);
+        }
         sheet.Heading("Alle Starts");
         sheet.StartTable("Hebel vorher", "Funktioniert", "Ausfall", "Offen", "Stopp");
         foreach (var row in Counts)

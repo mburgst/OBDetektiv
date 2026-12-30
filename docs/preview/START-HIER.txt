@@ -35,9 +35,12 @@ wähle „Unklar“. Antworten lassen sich zurücknehmen.
 Bei eigenen Protokollen wird im gewählten Profil ab der ersten Antwort
 automatisch gespeichert. Nach einem Neustart unter „Tempomat“ das
 Profil wählen. Die zuletzt bearbeitete Prüfung öffnet sich wieder.
+OBDetektiv vergleicht frühere Prüfungen desselben Fahrzeugs. Wiederholt
+sich ein Hinweis, rückt die Frage bei Gleichstand nach vorn. Unter
+„Mögliche Ursachen und Gegenbelege“ stehen die früheren Startpaare.
 Die Simulation bleibt vorübergehend. Die lokale Datenbank ist
-unverschlüsselt. Vor dem ersten Speichern eine Sicherung anlegen,
-falls du zu einer Version vor Datenbankschema 8 zurückkehren möchtest.
+unverschlüsselt. Vor dem ersten Speichern eine Sicherung anlegen.
+Vorschau 11 kann Verläufe mit vorgezogenen Fragen nicht öffnen.
 Für eigene Angaben zuerst ein Profil in der Fahrzeughistorie wählen.
 Über „Start dokumentieren“ je Zündzyklus eine neue JSON-Datei sichern.
 Wähle unter „Standprotokolle vergleichen …“ mehrere Dateien zusammen.

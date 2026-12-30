@@ -50,6 +50,8 @@ For faster local startup on Windows x64, run `.\start.ps1 -Prepare` once. Then o
 
 **Resume after restarting** · Select your vehicle profile under **Tempomat** to reopen its last check. Choose an earlier comparison under **Gespeicherte Tempomatprüfungen**. The first answer saves the selected logs and check history in your private, unencrypted database and upgrades it to schema 8. [Back up the database](docs/HISTORY.md) first if you may need an older version. Simulations stay temporary.
 
+**Recurring findings** · When you open a check, earlier comparisons for this vehicle can move a question ahead of others with the same priority. Expand **Mögliche Ursachen und Gegenbelege** to see the start pairs behind each finding. A contrary result prevents that cause from gaining priority.
+
 The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD101**. Cruise control works on some trips and ignores the controls on others. How can you tell whether the engine control unit receives the SET command?
 
 ![OBDetektiv comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/obdetektiv-signal-comparison.png)

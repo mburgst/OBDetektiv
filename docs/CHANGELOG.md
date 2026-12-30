@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Tempomat · wiederkehrende Auffälligkeiten** · Bei gleichem Befundrang berücksichtigt die geführte Prüfung [frühere Gegenproben](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) des Fahrzeugs. Oberfläche, HTML-Bericht und CLI zeigen die beteiligten Startpaare. Bestehende Antworten bleiben erhalten.
+
 - **Tempomatprüfung fortsetzen** · [Prüfverläufe](Q5-STANDPROTOKOLL.md) werden ab der ersten Antwort im gewählten Fahrzeugprofil gespeichert. Nach dem Neustart öffnet die Profilwahl die zuletzt bearbeitete Gegenprobe. Andere Vergleiche bleiben einzeln abrufbar. Die erste Speicherung aktualisiert die lokale Datenbank auf Schema 8. Für eine Rückkehr zu älteren Versionen vorher eine Sicherung erstellen.
 
 - **Geführte Tempomatprüfung** · Aus einer [Gegenprobe am Q5](Q5-STANDPROTOKOLL.md) ordnet OBDetektiv mögliche Ursachen nach Hinweisen und Gegenbelegen. Antworten ändern die nächste Frage. Bei Widersprüchen wird nach einem weiteren Paar gefragt. Die Antworten lassen sich zurücknehmen und mit der aktuellen Einordnung als privates HTML-Blatt sichern.

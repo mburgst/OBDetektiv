@@ -177,7 +177,7 @@ public sealed partial class MainViewModel
         if (_reviewedPair == null) return;
         try
         {
-            StandHistory.ShowForProfile(StandSeries.Review(_reviewedPair), HistoryVehicle?.Id);
+            _ = StandHistory.ShowForProfile(StandSeries.Review(_reviewedPair), HistoryVehicle?.Id);
             Page = 2;
         }
         catch (InvalidDataException ex) { LogStatus = ex.Message; }

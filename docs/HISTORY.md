@@ -4,6 +4,10 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Data model and privacy
 
+The desktop and `history cruise-guide PROFILE BASIS` compare earlier saved checks of that vehicle on opening. They validate up to 32 older snapshots (64 MiB total) in descending order of last update. A save time is never used as a measurement time. The comparison is computed locally. Historical findings affect tied priorities only. The HTML report and JSON may include earlier cycle names.
+
+Schema 8 remains unchanged. Earlier journals still replay strictly. An asterisk before a stored step ID records that history broke a tie for that question. Replay checks that the step could have been next within that priority group, including assignment and follow-up prerequisites. It never needs the old ranking or another snapshot to recover the answers. Preview 11 cannot replay these marked answers. Back up the database before using the new workflow if you need to return to that version.
+
 **Guided cruise checks** · The first answer for a selected vehicle upgrades the database to schema 8. Back up the database before answering if you may need an older version. The `cruise_guides` table keeps a private, unencrypted copy of the selected stand logs, including notes and embedded measurements, and the ordered answers. Each update checks the previous revision. A stale window cannot overwrite a newer answer. Backups include these records.
 
 When reopening a [guided comparison](Q5-STANDPROTOKOLL.md), OBDetektiv validates the saved input files, profile and revisions, then replays the answers in order. The original paths are unnecessary. Simulations stay separate. Use `history cruise-guides PROFILE` to list saved comparisons and `history cruise-guide PROFILE BASIS` to review one. Treat all output as private.

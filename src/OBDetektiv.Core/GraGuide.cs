@@ -4,6 +4,7 @@ public sealed record GraQuestion(string Id, string Title, string Question, strin
 
 public sealed record GraAnswer(GraQuestion Step, string Value)
 {
+    internal bool Prioritized { get; init; }
     public string Label => Value switch { "yes" => "Ja", "no" => "Nein", _ => "Unklar" };
 }
 
@@ -50,7 +51,8 @@ public sealed record GraGuide(EvidenceHypothesis[] Causes, GraQuestion? Next, Gr
         ? "Es fehlt ein unterscheidender Befund."
         : string.Join("\n", cause.Evidence.Select(e => e.Detail));
 
-    internal static GraGuide Build(GraCycleComparison? pair, GraAnswer[] answers)
+    internal static GraGuide Build(GraCycleComparison? pair, GraAnswer[] answers,
+        GraHistory? history = null, string? preferred = null)
     {
         var assignment = answers.FirstOrDefault(a => a.Step.Id == Assignment.Id);
         if (assignment?.Value == "no")
@@ -58,9 +60,11 @@ public sealed record GraGuide(EvidenceHypothesis[] Causes, GraQuestion? Next, Gr
                 "Originalprotokolle klären und korrigierte Gegenprobe neu öffnen. Die bisherige Rangfolge ist nicht belastbar.");
 
         var observations = pair == null ? [] : GraCountercheckEvidence.Read(pair).ToArray();
+        if (pair != null && assignment?.Value != "yes") history = null;
         var causes = Checks.Select(Assess)
             .OrderBy(c => c.Status switch { "supported-for-review" => 0, "mixed" => 1, "open" => 2, _ => 3 })
             .ThenByDescending(c => c.Evidence.Any(e => e.State == "repeat" && e.Relation == "supports"))
+            .ThenByDescending(c => history?.Priority(c) ?? (c.Id == preferred ? 1 : 0))
             .ToArray();
         var next = NextStep();
         string advice = next == null ? Conclusion(causes) :
@@ -81,6 +85,9 @@ public sealed record GraGuide(EvidenceHypothesis[] Causes, GraQuestion? Next, Gr
                 string detail = (repeat ? "Weitere Gegenprobe" : "Manueller Abgleich") + " · " + answer.Label;
                 links.Add(new(answer.Step.Id, repeat ? "repeat" : "manual", detail, relation));
             }
+            if (history != null)
+                foreach (var pattern in history.Patterns.Where(p => p.Cause == check.Id))
+                    links.Add(new(check.Id, "history", pattern.Detail, "context"));
             return HypothesisWorkbench.Assess(check.Id, check.Title, links, check.Instruction);
         }
 

@@ -86,12 +86,13 @@ internal static class VisitRestartSmoke
             var two = db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown");
             File.WriteAllText(marker, one.Id);
             vm.HistoryRefreshCommand.Execute(null);
-            void Begin(string profile, string name)
+            void Begin(string profile, string name, string failure = "Ausfall")
             {
                 vm.HistoryVehicle = vm.HistoryVehicles.Single(p => p.Id == profile);
                 var a = StandSessions.Create(profile, name, null, "on", "working", "none", "", null, null);
-                var b = a with { CycleId = "Ausfall", ReportedCruise = "failed" };
-                history.ShowForProfile(StandSeries.Review([b, a]), profile);
+                var b = a with { CycleId = failure, ReportedCruise = "failed" };
+                var opening = history.ShowForProfile(StandSeries.Review([b, a]), profile);
+                WaitUntil(() => opening.IsCompleted && history.HasGuide, "profile comparison loaded");
             }
             Begin(one.Id, "Alt");
             history.Answer("no");
@@ -107,13 +108,25 @@ internal static class VisitRestartSmoke
             Begin(two.Id, "Neu");
             foreach (var _ in Enumerable.Range(0, 4)) history.Answer("unknown");
             Check(history.HasGuide && !history.CanAnswer && history.SavedGuides.Count == 1, "other profile completed");
+            var repeated = db.AddVehicle("Verlauf", "Q5", "unknown", 2010, "unknown");
+            vm.HistoryRefreshCommand.Execute(null);
+            foreach (int i in new[] { 1, 2 })
+            {
+                Begin(repeated.Id, $"An {i}", $"Ausfall {i}");
+                history.Answer("unknown");
+                history.Answer("yes");
+            }
+            Begin(repeated.Id, "An 3", "Ausfall 3");
+            Check(history.Result?.Guide?.Next?.Id == "brake" && history.HistorySummary.Contains("Wiederkehrender Hinweis") &&
+                history.Ranking.Contains("An 1 / Ausfall 1"), "previous pairs reprioritize a new comparison");
+            history.Answer("yes");
             return;
         }
 
         Check(!history.HasResult && !history.HasSavedGuides, "do not load any vehicle evidence on startup");
         string id = File.ReadAllText(marker);
         var owner = vm.HistoryVehicles.Single(p => p.Id == id);
-        var other = vm.HistoryVehicles.Single(p => p.Id != id);
+        var other = vm.HistoryVehicles.Single(p => p.Id != id && p.Label == "Q5");
         vm.HistoryVehicle = owner;
         Check(!history.HasResult && history.SavedGuides.Count == 2, "profile loads metadata before opening cruise");
         vm.Page = 2;
@@ -140,6 +153,12 @@ internal static class VisitRestartSmoke
             "stale window reports conflict without advancing");
         vm.HistoryVehicle = null;
         Check(!history.HasResult && !history.HasSavedGuides && !history.CanUndo, "unassigning clears guide and list");
+        vm.HistoryVehicle = vm.HistoryVehicles.Single(p => p.Label == "Verlauf");
+        WaitUntil(() => history.HasGuide, "recurring comparison resumed");
+        Check(history.Result is { History.Compared: 2, Guide.Next.Id: "repeat-brake" } &&
+            history.HistorySummary.Contains("Wiederkehrender Hinweis"), "recurrence and next step after restart");
+        history.Undo();
+        Check(history.Result?.Guide?.Next?.Id == "brake", "undo again prioritizes the recurring open question");
     }
 
     private static void ProfileSettings(MainWindow window, MainViewModel vm, string marker, bool restart)

@@ -2,6 +2,8 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
+- **Tempomat im Verlauf** · [Wiederkehrende Hinweise](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) beeinflussen die nächste offene Frage. Am Q5 stehen der Abgleich mit unabhängig dokumentierten Signalen und die Überprüfung der Priorisierung an getrennten Startpaaren aus.
+
 - **Prüfverlauf je Fahrzeug** · [Tempomatprüfungen](Q5-STANDPROTOKOLL.md) lassen sich nach der Profilwahl ohne erneuten Dateiimport fortsetzen. Die gespeicherten Beobachtungen und manuellen Antworten bleiben von Messungen am realen Fahrzeug zu unterscheiden.
 
 - **Sporadischer Tempomatausfall am Q5** · Der [geführte Vergleich](Q5-STANDPROTOKOLL.md) ordnet Hinweise zu Hebel, Signalweg, Bremse und Freigabe und passt die Prüffragen an die Antworten an. Als Nächstes sind die Signalzuordnung und das vermutete Muster anhand unabhängiger, realer Unterlagen für zwei Starts mit unterschiedlicher Funktion zu prüfen. Die bisherigen Startzeitmessungen sind im [Entwicklungsprotokoll](CODEX-STATUS.md) dokumentiert und zurückgestellt.

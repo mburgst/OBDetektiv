@@ -30,7 +30,7 @@ public sealed partial class StandSeriesViewModel
         try
         {
             SavedGuides = history.CruiseGuides(profile);
-            if (imported != null) OpenComparison(imported);
+            if (imported != null) _ = OpenComparisonAsync(imported);
             else
             {
                 _resumeOnEntry = HasSavedGuides;
@@ -58,7 +58,7 @@ public sealed partial class StandSeriesViewModel
             {
                 var stored = history.LoadCruiseGuide(selected.ProfileId, selected.Basis);
                 var series = StandSeries.ResumeGuide(selected.ProfileId, selected.Basis, stored.Snapshot, stored.Answers);
-                return (stored.Info, series);
+                return (stored.Info, series.CompareHistory(history));
             });
             if (request == _revision) Show(result, "Prüfverlauf wieder geöffnet.", info);
         }
@@ -68,15 +68,31 @@ public sealed partial class StandSeriesViewModel
         }
     }
 
-    private void OpenComparison(StandSeries result)
+    private async Task OpenComparisonAsync(StandSeries result)
     {
         _resumeOnEntry = false;
         var basis = result.GuideBasis;
         if (basis != null && SavedGuides.FirstOrDefault(item => item.Basis == basis) is { } saved)
         {
-            _ = ResumeAsync(saved);
+            await ResumeAsync(saved);
+            return;
         }
-        else if (result.Guide is { Answers.Length: > 0 }) Commit(result);
+        if (basis != null && HasSavedGuides && result.VehicleProfileId == _profile)
+        {
+            Clear("Frühere Prüfungen werden verglichen …");
+            int request = _revision;
+            try
+            {
+                result = await Task.Run(() => result.CompareHistory(history));
+                if (request != _revision) return;
+            }
+            catch (Exception ex)
+            {
+                if (request == _revision) Show(result, "Verlauf nicht verglichen · " + ex.Message);
+                return;
+            }
+        }
+        if (result.Guide is { Answers.Length: > 0 }) Commit(result);
         else Show(result);
     }
 
