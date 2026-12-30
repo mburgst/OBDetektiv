@@ -25,6 +25,7 @@ internal static class VisitPersistenceChecks
             check(false, reason);
         }
 
+        CruiseGuideChecks.Run(root, check, Reject);
         string path = Path.Combine(root, "visits.db");
         var store = new HistoryStore(path);
         check(store.Visits(null).Count == 0 && store.VisitVersions(Guid.NewGuid(), null).Count == 0 && !File.Exists(path), "Listing visits does not create a database");

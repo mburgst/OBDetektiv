@@ -48,6 +48,8 @@ For faster local startup on Windows x64, run `.\start.ps1 -Prepare` once. Then o
 
 **Guided checks** · Open **Mögliche Ursachen und Gegenbelege** to see how OBDetektiv ranks possible explanations. In the example, select **Ja** for the first question and **Nein** for the SET check. The guide flags the conflict and asks about another pair of starts. Choose **Unklar** if you have no evidence. The HTML report includes the check history.
 
+**Resume after restarting** · Select your vehicle profile under **Tempomat** to reopen its last check. Choose an earlier comparison under **Gespeicherte Tempomatprüfungen**. The first answer saves the selected logs and check history in your private, unencrypted database and upgrades it to schema 8. [Back up the database](docs/HISTORY.md) first if you may need an older version. Simulations stay temporary.
+
 The first use case is a **2010 Audi Q5 8R 2.0 TDI quattro** with a **GODIAG GD101**. Cruise control works on some trips and ignores the controls on others. How can you tell whether the engine control unit receives the SET command?
 
 ![OBDetektiv comparing two simulated ignition cycles. The engine control unit shows different states when SET is pressed.](docs/images/obdetektiv-signal-comparison.png)

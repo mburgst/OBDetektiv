@@ -23,7 +23,7 @@ Nach **Standprotokolle vergleichen …** beginnt die **Geführte Prüfung** für
 1. Öffne **Mögliche Ursachen und Gegenbelege**. Ein Hinweis nur beim Ausfall wiegt stärker als eine Auffälligkeit, die auch bei Funktion auftritt. Unvollständige oder gesperrte Spuren bleiben offen. Ohne Signalpaar startet die Prüfung mit der Frage nach einem dokumentierten Sperrgrund.
 2. Sind Signale vorhanden, prüfe zuerst anhand unabhängiger Unterlagen, ob Zuordnung, Polarität und Bedienung passen. **Nein** hält die Prüfung an und nimmt die Rangfolge zurück. Kläre die Ausgangsdaten, bevor du mit korrigierten Protokollen neu beginnst. Bei **Unklar** bleiben alle Signalhinweise vorläufig.
 3. Beantworte nur die angezeigte Frage. **Ja** stützt den Verdacht, **Nein** verlangt einen dokumentierten Gegenbefund und **Unklar** lässt die Frage offen. Ein Hinweis oder Widerspruch kann zu einer Rückfrage nach einem weiteren, unabhängigen Startpaar führen. Benutze dafür keine der beiden bisherigen Aufnahmen erneut.
-4. Unter **Meine Antworten** siehst du den Verlauf. **Letzte Antwort zurücknehmen** berechnet den vorherigen Stand erneut. **Vergleich als HTML sichern …** bewahrt die Begründungen, deine Antworten und den offenen Schritt als privates Blatt. Die Antworten gelten in der geöffneten Auswertung. Sichere das Blatt vor dem Wechsel der Auswahl, des Profils oder dem Schließen. Die Originaldateien bleiben unverändert.
+4. Unter **Meine Antworten** siehst du den Verlauf. **Letzte Antwort zurücknehmen** berechnet den vorherigen Stand erneut. **Vergleich als HTML sichern …** bewahrt die Begründungen, deine Antworten und den offenen Schritt als privates Blatt. Die Originaldateien bleiben unverändert.
 
 | Was zeigen die Aufnahmen? | Welcher Verdacht wird geprüft? |
 |---|---|
@@ -35,6 +35,16 @@ Nach **Standprotokolle vergleichen …** beginnt die **Geführte Prüfung** für
 Die Reihenfolge lautet **Hinweis**, **Widerspruch**, **Offen**, **Gegenbeleg**. Bei gleicher Einordnung steht ein manuell gemeldeter Hinweis aus einem weiteren Paar zuerst. Andernfalls gilt die feste Prüfreihenfolge Sperrgrund, Bremse, Hebelerkennung, Signalweg. Das ist keine statistische Wahrscheinlichkeit. Keine der Antworten löst einen Fahrzeugzugriff aus oder bestätigt einen Defekt. Getrennte Aufnahmen belegen keine Gleichzeitigkeit.
 
 **Zum Ausprobieren** · Wähle **Vier Starts simulieren**. Für das synthetische Beispiel kannst du die Zuordnung mit **Ja** beantworten. Antworte auf die SET-Frage testweise mit **Nein**. Der Widerspruch bleibt sichtbar, und OBDetektiv fragt nach einem anderen Startpaar. Ohne ein solches Paar wähle **Unklar**.
+
+## Nach einem Neustart weiterprüfen
+
+1. Wähle im Reiter **Tempomat** dein **Fahrzeugprofil**. Ein neues Profil legst du unter **Fahrzeughistorie** an. Öffne deine Standprotokolle und beantworte die erste Prüffrage. Die Anzeige **Im Profil gespeichert** nennt Uhrzeit und Stand. Auch eine Rücknahme wird sofort gespeichert.
+2. Öffne nach dem Neustart wieder **Tempomat** und wähle dasselbe Profil. Die zuletzt bearbeitete Prüfung öffnet sich mit der nächsten Frage oder dem bisherigen Ergebnis. Du brauchst die Originaldateien dafür nicht erneut auszuwählen. Beim Programmstart bleibt das Profil zunächst bewusst offen.
+3. Unter **Gespeicherte Tempomatprüfungen** kannst du andere Vergleiche desselben Fahrzeugs über Datum und Zyklusnamen öffnen. **Vergleich leeren** schließt nur die Ansicht. Dieselben unveränderten Protokolle in anderer Reihenfolge gehören zur selben Prüfung. Eine geänderte Auswahl oder ein korrigierter Befund beginnt einen getrennten Verlauf.
+
+Die Simulation, eine Prüfung ohne gewähltes Profil und Vergleiche ohne geeignete Gegenprobe werden nicht automatisch gespeichert. Bei einem Schreibfehler bleibt die aktuelle Frage erhalten. Falls ein anderes Fenster den Verlauf inzwischen geändert hat, öffne ihn unter **Gespeicherte Tempomatprüfungen** erneut.
+
+**Privat und unverschlüsselt** · Die lokale [Fahrzeughistorie](HISTORY.md) enthält ab der ersten Antwort eine Kopie aller ausgewählten Standprotokolle einschließlich Notizen und eingebetteter Messdaten sowie den Antwortverlauf. Die Sicherung der Datenbank enthält diese Daten ebenfalls. Der erste Speichervorgang erweitert die Datenbank auf Schema 8. Falls du eine ältere Version wie Vorschau 10 weiterverwenden möchtest, erstelle vor der ersten Antwort eine private Datenbanksicherung. Ältere Versionen können die aktualisierte Datenbank nicht öffnen.
 
 ## Zwei Protokolle selbst auswählen
 
@@ -96,7 +106,8 @@ Die beiden Beispielausgaben lassen sich als getrennte UTF-8-JSON-Dateien sichern
 - `stand-session series --answers "assignment=yes,transfer=no" A.json B.json` spielt die beiden Beispielantworten durch. Für eigene Protokolle die aktuelle `guide.next.id` mit `yes`, `no` oder `unknown` beantworten und alle bisherigen Antworten in Reihenfolge erneut angeben. Die CLI lehnt übersprungene Schritte ab. Nur auf dieselben unveränderten Dateien anwenden.
 - `stand-session series-html NEU.html --answers "assignment=yes,transfer=no" A.json B.json` schreibt den Stand der geführten Prüfung im Beispiel.
 - `stand-session series-html NEU.html A.json B.json C.json` erzeugt das gekürzte Blatt als neue Datei.
+- `history cruise-guides PROFILE` listet gespeicherte Prüfungen für die lokale Profil-ID nach Bearbeitungszeit auf. `history cruise-guide PROFILE BASIS` öffnet mit dem Wert `basis` aus der Liste den Vergleich einschließlich der gespeicherten Antworten und der nächsten Frage. Beide CLI-Befehle lesen nur. Die Ausgabe ist privat.
 - `stand-session html A.json [B.json] NEU.html` schreibt das private Prüfblatt. Rohantworten und Profil-ID werden ausgelassen. Zyklusname, Notiz, Zeiten und Revisionen können trotzdem sensible Daten enthalten.
 - `stand-session create PROFILE ID UTC LEVER FUNCTION STOP NOTE SUPPLY GRA NEU.json` ordnet einen Standtest ausdrücklich manuell zu. PROFILE ist die 32-stellige lokale Profil-ID in Kleinbuchstaben, ID der Zyklusname mit höchstens 48 Zeichen. UTC wie `2026-01-02T08:25:00Z`. LEVER ist `unknown`, `on` oder `off`. FUNCTION ist `unknown`, `working` oder `failed`. STOP ist `none`, `supply`, `open-timeout`, `communication` oder `release`. NOTE enthält höchstens 400 Zeichen. Für UTC, NOTE, SUPPLY und GRA kann jeweils `-` für fehlende Angaben stehen.
 
-Das Format `autodiag.stand-session.v1` ist auf 1.600.000 Bytes begrenzt. Bestehende Dateien werden nicht überschrieben. Beim Laden wird die Auswertung aus den eingebetteten Daten neu berechnet. Die SHA-256-Revision bezieht sich auf den serialisierten Sitzungsinhalt und ist keine Signatur. Dieses Format schreibt weder in die Fahrzeughistorie noch in die aktive Standprüfung.
+Das Format `autodiag.stand-session.v1` ist auf 1.600.000 Bytes begrenzt. Bestehende Dateien werden nicht überschrieben. Beim Laden wird die Auswertung aus den eingebetteten Daten neu berechnet. Die SHA-256-Revision bezieht sich auf den serialisierten Sitzungsinhalt und ist keine Signatur. Das Öffnen einer einzelnen Datei ändert die Fahrzeughistorie nicht. Die geführte Prüfung speichert ab der ersten Antwort die ausgewählten Protokolle im gewählten Profil.

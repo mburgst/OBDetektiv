@@ -20,7 +20,23 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
     private void Notify([CallerMemberName]string? name=null)=>PropertyChanged?.Invoke(this,new(name));
     // Pages for experts and development; hidden in the simple view. Navigating to one switches the expert view on.
     public static readonly IReadOnlySet<int> ExpertPages=new HashSet<int>{1,7,8,9,11,12,13,15,16,17,18};
-    private int _page;public int Page{get=>_page;set{if(value<0||value>=PageCount||_page==value)return;if(!ExpertMode&&ExpertPages.Contains(value))ExpertMode=true;_page=value;ElmConsent=false;ConfirmHardware=false;ConfirmStationary=false;LogConfirmed=false;Notify();}}
+    private int _page;
+    public int Page
+    {
+        get => _page;
+        set
+        {
+            if (value < 0 || value >= PageCount || _page == value) return;
+            if (!ExpertMode && ExpertPages.Contains(value)) ExpertMode = true;
+            _page = value;
+            ElmConsent = false;
+            ConfirmHardware = false;
+            ConfirmStationary = false;
+            LogConfirmed = false;
+            Notify();
+            if (value == 2) StandHistory.Enter();
+        }
+    }
     private int _scenarioIndex=1;public int ScenarioIndex{get=>_scenarioIndex;set{if(value<0||value>3||value==_scenarioIndex)return;_scenarioIndex=value;Notify();Reset();}}
     private CruiseSession _session=new(Scenario.ResumeFault);
     public string[] Scenarios {get;}=["Alle Signale OK (Demo)","RESUME ohne Reaktion (Demo)","Bremssignal dauerhaft aktiv (Demo)","Keine Daten (Demo)"];
@@ -51,6 +67,7 @@ public sealed partial class MainViewModel:INotifyPropertyChanged
     internal MainViewModel(IDesktopWorker worker)
     {
         _worker = worker ?? throw new ArgumentNullException(nameof(worker));
+        StandHistory = new(_history);
         InitializeVisitCommands();
         NavigateCommand=new ActionCommand(p=>{if(int.TryParse(p?.ToString(),out var i))Page=i;});
         ThemeCommand=new ActionCommand(_=>ThemeIndex=Application.Current?.ActualThemeVariant==ThemeVariant.Dark?1:0);

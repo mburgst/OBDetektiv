@@ -1,4 +1,5 @@
 using OBDetektiv.Core;
+using OBDetektiv.J2534;
 using System.Text;
 
 internal static class GraCycleChecks
@@ -139,6 +140,14 @@ internal static class GraCycleChecks
             localSeries.ProfileId == profile && localSeries.Summary.Contains("Keine Ursache belegt"),
             "A consistent external series retains profile and evidential limits");
         check(GraCycles.Compare(x,y) is {Source:"offline-unverified",Changed:1,Same:11},"Matching unverified profiles stay unverified");
+        StandSession GuidedStart(GraCycle cycle, string function) =>
+            StandSessions.Create(profile, cycle.Context.CycleId, null, "on", function, "none", "", null,
+                cycle with { Context = cycle.Context with { ReportedCruise = function } });
+        var guided = StandSeries.Review([GuidedStart(x, "working"), GuidedStart(y, "failed")])
+            .Answer("assignment", "unknown").Answer("transfer", "no");
+        var continued = StandSeries.ResumeGuide(profile, guided.GuideBasis!, guided.GuideSnapshot(), guided.AnswerLog());
+        check(continued is { Source: "offline-unverified", Pair.Signals.Changed: 1, Guide.Next.Id: "repeat-transfer" }
+            && continued.Html() == guided.Html(), "Restored SET countercheck keeps phases, uncertainty and conflicting evidence");
         Reject(()=>Local(a,""),"missing profile");
         Reject(()=>GraCycles.Compare(x,b),"mixed sources");
         Reject(()=>GraCycles.Compare(x,Local(b,Guid.NewGuid().ToString("N"))),"mixed vehicle profiles");

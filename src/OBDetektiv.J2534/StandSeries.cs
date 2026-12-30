@@ -8,7 +8,7 @@ public sealed record StandStart(string CycleId, string? IgnitionUtc, string Leve
 
 public sealed record StandCounts(string Lever, int Working, int Failed, int Unknown, int Stopped);
 
-public sealed record StandSeries(string Source, string? VehicleProfileId, StandStart[] Starts, StandCounts[] Counts,
+public sealed partial record StandSeries(string Source, string? VehicleProfileId, StandStart[] Starts, StandCounts[] Counts,
     StandStopCheck[] Stops, StandSessionReview? Pair, string NextCheck)
 {
     public string Schema => "autodiag.stand-series.v1";
@@ -59,7 +59,8 @@ public sealed record StandSeries(string Source, string? VehicleProfileId, StandS
             pair == null ? MissingEvidence(entries) : FollowUp(pair);
         return new(first.Source, first.VehicleProfileId, starts, counts, stops, pair, next)
         {
-            Guide = pair == null ? null : GraGuide.Build(pair.Signals, [])
+            Guide = pair == null ? null : GraGuide.Build(pair.Signals, []),
+            Inputs = pair?.VehicleProfileId == null ? [] : sessions.ToArray()
         };
     }
 

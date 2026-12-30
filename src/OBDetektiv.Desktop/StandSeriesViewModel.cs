@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using OBDetektiv.Core;
+using OBDetektiv.History;
 using OBDetektiv.J2534;
 
 namespace OBDetektiv.Desktop;
 
 // Independent of the single-start form. Opening a series never replaces an unsaved entry.
-public sealed class StandSeriesViewModel : INotifyPropertyChanged
+public sealed partial class StandSeriesViewModel(HistoryStore history) : INotifyPropertyChanged
 {
     private int _revision;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -44,12 +45,12 @@ public sealed class StandSeriesViewModel : INotifyPropertyChanged
 
     internal void Answer(string value)
     {
-        if (Result is { Guide.Next: { } step } series) Show(series.Answer(step.Id, value));
+        if (Result is { Guide.Next: { } step } series) Commit(series.Answer(step.Id, value));
     }
 
     internal void Undo()
     {
-        if (Result != null) Show(Result.Undo());
+        if (CanUndo && Result != null) Commit(Result.Undo());
     }
 
     internal void Clear(string message = "") => Show(null, message);
@@ -82,17 +83,18 @@ public sealed class StandSeriesViewModel : INotifyPropertyChanged
     {
         if (profile != null && result.VehicleProfileId != null && profile != result.VehicleProfileId)
             Clear("Die Dateien gehören zu einem anderen Fahrzeugprofil. Bitte die Auswahl in der Fahrzeughistorie prüfen.");
-        else Show(result);
+        else OpenComparison(result);
     }
 
     internal void Saved(StandSeries report, string message)
     {
-        if (ReferenceEquals(Result, report)) Show(report, message);
+        if (ReferenceEquals(Result, report)) Show(report, message, _saved);
     }
 
-    private void Show(StandSeries? result, string message = "")
+    private void Show(StandSeries? result, string message = "", CruiseGuideInfo? saved = null)
     {
         _revision++;
+        _saved = saved;
         Result = result;
         Status = message;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
@@ -101,7 +103,7 @@ public sealed class StandSeriesViewModel : INotifyPropertyChanged
 
 public sealed partial class MainViewModel
 {
-    public StandSeriesViewModel StandHistory { get; } = new();
+    public StandSeriesViewModel StandHistory { get; }
 
     internal void OpenStandSignals()
     {

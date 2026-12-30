@@ -34,15 +34,7 @@ static void WriteStatus()
 static StandSeries ReadStandSeries(string[] inputs)
 {
     if (inputs is not ["--answers", var answers, ..]) return StandSeries.Load(inputs);
-    if (answers.Length > 256) throw new ArgumentException("Zu viele Antworten für eine Gegenprobe.");
-    var series = StandSeries.Load(inputs[2..]);
-    foreach (var answer in answers.Split(','))
-    {
-        if (answer.Split('=') is not [var step, var value])
-            throw new ArgumentException("Antwort als Schritt=yes, Schritt=no oder Schritt=unknown angeben.");
-        series = series.Answer(step, value);
-    }
-    return series;
+    return StandSeries.Load(inputs[2..]).ReplayAnswers(answers);
 }
 
 int Run(string[] args)

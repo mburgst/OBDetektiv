@@ -4,6 +4,10 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Data model and privacy
 
+**Guided cruise checks** · The first answer for a selected vehicle upgrades the database to schema 8. Back up the database before answering if you may need an older version. The `cruise_guides` table keeps a private, unencrypted copy of the selected stand logs, including notes and embedded measurements, and the ordered answers. Each update checks the previous revision. A stale window cannot overwrite a newer answer. Backups include these records.
+
+When reopening a [guided comparison](Q5-STANDPROTOKOLL.md), OBDetektiv validates the saved input files, profile and revisions, then replays the answers in order. The original paths are unnecessary. Simulations stay separate. Use `history cruise-guides PROFILE` to list saved comparisons and `history cruise-guide PROFILE BASIS` to review one. Treat all output as private.
+
 Backup verification and copying check the database structure and reject invalid stored values. For schema 7 this includes the storage types of measurement times, context, channels, revision, frame and pressure flag. A successful check does not establish that the recorded measurements are accurate. A failed copy leaves no new backup at the requested destination.
 
 - Default DB: `%LOCALAPPDATA%/OBDetektiv/history.db` on Windows, the .NET LocalApplicationData equivalent on other platforms. Editing a visit or creating a history entry can create this database. An untouched, empty visit causes no write. All data stays local.

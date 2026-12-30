@@ -17,7 +17,7 @@ public static class HistoryBackup
     }
     // SQLite 3.55 skips CHECK expressions during integrity_check on a read-only
     // connection. Keep Verify read-only and use the same schema and snapshot.
-    // Mirror the CHECKs from schema.sql through schema-v6-to-v7.sql. SQL NULL
+    // Mirror the CHECKs from schema.sql through schema-v7-to-v8.sql. SQL NULL
     // is permitted by CHECK, e.g. for mileage, restored_from and minutes.
     private static void CheckStoredValues(SqliteCommand command, int version, bool readOnly)
     {
@@ -41,6 +41,15 @@ public static class HistoryBackup
                     OR captured_utc NOT BETWEEN start_utc AND end_utc
                     OR typeof(channels)<>'text' OR length(channels) NOT BETWEEN 1 AND 512
                     OR typeof(pressure)<>'integer' OR pressure NOT IN (0,1) LIMIT 1
+                """);
+        if (version >= HistorySchema.WithCruiseGuides)
+            Require("""
+                SELECT 1 FROM cruise_guides
+                WHERE typeof(basis)<>'text' OR length(basis)<>64 OR basis GLOB '*[^0-9A-F]*'
+                    OR typeof(revision)<>'integer' OR revision<=0 OR typeof(updated_utc)<>'text'
+                    OR typeof(title)<>'text' OR length(title) NOT BETWEEN 1 AND 100
+                    OR typeof(snapshot)<>'blob' OR length(snapshot) NOT BETWEEN 1 AND 52428800
+                    OR typeof(answers)<>'text' OR length(answers)>256 LIMIT 1
                 """);
         if (!readOnly) return;
 

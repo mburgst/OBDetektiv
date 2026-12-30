@@ -171,10 +171,12 @@ public static class StandSessions
         }
         if(start is { } ignition && Times(supply,gra).Any(t=>t<ignition))
             throw new InvalidDataException("Eine zugeordnete Messung liegt vor der angegebenen Zündzeit.");
-        string revision=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(session,Options)));
+        string revision=Convert.ToHexString(SHA256.HashData(Encode(session)));
         return new(session.CycleId,session.IgnitionUtc,session.LeverBefore,session.ReportedCruise,session.Stop,session.Note,supply,gra,revision)
             {ManualGraVolts=session.Gra?.Context.SupplyVolts};
     }
+
+    internal static byte[] Encode(StandSession session) => JsonSerializer.SerializeToUtf8Bytes(session, Options);
 
     internal static void RequireDistinct(StandObservation a, StandObservation b)
     {

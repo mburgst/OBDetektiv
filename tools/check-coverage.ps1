@@ -19,6 +19,11 @@ try {
                 if ($LASTEXITCODE) { throw "Visit fixture failed at $stage" }
             }
             $settings = Join-Path $folder.FullName 'settings'
+            $cruise = Join-Path $folder.FullName 'cruise'
+            foreach ($stage in 'cruise','cruise-restart') {
+                dotnet $app --visit-roundtrip $stage $cruise
+                if ($LASTEXITCODE) { throw "Cruise fixture failed at $stage" }
+            }
             foreach ($stage in 'settings','settings-restart') {
                 dotnet $app --visit-roundtrip $stage $settings
                 if ($LASTEXITCODE) { throw "Settings fixture failed at $stage" }
