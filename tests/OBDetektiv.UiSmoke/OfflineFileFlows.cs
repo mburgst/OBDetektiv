@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using OBDetektiv.J2534;
@@ -47,6 +48,15 @@ internal static partial class OfflineWorkflows
             throw new InvalidOperationException("Headless picker required");
         string dir = Directory.CreateDirectory(Path.Combine(root, "dialog")).FullName;
         var vm = (MainViewModel)window.DataContext!;
+        vm.Page = 2;
+        Dispatcher.UIThread.RunJobs();
+        var record = window.GetVisualDescendants().OfType<StandSeriesView>().Single()
+            .GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Start dokumentieren");
+        Dispatch(() => record.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+        check(vm.Page == 5 && vm.LogEditing && window.FindControl<DeferredPage>("ReportsPage")!.Section("StandLog")
+            is StandSessionView { IsEffectivelyVisible: true }, "stand-series-record-opens-visible-editor", vm.LogStatus);
+        Run(vm.LogResetCommand);
+
         void Click(string handler, params string[] selections)
         {
             SmokeApp.Picker.Select(selections);
@@ -521,6 +531,22 @@ internal static partial class OfflineWorkflows
             SmokeApp.Picker.SelectGroup(vm.LogA, vm.LogB);
             InvokeThen(starts, "PickStarts", null, [], () => vm.StandHistory.Clear());
             check(!vm.StandHistory.HasResult, "stand-series-ignore-late-result", vm.StandHistory.Status);
+            SmokeApp.Picker.SelectGroup(vm.LogA, TestPicker.NonLocalItem);
+            Invoke(starts, "PickStarts", null);
+            check(!vm.StandHistory.HasResult && vm.StandHistory.Status.Contains("Lokale Dateien"),
+                "stand-series-reject-virtual-file", vm.StandHistory.Status);
+            vm.Page = 2;
+            vm.LogEditing = false;
+            var busy = typeof(MainViewModel).GetProperty(nameof(vm.HardwareBusy))!;
+            busy.SetValue(vm, true);
+            try
+            {
+                Invoke(starts, "Record", null);
+                check(vm.Page == 2 && !vm.LogEditing, "stand-series-busy-blocks-editor", "");
+            }
+            finally { busy.SetValue(vm, false); }
+            InvokeThen(starts, "Record", null, [], () => vm.Page = 2);
+            check(vm.Page == 2, "stand-series-late-scroll-respects-page-change", "");
             Invoke(starts, "Record", null);
             check(vm.LogEditing && vm.LogExpanded && vm.Page == 5, "cruise-open-stand-form", vm.LogStatus);
             Invoke(starts, "Example", null);
@@ -530,6 +556,58 @@ internal static partial class OfflineWorkflows
             Run(vm.HistoryAddVehicleCommand);
             check(!vm.StandHistory.HasResult && !vm.CanGuidePair && !vm.StandHistory.CanUndo,
                 "stand-series-clear-on-profile-switch", vm.StandHistory.Status);
+            var history = vm.StandHistory;
+            var profile = vm.HistoryVehicle!.Id;
+            Invoke(starts, "Answer", "yes");
+            Invoke(starts, "Undo", null);
+            Invoke(log, "GuidePair", null);
+            check(!history.HasResult && vm.Page == 5, "old-guide-actions-after-profile-switch", history.Status);
+            var first = StandSessions.Create(profile, "First", null, "on", "working", "none", "", null, null);
+            var second = first with { CycleId = "Second", ReportedCruise = "failed" };
+            void Compare(StandSession left, StandSession right, string name)
+            {
+                SmokeApp.Picker.SelectGroup(Save(dir, name + "-a.json", left), Save(dir, name + "-b.json", right));
+                Invoke(starts, "PickStarts", null);
+                Invoke(starts, "Signals", null);
+                check(vm.Page == 5 && !history.CanShowSignals, "stand-series-no-monitor-" + name, history.Status);
+            }
+            Compare(first, second, "manual");
+            check(history.Priority.Contains("Keine Ursache") && history.CanAnswer, "manual-guide-starts-open", history.Priority);
+            check(history.Context.Contains(profile) && history.Selection.Contains("Second") && history.Findings.Length > 0,
+                "stand-series-matched-profile", history.Status);
+            var oldSheet = Path.Combine(dir, "previous-starts.html");
+            InvokeThen(starts, "Save", null, [oldSheet], () => history.Clear("Neue Auswahl"));
+            check(!history.HasResult && history.Status == "Neue Auswahl" && File.Exists(oldSheet) &&
+                !File.ReadAllText(oldSheet).Contains(profile), "stand-series-ignore-old-save", history.Status);
+            Compare(first with { Stop = "communication" }, second with { Stop = "release" }, "stops");
+            Invoke(starts, "Answer", "yes");
+            check(!history.HasGuide && !history.CanUndo, "stop-blocks-queued-answer", history.Status);
+            check(history.Result is { Pair: null, Stops.Length: 2 } stopped && history.Selection == "" &&
+                history.NextCheck.Contains(stopped.Stops[0].Summary) && history.Findings == stopped.Stops[1].Summary,
+                "stand-series-separate-primary-and-secondary-stops", history.Findings);
+            var other = Guid.NewGuid().ToString("N");
+            Compare(first with { VehicleProfileId = other }, second with { VehicleProfileId = other }, "foreign");
+            check(!history.HasResult && history.Status.Contains("anderen Fahrzeugprofil") && history.Findings == "",
+                "stand-series-refuse-other-profile", history.Status);
+            SmokeApp.Picker.SelectGroup(Path.Combine(dir, "logA.json"), Path.Combine(dir, "logB.json"));
+            Invoke(starts, "PickStarts", null);
+            check(history.Result is { Source: "simulation", VehicleProfileId: null } && history.CanShowSignals,
+                "stand-series-simulation-stays-unassigned", history.Status);
+            Invoke(starts, "Answer", "no");
+            var paused = history.Result;
+            Invoke(starts, "Answer", "yes");
+            check(history.Result == paused && !history.CanAnswer && history.Journal.Contains("Nein"),
+                "paused-guide-ignores-queued-answer", history.Journal);
+            Invoke(starts, "Clear", null);
+            vm.LogA = Path.Combine(dir, "manual-a.json");
+            vm.LogB = Path.Combine(dir, "manual-b.json");
+            Run(vm.LogReadCommand);
+            Invoke(log, "GuidePair", null);
+            check(vm.Page == 2 && history.HasGuide && history.Context.Contains(profile) && !history.CanShowSignals,
+                "stand-guide-uses-reviewed-profile", history.Status);
+            Invoke(starts, "Clear", null);
+            Run(vm.LogResetCommand);
+            vm.Page = 5;
             vm.LogName = "offline";
             vm.LogNote = "synthetic note";
             Run(vm.LogPreviewCommand);

@@ -2143,6 +2143,20 @@ Unter **Tempomat** lassen sich eigene [Standprotokolle](Q5-STANDPROTOKOLL.md) an
 
 **Windows-Prüfung auf Basis von `18a3e15`** · .NET SDK 10.0.116, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand 235 Prozessprüfungen einschließlich der vorgesehenen Ablehnungen, 8.722 C#-Prüfungen, 236 CLI-Vertragsprüfungen, 2.869 UI-Prüfungen und 13 Neustartphasen. `tools/check_cli_boundaries.py` bestand 585 Aufrufe. Im Windows-Fenster wurden Simulation, SET-Befund, Wechsel zum Signalmonitor und Erfassungsformular geprüft. Die CLI verglich simulierte Starts mit und ohne Signale, erzeugte die Berichte und lehnte Duplikate sowie das Überschreiben des Berichts ab.
 
+**Zusätzliche Offline-Tests zum Startvergleich**
+
+Im [Windows-Lauf zu e323e65](https://github.com/mburgst/OBDetektiv/actions/runs/52825667322) waren 24.962 von 25.019 Zweigen abgedeckt. Von den 57 offenen Stellen kamen 37 mit dem Startvergleich hinzu. Die generierte Typprüfung im Hauptfenster hatte nur ihre Position geändert.
+
+Die neuen Tests prüfen die Auswahl bei einer fehlenden Signalphase, einseitig vorhandenen Spannungsdaten und unbekannter Zündzeit sowie die Obergrenze von 32 Starts. Auch der nachrangige Stopp muss im Prüfblatt stehen. Im Desktop dürfen eine fremde Profil-ID und verspätete Speicherergebnisse keine frühere Auswahl zurückholen. Ein separater Test ruft die private Hilfsmethode `FollowUp` mit einer gültigen Einzelbeobachtung auf. Die normale Paarauswahl liefert immer zwei Starts.
+
+**Coverage unter Windows mit .NET SDK 10.0.116** · `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:3` ohne Warnungen und Fehler. `pwsh -NoProfile -File ./tools/check-coverage.ps1` bestand mit 8.730 C#-Prüfungen, 2.887 UI-Prüfungen und 13 Neustartphasen. Core, Desktop, History und J2534 erreichten 22.908 von 22.929 Zweigen. Die 21 offenen Stellen stammen aus XAML (10), Regex (9) und JSON (2). Produktivcode und Messumfang sind unverändert.
+
+**CLI** · 236 Vertragsprüfungen, zehn Python-Prüfungen und 17 gezielte Prozessaufrufe aus `tools/check_cli_boundaries.py` bestanden. Die gezielte Coverlet-Messung traf beide neuen CLI-Zweige. Die vollständige gemeinsame Messung einschließlich CLI erfolgt in der Windows-CI mit `./tools/check-coverage.ps1 -IncludeCli`. Bei Änderungen an den Ansichten oder am SDK die generierten Typprüfungen erneut abgleichen.
+
+**Abgleich nach der geführten Prüfung** · Der [Windows-Lauf zu 1e76157](https://github.com/mburgst/OBDetektiv/actions/runs/52840763201) hatte 83 offene Zweige. Die Tests für den Startvergleich wurden auf diese Basis übertragen. Zusätzliche Fälle prüfen unvollständige Signalpaare, abweichende Bremsdaten im funktionierenden Start, widersprüchliche Antworten, eine angehaltene Prüfung und den Rückweg zur ersten Frage.
+
+Der erneute Windows-Release-Build und dieselbe Coverage-Prüfung bestanden mit 8.761 C#-Prüfungen, 2.901 UI-Prüfungen und 13 Neustartphasen. Hinzu kamen 236 CLI-Vertragsprüfungen und 25 gezielte CLI-Prozessaufrufe. Die vier gemeinsam gemessenen Module erreichten 23.176 von 23.199 Zweigen. Neben den 21 generierten Zweigen bleiben zwei Nullprüfungen offen. `GraCountercheckEvidence.Read` überspringt Zeilen ohne beide Signalspuren bereits vor dem Zugriff auf `engine.B`. `StandSeries.Undo` prüft auch auf eine fehlende Antwortliste. `GraGuide.Build` erhält über die regulären Aufrufe immer ein Array, anfangs ein leeres. Bei Änderungen am Datenmodell diese Voraussetzungen erneut prüfen. Keine Hardwarezugriffe oder Veröffentlichung der Preview.
+
 **Offen** · Am Q5 fehlen weiterhin unabhängig belegte Signalzuordnungen und reale Gegenproben. Nächster fachlicher Schritt ist der Abgleich zweier getrennt dokumentierter Starts mit unterschiedlicher Funktion und gleicher Hebelstellung anhand vorhandener Unterlagen. Keine Fahrzeugverbindung, keine Hardwarefreigabe und keine Veröffentlichung einer Windows-Vorschau.
 
 ## 2026-12-30 · Geführte Prüfung für den Q5-Tempomat

@@ -282,6 +282,24 @@ def run(work):
             require(invoke(family, "simulate", module)["liveAllowed"] is False)
     for scenario in ("mismatch", "negative", "silent", "supply"):
         require(invoke("gra-direct", "simulate", "03", scenario)["scenario"] == scenario)
+
+    def check_stand_series():
+        # Assign A and B by outcome even when input order is reversed.
+        starts = ("B.json", "A.json")
+        series = invoke("stand-session", "series", *starts)
+        require(series["schema"] == "autodiag.stand-series.v1" and series["source"] == "simulation")
+        require(series["pair"]["a"]["reportedCruise"] == "working" and series["pair"]["b"]["reportedCruise"] == "failed")
+        invoke("stand-session", "series", "A.json", refuse=True)
+        sheet = work / "starts.html"
+        invoke("stand-session", "series-html", sheet.name, "A.json", "A.json", refuse=True)
+        require(not sheet.exists())
+        saved = invoke("stand-session", "series-html", sheet.name, *starts)
+        require(saved == {"source": "simulation", "saved": True})
+        original = sheet.read_bytes()
+        require(all(label in original for label in (b"SIMULATION", b"Gegenprobe", b"Demo-A", b"Demo-B")))
+        invoke("stand-session", "series-html", sheet.name, *reversed(starts), refuse=True)
+        require(sheet.read_bytes() == original)
+
     for family in ("gra-cycle", "stand-session"):
         for slot in ("A", "B"):
             args = ["set", slot] if family == "gra-cycle" else [slot]
@@ -290,6 +308,8 @@ def run(work):
         action = "compare" if family == "gra-cycle" else "review"
         require(invoke(family, action, "A.json", "B.json")["source"] == "simulation")
         invoke(family, action, "A.json", "A.json", refuse=True)
+        if family == "stand-session":
+            check_stand_series()
         path = work / (family + ".html")
         invoke(family, "html", "A.json", "B.json", path.name)
         original = path.read_bytes()

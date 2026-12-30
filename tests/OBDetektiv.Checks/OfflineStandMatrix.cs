@@ -63,6 +63,68 @@ internal static class OfflineStandMatrix
         check(stopped.Guide == null && StandSeries.Review([a, b with { LeverBefore = "off" }]).Guide == null,
             "Stop or missing match excludes ranking and guided checks");
         invalid(() => stopped.Answer("assignment", "yes"), "Never bypass a stop");
+        var pausedHtml = System.Net.WebUtility.HtmlDecode(paused.Html());
+        check(ReferenceEquals(stopped.Undo(), stopped) && pausedHtml.Contains("Prüfung angehalten") &&
+            !pausedHtml.Contains("Mögliche Ursache"), "A pause removes the ranking and undo cannot bypass a stop");
+
+        StandSeries Finish(string repeat)
+        {
+            var report = manual.Answer("inhibit", "yes").Answer("repeat-inhibit", repeat);
+            foreach (var id in new[] { "brake", "origin", "transfer" }) report = report.Answer(id, "unknown");
+            return report;
+        }
+        check(Finish("yes").Guide!.Advice.Contains("Prüffokus") &&
+            Finish("no").Guide!.Advice.Contains("Widersprüchliche Angaben"),
+            "The conclusion distinguishes corroboration from conflicting follow-up evidence");
+        // A report copy without the underlying pair must not recover signal evidence on answer or undo.
+        var detached = manual with { Pair = null };
+        var answered = detached.Answer("inhibit", "unknown");
+        check(answered.Guide?.Next?.Id == "brake" && answered.Undo().Guide?.Next?.Id == "inhibit" &&
+            answered.Guide.Causes.All(c => c.Status == "open"), "Unassigned answers stay manual");
+        CheckCounterchecks(check);
+    }
+
+    private static void CheckCounterchecks(Action<bool, string> check)
+    {
+        static GraCycle Cycle(string scenario, string slot, Func<GraSequence, bool>? keep = null)
+        {
+            var cycle = GraCycleLab.Example("same", slot);
+            var capture = GraLab.Example(scenario).Capture;
+            return cycle with { Capture = capture with
+            {
+                CapturedUtc = cycle.Capture.CapturedUtc,
+                Sequences = keep == null ? capture.Sequences : capture.Sequences.Where(keep).ToArray()
+            } };
+        }
+        static HypothesisEvidence[] Read(GraCycle a, GraCycle b) =>
+            GraCountercheckEvidence.Read(GraCycles.Compare(a, b)).ToArray();
+
+        var working = Cycle("expected", "A");
+        var failed = Cycle("expected", "B");
+        foreach (var module in new[] { "01", "16" })
+        {
+            bool Only(GraSequence s) => s.Module == module;
+            var partial = Read(Cycle("expected", "A", Only), Cycle("expected", "B", Only));
+            check(partial.Count(e => e.Id == "transfer" && e.Relation == "unknown") == 5 &&
+                partial.All(e => e.Relation != "supports"), "A single ECU cannot localize a transfer fault in " + module);
+        }
+        check(Read(working, Cycle("column", "B")).Any(e => e is { Id: "origin", State: "set", Relation: "context" }) &&
+            Read(Cycle("column", "A"), failed).Any(e => e is { Id: "origin", State: "set", Relation: "against" }),
+            "An isolated column discrepancy is context in B and counterevidence in A");
+        check(Read(Cycle("brake", "A"), failed).Any(e => e is { Id: "brake", State: "brake-pedal", Relation: "against" }) &&
+            Read(Cycle("brake-gap", "A"), failed).Any(e => e is { Id: "brake", Relation: "unknown" }),
+            "An abnormal brake signal during working cruise differs from incomplete brake evidence");
+
+        // Keep the synthetic motor SET bit active after the button was released.
+        var phases = failed.Capture.Sequences.Single(s => s.Module == "01" && s.Bindings[0].Step == "set").Phases;
+        phases[2] = phases[2] with { Reply = phases[1].Reply };
+        check(Read(working, failed).Single(e => e.Id == "transfer" && e.State == "set").Relation == "context",
+            "A late release is not a missing motor response");
+
+        var pair = GraCycleLab.Run("set");
+        var damaged = pair with { Rows = pair.Rows.Where(r => r.Step != "brake-light").ToArray() };
+        check(GraCountercheckEvidence.Read(damaged).Single(e => e.Id == "brake").Relation == "unknown",
+            "A missing row overrides the stored brake comparison labels");
     }
 
     private static void CheckSeries(Action<bool, string> check, Action<Action, string> invalid)
@@ -94,17 +156,58 @@ internal static class OfflineStandMatrix
             StandSeries.Review([missing, third with { ReportedCruise = "unknown" }]).NextCheck.Contains("offen"),
             "Suggest the missing driver observation");
 
+        var undated = manualB with { CycleId = "B", IgnitionUtc = null };
+        check(StandSeries.Review([undated, manualA, manualB]).Pair?.B?.CycleId == b.CycleId &&
+            StandSeries.Review([manualA, undated]).Pair?.B is { IgnitionUtc: null },
+            "An undated failure ranks after a timed pair but is still usable on its own");
+        var partial = GraCycleLab.Example("gap", "B");
+        var near = manualB with
+        {
+            CycleId = "Near", IgnitionUtc = "2026-01-02T08:55:00Z",
+            Gra = partial with
+            {
+                Context = partial.Context with { CycleId = "Near" },
+                Capture = partial.Capture with { CapturedUtc = "2026-01-02T09:00:00Z" }
+            }
+        };
+        var gap = StandSeries.Review([a, near]);
+        check(gap.Pair is { A.Supply: not null, B.Supply: null, Signals.Incomplete: 1, Signals.Changed: 0 } &&
+            !gap.Pair.Findings.Any(f => f.Contains("Adapterwege")),
+            "Missing voltage is not a second adapter and a signal timeout is not a change");
+        check(StandSeries.Review([a, near, b]).Pair?.B?.CycleId == b.CycleId,
+            "One missing signal phase outweighs the shorter time between starts");
+        var observation = StandSessions.Review(manualA);
+        var single = result with { Pair = observation };
+        check(single.Selection == "", "A single observation cannot label a second start as failed");
+        // SelectPair always returns two starts. Exercise the formatter's defensive fallback separately
+        // with a real single-start review, without changing production visibility or the selector.
+        var followUp = typeof(StandSeries).GetMethod("FollowUp",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .CreateDelegate<Func<StandSessionReview, string>>();
+        check(followUp(observation) == StandSeries.Review([manualA, manualB]).NextCheck,
+            "Without either capture, a single review cannot imply that B provided signals");
+
         var halted = StandSeries.Review([a, b, third with { Stop = "communication" }, missing with { Stop = "release" }]);
         check(halted.Pair == null && halted.Stops[0] is { Kind: "release", Slot: "D" } &&
             halted.Counts.Sum(c => c.Stopped) == 2 && halted.Counts.Sum(c => c.Working) == 1,
             "A stop elsewhere in the selection takes precedence over a usable pair");
+        var stoppedSheet = System.Net.WebUtility.HtmlDecode(halted.Html());
+        check(halted.Selection == "" && !stoppedSheet.Contains("Gegenprobe") &&
+            halted.Stops.All(stop => stoppedSheet.Contains(stop.Summary)) && stoppedSheet.Contains("unbekannt"),
+            "The sheet keeps both stop instructions and the unknown ignition time without suggesting a pair");
         var profile = Guid.NewGuid().ToString("N");
         var local = StandSessions.Create(profile, "<unsafe>", null, "on", "working", "none", "private note", null, null);
         var localB = local with { CycleId = "two", ReportedCruise = "failed" };
-        string html = StandSeries.Review([localB, local]).Html();
+        var localSeries = StandSeries.Review([localB, local]);
+        check(localSeries.Context.Contains(profile) && localSeries.NextCheck.Contains("Für A und B fehlen"),
+            "Show the local profile and request both missing signal captures");
+        string html = localSeries.Html();
         check(html.Contains("&lt;unsafe&gt;") && !html.Contains(profile) && !html.Contains("private note") &&
             html.Contains("Manuell zugeordnet"), "Encoded stand sheet omits profile ID and private notes");
         invalid(() => StandSeries.Review([a]), "Single file is not a series");
+        var full = Enumerable.Range(1, 32).Select(i => missing with { CycleId = $"Start {i}" }).ToArray();
+        check(StandSeries.Review(full).Counts.Single() is { Unknown: 32, Stopped: 0 },
+            "The maximum series keeps all 32 unknown observations separate from stops");
         invalid(() => StandSeries.Load(new string[33]), "Limit count before reading");
         invalid(() => StandSeries.Review([a, b, local]), "Mixed stand sources");
         invalid(() => StandSeries.Review([local, localB with { VehicleProfileId = Guid.NewGuid().ToString("N") }]),
