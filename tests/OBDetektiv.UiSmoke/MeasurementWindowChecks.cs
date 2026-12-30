@@ -11,6 +11,17 @@ using DesktopEntry = OBDetektiv.Desktop.Program;
 
 internal static partial class OfflineWorkflows
 {
+    private sealed class StartupMemory(bool constrained) : DesktopEntry.IMemoryProbe
+    {
+        internal int Reads { get; private set; }
+
+        public bool IsConstrained()
+        {
+            Reads++;
+            return constrained;
+        }
+    }
+
     // Exercise the same try/finally as the desktop entry point before the headless loop starts.
     internal static void StartupCleanup(Action<bool, string> check)
     {
@@ -34,6 +45,15 @@ internal static partial class OfflineWorkflows
         check(!WindowsStartup.CheckLimits(true, 4096 * mib, true, 1, 2), "startup-ignore-soft-maximum");
         check(WindowsStartup.CheckLimits(false, 0, true, 1, 5), "startup-hard-maximum-with-other-flags");
         check(WindowsStartup.CheckLimits(true, 0, false, 0, 0), "startup-low-memory-without-process-info");
+        foreach (bool constrained in new[] { false, true })
+        {
+            var memory = new StartupMemory(constrained);
+            check(!DesktopEntry.UseSoftwareRendering(false, memory) && memory.Reads == 0,
+                $"startup-portable-skips-windows-memory-query-{constrained}");
+            check(DesktopEntry.UseSoftwareRendering(true, memory) == constrained && memory.Reads == 1,
+                $"startup-windows-queries-memory-once-{constrained}");
+        }
+
         // Configure the real platform builder without starting a second UI lifetime.
         var builder = DesktopEntry.BuildAvaloniaApp();
         check(builder.ApplicationType == typeof(App), "startup-configures-desktop-app");

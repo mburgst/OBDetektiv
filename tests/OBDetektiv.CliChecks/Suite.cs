@@ -30,11 +30,72 @@ internal static class Suite
     public static void Main()
     {
         Contracts();
+        ElmCommandSelection();
         Supervisor();
         Serial();
         Discovery();
         Registry();
         Outcomes();
+    }
+
+    private sealed record Request(string Kind, ElmPort Selected, int? Seconds = null, ElmLivePlan? Plan = null);
+
+    private sealed class RequestRecorder : IElmRequests<Request>
+    {
+        public int Count { get; private set; }
+
+        private Request Record(Request request)
+        {
+            Count++;
+            return request;
+        }
+
+        public Request Probe(ElmPort port) => Record(new("probe", port));
+        public Request Faults(ElmPort port) => Record(new("faults", port));
+        public Request Data(ElmPort port) => Record(new("data", port));
+        public Request Battery(ElmPort port, int seconds) => Record(new("battery", port, seconds));
+        public Request Live(ElmPort port, ElmLivePlan plan) => Record(new("live", port, Plan: plan));
+    }
+
+    private static void ElmCommandSelection()
+    {
+        var recorder = new RequestRecorder();
+        Request Match(string[] args) => ElmCommands.Match(args, recorder,
+            _ => throw new InvalidOperationException("Internal ELM verb reached the public command path"));
+
+        (string[] Fields, Request Expected)[] cases =
+        [
+            (["_elm-worker", Port.Port, Marker, Hash], new("probe", Port)),
+            (["_elm-data-worker", Port.Port, Marker, Hash, Parked, "--confirm-standard-read"], new("data", Port)),
+            (["_elm-faults-worker", Port.Port, Marker, Hash, Parked, "--confirm-0100-03"], new("faults", Port)),
+            (["_elm-battery-worker", Port.Port, Marker, Hash, "30", "--confirm-stationary", "--confirm-start-test"],
+                new("battery", Port, 30)),
+            (["_elm-live-worker", Port.Port, Marker, Hash, "3", "2", ElmLive.DriveConsent, Mode01],
+                new("live", Port, Plan: new ElmLivePlan(3, 2)))
+        ];
+        foreach (var (fields, expected) in cases)
+        {
+            int before = recorder.Count;
+            Check(Match(fields) == expected && recorder.Count == before + 1, expected.Kind + " selects one typed request");
+            Reject<ArgumentException>(() => Match(fields[..^1]), expected.Kind + " rejects truncated request");
+            Reject<ArgumentException>(() => Match([fields[0], Port.Port, "--confirm", .. fields[3..]]),
+                expected.Kind + " rejects public confirmation as internal marker");
+            Check(recorder.Count == before + 1, expected.Kind + " validates before handing off");
+        }
+
+        Check(Match([.. cases[4].Fields, "--extended-values"]) == new Request("live", Port, Plan: new ElmLivePlan(3, 2, true)),
+            "live preserves extended selection");
+        int accepted = recorder.Count;
+        Reject<ArgumentException>(() => Match(["_elm-worker", .. cases[1].Fields[1..]]), "probe rejects data arguments");
+        Reject<ArgumentException>(() => Match(["_elm-data-worker", .. cases[0].Fields[1..]]), "data rejects probe arguments");
+        foreach (string[] fields in new string[][] { [], ["elm-probe"], ["_ELM-worker"], ["_elm-data-worker "], ["_elm-unknown-worker"] })
+        {
+            var fallback = new Request("other", Port);
+            Check(ElmCommands.Match(fields, recorder, args => ReferenceEquals(args, fields) ? fallback :
+                throw new InvalidOperationException("Changed fallback arguments")) == fallback,
+                "unmatched command stays unchanged " + fields.FirstOrDefault());
+        }
+        Check(recorder.Count == accepted, "mismatched and unrelated commands never reach an ELM request");
     }
 
     private static void Contracts()

@@ -31,8 +31,22 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp()
     {
         bool windows = OperatingSystem.IsWindows();
-        return ConfigureApp(windows, windows && WindowsStartup.IsMemoryConstrained());
+        return ConfigureApp(windows, UseSoftwareRendering(windows, new SystemMemory()));
     }
+
+    internal interface IMemoryProbe
+    {
+        bool IsConstrained();
+    }
+
+    private sealed class SystemMemory : IMemoryProbe
+    {
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        public bool IsConstrained() => WindowsStartup.IsMemoryConstrained();
+    }
+
+    internal static bool UseSoftwareRendering(bool windows, IMemoryProbe memory) =>
+        windows && memory.IsConstrained();
 
     internal static AppBuilder ConfigureApp(bool windows, bool useSoftware)
     {
