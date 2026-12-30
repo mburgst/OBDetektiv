@@ -27,7 +27,7 @@ try {
     $dlls = Get-ChildItem -LiteralPath $desktop -File -Filter '*.dll' -Name
     tar.exe -cf "$lab/desktop.tar" -C $desktop $exe OBDetektiv.Desktop.deps.json OBDetektiv.Desktop.runtimeconfig.json @dlls `
         -C $dotnet "host/fxr/$version" "shared/Microsoft.NETCore.App/$version" `
-        -C $PSScriptRoot measure-startup.ps1 StartupLoad.cs StartupPaging.cs
+        -C $PSScriptRoot measure-startup.ps1 StartupLoad.cs StartupPaging.cs StartupNavigation.cs
     if ($LASTEXITCODE) { throw 'Could not stage desktop and runtime.' }
 
     $guest = @'

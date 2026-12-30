@@ -23,7 +23,18 @@ To test the five-second target under CPU load, run `.\tools\measure-startup.ps1 
 
 For a trusted unpacked Windows preview, pass its directory with `-PreviewFolder`. The package workflow measures three direct launches after the launcher and simulation checks. It reports timings without enforcing a time limit of five seconds on shared runners. Compare the same type of build under similar system load. Check individual runs as well as the median and maximum.
 
-[The timing script](../tools/measure-startup.ps1) launches a new process with a separate empty profile for each sample. The three elapsed times share a single start point just before calling `Start-Process`. `LaunchMs` measures when that call returns, `WindowMs` when the native window responds and `NavigationMs` when Windows UI Automation finds the eight default tabs and confirms that the first is enabled. The launch call can overlap application initialization. The five-second test uses the full `NavigationMs` value. It verifies that the startup priority has been released, then requires a normal exit and empty standard error. Results include process creation, window initialization and the automation query. Disk and OS caches are retained between runs. Run on an idle machine for comparisons. The timings do not cover a populated database, recovered visits or the first use of a deferred page. Startup is a local performance measurement and has no timing gate in shared CI.
+[The timing script](../tools/measure-startup.ps1) launches a new process with a separate empty profile for each sample. All four timestamps start just before `Start-Process`.
+
+| Timestamp | Event |
+| --- | --- |
+| `LaunchMs` | The launch call returns. Application initialization may already be underway. |
+| `WindowMs` | The process has a nonzero main window handle and responds to Windows. |
+| `AutomationWindowMs` | Windows UI Automation has resolved the window and verified its process ID on the successful poll. |
+| `NavigationMs` | The main tab strip exposes exactly eight tab items and the first explicitly reports that it is enabled. |
+
+The [observer](../tools/StartupNavigation.cs) initializes the UI Automation client **after launch**, while the desktop starts. It requests a fresh [cached snapshot](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/caching-in-ui-automation-clients) of the immediate children of the `Pages` tab strip. Tabs elsewhere in the window cannot fill gaps in the navigation. A disappearing element or a [UI Automation timeout](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-error-codes) allows another poll within the original 45-second budget. The clock keeps running. A different process ID fails immediately.
+
+The five-second test uses the full `NavigationMs` value. `WindowToNavigationMs` includes the window lookup and all polls. Subtract `AutomationWindowMs` from `NavigationMs` to isolate the final tab check. The script verifies that the startup priority has been released, then requires a normal exit and empty standard error. Disk and OS caches are retained between runs. Run on an idle host for comparisons. The timings exclude a populated database, recovered visits and the first use of a deferred page. Shared CI checks detection without a timing gate.
 
 ### Startup with limited RAM
 

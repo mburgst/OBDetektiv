@@ -2085,3 +2085,42 @@ Im [Windows-Lauf zu `c26b0cb`](https://github.com/mburgst/OBDetektiv/actions/run
 **Messgrenzen** · Für neun XAML-Stellen wurde in der eigenen Release-DLL die Prüfung auf `StyledElement` bestätigt. Die Anwendung und die acht Ansichten haben jeweils einen festen Typ. Im generierten Regex-Code sind acht Positions- und Längengrenzen durch vorausgehende Prüfungen garantiert. Nur der optionale Nachkommateil der Spannungsantwort legt ein Wertepaar auf dem Stapel ab. Er braucht keine Vergrößerung. Die zwei verbliebenen JSON-Zweige betreffen eine zweite Konverterprüfung, die der einzige Aufrufer deaktiviert. Alle Messfilter bleiben unverändert.
 
 **Lokale Prüfungen** · SDK 10.0.116, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:3` ohne Warnungen und Fehler. Die Release-Programme bestanden 8.662 C#-Prüfungen, 236 CLI-Vertragsprüfungen und 2.843 UI-Prüfungen. Coverlet erfasste bei den CLI-Vertragstests alle acht gezählten Zweige in `ElmCommands.Match`. Die zehn Python-Prüfungen, CLI-`status`, 21 Fälle von `elm-live-lab suite` und die Ablehnung einer ungebundenen Abfrage sowie eines unbekannten Befehls bestanden. Die Windows-CI prüft die vollständige Offline-Suite und die gemeinsame Messung über `tools/check-coverage.ps1 -IncludeCli`. Kein direkter Geräte-Worker, kein Zugriff auf Treiber, Adapter oder Fahrzeug und keine Preview-Veröffentlichung.
+
+## 30.12.2026 · Navigationserkennung mit Windows UI Automation
+
+**Umfang** · Die [Startmessung](DEVELOPMENT-CHECKS.md#windows-x64-startup) initialisiert den UI-Automation-Client während des gemessenen Starts. Nach der Prüfung von Fenster und Prozess-ID liest sie die direkte Reiterleiste `Pages` mit einem frischen Satz zwischengespeicherter Eigenschaften. Fremde Reiter und fehlende Aktivierungswerte können die Prüfung nicht erfüllen. Ein vorübergehender Timeout beim Fensterzugriff startet die Uhr nicht neu. Der Programmcode von OBDetektiv bleibt unverändert. Die Zeitmarken beschreiben externe Beobachtungen.
+
+**Lokaler Vergleich zu `910e13a`** · Vorbereiteter Windows-x64-Desktop, Windows PowerShell 5.1, leere Profile, `-Runs 1 -WorkingSetMiB 96 -MeasurePaging -Verbose`. Acht getrennte Aufrufe in der Reihenfolge alt, neu, neu, alt, neu, alt, alt, neu. Vom reagierenden Fenster bis zur bestätigten Navigation vergingen mit dem bisherigen Skript 599, 588, 510 und 667 ms, mit dem neuen 566, 347, 418 und 358 ms. Der Median sank von 593,5 auf 388 ms. Die beiden Mediane ab Startaufruf lagen bei 2.458,5 und 2.068 ms. Der Host teilte sich den Dateicache und die Auslastung schwankte. Die Stichprobe belegt keine feste Zeitersparnis im Gast.
+
+**Kaltstarts zu `910e13a`** · Je Aufruf von `tools/measure-sandbox-startup.ps1 -Runs 1 -Verbose` ein neuer Gast mit 2.048 MiB, 16 logischen Prozessoren, .NET 10.0.16 und einem Lastthread je Prozessor. Die Zeiten in Millisekunden beginnen vor dem Startaufruf. Die Spalte UIA zeigt die letzte erfolgreiche Zuordnung des Fensters zum Prozess. Die ersten beiden Läufe verwendeten die gleiche Abfrage vor der Auslagerung der Reiterzählung in eine eigene Methode. Vor der zweiten Serie ab Lauf 6 war die Warteschlange auf dem Host kurzzeitig fast leer. Der Host war während der Versuche auch durch andere Aufgaben belastet.
+
+| Lauf | Frei | CPU im Gast | Startaufruf | Fenster | UIA | Navigation | Ab Fenster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 524 MiB | 99,860 % | 1.204 | 28.824 | 30.763 | 31.784 | 2.960 |
+| 2 | 514 MiB | 99,728 % | 293 | 6.950 | 7.331 | 8.209 | 1.259 |
+| 3 | 539 MiB | 99,959 % | 1.095 | 20.586 | 22.843 | 23.532 | 2.946 |
+| 4 | 558 MiB | 99,835 % | 321 | 6.202 | 6.431 | 7.042 | 840 |
+| 5 | 527 MiB | 99,856 % | 430 | 13.466 | 17.190 | 17.639 | 4.173 |
+| 6 | 533 MiB | 100 % | 460 | 11.992 | 15.069 | 16.230 | 4.238 |
+| 7 | 555 MiB | 99,477 % | 669 | 16.216 | 16.599 | 17.689 | 1.473 |
+| 8 | 521 MiB | 99,451 % | 1.491 | 12.365 | 13.010 | 14.202 | 1.837 |
+
+**Abnahme offen** · Sechs von acht Kaltstarts erreichten mindestens 99,5 % CPU-Last. In diesen sechs Läufen reagierte das Fenster nach 6.202 bis 28.824 ms. Die Navigation wurde nach 7.042 bis 31.784 ms erkannt. Alle Prozesse schlossen regulär. Die beiden übrigen Läufe verfehlten auch die geforderte Last. Der gemessene Zeitbedarf bis zum Fenster allein überschritt in jedem Lauf das gesamte Budget.
+
+**Einordnung** · Zwei instrumentierte Referenzstarts der bisherigen Erkennung scheiterten bei `FromHandle` nach 29.840 und 34.828 ms. Die Fenster reagierten erst nach 20.016 und 24.128 ms. Auch eine frühe Variante mit gemeinsamem Auslesen, noch ohne Behandlung des UIA-Timeouts, brach nach 18.480 ms ab. Diese Versuche haben keine vollständigen CPU- oder Navigationsmesswerte. Für einen belastbaren Vergleich den Test auf einem dedizierten Host wiederholen und die Zeit bis zum reagierenden Fenster mit den Lesezugriffen im Gast und der Last auf dem Host abgleichen.
+
+**Prüfungen zu `910e13a`** · SDK 10.0.116, `dotnet restore OBDetektiv.slnx -m:2` und `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` bestand alle 235 Schritte mit 8.662 C#-Prüfungen, 207 CLI-Vertragsprüfungen, 2.839 UI-Prüfungen und 13 Neustartphasen. Die Erkennung lief mit Windows PowerShell 5.1 und PowerShell 7. Ein zusätzlicher lokaler UIA-Test wählte Berichte, Fahrzeughistorie und Übersicht aus, wies die falsche Prozess-ID und die 19 Reiter der Expertenansicht ab und erkannte nach dem Zurückschalten erneut acht. Ein separates Testfenster prüfte 0, 7, 8 und 9 Reiter, einen deaktivierten ersten Reiter und eine fremde Leiste. Nur die vorgesehene Leiste mit acht Reitern und aktivem ersten Reiter bestand. Kein Zugriff auf Adapter oder Fahrzeug.
+
+**Nachprüfung mit PR #20 (`cfeecb0`)** · Nach dem geänderten Zugriff auf die Speicherabfrage erneut gebaut und mit `start.ps1 -Prepare` bereitgestellt. Mit 96 MiB Arbeitssatzgrenze unter PowerShell 7 wurde die Navigation lokal nach 3.389 ms erkannt. Die Auswahl der Reiter „Berichte“, „Fahrzeughistorie“ und „Übersicht“ war nach 3.887, 4.424 und 4.526 ms ab Start bestätigt. Die Gegenproben mit falscher Prozess-ID und beim Umschalten zwischen 19 und acht Reitern bestanden erneut.
+
+| Neuer Gast | Frei | CPU im Gast | Startaufruf | Fenster | UIA | Navigation | Ab Fenster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 511 MiB | 99,864 % | 247 | 7.667 | 8.816 | 9.301 | 1.634 |
+| 2 | 522 MiB | 100 % | 494 | 9.493 | 10.375 | 10.797 | 1.304 |
+| 3 | 529 MiB | 99,907 % | 658 | 12.382 | 13.194 | 13.601 | 1.219 |
+
+Die ersten drei Gäste verfehlten die Zeitgrenze bei ausreichender CPU-Last und regulärem Prozessende. Während dieser Messungen lief auf dem Host auch die Offline-Prüfung. Zwei weitere Gäste starteten nach Ende der Offline-Prüfung. Im vierten Gast reagierte das Fenster nach 23.448 ms und die Navigation wurde nach 31.316 ms erkannt. Mit 99,324 % blieb die CPU-Last unter der geforderten Grenze. Im fünften Gast dauerte bereits der Startaufruf 6.977 ms. Die Prüfung meldete nach 55.320 ms kein reagierendes Fenster. Die Wartefrist von 45 Sekunden wird zwischen den Betriebssystemaufrufen geprüft. Für diesen Abbruch liegen keine vollständigen Last- und Navigationswerte vor.
+
+**Lokaler Lastvergleich mit PR #20** · Windows PowerShell 5.1, `-Runs 1 -UnderLoad -WorkingSetMiB 96 -MeasurePaging -Verbose`, Reihenfolge neu, alt, alt, neu, alt, neu. Alle sechs Messungen erreichten mindestens 99,975 % CPU-Last. Zwischen Fenster und Navigation vergingen mit dem bisherigen Skript 1.607, 1.660 und 1.874 ms, mit dem neuen 708, 662 und 557 ms. Der Median dieses Abschnitts sank um 998 ms (60 %). Die Fenster reagierten in den drei neuen Läufen später. Die Gesamtdauer bis zur erkannten Navigation betrug im Median 3.849 ms mit dem bisherigen und 3.545 ms mit dem neuen Skript. Diese kleinen Stichproben auf dem Host teilen sich den Dateicache.
+
+**Offline-Prüfung mit PR #20** · Restore, Release-Build mit Warnungen als Fehler und alle 235 Schritte von `validate-offline.ps1 -NoBuild` erneut bestanden. Darin enthalten sind 8.662 C#-Prüfungen, 236 CLI-Vertragsprüfungen, 2.843 UI-Prüfungen und 13 Neustartphasen. Die Quellen- und Dokumentenprüfungen bestanden ebenfalls.
