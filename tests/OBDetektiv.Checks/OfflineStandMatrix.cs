@@ -82,6 +82,50 @@ internal static class OfflineStandMatrix
         check(answered.Guide?.Next?.Id == "brake" && answered.Undo().Guide?.Next?.Id == "inhibit" &&
             answered.Guide.Causes.All(c => c.Status == "open"), "Unassigned answers stay manual");
         CheckCounterchecks(check);
+        CheckUndoTree(check, "manual", manual, 625);
+        foreach (var (id, _) in GraCycleLab.Cases)
+            CheckUndoTree(check, id, Example(id), id is "set" or "brake" ? 1751 : 1251);
+    }
+
+    // Four questions have five possible outcomes each (no, unknown, or yes with three follow-ups).
+    // An existing supporting observation also requires a follow-up on "no", giving seven outcomes.
+    // With signals, the first answer either pauses the guide or opens one of two full subtrees.
+    private static void CheckUndoTree(Action<bool, string> check, string scenario, StandSeries start, int expected)
+    {
+        int Visit(StandSeries current)
+        {
+            var before = current.Guide!;
+            if (before.Next is not { } step) return 1;
+            var journal = before.Answers.ToArray();
+            if (journal.Length >= 9 || journal.Any(a => a.Step.Id == step.Id))
+                throw new InvalidOperationException($"Repeated guide question in {scenario}: {step.Id}");
+
+            int leaves = 0;
+            foreach (var value in new[] { "yes", "no", "unknown" })
+            {
+                var next = current.Answer(step.Id, value);
+                var after = next.Guide!;
+                var restored = next.Undo();
+                if (!after.Answers.SequenceEqual(journal.Append(new GraAnswer(step, value))) ||
+                    !before.Answers.SequenceEqual(journal) || !ReferenceEquals(next.Pair, start.Pair) ||
+                    !ReferenceEquals(restored.Pair, start.Pair) || restored.Guide is not { } prior ||
+                    !prior.Answers.SequenceEqual(journal) || prior.Next != step || prior.Advice != before.Advice ||
+                    prior.Causes.Length != before.Causes.Length ||
+                    !prior.Causes.Zip(before.Causes).All(pair =>
+                        pair.First.Evidence.SequenceEqual(pair.Second.Evidence) &&
+                        pair.First with { Evidence = pair.Second.Evidence } == pair.Second))
+                {
+                    var path = string.Join(", ", journal.Select(a => a.Step.Id + "=" + a.Value));
+                    throw new InvalidOperationException($"Guide undo mismatch in {scenario} after [{path}] {step.Id}={value}");
+                }
+                leaves += Visit(next);
+            }
+            return leaves;
+        }
+
+        int completed = Visit(start);
+        check(start.Guide is { Answers.Length: 0 } && ReferenceEquals(start.Undo(), start) && completed == expected,
+            $"Guide {scenario} restores question, ranking and evidence across {completed} answer paths (expected {expected})");
     }
 
     private static void CheckCounterchecks(Action<bool, string> check)
@@ -125,6 +169,43 @@ internal static class OfflineStandMatrix
         var damaged = pair with { Rows = pair.Rows.Where(r => r.Step != "brake-light").ToArray() };
         check(GraCountercheckEvidence.Read(damaged).Single(e => e.Id == "brake").Relation == "unknown",
             "A missing row overrides the stored brake comparison labels");
+        CheckMissingCommands(check);
+    }
+
+    private static void CheckMissingCommands(Action<bool, string> check)
+    {
+        // Test a lost track in an original capture and a missing side in an already labelled comparison.
+        foreach (var scenario in new[] { "same", "set" })
+        foreach (var module in new[] { "01", "16" })
+        foreach (var slot in new[] { "A", "B" })
+        {
+            var a = GraCycleLab.Example(scenario, "A");
+            var b = GraCycleLab.Example(scenario, "B");
+            GraCycle WithoutSet(GraCycle cycle) => cycle with
+            {
+                Capture = cycle.Capture with
+                {
+                    Sequences = cycle.Capture.Sequences.Where(s =>
+                        s.Module != module || s.Bindings[0].Step != "set").ToArray()
+                }
+            };
+            var incomplete = slot == "A" ? GraCycles.Compare(WithoutSet(a), b) : GraCycles.Compare(a, WithoutSet(b));
+            var original = GraCycles.Compare(a, b);
+            bool Target(GraComparisonRow row) => row.Module == module && row.Step == "set";
+            var stale = original with
+            {
+                Rows = original.Rows.Select(row => !Target(row) ? row :
+                    slot == "A" ? row with { A = null } : row with { B = null }).ToArray()
+            };
+            foreach (var report in new[] { incomplete, stale })
+            {
+                var track = report.Rows.Single(Target);
+                var evidence = GraCountercheckEvidence.Read(report).Where(e => e.Id == "transfer").ToArray();
+                check(track.ComparisonState == "incomplete" && evidence is [{ State: "set", Relation: "unknown" }] &&
+                    GraGuide.Build(report, []).Causes.Single(c => c.Id == "transfer").Status == "open",
+                    $"Missing SET in {slot}/{module} stays unknown for {scenario} with row label {track.State}");
+            }
+        }
     }
 
     private static void CheckSeries(Action<bool, string> check, Action<Action, string> invalid)

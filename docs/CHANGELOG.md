@@ -6,7 +6,7 @@
 
 - **Tempomat** · [Starts mit und ohne Ausfall vergleichen](Q5-STANDPROTOKOLL.md). OBDetektiv wertet 2 bis 32 Standprotokolle aus, schlägt ein Paar mit gleicher Hebelstellung vor und zeigt, welche Beobachtung noch fehlt. Der Vergleich lässt sich als privates HTML-Blatt sichern. Für eine erste Gegenprobe reichen Fahrerangaben.
 
-- **Offline-Tests zum Startvergleich** · Geprüft werden jetzt auch die Auswahl bei unvollständigen Signalen und unbekannten Zündzeiten, die Trennung von Fahrzeugprofilen, mehrere Stopps und der Schutz vorhandener HTML-Dateien. Im Desktop decken die Tests verspätete Dialogergebnisse und den Wechsel zum Standprotokoll ab. Die geführte Prüfung unterscheidet beim Test ein verspätetes Loslassen der SET-Taste von einem fehlenden Signalwechsel und berücksichtigt widersprüchliche Gegenproben.
+- **Offline-Tests zum Startvergleich** · Geprüft werden jetzt auch die Auswahl bei unvollständigen Signalen und unbekannten Zündzeiten, die Trennung von Fahrzeugprofilen, mehrere Stopps und der Schutz vorhandener HTML-Dateien. Im Desktop decken die Tests verspätete Dialogergebnisse und den Wechsel zum Standprotokoll ab. Die geführte Prüfung unterscheidet beim Test ein verspätetes Loslassen der SET-Taste von einem fehlenden Signalwechsel und berücksichtigt widersprüchliche Gegenproben. Die Tests prüfen außerdem die Rücknahme jeder zulässigen Antwortfolge in sieben Szenarien und den Umgang mit fehlenden SET-Spuren.
 
 - **Windows-Startmessung** · Die externe Prüfung liest die acht Reiter der Hauptnavigation und ihren Aktivierungszustand gemeinsam aus. Eine zusätzliche Zeitmarke zeigt, wann Windows UI Automation das Fenster dem gestarteten Prozess zugeordnet hat.
 
