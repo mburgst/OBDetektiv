@@ -4,6 +4,8 @@
 
 - **Tempomatprüfung fortsetzen** · [Prüfverläufe](Q5-STANDPROTOKOLL.md) werden ab der ersten Antwort im gewählten Fahrzeugprofil gespeichert. Nach dem Neustart öffnet die Profilwahl die zuletzt bearbeitete Gegenprobe. Andere Vergleiche bleiben einzeln abrufbar. Die erste Speicherung aktualisiert die lokale Datenbank auf Schema 8. Für eine Rückkehr zu älteren Versionen vorher eine Sicherung erstellen.
 
+- **Offline-Tests zum Prüfverlauf** · Neue Prüfungen decken beschädigte Verlaufsdaten, Größenlimits und das nachträgliche Zuordnen zum passenden Fahrzeug ab. Nach einem Neustart öffnet der Test einen älteren Vergleich über die gespeicherte Liste. Ein verspäteter Ladefehler darf die aktuelle Auswahl nicht verwerfen.
+
 - **Geführte Tempomatprüfung** · Aus einer [Gegenprobe am Q5](Q5-STANDPROTOKOLL.md) ordnet OBDetektiv mögliche Ursachen nach Hinweisen und Gegenbelegen. Antworten ändern die nächste Frage. Bei Widersprüchen wird nach einem weiteren Paar gefragt. Die Antworten lassen sich zurücknehmen und mit der aktuellen Einordnung als privates HTML-Blatt sichern.
 
 - **Tempomat** · [Starts mit und ohne Ausfall vergleichen](Q5-STANDPROTOKOLL.md). OBDetektiv wertet 2 bis 32 Standprotokolle aus, schlägt ein Paar mit gleicher Hebelstellung vor und zeigt, welche Beobachtung noch fehlt. Der Vergleich lässt sich als privates HTML-Blatt sichern. Für eine erste Gegenprobe reichen Fahrerangaben.
