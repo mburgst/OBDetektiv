@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using OBDetektiv.Core;
@@ -14,14 +15,30 @@ public partial class MainWindow:Window
         Height = vm.Preferences.Height;
         DataContext = vm;
         Opened += (_, _) => vm.StartVisitRecovery();
-        // Keep navigation and the four main actions ahead of the longer overview.
-        Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            OverviewDetails.IsVisible = true;
-            BrandMark.IsVisible = true;
-        }, DispatcherPriority.Background);
+        Loaded += OnFirstLayout;
         Closing += OnWindowClosing;
         Closed += (_, _) => vm.EndVisitRecovery();
+    }
+
+    private void OnFirstLayout(object? sender, RoutedEventArgs e)
+    {
+        Loaded -= OnFirstLayout;
+        // Give input a chance between image decoding and the diagnostic overview.
+        Dispatcher.UIThread.Post(LoadBranding, DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(ShowOverviewDetails, DispatcherPriority.ApplicationIdle);
+    }
+
+    private void LoadBranding()
+    {
+        if (!IsLoaded) return;
+        using var icon = AssetLoader.Open(new Uri("avares://OBDetektiv.Desktop/Assets/OBDetektiv.ico"));
+        Icon = new WindowIcon(icon);
+        BrandMark.IsVisible = true;
+    }
+
+    private void ShowOverviewDetails()
+    {
+        if (IsLoaded) OverviewDetails.IsVisible = true;
     }
 
     private bool _finishingClose;

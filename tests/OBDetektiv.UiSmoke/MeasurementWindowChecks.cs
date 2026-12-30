@@ -183,7 +183,14 @@ internal static partial class OfflineWorkflows
             window.Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
             {
                 var visible = tabs.Items.OfType<TabItem>().Where(tab => tab.IsEffectivelyVisible).ToArray();
-                check(brand.Child is null, "startup-navigation-before-logo");
+                check(brand.Child is null && window.Icon is null, "startup-navigation-before-logo");
+                var actions = ((ScrollViewer)tabs.SelectedContent!).GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && b.Bounds is { Width: > 0, Height: > 0 })
+                    .ToArray();
+                check(actions.Any(b => b.Content is "1  Adapter prüfen") &&
+                    new[] { "3", "6", "5" }.All(page => actions.Any(b =>
+                        b.Command == vm.NavigateCommand && Equals(b.CommandParameter, page))),
+                    "startup-actions-ready-before-overview-details");
                 check(visible.Length == 8 && visible.All(tab => tab.GetVisualDescendants().OfType<TextBlock>()
                     .Any(text => text.IsEffectivelyVisible && text.Text == tab.Header?.ToString())),
                     "startup-displays-every-navigation-label");
@@ -198,7 +205,7 @@ internal static partial class OfflineWorkflows
                 "startup-can-navigate-before-overview-details");
             check(tabs.SelectedItem is TabItem { BorderBrush: Avalonia.Media.ISolidColorBrush { Color.A: > 0 } },
                 "startup-selected-header-has-visible-marker");
-            check(brand.Child is Image { Source: not null, IsEffectivelyVisible: true },
+            check(window.Icon != null && brand.Child is Image { Source: not null, IsEffectivelyVisible: true },
                 "startup-logo-loaded-after-navigation");
             check(details.Child is null, "startup-leaving-overview-skips-detached-content");
             tabs.SelectedIndex = 0;
@@ -208,6 +215,15 @@ internal static partial class OfflineWorkflows
                 "startup-return-to-overview-builds-service-action");
         }
         finally { window.Close(); }
+
+        var closed = new MainWindow();
+        closed.Loaded += (_, _) => Dispatcher.UIThread.Post(closed.Close, DispatcherPriority.Input);
+        closed.Show();
+        Dispatcher.UIThread.RunJobs();
+        check(!closed.IsLoaded && closed.Icon is null &&
+            closed.FindControl<DeferredPage>("BrandMark")!.Child is null &&
+            !closed.FindControl<DeferredPage>("OverviewDetails")!.IsVisible,
+            "startup-early-close-skips-deferred-work");
     }
 
     internal static void MeasurementPicker(ManeuverRecurrence report, int number, string path,

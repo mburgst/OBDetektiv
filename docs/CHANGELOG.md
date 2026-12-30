@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Diagnoseübersicht** · Die vier Hauptaktionen stehen jetzt mit Erklärung und Status untereinander. Das Hauptfenster benötigt weniger Elemente für die erste Anzeige. Fenstersymbol, Logo und weitere Termindetails folgen nach der Navigation.
+
 - **Offline-Abdeckung** · Neue Prüfungen simulieren die Port- und Treibererkennung auf unterstützten und nicht unterstützten Systemen. Sie unterscheiden fehlerhafte Zugriffe von leeren Listen. Weitere Tests prüfen die JSON-Verträge der Anzeigeeinstellungen, die Zeitabfrage beim Desktopstart, ELM-Antworten und die Maskierung synthetischer Fahrzeugkennungen.
 
 - **Start von .NET und Avalonia** · Der vorbereitete Windows-x64-Desktop verschiebt die zweite Optimierungsstufe von .NET und richtet Win32, Skia und HarfBuzz direkt ein. Die Startpriorität nutzt die Prozesserstellungszeit in UTC. Die JSON-Metadaten für gespeicherte Oberflächeneinstellungen entstehen schon beim Build. Der Starttest erkennt ein ungültiges Fensterhandle nach Ablauf der Wartezeit.
