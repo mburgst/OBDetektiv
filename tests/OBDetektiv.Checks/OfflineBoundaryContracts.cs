@@ -103,6 +103,9 @@ internal static class OfflineBoundaryContracts
             (pressure with { Before = low with { Mean = -double.MaxValue }, After = high with { Mean = double.MaxValue } }).Difference == null,
             "Incomplete and overflowing maneuver comparisons have no numeric difference");
 
+        CheckReplyLimits(check);
+        CheckVinAlphabet(check);
+
         // Test the generated matchers through the same framing as a recorded reply.
         static List<byte> Reply(string text) => [.. System.Text.Encoding.ASCII.GetBytes(text + ">")];
         foreach (string version in new[] { "ELM327 v0.0", "ELM327 v0.00a", "ELM327 V10.99Z", "ELM327 v2.12a" })
@@ -146,5 +149,61 @@ internal static class OfflineBoundaryContracts
         check(HistoryStore.ControlTarget("fixture", report) == null &&
             HistoryStore.ControlTarget("fixture", report with { Findings = [finding] }) == null,
             "No control measurements can be assigned without a measurement target");
+    }
+
+    private static void CheckReplyLimits(Action<bool, string> check)
+    {
+        static List<byte> Frame(string body) => [.. System.Text.Encoding.ASCII.GetBytes(body + ">")];
+
+        // Exercise both field widths around the anchored version separator.
+        foreach (string major in new[] { "", "0", "09", "100" })
+        foreach (string minor in new[] { "", "1", "99", "123" })
+        {
+            string identity = $"ELM327 V{major}.{minor}z";
+            bool valid = major.Length is 1 or 2 && minor.Length is 1 or 2;
+            check(Elm327.ReadIdentity(Frame("ati\r\n" + identity)) == (valid ? identity : null),
+                $"ELM version widths {major.Length}/{minor.Length} with echo and suffix");
+        }
+
+        // Include the prompt in the byte budget. Padding cannot rescue an oversized frame.
+        const string id = "ELM327 v1.0";
+        string padded = id.PadRight(Elm327.MaxBytes - 2);
+        check(Elm327.ReadIdentity(Frame(padded)) == id && Elm327.ReadIdentity(Frame(padded + " ")) is null,
+            "Identity framing is bounded before trimming");
+        string volts = "ATRV\r12.345".PadRight(Elm327.MaxBytes - 3);
+        check(Elm327.ReadVoltage(Frame(volts + "v")) == ("within-development-limits", 12.345m) &&
+            Elm327.ReadVoltage(Frame(volts + " v")) == ("voltage-invalid", null),
+            "Voltage framing counts the echo, spaces, unit and final prompt");
+        check(Elm327.ReadVoltage(Frame("40.000V")) == ("voltage-out-of-range", 40m) &&
+            Elm327.ReadVoltage(Frame("40.001V")) == ("voltage-invalid", null),
+            "A stop reading at the input ceiling remains distinct from an invalid value");
+        foreach (string malformed in new[] { "12.V", "12..3V", "12.3456V", "12.345 Vx", "12 V\r?" })
+            check(Elm327.ReadVoltage(Frame(malformed)) == ("voltage-invalid", null),
+                "A malformed suffix cannot fall back to a shorter voltage");
+    }
+
+    private static void CheckVinAlphabet(Action<bool, string> check)
+    {
+        // Keep both a letter and a digit even when the first or last character changes.
+        string sample = new string('A', 8) + new string('7', 9);
+        const string allowed = "0123456789ABCDEFGHJKLMNPRSTUVWXYZ";
+        for (int position = 0; position < sample.Length; position++)
+        {
+            int? mismatch = null;
+            for (char c = ' '; c <= '~'; c++)
+            {
+                string token = sample[..position] + c + sample[(position + 1)..];
+                bool valid = allowed.Contains(char.ToUpperInvariant(c));
+                string input = $"[{token}]";
+                string masked = VinMask.Apply(input);
+                if (VinMask.Contains(input) != valid || masked != (valid ? $"[{VinMask.Placeholder}]" : input))
+                {
+                    mismatch = c;
+                    break;
+                }
+            }
+            check(mismatch is null, $"VIN alphabet at position {position + 1}" +
+                (mismatch is null ? "" : $" failed for ASCII {mismatch}"));
+        }
     }
 }

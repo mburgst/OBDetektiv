@@ -44,7 +44,12 @@ internal static class PreferenceJsonChecks
         options.Converters.Add(JsonMetadataServices.BooleanConverter);
         options.Converters.Add(JsonMetadataServices.Int32Converter);
         options.Converters.Add(JsonMetadataServices.StringConverter);
-        options.Converters.Add(new PreferenceFactory(new SyntheticPreferences()));
+        var declined = new PreferenceFactory(null, acceptsPreferences: false);
+        var selected = new PreferenceFactory(new SyntheticPreferences());
+        var shadowed = new PreferenceFactory(null);
+        options.Converters.Add(declined);
+        options.Converters.Add(selected);
+        options.Converters.Add(shadowed);
         var custom = new UiPreferencesJson(options);
         check(JsonSerializer.Serialize(true, custom.Boolean) == "true" &&
             JsonSerializer.Serialize(900, custom.Int32) == "900" &&
@@ -53,6 +58,10 @@ internal static class PreferenceJsonChecks
         check(JsonSerializer.Serialize(value, custom.UiPreferences) == "\"isolated\"" &&
             JsonSerializer.Deserialize("\"isolated\"", custom.UiPreferences) == UiPreferences.Default,
             "An isolated preferences factory handles both reads and writes");
+        check(declined.Creations == 0 && selected.Creations == 1 && shadowed.Creations == 0,
+            "Only the first matching factory is expanded and its contract is reused");
+        try { UiPreferenceStore.Parse("\"isolated\""u8); check(false, "Accepted a foreign settings format"); }
+        catch (InvalidDataException) { check(true, "A custom converter cannot change the application wire format"); }
         check(UiPreferenceStore.Parse(bytes) == value && UiPreferencesJson.Default.Options.Converters.Count == 0,
             "Alternate converters cannot leak into the normal preference store");
         foreach (var factory in new[] { new PreferenceFactory(null), new PreferenceFactory(new PreferenceFactory(null)) })
@@ -63,10 +72,15 @@ internal static class PreferenceJsonChecks
         }
     }
 
-    private sealed class PreferenceFactory(JsonConverter? result) : JsonConverterFactory
+    private sealed class PreferenceFactory(JsonConverter? result, bool acceptsPreferences = true) : JsonConverterFactory
     {
-        public override bool CanConvert(Type type) => type == typeof(UiPreferences);
-        public override JsonConverter? CreateConverter(Type type, JsonSerializerOptions options) => result;
+        public int Creations { get; private set; }
+        public override bool CanConvert(Type type) => acceptsPreferences && type == typeof(UiPreferences);
+        public override JsonConverter? CreateConverter(Type type, JsonSerializerOptions options)
+        {
+            Creations++;
+            return result;
+        }
     }
 
     private sealed class SyntheticPreferences : JsonConverter<UiPreferences>
