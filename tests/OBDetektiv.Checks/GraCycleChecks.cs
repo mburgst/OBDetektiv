@@ -186,6 +186,14 @@ internal static class GraCycleChecks
             .History is { Skipped: 32, Compared: 0, Limited: true }, "Bound historical work even for invalid entries");
         check(continued is { Source: "offline-unverified", Pair.Signals.Changed: 1, Guide.Next.Id: "repeat-transfer" }
             && continued.Html() == guided.Html(), "Restored SET countercheck keeps phases, uncertainty and conflicting evidence");
+        // Valid in-memory fields can exceed the file limit once non-ASCII text is JSON-escaped.
+        var extra = x.Catalog.Signals[0] with { Label = new string('ü', 200), Provenance = new string('ä', 1000) };
+        var padding = Enumerable.Range(0, 256 - x.Catalog.Signals.Count).Select(i => extra with { Id = $"unused-{i}" });
+        var large = GuidedStart(x with { Catalog = x.Catalog with { Signals = [.. x.Catalog.Signals, .. padding] } }, "working");
+        var largeSeries = StandSeries.Review([large, GuidedStart(y, "failed")]);
+        check(largeSeries.GuideBasis != null && StandSessions.Encode(large).Length > StandSessions.MaxBytes,
+            "An oversized start can still form a comparison in memory");
+        Reject(() => largeSeries.GuideSnapshot(), "oversized individual start inside a guide");
         Reject(()=>Local(a,""),"missing profile");
         Reject(()=>GraCycles.Compare(x,b),"mixed sources");
         Reject(()=>GraCycles.Compare(x,Local(b,Guid.NewGuid().ToString("N"))),"mixed vehicle profiles");

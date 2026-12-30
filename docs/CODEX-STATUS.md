@@ -2183,10 +2183,24 @@ Auf Basis von `2325dcf` speichert die [Tempomatdiagnose](Q5-STANDPROTOKOLL.md) d
 
 **Offen** · Die Tests verwenden künstliche Daten. Die Bestätigung der Signalzuordnung und des Sperrgrunds am Q5 steht weiter aus. Keine Fahrzeugverbindung und keine Veröffentlichung einer Windows-Vorschau.
 
+## 2026-12-31 · Offline-Abdeckung der gespeicherten Tempomatprüfungen
+
+Der Quellstand von `7b0a4ec` stimmt mit dem Merge `2997257` überein. Im [Windows-Ausgangslauf](https://github.com/mburgst/OBDetektiv/actions/runs/52854675346) waren 68 Zweige offen. Gegenüber `2325dcf` kamen 45 hinzu. Bei zwei älteren Zweigen änderte sich nur die Position.
+
+Die Tests prüfen ungültige Revisionen, Datentypen, Größen und Antwortfolgen, die Übernahme eines vorläufigen Vergleichs in das passende Profil und die Wiederaufnahme bei erneutem Import. Nach dem Neustart öffnet der Test einen älteren Vergleich über die Schaltfläche in der Liste. Veraltete Auswahlen und verspätete Fehler dürfen den sichtbaren Vergleich nicht ersetzen.
+
+**Windows** · .NET SDK 10.0.116, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:3` ohne Warnungen und Fehler. `pwsh -NoProfile -File tools/check-coverage.ps1` mit 2.913 UI-Prüfungen und 15 Neustartphasen. Mit dem zusätzlichen SQLite-Grenzfall bestanden im separaten Coverlet-Lauf 8.834 C#-Prüfungen. Der Vergleich mit den 8.833 Prüfungen des ersten Laufs ergab dieselben getroffenen und offenen Zweige. Auch die 236 CLI-Vertragsprüfungen, `status`, `gra-cycle list` und zehn Python-Prüfungen bestanden.
+
+**Ergebnis** · Lokal 23.340 von 23.365 Zweigen in Core, Desktop, History und J2534. Gegenüber dem Ausgangsstand erfasst Coverlet 43 zusätzliche Zweige. Die CLI wird in der Windows-CI separat gemessen. Bei Listenmustern können mehrere Prüfungen zum selben Sprungziel führen. Eine falsche Feldzahl deckt dort auch den Sprung für ein fehlendes Array ab, obwohl `String.Split` immer ein Array liefert.
+
+**Offen** · Zu den 23 bekannten Stellen kommen zwei Schutzprüfungen im Desktop. Die Vormerkung für das Fortsetzen setzt eine gefüllte Liste voraus. Zwischen der Prüfung auf mögliche Rücknahme und dem Zugriff auf das Ergebnis findet kein asynchroner Wechsel statt. Bei Änderungen dieser Abläufe erneut prüfen. Nur synthetische Daten, kein Hardwarezugriff und keine Preview-Veröffentlichung.
+
 ## 2026-12-31 · Frühere Tempomatprüfungen in die Priorisierung einbeziehen
 
 Auf Basis von `2997257` vergleichen Oberfläche und `history cruise-guide PROFILE BASIS` automatisch [frühere Prüfungen desselben Fahrzeugs](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten). Die Rangfolge berücksichtigt übereinstimmende Hinweise nur bei Gleichstand. Ein aktueller Gegenbefund behält Vorrang. Die Signalzuordnung ist weiterhin Voraussetzung für die Nutzung von Signalhinweisen. Der Bericht nennt die beteiligten Startpaare. Das Datenbankschema bleibt bei 8. Ältere Prüfungen bleiben lesbar. Vorschau 11 kann die Kennzeichnung für vorgezogene Antworten nicht auswerten.
 
 **Windows-Nachweis** · .NET SDK 10.0.116, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:2` ohne Warnungen und Fehler. 8.820 C#-Prüfungen bestanden. Die Phasen `--visit-roundtrip cruise` und `cruise-restart` prüften unter anderem das Vorziehen der Bremsfrage, Wiederaufnahme und Rücknahme. Die CLI erkannte in drei Prüfungen zwei frühere Bremshinweise. Auch im Windows-Fenster war nach „Ja“ und einem Neustart die Gegenfrage zu sehen. Für diese Prüfungen wurden ausschließlich künstliche Daten in getrennten Testordnern verwendet.
+
+**Gemeinsamer Stand mit PR #29** · Der erneute Release-Build nach Abschluss des CLI-Laufs war fehlerfrei. 8.850 C#-Prüfungen, 2.913 UI-Prüfungen, beide Neustartphasen der Tempomatprüfung und der CLI-Vergleich bestanden. Die vollständige Offline-Prüfung mit `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` auf dem Funktionsstand gelang im zweiten Lauf. Im ersten Lauf meldete der Test des lokalen Mutex „fixture busy“. Die lokale Windows-Vorschau 12 aus `d1c3ddf` bestand die Paket-, Lizenz-, Integritäts- und Datenschutzprüfungen, die Abfrage beider CLI-Architekturen und den Neustart im Windows-Fenster. PR #29 ergänzt ausschließlich Tests und Dokumentation.
 
 **Offen** · Unabhängige Signalzuordnung und Überprüfung der Priorisierung an realen Startpaaren des Q5. Keine Fahrzeugverbindung und keine Veröffentlichung eines Binärpakets.

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Logging;
 using Avalonia.Threading;
@@ -51,7 +52,7 @@ internal static class VisitRestartSmoke
             switch (stage)
             {
                 case "create": Create(vm, marker); break;
-                case "cruise" or "cruise-restart": Cruise(vm, marker, stage == "cruise-restart"); break;
+                case "cruise" or "cruise-restart": Cruise(window, vm, marker, stage == "cruise-restart"); break;
                 case "settings" or "settings-restart": ProfileSettings(window, vm, marker, stage == "settings-restart"); break;
                 case "versions": Versions(window, vm); break;
                 case "version-restart":
@@ -76,7 +77,7 @@ internal static class VisitRestartSmoke
         }, CancellationToken.None).GetAwaiter().GetResult();
     }
 
-    private static void Cruise(MainViewModel vm, string marker, bool restart)
+    private static void Cruise(MainWindow window, MainViewModel vm, string marker, bool restart)
     {
         var db = new HistoryStore(HistoryStore.DefaultPath);
         var history = vm.StandHistory;
@@ -144,8 +145,17 @@ internal static class VisitRestartSmoke
             "undo after restart immediately persisted");
         vm.HistoryVehicle = owner;
         WaitUntil(() => history.HasGuide, "return to first profile");
-        var open = history.ResumeAsync(older);
-        WaitUntil(() => open.IsCompleted, "older comparison opened");
+        var list = window.GetVisualDescendants().OfType<Expander>()
+            .Single(e => e.Header as string == "Gespeicherte Tempomatprüfungen");
+        list.IsExpanded = true;
+        Button? OlderButton() => list.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => Equals(b.Tag, older));
+        WaitUntil(() =>
+        {
+            window.UpdateLayout();
+            return OlderButton() != null;
+        }, "saved comparison button bound");
+        OlderButton()!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WaitUntil(() => history.HasGuide && history.Selection.Contains("Alt"), "older comparison opened from the saved list");
         Check(history.Selection.Contains("Alt") && history.Result?.Guide?.Next?.Id == "brake", "independent older comparison");
         db.SaveCruiseGuide(id, older.Basis, older.Title, "", older.Revision, null);
         history.Answer("yes");
