@@ -101,6 +101,8 @@ try
     {
         Logger.Sink = sink;
         Check(AppPaths.Root == dataRoot, "data-root-isolated", AppPaths.Root);
+        Check(Application.Current is App app && app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().Any(),
+            "application-xaml-loads-fluent-styles");
         // Self-test: a deliberately broken binding must reach the error sink, otherwise
         // "no binding errors" at the end would prove nothing.
         var probe = new Window { DataContext = new object(), Content = new TextBlock { [!TextBlock.TextProperty] = new Avalonia.Data.Binding("DoesNotExist") } };
@@ -120,6 +122,7 @@ try
         Pump();
         var vm = (MainViewModel)window.DataContext!;
         var tabs = window.GetLogicalDescendants().OfType<TabControl>().First();
+        CheckViewScopes(window, tabs, Check);
         var details = window.FindControl<DeferredPage>("OverviewDetails")!;
         Check(details.Child is { IsEffectivelyVisible: true }, "startup-overview-details-loaded");
         Check(tabs.ItemCount == MainViewModel.PageCount, "tab-count", $"{tabs.ItemCount} != {MainViewModel.PageCount}");
@@ -419,6 +422,31 @@ void WalkTabs(string pass, Window window, TabControl tabs, MainViewModel vm, boo
             if (shots != null) SaveShot(window, Path.Combine(shots, $"{pass}-tab{i:00}.png"));
         }
         catch (Exception ex) { Check(false, $"{pass}-tab{i:00}", ex.GetType().Name + ": " + ex.Message); }
+    }
+}
+
+static void CheckViewScopes(MainWindow window, TabControl tabs, Action<bool, string, string> check)
+{
+    // Loading a second instance must never redirect lookups into the first view.
+    var main = NameScope.GetNameScope(window);
+    check(main is not null && ReferenceEquals(main.Find("Pages"), tabs), "main-window-tab-name", "");
+    var scopes = new HashSet<INameScope>(ReferenceEqualityComparer.Instance);
+    if (main is not null) scopes.Add(main);
+    UserControl[] views =
+    [
+        new GraMonitorView(), new StandSessionView(), new SupplyReplayView(), new VisitCheckGuideView(),
+        new VisitMeasurementCaptureView(), new VisitManeuversView(), new VisitVersionsView(),
+        new VisitManeuversView(), new VisitVersionsView()
+    ];
+    foreach (var view in views)
+    {
+        var scope = NameScope.GetNameScope(view);
+        check(scope is not null && scopes.Add(scope) && scope.Find("Pages") is null,
+            "independent-xaml-scope", view.GetType().Name);
+        if (view is not (VisitManeuversView or VisitVersionsView)) continue;
+        string name = view is VisitManeuversView ? "Metrics" : "ChangeRows";
+        check(scope?.Find(name) is ItemsControl rows && view.GetLogicalDescendants().Contains(rows) &&
+            main?.Find(name) is null, "table-belongs-to-own-view", name);
     }
 }
 
