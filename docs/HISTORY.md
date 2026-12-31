@@ -4,6 +4,10 @@ The `OBDetektiv.History` project uses the public Microsoft.Data.Sqlite API. The 
 
 ## Data model and privacy
 
+On opening a cruise check, OBDetektiv evaluates the earlier results at a single UTC reference time. The CLI preserves `history.patterns[].pairs` and adds `history.evaluatedUtc` and `history.patterns[].results`. Each result includes the pair, both observation times when known, age in elapsed days, recency, reliability and eligibility. Use capture times for signal findings and reported ignition times for manual answers. A missing time leaves the exact age unknown.
+
+The older observation determines the age band. Under 30 days takes priority over 30–89 days, followed by undated pairs. Results at least 90 days old or dated in the future remain visible without affecting priority. Within a band, a signal with a matching answer takes precedence over a signal alone, followed by a manual answer with a matching follow-up and then a manual answer alone. A follow-up never counts as a separate pair. These are planning rules. No probability or hardware permission is inferred.
+
 The desktop and `history cruise-guide PROFILE BASIS` compare earlier saved checks of that vehicle on opening. They validate up to 32 older snapshots (64 MiB total) in descending order of last update. A save time is never used as a measurement time. The comparison is computed locally. Historical findings affect tied priorities only. The HTML report and JSON may include earlier cycle names.
 
 Schema 8 remains unchanged. Earlier journals still replay strictly. An asterisk before a stored step ID records that history broke a tie for that question. Replay checks that the step could have been next within that priority group, including assignment and follow-up prerequisites. It never needs the old ranking or another snapshot to recover the answers. Preview 11 cannot replay these marked answers. Back up the database before using the new workflow if you need to return to that version.

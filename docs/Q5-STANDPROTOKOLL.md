@@ -40,11 +40,24 @@ Die Reihenfolge lautet **Hinweis**, **Widerspruch**, **Offen**, **Gegenbeleg**. 
 
 Wähle unter **Tempomat** dein Fahrzeugprofil. Beim Öffnen einer neuen oder gespeicherten Gegenprobe vergleicht OBDetektiv automatisch die früheren Prüfungen. Bei Signalaufnahmen musst du zuerst die Zuordnung bestätigen. Unter **Mögliche Ursachen und Gegenbelege** und im privaten HTML-Bericht stehen die zugehörigen Startpaare. Die Angaben bleiben ungeprüft.
 
-**Beispiel** · In zwei getrennten Prüfungen hast du jeweils ein abweichendes Bremssignal beim Ausfall dokumentiert. Fehlen im neuen Paar die Signale, fragt OBDetektiv bei sonst gleichem Stand zuerst nach der Bremse. Die Ursache bleibt offen. Ein dokumentierter Gegenbefund im aktuellen Paar setzt sie zurück.
+**Beispiel** · Letzte Woche hast du in zwei getrennten Prüfungen ein abweichendes Bremssignal beim Ausfall dokumentiert. Drei Hinweise auf eine andere Sperre liegen bereits sechs Wochen zurück. Fehlen im neuen Paar die Signale, fragt OBDetektiv bei sonst gleichem Stand zuerst nach der Bremse. Die Ursache bleibt offen. Ein dokumentierter Gegenbefund im aktuellen Paar setzt sie zurück.
 
-- Gibt es schon einen aktuellen Hinweis, reicht ein gleichartiger früherer Befund. Für eine offene Frage braucht es mindestens zwei getrennte frühere Paare mit demselben Hinweis. Bei Gleichstand zählt die größere Anzahl. SET und RES sowie die beiden Bremskanäle werden getrennt ausgewertet. Bei einem früheren Gegenbefund oder Widerspruch entfällt der Vorrang für die betroffene Ursache.
+- Gibt es schon einen aktuellen Hinweis, reicht ein gleichartiger früherer Befund. Für eine offene Frage braucht es mindestens zwei getrennte frühere Paare mit demselben Hinweis. Das schwächere der beiden besten Paare bestimmt dann die Einstufung. SET und RES sowie die beiden Bremskanäle werden getrennt ausgewertet.
 - Verglichen werden die für die Prüfung gewählten A/B-Paare desselben Profils mit gleicher Hebelstellung. Wiederverwendete Starts, gleiche Aufnahmen, unvereinbare Signalzuordnungen und ungültige Prüfungen werden ausgelassen. Eine Antwort zur zusätzlichen Gegenprobe zählt nicht als weiteres Paar. Ohne Zeitangaben hängt die Trennung von deinen Zyklusnamen ab.
-- Maßgeblich ist der letzte Speicherzeitpunkt vor der geöffneten Prüfung. Das ist keine Aussage über den Zeitpunkt der Messung. Bei einem neuen Vergleich werden die zuletzt gespeicherten Prüfungen berücksichtigt. Pro Öffnung werden höchstens 32 frühere Verläufe und 64 MiB Protokolldaten ausgewertet. Eine Begrenzung wird angezeigt.
+- Das Speicherdatum dient nur der Auswahl früherer Verläufe. Pro Öffnung werden höchstens 32 zuvor gespeicherte Prüfungen und 64 MiB Protokolldaten ausgewertet. Eine Begrenzung wird angezeigt.
+
+### Wie Alter und Zuverlässigkeit die Rangfolge beeinflussen
+
+Beim Öffnen zählt bei Signalbefunden die ältere der beiden Aufnahmen, bei manuellen Angaben die frühere der beiden dokumentierten Zündzeiten. Eine nachträgliche Bearbeitung verjüngt den Befund nicht. Die Zeitfenster dienen der Prüfplanung und sind keine Herstellervorgabe.
+
+| Alter des Paars | Einfluss bei Gleichstand |
+|---|---|
+| Unter 30 Tagen | Höchster zeitlicher Vorrang |
+| 30 bis unter 90 Tage | Hinter aktuellen Ergebnissen |
+| Eine oder beide Zeiten fehlen | Geringstes Gewicht. Eine bekannte zu alte oder zukünftige Zeit schließt das Paar trotzdem aus. |
+| Ab 90 Tagen oder Zeit in der Zukunft | Sichtbar ohne Gewicht, auch bei Gegenbefunden |
+
+Innerhalb einer Altersgruppe zählt zuerst der Signalbefund mit passender manueller Antwort, dann der Signalbefund allein, dann die manuelle Angabe mit bestätigender Gegenprobe und zuletzt die einfache manuelle Angabe. Erst bei gleichem Gewicht zählt die Anzahl. Die zusätzliche Antwort erzeugt kein zweites Startpaar. Ein berücksichtigter Gegenbefund oder Widerspruch verhindert den Vorrang für diese Ursache. Der aktuelle Befund behält immer seine eigene Einstufung.
 
 Die gegebenen Antworten bleiben in ihrer ursprünglichen Reihenfolge erhalten. Wenn sich andere Verläufe ändern, kann sich beim Wiederöffnen die nächste offene Frage ändern. Vor dem Wechsel von Vorschau 11 empfiehlt sich eine [Sicherung](HISTORY.md). Diese ältere Version kann Verläufe mit einer durch den Vergleich vorgezogenen Antwort nicht lesen.
 

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Tempomat · Aktualität und Zuverlässigkeit** · [Frühere Ergebnisse](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) werden bei jedem Öffnen neu eingeordnet. Bei Gleichstand zählen zuerst das Alter und dann die Art des Nachweises. Zu alte und zukünftige Angaben bleiben als Hintergrund sichtbar.
+
 - **Tempomat · wiederkehrende Auffälligkeiten** · Bei gleichem Befundrang berücksichtigt die geführte Prüfung [frühere Gegenproben](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) des Fahrzeugs. Oberfläche, HTML-Bericht und CLI zeigen die beteiligten Startpaare. Bestehende Antworten bleiben erhalten.
 
 - **Tempomatprüfung fortsetzen** · [Prüfverläufe](Q5-STANDPROTOKOLL.md) werden ab der ersten Antwort im gewählten Fahrzeugprofil gespeichert. Nach dem Neustart öffnet die Profilwahl die zuletzt bearbeitete Gegenprobe. Andere Vergleiche bleiben einzeln abrufbar. Die erste Speicherung aktualisiert die lokale Datenbank auf Schema 8. Für eine Rückkehr zu älteren Versionen vorher eine Sicherung erstellen.

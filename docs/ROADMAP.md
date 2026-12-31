@@ -2,7 +2,7 @@
 
 ## Nach v0.9.26 — aktive Prioritäten
 
-- **Tempomat im Verlauf** · [Wiederkehrende Hinweise](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) beeinflussen die nächste offene Frage. Am Q5 stehen der Abgleich mit unabhängig dokumentierten Signalen und die Überprüfung der Priorisierung an getrennten Startpaaren aus.
+- **Tempomat im Verlauf** · Alter und Zuverlässigkeit [wiederkehrender Hinweise](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) beeinflussen die nächste offene Frage. Am Q5 stehen der Abgleich mit unabhängig dokumentierten Signalen und die Überprüfung der Priorisierung an getrennten Startpaaren aus.
 
 - **Prüfverlauf je Fahrzeug** · [Tempomatprüfungen](Q5-STANDPROTOKOLL.md) lassen sich nach der Profilwahl ohne erneuten Dateiimport fortsetzen. Die gespeicherten Beobachtungen und manuellen Antworten bleiben von Messungen am realen Fahrzeug zu unterscheiden.
 

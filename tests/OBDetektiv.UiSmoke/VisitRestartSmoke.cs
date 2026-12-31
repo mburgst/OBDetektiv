@@ -87,11 +87,14 @@ internal static class VisitRestartSmoke
             var two = db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown");
             File.WriteAllText(marker, one.Id);
             vm.HistoryRefreshCommand.Execute(null);
-            void Begin(string profile, string name, string failure = "Ausfall")
+            void Begin(string profile, string name, string failure = "Ausfall", int? daysAgo = null)
             {
                 vm.HistoryVehicle = vm.HistoryVehicles.Single(p => p.Id == profile);
-                var a = StandSessions.Create(profile, name, null, "on", "working", "none", "", null, null);
-                var b = a with { CycleId = failure, ReportedCruise = "failed" };
+                var start = daysAgo == null ? (DateTimeOffset?)null : DateTimeOffset.UtcNow.AddDays(-daysAgo.Value);
+                string? Stamp(int minutes) => start?.AddMinutes(minutes)
+                    .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                var a = StandSessions.Create(profile, name, Stamp(0), "on", "working", "none", "", null, null);
+                var b = a with { CycleId = failure, IgnitionUtc = Stamp(5), ReportedCruise = "failed" };
                 var opening = history.ShowForProfile(StandSeries.Review([b, a]), profile);
                 WaitUntil(() => opening.IsCompleted && history.HasGuide, "profile comparison loaded");
             }
@@ -113,13 +116,16 @@ internal static class VisitRestartSmoke
             vm.HistoryRefreshCommand.Execute(null);
             foreach (int i in new[] { 1, 2 })
             {
-                Begin(repeated.Id, $"An {i}", $"Ausfall {i}");
+                Begin(repeated.Id, $"An {i}", $"Ausfall {i}", daysAgo: 3 - i);
                 history.Answer("unknown");
+                history.Answer("yes");
                 history.Answer("yes");
             }
             Begin(repeated.Id, "An 3", "Ausfall 3");
             Check(history.Result?.Guide?.Next?.Id == "brake" && history.HistorySummary.Contains("Wiederkehrender Hinweis") &&
                 history.Ranking.Contains("An 1 / Ausfall 1"), "previous pairs reprioritize a new comparison");
+            Check(history.HistorySummary.Contains("unter 30 Tage") && history.Ranking.Contains("mit Gegenprobe"),
+                "recency and corroboration explained on the desktop");
             history.Answer("yes");
             return;
         }
@@ -166,7 +172,8 @@ internal static class VisitRestartSmoke
         vm.HistoryVehicle = vm.HistoryVehicles.Single(p => p.Label == "Verlauf");
         WaitUntil(() => history.HasGuide, "recurring comparison resumed");
         Check(history.Result is { History.Compared: 2, Guide.Next.Id: "repeat-brake" } &&
-            history.HistorySummary.Contains("Wiederkehrender Hinweis"), "recurrence and next step after restart");
+            history.HistorySummary.Contains("Wiederkehrender Hinweis") && history.HistorySummary.Contains("mit Gegenprobe"),
+            "recurrence, quality and next step after restart");
         history.Undo();
         Check(history.Result?.Guide?.Next?.Id == "brake", "undo again prioritizes the recurring open question");
     }
