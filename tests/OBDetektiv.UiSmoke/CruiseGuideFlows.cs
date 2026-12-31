@@ -48,6 +48,35 @@ internal static partial class OfflineWorkflows
         history.Enter();
         check(example != null && ReferenceEquals(history.Result, example), "enter-keeps-open-example", history.Status);
 
+        var next = StandSeries.Review([a with { CycleId = "C" }, b with { CycleId = "D" }]);
+        void SupersedeComparison(string name)
+        {
+            var opening = history.ShowForProfile(next, owner);
+            history.Example();
+            var replacement = history.Result;
+            VisitRestartSmoke.WaitUntil(() => opening.IsCompleted, name);
+            check(opening.IsCompletedSuccessfully && replacement?.Source == "simulation" &&
+                ReferenceEquals(history.Result, replacement) && history.Status == "", name, history.Status);
+        }
+        SupersedeComparison("late-history-comparison-keeps-new-selection");
+        // Preserve the cached list while the private database is temporarily unavailable.
+        var offline = db.DatabasePath + ".offline";
+        File.Move(db.DatabasePath, offline);
+        try
+        {
+            SupersedeComparison("late-history-error-keeps-new-selection");
+            var unavailable = history.ShowForProfile(next, owner);
+            VisitRestartSmoke.WaitUntil(() => unavailable.IsCompleted, "unavailable earlier guides");
+            check(unavailable.IsCompletedSuccessfully && ReferenceEquals(history.Result, next) &&
+                history.Status.Contains("Verlauf nicht verglichen") && history.CanAnswer,
+                "history-error-preserves-current-pair", history.Status);
+        }
+        finally { File.Move(offline, db.DatabasePath); }
+        var reopened = history.ShowForProfile(next, owner);
+        VisitRestartSmoke.WaitUntil(() => reopened.IsCompleted, "earlier guides available again");
+        check(history.Result?.History is { Compared: 1, Skipped: 0 } && history.Status == "" &&
+            db.CruiseGuides(owner).Single() == saved, "history-comparison-recovers-without-writing", history.Status);
+
         // A stored answer from an unrelated path must fail replay. A late failure cannot clear a newer selection.
         db.SaveCruiseGuide(owner, saved.Basis, saved.Title, "transfer=yes", saved.Revision, null);
         var pending = history.ResumeAsync(saved);
