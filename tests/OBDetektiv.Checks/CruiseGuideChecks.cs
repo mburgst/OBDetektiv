@@ -8,6 +8,7 @@ internal static class CruiseGuideChecks
     internal static void Run(string root, Action<bool, string> check, Action<Action, string> reject)
     {
         Recurrences(new HistoryStore(Path.Combine(root, "patterns.db")), check, reject);
+        ObservationAges(check);
         Priorities(new HistoryStore(Path.Combine(root, "priorities.db")), check);
         string path = Path.Combine(root, "cruise.db");
         var db = new HistoryStore(path);
@@ -122,6 +123,44 @@ internal static class CruiseGuideChecks
         command.CommandText = "UPDATE cruise_guides SET basis=CAST(basis AS BLOB), snapshot=x'01'";
         command.ExecuteNonQuery();
         CheckSkipped("non-text key");
+    }
+
+    private static void ObservationAges(Action<bool, string> check)
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(2));
+        var utc = now.ToUniversalTime();
+        var almostOld = utc.AddDays(-90).AddTicks(1);
+        var future = utc.AddTicks(1);
+        foreach (var (a, b, expected, days, eligible) in new (DateTimeOffset?, DateTimeOffset?, GraRecency, int?, bool)[]
+        {
+            (utc, null, GraRecency.Unknown, null, true),
+            (utc, almostOld, GraRecency.Aging, 89, true),
+            (utc, now, GraRecency.Recent, 0, true),
+            (utc, utc.AddDays(-30).AddTicks(1), GraRecency.Recent, 29, true),
+            (null, utc.AddDays(-90), GraRecency.Historical, null, false),
+            (future, null, GraRecency.Future, null, false),
+            (future, utc.AddDays(-100), GraRecency.Future, null, false)
+        })
+        {
+            foreach (var (left, right) in new[] { (a, b), (b, a) })
+            {
+                var result = GraPastResult.Assess("A / B", left, right, GraReliability.Manual, now);
+                check(result.TimeA == left && result.TimeB == right && result.Recency == expected &&
+                    result.AgeDays == days && result.Eligible == eligible,
+                    $"Observation times {left:O} / {right:O} retain their own slots and yield {expected}");
+            }
+        }
+
+        GraPastResult Pair(string label, int age, GraReliability quality) =>
+            GraPastResult.Assess(label, now.AddDays(-age), now, quality, now);
+        var latest = Pair("A / B", 1, GraReliability.ManualWithRepeat);
+        var older = Pair("C / D", 30, GraReliability.ManualWithRepeat);
+        var manual = Pair("E / F", 2, GraReliability.Manual);
+        var expired = Pair("G / H", 90, GraReliability.ManualWithRepeat);
+        var pattern = new GraPattern("brake", "manual", [older, expired, manual, latest]);
+        check(pattern.Priority(1).Basis == latest && pattern.Priority(2) == new GraPriority(manual, 3) &&
+            (pattern with { Results = [latest, expired] }).Priority(2).Basis == null,
+            "The weaker required pair sets the rank, and expired strong evidence cannot fill a missing slot");
     }
 
     private static void Priorities(HistoryStore db, Action<bool, string> check)

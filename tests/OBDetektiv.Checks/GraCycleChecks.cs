@@ -162,6 +162,8 @@ internal static class GraCycleChecks
                 GuidedStart(At(second ?? y, "B", swapTimes ? "08" : "09"), "failed")]);
         }
         GraGuideSource Stored(StandSeries s) => new(s.GuideBasis!, s.GuideSnapshot(), s.AnswerLog());
+        CheckPastEvidence(GuidedStart(x, "working"), GuidedStart(Local(unknown, profile), "failed"),
+            Earlier("Bezug", "04"), check);
         var old = Earlier("alt", "01").Answer("assignment", "yes");
         var evaluated = new DateTimeOffset(2020, 1, 3, 10, 0, 0, TimeSpan.Zero);
         var recent = Earlier("neu", "03").CompareHistory(new PastGuides(
@@ -301,5 +303,58 @@ internal static class GraCycleChecks
             check(refused && GraCycles.Compare(GraCycles.Load(file),y).Changed==1,"Private cycle save never replaces a recording");
         }
         finally { File.Delete(file); }
+    }
+
+    private static void CheckPastEvidence(StandSession a, StandSession b, StandSeries current, Action<bool, string> check)
+    {
+        // Both ignition times are known. Only A has a signal timestamp.
+        var asOf = new DateTimeOffset(2020, 1, 5, 10, 0, 0, TimeSpan.FromHours(1));
+        var utc = asOf.ToUniversalTime();
+        StandSeries Archive(int days)
+        {
+            string Stamp(int hour) => utc.AddDays(days).AddHours(hour)
+                .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+            var cycle = a.Gra!;
+            var timed = cycle with { Capture = cycle.Capture with { CapturedUtc = Stamp(0) } };
+            return StandSeries.Review([a with { Gra = timed, IgnitionUtc = Stamp(-1) }, b with { IgnitionUtc = Stamp(1) }])
+                .Answer("assignment", "yes");
+        }
+
+        GraPattern Finding(StandSeries earlier, string cause)
+        {
+            var source = new GraGuideSource(earlier.GuideBasis!, earlier.GuideSnapshot(), earlier.AnswerLog());
+            var compared = current.CompareHistory(new PastGuides(source), asOf);
+            var history = compared.History!;
+            var pattern = history.Patterns.Single(p => p.Cause == cause);
+            check(history is { Compared: 1, Skipped: 0 } && history.EvaluatedUtc.EqualsExact(utc) &&
+                pattern.Pairs.SequenceEqual([$"{a.CycleId} / {b.CycleId}"]) && compared.Guide?.Next?.Id == "assignment",
+                "One pair with a UTC evaluation time still requires assignment for " + cause);
+            return pattern;
+        }
+
+        var prior = Archive(-3);
+        var uncertain = prior.Answer("transfer", "unknown");
+        var signal = Finding(uncertain, "transfer");
+        check(signal.Step == "set" && signal.Results.Single() is { TimeB: null, AgeDays: null, Eligible: true,
+                Recency: GraRecency.Unknown, Reliability: GraReliability.Signal } result && result.TimeA == utc.AddDays(-3) &&
+            signal.Detail.Contains("B unbekannt"), "An ignition time cannot replace a missing capture time");
+
+        var contradiction = Finding(prior.Answer("transfer", "no"), "transfer");
+        check(contradiction.Against && contradiction.Results.Single().Reliability == GraReliability.Signal,
+            "A manual contradiction is not corroboration");
+        var brake = Finding(uncertain.Answer("inhibit", "unknown").Answer("brake", "no"), "brake");
+        check(brake.Against && brake.Results.Single().Reliability == GraReliability.SignalWithAnswer,
+            "A matching negative answer corroborates brake counterevidence");
+
+        var manual = Finding(uncertain.Answer("inhibit", "yes").Answer("repeat-inhibit", "unknown"), "inhibit");
+        var entry = manual.Results.Single();
+        check(entry is { Reliability: GraReliability.Manual, Recency: GraRecency.Recent, AgeDays: 3 } &&
+            entry.TimeA == utc.AddDays(-3).AddHours(-1) && entry.TimeB == utc.AddDays(-3).AddHours(1) &&
+            manual.Detail.Contains("Zündzeiten"), "An uncertain repeat keeps manual weight and uses both ignition times");
+
+        var future = Finding(Archive(3), "transfer");
+        check(future.Results.Single() is { Recency: GraRecency.Future, Eligible: false, TimeB: null, AgeDays: null } &&
+            future.Priority(1).Basis == null && future.Detail.Contains("Zeit in der Zukunft · ohne Gewicht"),
+            "A future first capture remains visible but cannot influence priority");
     }
 }
