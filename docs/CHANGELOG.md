@@ -6,6 +6,8 @@
 
 - **Tempomat · wiederkehrende Auffälligkeiten** · Bei gleichem Befundrang berücksichtigt die geführte Prüfung [frühere Gegenproben](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) des Fahrzeugs. Oberfläche, HTML-Bericht und CLI zeigen die beteiligten Startpaare. Bestehende Antworten bleiben erhalten.
 
+- **Offline-Tests zu wiederkehrenden Hinweisen** · Beschädigte Einträge, doppelte Aufnahmezeiten und geänderte Signaldefinitionen dürfen die Rangfolge nicht beeinflussen. Die Tests prüfen außerdem die Wiederaufnahme vorgezogener Fragen und verspätete Ergebnisse bei einem Wechsel der Auswahl.
+
 - **Tempomatprüfung fortsetzen** · [Prüfverläufe](Q5-STANDPROTOKOLL.md) werden ab der ersten Antwort im gewählten Fahrzeugprofil gespeichert. Nach dem Neustart öffnet die Profilwahl die zuletzt bearbeitete Gegenprobe. Andere Vergleiche bleiben einzeln abrufbar. Die erste Speicherung aktualisiert die lokale Datenbank auf Schema 8. Für eine Rückkehr zu älteren Versionen vorher eine Sicherung erstellen.
 
 - **Offline-Tests zum Prüfverlauf** · Neue Prüfungen decken beschädigte Verlaufsdaten, Größenlimits und das nachträgliche Zuordnen zum passenden Fahrzeug ab. Nach einem Neustart öffnet der Test einen älteren Vergleich über die gespeicherte Liste. Ein verspäteter Ladefehler darf die aktuelle Auswahl nicht verwerfen.
