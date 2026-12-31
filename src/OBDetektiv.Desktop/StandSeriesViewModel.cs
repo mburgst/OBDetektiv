@@ -31,6 +31,7 @@ public sealed partial class StandSeriesViewModel(HistoryStore history) : INotify
     public string Question => Guide?.Next?.Question ?? "";
     public string Instruction => Guide?.Next?.Instruction ?? "";
     public string Advice => Guide?.Advice ?? "";
+    public string HistorySummary => Result?.HistorySummary ?? "";
     public string Priority => Guide?.Causes.FirstOrDefault() is not { } first ? "" : first.Status switch
     {
         "supported-for-review" => "Erster Verdacht · " + first.Title,
@@ -71,7 +72,7 @@ public sealed partial class StandSeriesViewModel(HistoryStore history) : INotify
         try
         {
             var result = await Task.Run(() => StandSeries.Load(paths));
-            if (request == _revision) ShowForProfile(result, profile);
+            if (request == _revision) await ShowForProfile(result, profile);
         }
         catch (Exception ex)
         {
@@ -79,11 +80,11 @@ public sealed partial class StandSeriesViewModel(HistoryStore history) : INotify
         }
     }
 
-    internal void ShowForProfile(StandSeries result, string? profile)
+    internal async Task ShowForProfile(StandSeries result, string? profile)
     {
         if (profile != null && result.VehicleProfileId != null && profile != result.VehicleProfileId)
             Clear("Die Dateien gehören zu einem anderen Fahrzeugprofil. Bitte die Auswahl in der Fahrzeughistorie prüfen.");
-        else OpenComparison(result);
+        else await OpenComparisonAsync(result);
     }
 
     internal void Saved(StandSeries report, string message)

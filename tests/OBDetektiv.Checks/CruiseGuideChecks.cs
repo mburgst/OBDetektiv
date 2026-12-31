@@ -6,6 +6,7 @@ internal static class CruiseGuideChecks
 {
     internal static void Run(string root, Action<bool, string> check, Action<Action, string> reject)
     {
+        Recurrences(new HistoryStore(Path.Combine(root, "patterns.db")), check, reject);
         string path = Path.Combine(root, "cruise.db");
         var db = new HistoryStore(path);
         string Profile() => db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown").Id;
@@ -96,5 +97,60 @@ internal static class CruiseGuideChecks
         Damage("snapshot=zeroblob(52428801)");
         Damage("snapshot='wrong type'");
         reject(() => HistoryBackup.Verify(path), "Reject damaged cruise records during backup inspection");
+    }
+
+    private static void Recurrences(HistoryStore db, Action<bool, string> check, Action<Action, string> reject)
+    {
+        string Profile() => db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown").Id;
+        var owner = Profile();
+        StandSeries Pair(string name, string lever = "on", string? profile = null)
+        {
+            var a = StandSessions.Create(profile ?? owner, "A" + name, null, lever, "working", "none", "privat", null, null);
+            return StandSeries.Review([a, a with { CycleId = "B" + name, ReportedCruise = "failed" }]);
+        }
+        void Save(StandSeries series) => db.SaveCruiseGuide(series.VehicleProfileId!, series.GuideBasis!, "Prüfung",
+            series.AnswerLog(), 0, series.GuideSnapshot());
+        StandSeries Brake(string name, string value = "yes") =>
+            Pair(name).Answer("inhibit", "unknown").Answer("brake", value);
+
+        var current = Pair("3");
+        var first = Brake("1").Answer("repeat-brake", "yes");
+        Save(first);
+        Save(Brake("3"));
+        Save(Pair("4", "off").Answer("inhibit", "yes"));
+        Save(Pair("5", profile: Profile()).Answer("inhibit", "yes"));
+        var single = Pair("Test").CompareHistory(db);
+        check(single.History is { Compared: 2, Skipped: 1 } && single.Guide?.Next?.Id == "brake",
+            "Same vehicle and lever, one vote per distinct pair, manual repeat does not add a vote");
+        check(current.CompareHistory(db).Guide!.Next!.Id == "inhibit", "No self-count or promotion from a single old pair");
+        var a = StandSessions.Create(owner, "A1", null, "on", "working", "none", "correction", null, null);
+        var duplicate = StandSeries.Review([a, a with { CycleId = "B6", ReportedCruise = "failed" }])
+            .Answer("inhibit", "unknown").Answer("brake", "yes");
+        Save(duplicate);
+        var result = Pair("7").CompareHistory(db);
+        check(result.History is { Compared: 2, Skipped: 2 } &&
+            result.Guide!.Causes[0] is { Id: "brake", Status: "open" } && result.Guide.Next!.Id == "brake" &&
+            result.Html().Contains("Wiederkehrender Hinweis") && !result.Html().Contains("privat"),
+            "Reused start excluded, private notes omitted, open brake check moves ahead without claiming a fault");
+        var saved = result.Answer("brake", "yes").Answer("repeat-brake", "unknown");
+        Save(saved);
+        var restored = StandSeries.ResumeGuide(owner, saved.GuideBasis!, saved.GuideSnapshot(), saved.AnswerLog());
+        check(restored.AnswerLog() == saved.AnswerLog() && restored.CompareHistory(db).Guide!.Next!.Id == "inhibit" &&
+            restored.CompareHistory(db).Undo().Undo().Guide!.Next!.Id == "brake",
+            "Reordered journal replays independently of other histories and supports undo");
+        reject(() => result.ReplayAnswers("*brake=yes"), "Raw file replay cannot choose a priority");
+        reject(() => StandSeries.ResumeGuide(owner, result.GuideBasis!, result.GuideSnapshot(), "*repeat-brake=yes"),
+            "Cannot skip the primary question");
+        reject(() => StandSeries.ResumeGuide(owner, result.GuideBasis!, result.GuideSnapshot(), "*brake=yes,*transfer=yes"),
+            "Tie-break cannot bypass a stronger outstanding check");
+        var contrary = result.Answer("brake", "no");
+        check(contrary.Guide!.Causes.Last() is { Id: "brake", Status: "counterevidence" } &&
+            contrary.Guide.Next!.Id == "inhibit", "Current contrary evidence outranks old hints");
+        Save(Brake("8", "no"));
+        var conflict = Pair("9").CompareHistory(db);
+        check(conflict.Guide!.Next!.Id == "inhibit" && conflict.Html().Contains("Gegenbefund oder Widerspruch"),
+            "Contradictory past results explain why no bonus is applied");
+        check(StandSeries.Review([StandSessions.Example("A"), StandSessions.Example("B")]).CompareHistory(db).History == null,
+            "No historical evidence leaks into a simulation");
     }
 }

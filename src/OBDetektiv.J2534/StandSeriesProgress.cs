@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OBDetektiv.Core;
 
 namespace OBDetektiv.J2534;
 
@@ -22,9 +23,12 @@ public sealed partial record StandSeries
         }
     }
 
-    public string AnswerLog() => string.Join(',', Guide?.Answers.Select(a => $"{a.Step.Id}={a.Value}") ?? []);
+    public string AnswerLog() => string.Join(',', Guide?.Answers.Select(a =>
+        $"{(a.Prioritized ? "*" : "")}{a.Step.Id}={a.Value}") ?? []);
 
-    public StandSeries ReplayAnswers(string answers)
+    public StandSeries ReplayAnswers(string answers) => ReplayAnswers(answers, stored: false);
+
+    private StandSeries ReplayAnswers(string answers, bool stored)
     {
         if (answers.Length > 256) throw new InvalidDataException("Zu viele Antworten für eine Gegenprobe.");
         var series = this;
@@ -32,7 +36,21 @@ public sealed partial record StandSeries
         {
             if (answer.Split('=') is not [var step, var value])
                 throw new InvalidDataException("Antwort als Schritt=yes, Schritt=no oder Schritt=unknown angeben.");
-            series = series.Answer(step, value);
+            if (!stored || !step.StartsWith('*'))
+            {
+                series = series.Answer(step, value);
+                continue;
+            }
+            // Reproduce only the tie-break at this step. Earlier guides can since have changed.
+            string id = step[1..];
+            string cause = id.StartsWith("repeat-", StringComparison.Ordinal) ? id[7..] : id;
+            var guide = series.Guide!;
+            var selected = GraGuide.Build(series.Pair?.Signals, guide.Answers, preferred: cause).Next;
+            if (selected == null || selected.Id != id || guide.Next?.Id == id ||
+                value is not ("yes" or "no" or "unknown") ||
+                series.Pair?.Signals != null && guide.Answers.FirstOrDefault()?.Value != "yes")
+                throw new InvalidDataException("Ungültige vorgezogene Prüffrage.");
+            series = series.RecordAnswer(selected, value, prioritized: true);
         }
         return series;
     }
@@ -67,7 +85,7 @@ public sealed partial record StandSeries
             var series = Review(array.EnumerateArray().Select(e => StandSessions.Parse(Encoding.UTF8.GetBytes(e.GetRawText()))).ToArray());
             if (series.VehicleProfileId != profileId || series.GuideBasis == null || series.GuideBasis != basis)
                 throw new InvalidDataException("Fahrzeugprofil oder Prüfgrundlage stimmt nicht mit dem Verlauf überein.");
-            return answers.Length == 0 ? series : series.ReplayAnswers(answers);
+            return answers.Length == 0 ? series : series.ReplayAnswers(answers, stored: true);
         }
         catch (JsonException ex) { throw new InvalidDataException("Ungültige gespeicherte Standprotokolle.", ex); }
     }

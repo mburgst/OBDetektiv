@@ -1,3 +1,5 @@
+using OBDetektiv.Core;
+
 namespace OBDetektiv.History;
 
 public sealed record CruiseGuideInfo(string ProfileId, string Basis, long Revision, DateTimeOffset UpdatedAt, string Title)
@@ -7,9 +9,30 @@ public sealed record CruiseGuideInfo(string ProfileId, string Basis, long Revisi
 
 public sealed record StoredCruiseGuide(CruiseGuideInfo Info, byte[] Snapshot, string Answers);
 
-public sealed partial class HistoryStore
+public sealed partial class HistoryStore : ICruiseGuideHistory
 {
     private const int MaxGuideBytes = 50 * 1024 * 1024;
+
+    public IEnumerable<GraGuideSource> EarlierCruiseGuides(string profileId, string basis)
+    {
+        using var connection = Open(create: false);
+        if (HistorySchema.Version(connection) < HistorySchema.WithCruiseGuides) yield break;
+        using var command = Command(connection, """
+            SELECT basis, answers, length(snapshot), snapshot FROM cruise_guides
+            WHERE vehicle_id=$id AND basis<>$basis AND updated_utc < COALESCE(
+                (SELECT updated_utc FROM cruise_guides WHERE vehicle_id=$id AND basis=$basis), '9999')
+            ORDER BY updated_utc DESC, basis LIMIT 33
+            """, ("$id", Key(profileId)), ("$basis", Basis(basis)));
+        using var row = command.ExecuteReader();
+        while (row.Read())
+        {
+            if (row[0] is string key && row[1] is string { Length: <= 256 } answers &&
+                row[2] is long and > 0 and <= MaxGuideBytes && row[3] is byte[] snapshot)
+                yield return new(key, snapshot, answers);
+            else
+                yield return new("", [], "");
+        }
+    }
 
     public IReadOnlyList<CruiseGuideInfo> CruiseGuides(string profileId)
     {

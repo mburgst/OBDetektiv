@@ -32,9 +32,21 @@ Nach **Standprotokolle vergleichen …** beginnt die **Geführte Prüfung** für
 | Ein Bremskanal ist nur in B auffällig. | Eine abweichende Bremsbedingung prüfen. Beide Kanäle müssen je Phase aus derselben Antwort stammen. |
 | Die erfassten Befehle und Bremsphasen sind unauffällig. | Die Freigabe und einen dokumentierten Sperrgrund prüfen. Eine Sperre ist damit noch nicht belegt. |
 
-Die Reihenfolge lautet **Hinweis**, **Widerspruch**, **Offen**, **Gegenbeleg**. Bei gleicher Einordnung steht ein manuell gemeldeter Hinweis aus einem weiteren Paar zuerst. Andernfalls gilt die feste Prüfreihenfolge Sperrgrund, Bremse, Hebelerkennung, Signalweg. Das ist keine statistische Wahrscheinlichkeit. Keine der Antworten löst einen Fahrzeugzugriff aus oder bestätigt einen Defekt. Getrennte Aufnahmen belegen keine Gleichzeitigkeit.
+Die Reihenfolge lautet **Hinweis**, **Widerspruch**, **Offen**, **Gegenbeleg**. Bei gleicher Einordnung steht ein manuell gemeldeter Hinweis aus einem weiteren Paar zuerst. Danach entscheidet der [Vergleich mit früheren Prüfungen](#wiederkehrende-auffälligkeiten). Bei Gleichstand gilt die Reihenfolge Sperrgrund, Bremse, Hebelerkennung, Signalweg. Das ist keine statistische Wahrscheinlichkeit. Keine der Antworten löst einen Fahrzeugzugriff aus oder bestätigt einen Defekt. Getrennte Aufnahmen belegen keine Gleichzeitigkeit.
 
 **Zum Ausprobieren** · Wähle **Vier Starts simulieren**. Für das synthetische Beispiel kannst du die Zuordnung mit **Ja** beantworten. Antworte auf die SET-Frage testweise mit **Nein**. Der Widerspruch bleibt sichtbar, und OBDetektiv fragt nach einem anderen Startpaar. Ohne ein solches Paar wähle **Unklar**.
+
+## Wiederkehrende Auffälligkeiten
+
+Wähle unter **Tempomat** dein Fahrzeugprofil. Beim Öffnen einer neuen oder gespeicherten Gegenprobe vergleicht OBDetektiv automatisch die früheren Prüfungen. Bei Signalaufnahmen musst du zuerst die Zuordnung bestätigen. Unter **Mögliche Ursachen und Gegenbelege** und im privaten HTML-Bericht stehen die zugehörigen Startpaare. Die Angaben bleiben ungeprüft.
+
+**Beispiel** · In zwei getrennten Prüfungen hast du jeweils ein abweichendes Bremssignal beim Ausfall dokumentiert. Fehlen im neuen Paar die Signale, fragt OBDetektiv bei sonst gleichem Stand zuerst nach der Bremse. Die Ursache bleibt offen. Ein dokumentierter Gegenbefund im aktuellen Paar setzt sie zurück.
+
+- Gibt es schon einen aktuellen Hinweis, reicht ein gleichartiger früherer Befund. Für eine offene Frage braucht es mindestens zwei getrennte frühere Paare mit demselben Hinweis. Bei Gleichstand zählt die größere Anzahl. SET und RES sowie die beiden Bremskanäle werden getrennt ausgewertet. Bei einem früheren Gegenbefund oder Widerspruch entfällt der Vorrang für die betroffene Ursache.
+- Verglichen werden die für die Prüfung gewählten A/B-Paare desselben Profils mit gleicher Hebelstellung. Wiederverwendete Starts, gleiche Aufnahmen, unvereinbare Signalzuordnungen und ungültige Prüfungen werden ausgelassen. Eine Antwort zur zusätzlichen Gegenprobe zählt nicht als weiteres Paar. Ohne Zeitangaben hängt die Trennung von deinen Zyklusnamen ab.
+- Maßgeblich ist der letzte Speicherzeitpunkt vor der geöffneten Prüfung. Das ist keine Aussage über den Zeitpunkt der Messung. Bei einem neuen Vergleich werden die zuletzt gespeicherten Prüfungen berücksichtigt. Pro Öffnung werden höchstens 32 frühere Verläufe und 64 MiB Protokolldaten ausgewertet. Eine Begrenzung wird angezeigt.
+
+Die gegebenen Antworten bleiben in ihrer ursprünglichen Reihenfolge erhalten. Wenn sich andere Verläufe ändern, kann sich beim Wiederöffnen die nächste offene Frage ändern. Vor dem Wechsel von Vorschau 11 empfiehlt sich eine [Sicherung](HISTORY.md). Diese ältere Version kann Verläufe mit einer durch den Vergleich vorgezogenen Antwort nicht lesen.
 
 ## Nach einem Neustart weiterprüfen
 

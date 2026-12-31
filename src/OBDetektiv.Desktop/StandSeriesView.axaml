@@ -65,6 +65,8 @@
         <TextBlock Text="Q5 · Geführte Prüfung" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock Text="{Binding StandHistory.Priority}" FontWeight="SemiBold" TextWrapping="Wrap"
                    IsVisible="{Binding StandHistory.Priority, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Text="{Binding StandHistory.HistorySummary}" TextWrapping="Wrap"
+                   IsVisible="{Binding StandHistory.HistorySummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         <TextBlock Text="{Binding StandHistory.StepTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <StackPanel Spacing="5" IsVisible="{Binding StandHistory.CanAnswer}">
           <TextBlock Text="{Binding StandHistory.Question}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>

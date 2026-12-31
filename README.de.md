@@ -48,6 +48,8 @@ Für einen schnelleren lokalen Start unter Windows x64 führe einmal `.\start.ps
 
 **Nach dem Neustart fortsetzen** · Unter **Tempomat** dein Fahrzeugprofil wählen. Die letzte Prüfung öffnet sich wieder. Weitere Vergleiche findest du unter **Gespeicherte Tempomatprüfungen**. Ab der ersten Antwort enthält die private, unverschlüsselte Fahrzeughistorie die ausgewählten Standprotokolle und den Verlauf. Für die Rückkehr zu älteren Programmversionen vor der ersten Antwort eine [Sicherung](docs/HISTORY.md) anlegen. Die Simulation bleibt vorübergehend.
 
+**Wiederkehrende Auffälligkeiten** · Beim Öffnen vergleicht OBDetektiv [frühere Prüfungen](docs/Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) dieses Fahrzeugs. Wiederholt sich ein Hinweis, rückt die zugehörige Frage bei Gleichstand nach vorn. Unter **Mögliche Ursachen und Gegenbelege** siehst du die Startpaare und Gegenbefunde.
+
 Der erste Anwendungsfall ist ein **Audi Q5 8R, 2.0 TDI quattro, Baujahr 2010** mit einem **GODIAG GD101**. Der Tempomat funktioniert auf manchen Fahrten und reagiert auf anderen überhaupt nicht. Wie lässt sich feststellen, ob der SET-Befehl beim Motorsteuergerät ankommt?
 
 ![OBDetektiv zeigt im Signalvergleich zwei simulierte Zündzyklen. Bei SET unterscheiden sich die Eingänge des Motorsteuergeräts.](docs/images/obdetektiv-signal-comparison.png)

@@ -295,7 +295,8 @@ internal static class HistoryCommands
             case "cruise-guide":
                 Count(4);
                 var savedGuide = store.LoadCruiseGuide(a[2], a[3]);
-                return StandSeries.ResumeGuide(savedGuide.Info.ProfileId, savedGuide.Info.Basis, savedGuide.Snapshot, savedGuide.Answers);
+                return StandSeries.ResumeGuide(savedGuide.Info.ProfileId, savedGuide.Info.Basis, savedGuide.Snapshot, savedGuide.Answers)
+                    .CompareHistory(store);
             case "visits":
                 Count(3);
                 return store.Visits(a[2] == "-" ? null : a[2]).Select(v => new
