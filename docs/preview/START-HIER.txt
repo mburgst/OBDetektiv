@@ -37,7 +37,9 @@ automatisch gespeichert. Nach einem Neustart unter „Tempomat“ das
 Profil wählen. Die zuletzt bearbeitete Prüfung öffnet sich wieder.
 OBDetektiv vergleicht frühere Prüfungen desselben Fahrzeugs. Wiederholt
 sich ein Hinweis, rückt die Frage bei Gleichstand nach vorn. Unter
-„Mögliche Ursachen und Gegenbelege“ stehen die früheren Startpaare.
+„Mögliche Ursachen und Gegenbelege“ stehen die früheren Startpaare,
+Zeitangaben und die Art des Befunds. Ab 90 Tagen bleiben Befunde sichtbar,
+ohne die Reihenfolge der Fragen zu beeinflussen.
 Die Simulation bleibt vorübergehend. Die lokale Datenbank ist
 unverschlüsselt. Vor dem ersten Speichern eine Sicherung anlegen.
 Vorschau 11 kann Verläufe mit vorgezogenen Fragen nicht öffnen.

@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using OBDetektiv.Core;
 using OBDetektiv.History;
 using OBDetektiv.J2534;
 
@@ -7,6 +8,7 @@ internal static class CruiseGuideChecks
     internal static void Run(string root, Action<bool, string> check, Action<Action, string> reject)
     {
         Recurrences(new HistoryStore(Path.Combine(root, "patterns.db")), check, reject);
+        Priorities(new HistoryStore(Path.Combine(root, "priorities.db")), check);
         string path = Path.Combine(root, "cruise.db");
         var db = new HistoryStore(path);
         string Profile() => db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown").Id;
@@ -120,6 +122,65 @@ internal static class CruiseGuideChecks
         command.CommandText = "UPDATE cruise_guides SET basis=CAST(basis AS BLOB), snapshot=x'01'";
         command.ExecuteNonQuery();
         CheckSkipped("non-text key");
+    }
+
+    private static void Priorities(HistoryStore db, Action<bool, string> check)
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        string Profile() => db.AddVehicle("Q5", "Test", "unknown", 2010, "unknown").Id;
+        var owner = Profile();
+        StandSeries Pair(string name, int? days = null)
+        {
+            string? Stamp(int hour) => days is int age
+                ? now.AddDays(-age).AddHours(hour).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture)
+                : null;
+            var a = StandSessions.Create(owner, "A" + name, Stamp(-1), "on", "working", "none", "", null, null);
+            return StandSeries.Review([a, a with { CycleId = "B" + name, IgnitionUtc = Stamp(0), ReportedCruise = "failed" }]);
+        }
+        void Save(StandSeries series) => db.SaveCruiseGuide(owner, series.GuideBasis!, "Prüfung",
+            series.AnswerLog(), 0, series.GuideSnapshot());
+        StandSeries Brake(int day) => Pair("Bremse" + day, day).Answer("inhibit", "unknown").Answer("brake", "yes");
+
+        var current = Pair("heute");
+        Save(Brake(1));
+        Save(Brake(2));
+        foreach (int day in new[] { 30, 45, 50 })
+            Save(Pair("Sperre" + day, day).Answer("inhibit", "yes").Answer("repeat-inhibit", "yes"));
+        Save(Pair("alt", 90).Answer("inhibit", "unknown").Answer("brake", "no"));
+        var recent = current.CompareHistory(db, now);
+        check(recent.Guide!.Next?.Id == "brake" && recent.HistorySummary.Contains("unter 30 Tage") &&
+            recent.Guide.Causes[0].Status == "open" && recent.Html().Contains("ohne Gewicht"),
+            "Two fresh pairs precede three older checked pairs and an old objection no longer blocks");
+        var marked = recent.Answer("brake", "yes");
+        Save(marked);
+        var loaded = db.LoadCruiseGuide(owner, marked.GuideBasis!);
+        var resumed = StandSeries.ResumeGuide(owner, loaded.Info.Basis, loaded.Snapshot, loaded.Answers);
+        var expired = resumed.CompareHistory(db, now.AddDays(90));
+        check(expired.Guide!.Next?.Id == "repeat-brake" && expired.Undo().Guide!.Next?.Id == "inhibit" &&
+            expired.History!.Patterns.SelectMany(p => p.Results).All(r => !r.Eligible),
+            "Age on reopening without redating the evidence, losing the answer or retaining an expired priority");
+
+        owner = Profile();
+        foreach (int day in new[] { 1, 2, 3 }) Save(Pair("Sperre" + day, day).Answer("inhibit", "yes"));
+        foreach (int day in new[] { 4, 5 }) Save(Brake(day).Answer("repeat-brake", "yes"));
+        var checkedPairs = Pair("neu").CompareHistory(db, now);
+        check(checkedPairs.Guide!.Next?.Id == "brake" && checkedPairs.HistorySummary.Contains("mit Gegenprobe") &&
+            checkedPairs.History!.Patterns.Single(p => p.Cause == "brake").Results.Length == 2,
+            "A matching follow-up strengthens each manual finding once without creating extra pairs");
+        Save(Pair("dagegen", 6).Answer("inhibit", "unknown").Answer("brake", "no"));
+        check(Pair("nochmal").CompareHistory(db, now).Guide!.Next?.Id == "inhibit",
+            "A fresh objection prevents even a corroborated cause from gaining priority");
+
+        GraPastResult Assess(DateTimeOffset? a, DateTimeOffset? b) =>
+            GraPastResult.Assess("A / B", a, b, GraReliability.Manual, now);
+        check(Assess(now.AddDays(-30).AddSeconds(1), now).Recency == GraRecency.Recent &&
+            Assess(now, now.AddDays(-30)).Recency == GraRecency.Aging &&
+            Assess(now.AddDays(-90), now) is { Recency: GraRecency.Historical, Eligible: false, AgeDays: 90 },
+            "The older start determines recency at the exact 30 and 90 day boundaries");
+        check(Assess(null, now) is { Recency: GraRecency.Unknown, AgeDays: null } &&
+            Assess(now.AddDays(-90), null) is { Recency: GraRecency.Historical, Eligible: false } &&
+            Assess(now, now.AddTicks(1)) is { Recency: GraRecency.Future, Eligible: false },
+            "Missing dates stay unknown and one future or expired start cannot create fresh evidence");
     }
 
     private static void Recurrences(HistoryStore db, Action<bool, string> check, Action<Action, string> reject)

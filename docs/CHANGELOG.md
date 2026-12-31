@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht nach v0.9.26
 
+- **Tempomat · Aktualität und Zuverlässigkeit** · [Frühere Ergebnisse](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) werden bei jedem Öffnen neu eingeordnet. Bei Gleichstand zählen zuerst das Alter und dann die Art des Nachweises. Zu alte und zukünftige Angaben bleiben als Hintergrund sichtbar.
+
 - **Tempomat · wiederkehrende Auffälligkeiten** · Bei gleichem Befundrang berücksichtigt die geführte Prüfung [frühere Gegenproben](Q5-STANDPROTOKOLL.md#wiederkehrende-auffälligkeiten) des Fahrzeugs. Oberfläche, HTML-Bericht und CLI zeigen die beteiligten Startpaare. Bestehende Antworten bleiben erhalten.
 
 - **Offline-Tests zu wiederkehrenden Hinweisen** · Beschädigte Einträge, doppelte Aufnahmezeiten und geänderte Signaldefinitionen dürfen die Rangfolge nicht beeinflussen. Die Tests prüfen außerdem die Wiederaufnahme vorgezogener Fragen und verspätete Ergebnisse bei einem Wechsel der Auswahl.

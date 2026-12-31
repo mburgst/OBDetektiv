@@ -64,7 +64,8 @@ public sealed record GraGuide(EvidenceHypothesis[] Causes, GraQuestion? Next, Gr
         var causes = Checks.Select(Assess)
             .OrderBy(c => c.Status switch { "supported-for-review" => 0, "mixed" => 1, "open" => 2, _ => 3 })
             .ThenByDescending(c => c.Evidence.Any(e => e.State == "repeat" && e.Relation == "supports"))
-            .ThenByDescending(c => history?.Priority(c) ?? (c.Id == preferred ? 1 : 0))
+            .ThenByDescending(c => history?.Priority(c).Rank)
+            .ThenByDescending(c => c.Id == preferred)
             .ToArray();
         var next = NextStep();
         string advice = next == null ? Conclusion(causes) :

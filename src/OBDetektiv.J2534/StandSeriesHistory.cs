@@ -17,19 +17,25 @@ public sealed partial record StandSeries
             if (History == null || Guide is not { Causes.Length: > 0 }) return "";
             if (Pair?.Signals != null && Guide.Answers.FirstOrDefault()?.Value != "yes")
                 return History.Summary + ". Erst nach bestätigter Zuordnung für die Rangfolge berücksichtigt.";
-            var first = Guide.Causes.FirstOrDefault(c => History.Priority(c) > 0);
-            return History.Summary + (first == null ? ". Kein Vorrang aus dem Verlauf." :
-                $". Wiederkehrender Hinweis · {first.Title}. Frühere Paare mit diesem Hinweis · {History.Priority(first)}.");
+            foreach (var cause in Guide.Causes)
+            {
+                var priority = History.Priority(cause);
+                if (priority.Basis is { } result)
+                    return $"{History.Summary}. Wiederkehrender Hinweis · {cause.Title}.\n" +
+                        $"Berücksichtigte Paare · {priority.Count}. Maßgeblich · {result.QualityLabel} · {result.AgeLabel}.";
+            }
+            return History.Summary + ". Kein Vorrang aus dem Verlauf.";
         }
     }
 
-    public StandSeries CompareHistory(ICruiseGuideHistory store)
+    public StandSeries CompareHistory(ICruiseGuideHistory store, DateTimeOffset? asOf = null)
     {
         if (VehicleProfileId == null || GuideBasis is not { } basis || Pair?.B == null || Guide == null) return this;
 
+        var evaluated = (asOf ?? DateTimeOffset.UtcNow).ToUniversalTime();
         var accepted = new List<StandSessionReview>();
         var recordings = CaptureRevisions().ToHashSet();
-        var findings = new List<(string Cause, string Step, string Pair)>();
+        var findings = new List<(string Cause, string Step, GraPastResult Result)>();
         int skipped = 0;
         bool limited = false;
         long remaining = 64 * 1024 * 1024;
@@ -55,14 +61,14 @@ public sealed partial record StandSeries
                 foreach (var other in accepted) RequireSeparateStarts(other, pair);
                 recordings.UnionWith(revisions);
                 accepted.Add(pair);
-                findings.AddRange(previous.PastFindings());
+                findings.AddRange(previous.PastFindings(evaluated));
             }
             catch (InvalidDataException) { skipped++; }
         }
         if (accepted.Count == 0 && skipped == 0 && !limited && History == null) return this;
         var patterns = findings.GroupBy(f => (f.Cause, f.Step)).Select(g => new GraPattern(
-            g.Key.Cause, g.Key.Step, g.Select(f => f.Pair).ToArray())).ToArray();
-        var history = new GraHistory(accepted.Count, skipped, limited, patterns);
+            g.Key.Cause, g.Key.Step, g.Select(f => f.Result).ToArray())).ToArray();
+        var history = new GraHistory(accepted.Count, skipped, limited, patterns) { EvaluatedUtc = evaluated };
         return this with { History = history, Guide = GraGuide.Build(Pair.Signals, Guide.Answers, history) };
     }
 
@@ -71,21 +77,30 @@ public sealed partial record StandSeries
         earlier.Guide!.Answers.Length > 0 &&
         (earlier.Pair.Signals == null || earlier.Guide.Answers[0].Value == "yes");
 
-    private IEnumerable<(string Cause, string Step, string Pair)> PastFindings()
+    private IEnumerable<(string Cause, string Step, GraPastResult Result)> PastFindings(DateTimeOffset evaluated)
     {
         string name = $"{Pair!.A.CycleId} / {Pair.B!.CycleId}";
         foreach (var cause in Guide!.Causes)
         {
-            if (cause.Status is "counterevidence" or "mixed")
-            {
-                yield return (cause.Id, "against", name);
-                continue;
-            }
-            // A manual follow-up cannot identify an additional independent pair.
-            var support = cause.Evidence.Where(e => e.Relation == "supports" && e.State != "repeat").ToArray();
-            foreach (var item in support)
-                if (item.State != "manual" || support.Length == 1)
-                    yield return (cause.Id, item.State, name);
+            if (cause.Status == "open") continue;
+            var signals = cause.Evidence.Where(e => e.State is not ("manual" or "repeat") &&
+                e.Relation is "supports" or "against").ToArray();
+            bool measured = signals.Length > 0;
+            bool confirmed = cause.Status != "mixed" && cause.Evidence.Any(e =>
+                e.State == (measured ? "manual" : "repeat") && e.Relation is "supports" or "against");
+            var reliability = measured
+                ? (confirmed ? GraReliability.SignalWithAnswer : GraReliability.Signal)
+                : (confirmed ? GraReliability.ManualWithRepeat : GraReliability.Manual);
+
+            var result = GraPastResult.Assess(name, Time(Pair.A), Time(Pair.B), reliability, evaluated);
+            if (cause.Status is "counterevidence" or "mixed") yield return (cause.Id, "against", result);
+            else if (!measured) yield return (cause.Id, "manual", result);
+            else foreach (var signal in signals) yield return (cause.Id, signal.State, result);
+
+            // A save date never substitutes for the recording time or the reported ignition time.
+            DateTimeOffset? Time(StandObservation start) =>
+                (measured ? start.Gra?.CapturedUtc : start.IgnitionUtc) is { } raw
+                    ? DateTimeOffset.Parse(raw, CultureInfo.InvariantCulture) : null;
         }
     }
 

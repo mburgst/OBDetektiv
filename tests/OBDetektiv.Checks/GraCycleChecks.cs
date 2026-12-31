@@ -163,10 +163,11 @@ internal static class GraCycleChecks
         }
         GraGuideSource Stored(StandSeries s) => new(s.GuideBasis!, s.GuideSnapshot(), s.AnswerLog());
         var old = Earlier("alt", "01").Answer("assignment", "yes");
+        var evaluated = new DateTimeOffset(2020, 1, 3, 10, 0, 0, TimeSpan.Zero);
         var recent = Earlier("neu", "03").CompareHistory(new PastGuides(
             Stored(old), Stored(Earlier("Kopie", "01").Answer("assignment", "yes")),
             Stored(Earlier("ungeklärt", "02").Answer("assignment", "unknown")),
-            Stored(old) with { Snapshot = "[]"u8.ToArray() }));
+            Stored(old) with { Snapshot = "[]"u8.ToArray() }), evaluated);
         check(recent.History is { Compared: 1, Skipped: 3 } && recent.Guide!.Next?.Id == "assignment" &&
             !recent.Guide.Causes.Any(c => c.Evidence.Any(e => e.State == "history")),
             "Recheck the signal assignment before using history, skip duplicate, uncertain and damaged pairs");
@@ -182,7 +183,7 @@ internal static class GraCycleChecks
             "Exclude re-used capture times and incompatible signal definitions across earlier pairs");
 
         StandSeries WithPriorTransfer(string value) =>
-            independent.CompareHistory(new PastGuides(Stored(old.Answer("transfer", value))));
+            independent.CompareHistory(new PastGuides(Stored(old.Answer("transfer", value))), evaluated.AddDays(2));
         var agreement = WithPriorTransfer("yes");
         check(agreement.History!.Patterns.Where(p => p.Cause == "transfer").ToArray() is [{ Step: "set", Pairs.Length: 1 }],
             "A manual confirmation of SET is not a second historical finding");
@@ -210,8 +211,18 @@ internal static class GraCycleChecks
             !recent.Answer("assignment", "unknown").Html().Contains(priorSet),
             "Wrong or uncertain signal mapping cannot inherit historical priorities");
         var transfer = matching.Guide!.Causes.Single(c => c.Id == "transfer");
-        var otherCommand = new GraHistory(2, 0, false, [new("transfer", "res", ["A / B", "C / D"])]);
-        check(otherCommand.Priority(transfer) == 0, "A different historical lever command cannot confirm SET");
+        var previousSet = matching.History!.Patterns.Single(p => p.Step == "set");
+        check(previousSet.Results is [{ Reliability: GraReliability.Signal, AgeDays: 2, Recency: GraRecency.Recent }] &&
+            matching.History.EvaluatedUtc == evaluated, "Signal age uses capture times even without ignition times");
+        var corroborated = agreement.Answer("assignment", "yes");
+        check(corroborated.History!.Priority(transfer) is { Count: 1, Basis.Reliability: GraReliability.SignalWithAnswer } &&
+            corroborated.HistorySummary.Contains("manuellem Abgleich"), "A matching human answer corroborates SET without double counting");
+        var expiredSet = Earlier("neu", "03").CompareHistory(new PastGuides(Stored(old)), evaluated.AddDays(90))
+            .Answer("assignment", "yes");
+        check(expiredSet.History!.Priority(transfer).Count == 0 && expiredSet.Html().Contains(priorSet) &&
+            expiredSet.Guide!.Causes[0].Status == "supported-for-review", "Old SET stays visible without changing the present pair");
+        var otherCommand = matching.History with { Patterns = [previousSet with { Step = "res" }] };
+        check(otherCommand.Priority(transfer).Count == 0, "A different historical lever command cannot confirm SET");
         var damaged = Stored(old) with { Snapshot = "[]"u8.ToArray() };
         var limited = Earlier("Grenze", "04").CompareHistory(new PastGuides(Enumerable.Repeat(damaged, 33).ToArray()));
         check(limited.History is { Skipped: 32, Compared: 0, Limited: true } && limited.HistorySummary.Contains("Auswahl begrenzt"),
