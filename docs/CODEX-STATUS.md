@@ -2204,3 +2204,15 @@ Auf Basis von `2997257` vergleichen Oberfläche und `history cruise-guide PROFIL
 **Gemeinsamer Stand mit PR #29** · Der erneute Release-Build nach Abschluss des CLI-Laufs war fehlerfrei. 8.850 C#-Prüfungen, 2.913 UI-Prüfungen, beide Neustartphasen der Tempomatprüfung und der CLI-Vergleich bestanden. Die vollständige Offline-Prüfung mit `pwsh -NoProfile -File ./validate-offline.ps1 -NoBuild` auf dem Funktionsstand gelang im zweiten Lauf. Im ersten Lauf meldete der Test des lokalen Mutex „fixture busy“. Die lokale Windows-Vorschau 12 aus `d1c3ddf` bestand die Paket-, Lizenz-, Integritäts- und Datenschutzprüfungen, die Abfrage beider CLI-Architekturen und den Neustart im Windows-Fenster. PR #29 ergänzt ausschließlich Tests und Dokumentation.
 
 **Offen** · Unabhängige Signalzuordnung und Überprüfung der Priorisierung an realen Startpaaren des Q5. Keine Fahrzeugverbindung und keine Veröffentlichung eines Binärpakets.
+
+## 2026-12-31 · Offline-Abdeckung wiederkehrender Tempomathinweise
+
+Die Commits `d1c3ddf` und `fb27972` sind in `f9e546e` enthalten. Im [Windows-Ausgangslauf](https://github.com/mburgst/OBDetektiv/actions/runs/52866877053) waren 61 Zweige offen. Gegenüber `d749cc5` kamen 36 hinzu. Drei bekannte Prüfungen wechselten ihre Position.
+
+Die neuen Tests prüfen die Trennung unabhängiger Aufnahmen, geänderte Signaldefinitionen, manuelle Bestätigungen und Widersprüche. Fehlerhafte Verlaufsdaten zählen als ausgelassen. Nur eine zulässige vorgezogene Frage darf aus dem gespeicherten Journal wiederhergestellt werden. Beim Ausfall der Datenbank bleibt der aktuelle Vergleich bedienbar. Nach einem Auswahlwechsel dürfen verspätete Ergebnisse und Fehler die neue Ansicht nicht ersetzen.
+
+**Windows** · .NET SDK 10.0.116, `dotnet build OBDetektiv.slnx -c Release --no-restore -warnaserror -m:3` ohne Warnungen und Fehler. `pwsh -NoProfile -File tools/check-coverage.ps1` mit 8.874 C#-Prüfungen, 2.917 UI-Prüfungen und 15 Neustartphasen bestanden. Dazu 236 CLI-Vertragsprüfungen, `status`, `gra-cycle list` und zehn Python-Prüfungen.
+
+**Ergebnis** · Lokal 23.483 von 23.517 Zweigen in Core, Desktop, History und J2534. Die CLI misst die Windows-CI separat. Bei abweichenden IL-Positionen in `ReplayAnswers` wurden Quellzeile, Reihenfolge und Pfad abgeglichen. Der bisherige Messumfang einschließlich generiertem Code bleibt erhalten.
+
+**Offen** · Neben den 25 bekannten Stellen verbleiben neun Schutzprüfungen. Ein geladener Verlauf hat eine geführte Prüfung und ein initialisiertes Ursachenarray. Eine gültige Prüfgrundlage erfordert beide Starts. Die Priorisierung verschiebt Fragen bei gleicher Bewertung, ohne neue Fragen einzuführen. Vor einer vorgezogenen Signalfrage muss die Antwort zur Zuordnung vorliegen. Diese Voraussetzungen bei Änderungen der Import- oder Vergleichslogik erneut prüfen. Keine Hardwareprüfung oder Veröffentlichung der Preview.

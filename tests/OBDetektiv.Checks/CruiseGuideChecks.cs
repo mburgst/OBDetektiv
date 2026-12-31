@@ -21,6 +21,8 @@ internal static class CruiseGuideChecks
         var c = a with { CycleId = "Offen", ReportedCruise = "unknown" };
         var first = StandSeries.Review([c, b, a]).Answer("inhibit", "yes");
         var basis = first.GuideBasis!;
+        check(!db.EarlierCruiseGuides(owner, basis).Any() && HistoryBackup.Verify(path).SchemaVersion == 1,
+            "Looking for prior comparisons does not upgrade a legacy database");
         var snapshot = first.GuideSnapshot();
         check(basis == StandSeries.Review([a, b, c]).GuideBasis && basis != StandSeries.Review([a, b]).GuideBasis &&
             basis != StandSeries.Review([a, b, c with { Note = "geändert" }]).GuideBasis,
@@ -28,6 +30,8 @@ internal static class CruiseGuideChecks
         reject(() => StandSeries.Review([StandSessions.Example("A"), StandSessions.Example("B")]).GuideSnapshot(),
             "Do not attach simulated evidence to vehicles");
         var stopped = StandSeries.Review([a, b with { Stop = "supply" }]);
+        check(ReferenceEquals(stopped.CompareHistory(db), stopped) && stopped.HistorySummary == "",
+            "An assigned series without a valid pair cannot inherit past findings");
         check(stopped.AnswerLog() == "", "A stopped comparison has no journal");
         reject(() => stopped.GuideSnapshot(), "No persisted flow through a stop");
         foreach (var partial in new[] { first with { Pair = null }, first with { Pair = StandSessions.Review(a) } })
@@ -79,16 +83,24 @@ internal static class CruiseGuideChecks
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         connection.Open();
         using var command = connection.CreateCommand();
-        void Damage(string fields)
+        var next = StandSeries.Review([a with { CycleId = "A2" }, b with { CycleId = "B2" }]);
+        void CheckSkipped(string reason)
+        {
+            check(db.EarlierCruiseGuides(owner, next.GuideBasis!).Single() is { Basis: "", Answers: "", Snapshot.Length: 0 }
+                && next.CompareHistory(db).History is { Compared: 0, Skipped: 1, Patterns.Length: 0 },
+                "Corrupt history is counted as skipped without contributing evidence: " + reason);
+        }
+        void Damage(string fields, bool corruptEvidence = true)
         {
             // Only the fixture writer may construct rows that violate the real schema.
             command.CommandText = $"PRAGMA ignore_check_constraints=ON; UPDATE cruise_guides SET {fields}; PRAGMA ignore_check_constraints=OFF;";
             command.ExecuteNonQuery();
             reject(() => db.LoadCruiseGuide(owner, basis), "Refuse damaged guide with " + fields);
+            if (corruptEvidence) CheckSkipped(fields);
         }
         foreach (var change in new[] { "revision=1.5", "revision=0" })
         {
-            Damage(change);
+            Damage(change, corruptEvidence: false);
             reject(() => db.CruiseGuides(owner), "Refuse damaged guide metadata with " + change);
         }
         Damage("revision=3, answers=x'01'");
@@ -97,6 +109,17 @@ internal static class CruiseGuideChecks
         Damage("snapshot=zeroblob(52428801)");
         Damage("snapshot='wrong type'");
         reject(() => HistoryBackup.Verify(path), "Reject damaged cruise records during backup inspection");
+
+        // Also simulate a damaged schema in this disposable database. A missing blob has no SQLite length.
+        command.CommandText = """
+            ALTER TABLE cruise_guides RENAME TO original_guides;
+            CREATE TABLE cruise_guides AS SELECT vehicle_id, basis, updated_utc, answers, NULL AS snapshot FROM original_guides;
+            """;
+        command.ExecuteNonQuery();
+        CheckSkipped("missing snapshot");
+        command.CommandText = "UPDATE cruise_guides SET basis=CAST(basis AS BLOB), snapshot=x'01'";
+        command.ExecuteNonQuery();
+        CheckSkipped("non-text key");
     }
 
     private static void Recurrences(HistoryStore db, Action<bool, string> check, Action<Action, string> reject)
@@ -138,6 +161,22 @@ internal static class CruiseGuideChecks
         check(restored.AnswerLog() == saved.AnswerLog() && restored.CompareHistory(db).Guide!.Next!.Id == "inhibit" &&
             restored.CompareHistory(db).Undo().Undo().Guide!.Next!.Id == "brake",
             "Reordered journal replays independently of other histories and supports undo");
+        var unpaired = result with { Pair = null };
+        check(unpaired.GuideBasis == null && unpaired.HistorySummary == result.HistorySummary &&
+            unpaired.Answer("brake", "unknown").AnswerLog() == "*brake=unknown",
+            "A detached manual comparison keeps its explanation and priority without gaining a storage key");
+        var snapshot = result.GuideSnapshot();
+        foreach (var value in new[] { "yes", "no", "unknown" })
+        {
+            var log = "*brake=" + value;
+            var replay = StandSeries.ResumeGuide(owner, result.GuideBasis!, snapshot, log);
+            check(replay.AnswerLog() == log && replay.Guide!.Answers.Single().Value == value &&
+                replay.Undo().AnswerLog() == "", "Stored priority replays and undoes " + value);
+        }
+        foreach (var invalid in new[] { "*brake=maybe", "*inhibit=yes", "*brake=yes,*repeat-brake=no",
+            "inhibit=unknown,brake=unknown,origin=unknown,transfer=unknown,*brake=yes" })
+            reject(() => StandSeries.ResumeGuide(owner, result.GuideBasis!, snapshot, invalid),
+                "Invalid priority, value or continuation after the final question: " + invalid);
         reject(() => result.ReplayAnswers("*brake=yes"), "Raw file replay cannot choose a priority");
         reject(() => StandSeries.ResumeGuide(owner, result.GuideBasis!, result.GuideSnapshot(), "*repeat-brake=yes"),
             "Cannot skip the primary question");

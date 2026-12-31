@@ -151,14 +151,15 @@ internal static class GraCycleChecks
         var guided = StandSeries.Review([GuidedStart(x, "working"), GuidedStart(y, "failed")])
             .Answer("assignment", "unknown").Answer("transfer", "no");
         var continued = StandSeries.ResumeGuide(profile, guided.GuideBasis!, guided.GuideSnapshot(), guided.AnswerLog());
-        StandSeries Earlier(string label, string day)
+        StandSeries Earlier(string label, string day, bool swapTimes = false, GraCycle? second = null)
         {
             GraCycle At(GraCycle cycle, string slot, string hour) => cycle with
             {
                 Context = cycle.Context with { CycleId = label + slot },
                 Capture = cycle.Capture with { CapturedUtc = $"2020-01-{day}T{hour}:00:00Z" }
             };
-            return StandSeries.Review([GuidedStart(At(x, "A", "08"), "working"), GuidedStart(At(y, "B", "09"), "failed")]);
+            return StandSeries.Review([GuidedStart(At(x, "A", swapTimes ? "09" : "08"), "working"),
+                GuidedStart(At(second ?? y, "B", swapTimes ? "08" : "09"), "failed")]);
         }
         GraGuideSource Stored(StandSeries s) => new(s.GuideBasis!, s.GuideSnapshot(), s.AnswerLog());
         var old = Earlier("alt", "01").Answer("assignment", "yes");
@@ -169,6 +170,36 @@ internal static class GraCycleChecks
         check(recent.History is { Compared: 1, Skipped: 3 } && recent.Guide!.Next?.Id == "assignment" &&
             !recent.Guide.Causes.Any(c => c.Evidence.Any(e => e.State == "history")),
             "Recheck the signal assignment before using history, skip duplicate, uncertain and damaged pairs");
+        check(recent.HistorySummary.Contains("Erst nach bestätigter Zuordnung"),
+            "Historical priority is conditional before the first assignment answer");
+        var sameTimes = Earlier("Zeitgleich", "01", swapTimes: true).Answer("assignment", "yes");
+        var incompatible = Earlier("Andere Definition", "02", second: Local(changedDefinition, profile))
+            .Answer("assignment", "yes");
+        var independent = Earlier("Vergleich", "05");
+        var excluded = independent.CompareHistory(new PastGuides(Stored(old), Stored(sameTimes), Stored(incompatible)));
+        check(excluded.History is { Compared: 1, Skipped: 2 } &&
+            excluded.History.Patterns.All(p => p.Pairs.SequenceEqual(["altA / altB"])),
+            "Exclude re-used capture times and incompatible signal definitions across earlier pairs");
+
+        StandSeries WithPriorTransfer(string value) =>
+            independent.CompareHistory(new PastGuides(Stored(old.Answer("transfer", value))));
+        var agreement = WithPriorTransfer("yes");
+        check(agreement.History!.Patterns.Where(p => p.Cause == "transfer").ToArray() is [{ Step: "set", Pairs.Length: 1 }],
+            "A manual confirmation of SET is not a second historical finding");
+        var contradictionHistory = WithPriorTransfer("no");
+        check(contradictionHistory.History!.Patterns.Where(p => p.Cause == "transfer").ToArray() is [{ Against: true }],
+            "A manual contradiction and SET become a single adverse pattern");
+
+        // After the two leading questions, brake and origin have equal rank in this signal fixture.
+        var signalSnapshot = independent.GuideSnapshot();
+        StandSeries Replay(string assignment) => StandSeries.ResumeGuide(profile, independent.GuideBasis!, signalSnapshot,
+            $"assignment={assignment},transfer=unknown,inhibit=unknown,*origin=no");
+        var promoted = Replay("yes");
+        check(promoted.AnswerLog().EndsWith("*origin=no") && promoted.Guide?.Next?.Id == "brake",
+            "A confirmed signal pair permits a stored tie-break between equal checks");
+        Reject(() => Replay("unknown"), "a stored tie-break with unresolved signal assignment");
+        Reject(() => Replay("no"), "a stored tie-break after a rejected assignment");
+
         var matching = recent.Answer("assignment", "yes");
         check(matching.HistorySummary.Contains("Wiederkehrender Hinweis") && matching.Guide?.Next?.Id == "transfer" &&
             !matching.Answer("transfer", "no").HistorySummary.Contains("Wiederkehrender Hinweis"),
@@ -182,8 +213,9 @@ internal static class GraCycleChecks
         var otherCommand = new GraHistory(2, 0, false, [new("transfer", "res", ["A / B", "C / D"])]);
         check(otherCommand.Priority(transfer) == 0, "A different historical lever command cannot confirm SET");
         var damaged = Stored(old) with { Snapshot = "[]"u8.ToArray() };
-        check(Earlier("Grenze", "04").CompareHistory(new PastGuides(Enumerable.Repeat(damaged, 33).ToArray()))
-            .History is { Skipped: 32, Compared: 0, Limited: true }, "Bound historical work even for invalid entries");
+        var limited = Earlier("Grenze", "04").CompareHistory(new PastGuides(Enumerable.Repeat(damaged, 33).ToArray()));
+        check(limited.History is { Skipped: 32, Compared: 0, Limited: true } && limited.HistorySummary.Contains("Auswahl begrenzt"),
+            "Bound historical work and disclose truncation even for invalid entries");
         check(continued is { Source: "offline-unverified", Pair.Signals.Changed: 1, Guide.Next.Id: "repeat-transfer" }
             && continued.Html() == guided.Html(), "Restored SET countercheck keeps phases, uncertainty and conflicting evidence");
         // Valid in-memory fields can exceed the file limit once non-ASCII text is JSON-escaped.
